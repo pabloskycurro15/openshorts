@@ -1,0 +1,1314 @@
+-- THE CURRO CATS - Cliente
+-- LocalScript en StarterPlayer > StarterPlayerScripts.
+-- Portada, HUD movil, paneles (gatos, mapa, mochila, bailes, tiendas), animacion
+-- procedural de los gatos, conduccion, correr, camara 1a/3a persona, trafico,
+-- peatones, animales, clima y efectos.
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+local CollectionService = game:GetService("CollectionService")
+local ContextActionService = game:GetService("ContextActionService")
+local TweenService = game:GetService("TweenService")
+local Lighting = game:GetService("Lighting")
+local UserInputService = game:GetService("UserInputService")
+local SoundService = game:GetService("SoundService")
+
+local player = Players.LocalPlayer
+local camera = workspace.CurrentCamera
+
+local Config = require(ReplicatedStorage:WaitForChild("CurroConfig"))
+local CatBuilder = require(ReplicatedStorage:WaitForChild("CatBuilder"))
+local CarBuilder = require(ReplicatedStorage:WaitForChild("CarBuilder"))
+local AnimalBuilder = require(ReplicatedStorage:WaitForChild("AnimalBuilder"))
+local remotes = ReplicatedStorage:WaitForChild("CurroRemotes")
+local Action = remotes:WaitForChild("Action")
+local Notify = remotes:WaitForChild("Notify")
+
+local C = Color3.fromRGB
+local FONT = Enum.Font.FredokaOne
+
+----------------------------------------------------------------------
+-- Utilidades de interfaz
+----------------------------------------------------------------------
+local function new(class, props, parent)
+	local o = Instance.new(class)
+	for k, v in pairs(props or {}) do
+		o[k] = v
+	end
+	if parent then
+		o.Parent = parent
+	end
+	return o
+end
+
+local function corner(o, r)
+	new("UICorner", { CornerRadius = UDim.new(0, r or 12) }, o)
+	return o
+end
+
+local function stroke(o, color, t)
+	new("UIStroke", { Color = color or C(0, 0, 0), Thickness = t or 2, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }, o)
+	return o
+end
+
+local function label(parent, props)
+	local l = new("TextLabel", {
+		BackgroundTransparency = 1,
+		Font = FONT,
+		TextScaled = true,
+		TextColor3 = C(255, 255, 255),
+	}, parent)
+	for k, v in pairs(props or {}) do
+		l[k] = v
+	end
+	return l
+end
+
+local function button(parent, text, props, onClick)
+	local b = new("TextButton", {
+		Font = FONT,
+		Text = text,
+		TextScaled = true,
+		TextColor3 = C(255, 255, 255),
+		BackgroundColor3 = C(255, 120, 60),
+		AutoButtonColor = true,
+	}, parent)
+	for k, v in pairs(props or {}) do
+		b[k] = v
+	end
+	corner(b, 10)
+	new("UIPadding", { PaddingLeft = UDim.new(0, 6), PaddingRight = UDim.new(0, 6), PaddingTop = UDim.new(0, 3), PaddingBottom = UDim.new(0, 3) }, b)
+	if onClick then
+		b.Activated:Connect(onClick)
+	end
+	return b
+end
+
+local function csv(attr)
+	local s = player:GetAttribute(attr) or ""
+	local out = {}
+	for _, x in ipairs(string.split(s, ",")) do
+		if x ~= "" then
+			table.insert(out, x)
+		end
+	end
+	return out
+end
+
+local function has(list, v)
+	for _, x in ipairs(list) do
+		if x == v then
+			return true
+		end
+	end
+	return false
+end
+
+local function playSound(id, vol)
+	local s = Instance.new("Sound")
+	s.SoundId = id
+	s.Volume = vol or 0.5
+	s.Parent = SoundService
+	s:Play()
+	s.Ended:Connect(function()
+		s:Destroy()
+	end)
+	task.delay(5, function()
+		if s.Parent then
+			s:Destroy()
+		end
+	end)
+end
+
+-- Vista 3D de un gato dentro de la interfaz
+local function catViewport(parent, look, opts)
+	opts = opts or {}
+	local vf = new("ViewportFrame", {
+		BackgroundTransparency = 1,
+		Size = opts.size or UDim2.fromScale(1, 1),
+		Position = opts.position or UDim2.new(),
+		Ambient = C(190, 185, 180),
+		LightColor = C(255, 250, 240),
+		LightDirection = Vector3.new(-0.5, -1, -0.8),
+	}, parent)
+	local model = CatBuilder.build(look, { name = "Preview", accessories = opts.accessories })
+	CatBuilder.place(model, CFrame.Angles(0, math.pi, 0))
+	model.Parent = vf
+	local cam = new("Camera", { FieldOfView = opts.fov or 40 }, vf)
+	vf.CurrentCamera = cam
+	if opts.headshot then
+		local head = model:FindFirstChild("Head")
+		local hp = head.Position
+		cam.CFrame = CFrame.lookAt(hp + Vector3.new(0, 0.3, 4.2), hp)
+	else
+		cam.CFrame = CFrame.lookAt(Vector3.new(0, 3.6, 12), Vector3.new(0, 3.2, 0))
+	end
+	return vf, model
+end
+
+----------------------------------------------------------------------
+-- Raiz de la interfaz (escala automatica para moviles y tablets)
+----------------------------------------------------------------------
+local gui = new("ScreenGui", { Name = "CurroHUD", ResetOnSpawn = false, ZIndexBehavior = Enum.ZIndexBehavior.Sibling, IgnoreGuiInset = false })
+local uiScale = new("UIScale", {}, gui)
+gui.Parent = player:WaitForChild("PlayerGui")
+
+local function updateScale()
+	local vp = camera.ViewportSize
+	uiScale.Scale = math.clamp(math.min(vp.Y / 720, vp.X / 1100), 0.5, 1.25)
+end
+updateScale()
+camera:GetPropertyChangedSignal("ViewportSize"):Connect(updateScale)
+
+----------------------------------------------------------------------
+-- PORTADA OFICIAL
+----------------------------------------------------------------------
+local cover = new("ScreenGui", { Name = "Portada", ResetOnSpawn = false, IgnoreGuiInset = true, DisplayOrder = 10 }, player.PlayerGui)
+local sky = new("Frame", { Size = UDim2.fromScale(1, 1), BackgroundColor3 = C(255, 255, 255), BorderSizePixel = 0 }, cover)
+new("UIGradient", {
+	Rotation = 90,
+	Color = ColorSequence.new({
+		ColorSequenceKeypoint.new(0, C(255, 120, 80)),
+		ColorSequenceKeypoint.new(0.45, C(255, 190, 110)),
+		ColorSequenceKeypoint.new(1, C(120, 170, 230)),
+	}),
+}, sky)
+local coverVF = new("ViewportFrame", {
+	Size = UDim2.fromScale(1, 1),
+	BackgroundTransparency = 1,
+	Ambient = C(200, 180, 170),
+	LightColor = C(255, 230, 200),
+	LightDirection = Vector3.new(-0.6, -1, -0.7),
+}, cover)
+local coverCam = new("Camera", { FieldOfView = 45 }, coverVF)
+coverVF.CurrentCamera = coverCam
+do
+	-- Ciudad de fondo
+	local rng = Random.new(7)
+	local function block(size, pos, color, mat)
+		local p = new("Part", { Anchored = true, Size = size, CFrame = CFrame.new(pos), Color = color, Material = mat or Enum.Material.SmoothPlastic }, coverVF)
+		return p
+	end
+	block(Vector3.new(400, 1, 60), Vector3.new(0, -0.5, -10), C(70, 70, 78))
+	block(Vector3.new(400, 0.05, 0.6), Vector3.new(0, 0.02, -10), C(250, 210, 60))
+	block(Vector3.new(400, 1, 30), Vector3.new(0, -0.45, 12), C(200, 196, 190))
+	for i = 1, 30 do
+		local x = rng:NextNumber(-120, 120)
+		local z = rng:NextNumber(-140, -55)
+		local h = rng:NextNumber(25, 110)
+		local w = rng:NextNumber(10, 22)
+		local cols = { C(80, 110, 160), C(110, 150, 190), C(60, 80, 120), C(150, 120, 170), C(90, 140, 170) }
+		block(Vector3.new(w, h, w), Vector3.new(x, h / 2, z), cols[rng:NextInteger(1, #cols)], Enum.Material.Glass)
+		for y = 6, h - 4, 7 do
+			block(Vector3.new(w + 0.3, 0.6, w + 0.3), Vector3.new(x, y, z), C(255, 220, 150), Enum.Material.Neon)
+		end
+	end
+	local car1 = CarBuilder.build(Config.Cars.Felino, CFrame.new(-11, 0, -14) * CFrame.Angles(0, math.rad(70), 0), { drivable = false })
+	car1.Parent = coverVF
+	local car2 = CarBuilder.build(Config.Cars.Pantera, CFrame.new(14, 0, -16) * CFrame.Angles(0, math.rad(-110), 0), { drivable = false, color = C(200, 30, 60) })
+	car2.Parent = coverVF
+	-- Los seis protagonistas, Milica en primer plano
+	local spots = {
+		Milica = { CFrame.new(0, 0, 5), 1.45 },
+		Nene = { CFrame.new(-7, 0, 1) * CFrame.Angles(0, math.rad(-15), 0), 1.05 },
+		Langosta = { CFrame.new(7, 0, 1) * CFrame.Angles(0, math.rad(15), 0), 1.0 },
+		Cebolleta = { CFrame.new(-12.5, 0, -3) * CFrame.Angles(0, math.rad(-20), 0), 1.0 },
+		Zanahoria = { CFrame.new(-3.8, 0, -4) , 1.0 },
+		Lechuga = { CFrame.new(12.5, 0, -3) * CFrame.Angles(0, math.rad(20), 0), 1.0 },
+	}
+	for id, sp in pairs(spots) do
+		local m = CatBuilder.build(Config.Cats[id].look, { scale = sp[2], name = id, accessories = id == "Milica" and { "Gafas" } or nil })
+		CatBuilder.place(m, sp[1] * CFrame.Angles(0, math.pi, 0))
+		m.Parent = coverVF
+	end
+	coverCam.CFrame = CFrame.lookAt(Vector3.new(0, 5.5, 27), Vector3.new(0, 5.2, 0))
+end
+local title = label(cover, {
+	Text = "THE CURRO CATS",
+	Size = UDim2.fromScale(0.9, 0.2),
+	Position = UDim2.fromScale(0.5, 0.03),
+	AnchorPoint = Vector2.new(0.5, 0),
+	TextColor3 = C(255, 255, 255),
+})
+new("UIStroke", { Color = C(60, 20, 10), Thickness = 5 }, title)
+new("UIGradient", {
+	Rotation = 90,
+	Color = ColorSequence.new(C(255, 240, 120), C(255, 140, 40)),
+}, title)
+label(cover, {
+	Text = "Milica  ·  Nene  ·  Cebolleta  ·  Lechuga  ·  El Zanahoria  ·  Langosta",
+	Size = UDim2.fromScale(0.8, 0.05),
+	Position = UDim2.fromScale(0.5, 0.22),
+	AnchorPoint = Vector2.new(0.5, 0),
+	TextStrokeTransparency = 0.3,
+})
+local playBtn = button(cover, "JUGAR", {
+	Size = UDim2.fromScale(0.26, 0.11),
+	Position = UDim2.fromScale(0.5, 0.86),
+	AnchorPoint = Vector2.new(0.5, 0.5),
+	BackgroundColor3 = C(255, 90, 60),
+})
+stroke(playBtn, C(255, 255, 255), 4)
+new("UISizeConstraint", { MinSize = Vector2.new(160, 50) }, playBtn)
+local coverOpen = true
+local coverT = 0
+local coverConn = RunService.RenderStepped:Connect(function(dt)
+	coverT += dt
+	coverCam.CFrame = CFrame.lookAt(Vector3.new(math.sin(coverT * 0.3) * 3, 5.5 + math.sin(coverT * 0.5) * 0.4, 27), Vector3.new(0, 5.2, 0))
+	playBtn.Rotation = math.sin(coverT * 3) * 2
+end)
+playBtn.Activated:Connect(function()
+	coverOpen = false
+	coverConn:Disconnect()
+	TweenService:Create(sky, TweenInfo.new(0.5), { BackgroundTransparency = 1 }):Play()
+	task.wait(0.15)
+	cover:Destroy()
+end)
+
+----------------------------------------------------------------------
+-- HUD: MILICASH, nivel, supervivencia
+----------------------------------------------------------------------
+local statsPanel = new("Frame", {
+	Size = UDim2.fromOffset(300, 236),
+	Position = UDim2.fromOffset(10, 10),
+	BackgroundColor3 = C(20, 22, 35),
+	BackgroundTransparency = 0.25,
+}, gui)
+corner(statsPanel, 16)
+stroke(statsPanel, C(255, 200, 80), 2)
+
+-- Billete MILICASH con el retrato de Milica
+local bill = new("Frame", { Size = UDim2.fromOffset(84, 44), Position = UDim2.fromOffset(10, 10), BackgroundColor3 = C(90, 170, 100) }, statsPanel)
+corner(bill, 6)
+stroke(bill, C(30, 90, 40), 2)
+local portrait = new("Frame", { Size = UDim2.fromOffset(36, 36), Position = UDim2.fromOffset(4, 4), BackgroundColor3 = C(220, 240, 200) }, bill)
+corner(portrait, 18)
+catViewport(portrait, Config.Cats.Milica.look, { headshot = true, fov = 50 })
+label(bill, { Text = "MC", Size = UDim2.fromOffset(38, 30), Position = UDim2.fromOffset(42, 7), TextColor3 = C(255, 255, 220) })
+local moneyLabel = label(statsPanel, { Text = "0", Size = UDim2.fromOffset(190, 40), Position = UDim2.fromOffset(102, 12), TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = C(255, 220, 90) })
+
+local levelLabel = label(statsPanel, { Text = "Nivel 1", Size = UDim2.fromOffset(90, 22), Position = UDim2.fromOffset(10, 62), TextXAlignment = Enum.TextXAlignment.Left })
+local xpBack = new("Frame", { Size = UDim2.fromOffset(186, 14), Position = UDim2.fromOffset(104, 66), BackgroundColor3 = C(60, 60, 80) }, statsPanel)
+corner(xpBack, 7)
+local xpFill = new("Frame", { Size = UDim2.fromScale(0, 1), BackgroundColor3 = C(120, 200, 255) }, xpBack)
+corner(xpFill, 7)
+
+local bars = {}
+local barDefs = {
+	{ "Health", "❤️ Salud", C(240, 70, 80) },
+	{ "Hunger", "🍗 Hambre", C(250, 160, 60) },
+	{ "Thirst", "💧 Sed", C(80, 170, 250) },
+	{ "Energy", "⚡ Energia", C(250, 220, 60) },
+	{ "Sleep", "💤 Sueno", C(170, 120, 240) },
+}
+for i, def in ipairs(barDefs) do
+	local y = 92 + (i - 1) * 28
+	label(statsPanel, { Text = def[2], Size = UDim2.fromOffset(96, 20), Position = UDim2.fromOffset(10, y), TextXAlignment = Enum.TextXAlignment.Left })
+	local back = new("Frame", { Size = UDim2.fromOffset(186, 16), Position = UDim2.fromOffset(104, y + 2), BackgroundColor3 = C(60, 60, 80) }, statsPanel)
+	corner(back, 8)
+	local fill = new("Frame", { Size = UDim2.fromScale(1, 1), BackgroundColor3 = def[3] }, back)
+	corner(fill, 8)
+	bars[def[1]] = fill
+end
+
+-- Mision actual
+local missionPanel = new("Frame", {
+	Size = UDim2.fromOffset(300, 92),
+	Position = UDim2.fromOffset(10, 254),
+	BackgroundColor3 = C(20, 22, 35),
+	BackgroundTransparency = 0.25,
+}, gui)
+corner(missionPanel, 16)
+stroke(missionPanel, C(120, 200, 255), 2)
+local missionTitle = label(missionPanel, { Text = "", Size = UDim2.new(1, -20, 0, 26), Position = UDim2.fromOffset(10, 6), TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = C(255, 220, 90) })
+local missionDesc = label(missionPanel, { Text = "", Size = UDim2.new(1, -20, 0, 52), Position = UDim2.fromOffset(10, 34), TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Top, TextWrapped = true, Font = Enum.Font.GothamMedium })
+
+-- Avisos, dialogos, temporizador, velocimetro
+local toastFrame = new("Frame", { Size = UDim2.fromOffset(560, 44), Position = UDim2.new(0.5, 0, 0, 10), AnchorPoint = Vector2.new(0.5, 0), BackgroundColor3 = C(20, 22, 35), BackgroundTransparency = 0.15, Visible = false }, gui)
+corner(toastFrame, 14)
+local toastLabel = label(toastFrame, { Size = UDim2.new(1, -20, 1, -8), Position = UDim2.fromOffset(10, 4) })
+
+local dialogFrame = new("TextButton", { Text = "", AutoButtonColor = false, Size = UDim2.fromOffset(660, 120), Position = UDim2.new(0.5, 0, 1, -150), AnchorPoint = Vector2.new(0.5, 1), BackgroundColor3 = C(255, 250, 240), Visible = false }, gui)
+corner(dialogFrame, 16)
+stroke(dialogFrame, C(60, 40, 30), 3)
+local dialogName = label(dialogFrame, { Size = UDim2.new(1, -24, 0, 30), Position = UDim2.fromOffset(12, 6), TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = C(220, 70, 60) })
+local dialogText = label(dialogFrame, { Size = UDim2.new(1, -24, 0, 76), Position = UDim2.fromOffset(12, 38), TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Top, TextWrapped = true, TextColor3 = C(40, 30, 30), Font = Enum.Font.GothamMedium })
+dialogFrame.Activated:Connect(function()
+	dialogFrame.Visible = false
+end)
+
+local timerLabel = label(gui, { Size = UDim2.fromOffset(140, 56), Position = UDim2.new(0.5, 0, 0, 62), AnchorPoint = Vector2.new(0.5, 0), Visible = false, TextColor3 = C(255, 90, 80), TextStrokeTransparency = 0 })
+local speedLabel = label(gui, { Size = UDim2.fromOffset(200, 50), Position = UDim2.new(0.5, 0, 1, -12), AnchorPoint = Vector2.new(0.5, 1), Visible = false, TextStrokeTransparency = 0.2, Text = "0 km/h" })
+
+local banner = label(gui, { Size = UDim2.fromOffset(760, 110), Position = UDim2.fromScale(0.5, 0.38), AnchorPoint = Vector2.new(0.5, 0.5), Visible = false, TextColor3 = C(255, 230, 90), TextStrokeTransparency = 0 })
+
+local toastToken = 0
+local function showToast(text, secs)
+	toastToken += 1
+	local my = toastToken
+	toastLabel.Text = text
+	toastFrame.Visible = true
+	task.delay(secs or 4, function()
+		if toastToken == my then
+			toastFrame.Visible = false
+		end
+	end)
+end
+
+local bannerToken = 0
+local function showBanner(text, color)
+	bannerToken += 1
+	local my = bannerToken
+	banner.Text = text
+	banner.TextColor3 = color or C(255, 230, 90)
+	banner.Visible = true
+	banner.TextTransparency = 0
+	task.delay(3, function()
+		if bannerToken == my then
+			banner.Visible = false
+		end
+	end)
+end
+
+local dialogToken = 0
+local function showDialog(name, text)
+	dialogToken += 1
+	local my = dialogToken
+	dialogName.Text = name
+	dialogText.Text = text
+	dialogFrame.Visible = true
+	task.delay(7, function()
+		if dialogToken == my then
+			dialogFrame.Visible = false
+		end
+	end)
+end
+
+local function refreshHUD()
+	moneyLabel.Text = tostring(player:GetAttribute("Money") or 0)
+	local lvl = player:GetAttribute("Level") or 1
+	levelLabel.Text = "Nivel " .. lvl
+	local need = Config.XPForLevel(lvl)
+	xpFill.Size = UDim2.fromScale(math.clamp((player:GetAttribute("XP") or 0) / need, 0, 1), 1)
+	for _, key in ipairs({ "Hunger", "Thirst", "Energy", "Sleep" }) do
+		bars[key].Size = UDim2.fromScale(math.clamp((player:GetAttribute(key) or 100) / 100, 0, 1), 1)
+	end
+	local mi = player:GetAttribute("Mission") or 1
+	local m = Config.Missions[mi]
+	if m then
+		missionTitle.Text = "MISION " .. mi .. ": " .. m.title
+		local prog = ""
+		if m.goal > 1 then
+			prog = "  (" .. (player:GetAttribute("MissionProgress") or 0) .. "/" .. m.goal .. ")"
+		end
+		missionDesc.Text = m.desc .. prog
+	else
+		missionTitle.Text = "HISTORIA COMPLETADA"
+		missionDesc.Text = "Explora Curro City, trabaja de repartidor y colecciona coches y accesorios."
+	end
+end
+player.AttributeChanged:Connect(refreshHUD)
+refreshHUD()
+
+----------------------------------------------------------------------
+-- Paneles
+----------------------------------------------------------------------
+local panels = {}
+local function makePanel(name, titleText)
+	local f = new("Frame", {
+		Name = name,
+		Size = UDim2.fromOffset(720, 460),
+		Position = UDim2.fromScale(0.5, 0.5),
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		BackgroundColor3 = C(25, 28, 45),
+		Visible = false,
+	}, gui)
+	corner(f, 20)
+	stroke(f, C(255, 200, 80), 3)
+	label(f, { Text = titleText, Size = UDim2.new(1, -120, 0, 44), Position = UDim2.fromOffset(20, 10), TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = C(255, 220, 90) })
+	button(f, "X", { Size = UDim2.fromOffset(48, 48), Position = UDim2.new(1, -60, 0, 10), BackgroundColor3 = C(220, 60, 60) }, function()
+		f.Visible = false
+	end)
+	local body = new("ScrollingFrame", {
+		Size = UDim2.new(1, -30, 1, -76),
+		Position = UDim2.fromOffset(15, 64),
+		BackgroundTransparency = 1,
+		BorderSizePixel = 0,
+		ScrollBarThickness = 8,
+		AutomaticCanvasSize = Enum.AutomaticSize.Y,
+		CanvasSize = UDim2.new(),
+	}, f)
+	panels[name] = f
+	return f, body
+end
+
+local function closePanels()
+	for _, p in pairs(panels) do
+		p.Visible = false
+	end
+end
+
+local function openPanel(name)
+	local p = panels[name]
+	local was = p.Visible
+	closePanels()
+	p.Visible = not was
+	return p.Visible
+end
+
+local function clear(body)
+	for _, c in ipairs(body:GetChildren()) do
+		if not c:IsA("UIGridLayout") and not c:IsA("UIListLayout") then
+			c:Destroy()
+		end
+	end
+end
+
+------------------------------------------------ Panel de gatos
+local catsPanel, catsBody = makePanel("Gatos", "LOS CURRO CATS")
+new("UIGridLayout", { CellSize = UDim2.fromOffset(218, 330), CellPadding = UDim2.fromOffset(10, 10), SortOrder = Enum.SortOrder.LayoutOrder }, catsBody)
+local function buildCats()
+	clear(catsBody)
+	local unlocked = csv("Unlocked")
+	local current = player:GetAttribute("Cat")
+	for i, id in ipairs(Config.CatOrder) do
+		local cat = Config.Cats[id]
+		local open = has(unlocked, id)
+		local card = new("Frame", { LayoutOrder = i, BackgroundColor3 = id == current and C(70, 60, 30) or C(40, 44, 66) }, catsBody)
+		corner(card, 14)
+		local vf = catViewport(card, cat.look, { size = UDim2.new(1, 0, 0, 150) })
+		if not open then
+			vf.ImageColor3 = C(20, 20, 20)
+			label(card, { Text = "🔒", Size = UDim2.fromOffset(60, 60), Position = UDim2.new(0.5, -30, 0, 45) })
+		end
+		label(card, { Text = cat.display, Size = UDim2.new(1, -10, 0, 30), Position = UDim2.fromOffset(5, 150), TextColor3 = C(255, 220, 90) })
+		label(card, { Text = cat.personality, Size = UDim2.new(1, -14, 0, 44), Position = UDim2.fromOffset(7, 182), TextWrapped = true, Font = Enum.Font.GothamMedium, TextColor3 = C(220, 220, 235) })
+		label(card, { Text = cat.ability, Size = UDim2.new(1, -14, 0, 44), Position = UDim2.fromOffset(7, 228), TextWrapped = true, Font = Enum.Font.GothamBold, TextColor3 = C(140, 220, 255) })
+		if id == current then
+			label(card, { Text = "JUGANDO", Size = UDim2.new(1, -20, 0, 40), Position = UDim2.new(0, 10, 1, -48), TextColor3 = C(120, 255, 140) })
+		elseif open then
+			button(card, "Jugar con " .. cat.display, { Size = UDim2.new(1, -20, 0, 40), Position = UDim2.new(0, 10, 1, -48), BackgroundColor3 = C(60, 170, 90) }, function()
+				Action:FireServer("SwitchCat", id)
+				catsPanel.Visible = false
+			end)
+		else
+			label(card, { Text = cat.unlockText, Size = UDim2.new(1, -20, 0, 40), Position = UDim2.new(0, 10, 1, -48), TextColor3 = C(255, 150, 120), TextWrapped = true })
+		end
+	end
+end
+
+------------------------------------------------ Mapa
+local mapPanel, mapBody = makePanel("Mapa", "MAPA DE CURRO CITY")
+mapBody.ScrollingEnabled = false
+local MAP = { x0 = -560, x1 = 560, z0 = -560, z1 = 760 }
+local mapArea = new("Frame", { Size = UDim2.fromOffset(330, 380), Position = UDim2.new(0.5, -165, 0, 0), BackgroundColor3 = C(96, 168, 78), ClipsDescendants = true }, mapBody)
+corner(mapArea, 10)
+local function mapPos(v)
+	return UDim2.fromScale((v.X - MAP.x0) / (MAP.x1 - MAP.x0), (v.Z - MAP.z0) / (MAP.z1 - MAP.z0))
+end
+local function mapRect(x0, z0, x1, z1, color)
+	local a = mapPos(Vector3.new(x0, 0, z0))
+	local b = mapPos(Vector3.new(x1, 0, z1))
+	return new("Frame", { Position = a, Size = UDim2.fromScale(b.X.Scale - a.X.Scale, b.Y.Scale - a.Y.Scale), BackgroundColor3 = color, BorderSizePixel = 0 }, mapArea)
+end
+mapRect(-560, 500, 560, 640, C(236, 216, 160))
+mapRect(-560, 640, 560, 760, C(40, 140, 190))
+mapRect(-480, -480, -12, -12, C(170, 170, 176))
+mapRect(-480, 12, -12, 468, C(200, 190, 175))
+for _, c in ipairs({ -480, -240, 0, 240, 480 }) do
+	mapRect(-500, c - 8, 500, c + 8, C(60, 60, 66))
+	mapRect(c - 8, -500, c + 8, 500, C(60, 60, 66))
+end
+local pois = {
+	{ "Plaza", Vector3.new(-120, 0, -120) }, { "Centro", Vector3.new(-300, 0, -300) },
+	{ "🏠 Casa", Vector3.new(95, 0, -64) }, { "Residencial", Vector3.new(300, 0, -300) },
+	{ "🏦 Banco", Vector3.new(-120, 0, -192) }, { "🏥 Hospital", Vector3.new(-360, 0, -60) },
+	{ "🛒 Super", Vector3.new(-120, 0, 70) }, { "👗 Boutique", Vector3.new(-410, 0, 70) },
+	{ "🔧 Taller", Vector3.new(-120, 0, 300) }, { "🚗 Coches", Vector3.new(-360, 0, 300) },
+	{ "🌳 Parque", Vector3.new(120, 0, 120) }, { "Callejon", Vector3.new(360, 0, 120) },
+	{ "🦁 Zoo", Vector3.new(120, 0, 360) }, { "🎡 Feria", Vector3.new(360, 0, 360) },
+	{ "🍤 Chiringuito", Vector3.new(150, 0, 560) }, { "🏖️ Playa", Vector3.new(-250, 0, 570) },
+}
+for _, poi in ipairs(pois) do
+	local l = label(mapArea, { Text = poi[1], Size = UDim2.fromOffset(84, 16), AnchorPoint = Vector2.new(0.5, 0.5), Position = mapPos(poi[2]), TextStrokeTransparency = 0.2, ZIndex = 3 })
+	l.TextColor3 = C(255, 255, 255)
+end
+local meDot = new("Frame", { Size = UDim2.fromOffset(12, 12), AnchorPoint = Vector2.new(0.5, 0.5), BackgroundColor3 = C(255, 40, 40), ZIndex = 5 }, mapArea)
+corner(meDot, 6)
+stroke(meDot, C(255, 255, 255), 2)
+local wpDot = label(mapArea, { Text = "⭐", Size = UDim2.fromOffset(22, 22), AnchorPoint = Vector2.new(0.5, 0.5), Visible = false, ZIndex = 4 })
+
+------------------------------------------------ Mochila / inventario
+local invPanel, invBody = makePanel("Mochila", "MOCHILA, GARAJE Y VIVIENDA")
+new("UIListLayout", { Padding = UDim.new(0, 8), SortOrder = Enum.SortOrder.LayoutOrder }, invBody)
+local function row(parent, order, text, btnText, btnColor, onClick)
+	local r = new("Frame", { LayoutOrder = order, Size = UDim2.new(1, -12, 0, 50), BackgroundColor3 = C(40, 44, 66) }, parent)
+	corner(r, 10)
+	label(r, { Text = text, Size = UDim2.new(1, -200, 1, -10), Position = UDim2.fromOffset(12, 5), TextXAlignment = Enum.TextXAlignment.Left })
+	if btnText then
+		button(r, btnText, { Size = UDim2.fromOffset(170, 40), Position = UDim2.new(1, -180, 0, 5), BackgroundColor3 = btnColor or C(60, 170, 90) }, onClick)
+	end
+	return r
+end
+local function header(parent, order, text)
+	label(parent, { LayoutOrder = order, Text = text, Size = UDim2.new(1, -12, 0, 30), TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = C(255, 200, 80) })
+end
+local function buildInventory()
+	clear(invBody)
+	local o = 0
+	local function n()
+		o += 1
+		return o
+	end
+	header(invBody, n(), "ACCESORIOS")
+	local accs = csv("Accessories")
+	local eq = csv("Equipped")
+	if #accs == 0 then
+		row(invBody, n(), "Aun no tienes accesorios. Visita la Boutique Miau.")
+	end
+	for _, id in ipairs(accs) do
+		local on = has(eq, id)
+		row(invBody, n(), Config.Accessories[id].name, on and "Quitar" or "Ponerse", on and C(200, 80, 80) or C(60, 170, 90), function()
+			Action:FireServer("Equip", id)
+			task.wait(0.4)
+			buildInventory()
+		end)
+	end
+	header(invBody, n(), "MIS COCHES")
+	local cars = csv("Cars")
+	local active = player:GetAttribute("ActiveCar")
+	if #cars == 0 then
+		row(invBody, n(), "No tienes coche propio. Compra uno en Ruedas Felinas (los publicos son gratis).")
+	end
+	for _, id in ipairs(cars) do
+		local spec = Config.Cars[id]
+		if id == active then
+			row(invBody, n(), "🚗 " .. spec.name .. " (en uso)" .. (player:GetAttribute("Turbo") and " TURBO" or ""), "Traer aqui", C(60, 120, 220), function()
+				Action:FireServer("CallCar")
+				invPanel.Visible = false
+			end)
+		else
+			row(invBody, n(), "🚗 " .. spec.name, "Usar este", C(60, 170, 90), function()
+				Action:FireServer("SetActiveCar", id)
+				task.wait(0.4)
+				buildInventory()
+			end)
+		end
+	end
+	header(invBody, n(), "VIVIENDA")
+	row(invBody, n(), "🏠 Casa Curro (Barrio residencial): cama, nevera, sofa, tele y el rincon de cada gato.")
+	header(invBody, n(), "ESTADISTICAS")
+	row(invBody, n(), "Repartos completados: " .. (player:GetAttribute("Deliveries") or 0))
+	row(invBody, n(), "Gatos desbloqueados: " .. #csv("Unlocked") .. " / 6")
+	row(invBody, n(), "Volver a la Plaza de Milica", "Teletransporte", C(150, 90, 220), function()
+		Action:FireServer("Respawn")
+		invPanel.Visible = false
+	end)
+end
+
+------------------------------------------------ Bailes / emociones
+local emotePanel, emoteBody = makePanel("Bailes", "EMOCIONES")
+new("UIGridLayout", { CellSize = UDim2.fromOffset(160, 90), CellPadding = UDim2.fromOffset(12, 12) }, emoteBody)
+for _, e in ipairs({ { "💃 Bailar", "Dance" }, { "🪑 Sentarse", "Sit" }, { "😴 Dormir", "Sleep" }, { "👋 Saludar", "Wave" }, { "✋ Parar", false } }) do
+	button(emoteBody, e[1], { BackgroundColor3 = C(120, 90, 220) }, function()
+		Action:FireServer("Emote", e[2] or nil)
+		emotePanel.Visible = false
+	end)
+end
+
+------------------------------------------------ Tiendas
+local shopPanel, shopBody = makePanel("Tienda", "TIENDA")
+local shopTitle = shopPanel:FindFirstChildOfClass("TextLabel")
+new("UIListLayout", { Padding = UDim.new(0, 8), SortOrder = Enum.SortOrder.LayoutOrder }, shopBody)
+local currentShop
+local function buildShop(id)
+	currentShop = id
+	clear(shopBody)
+	local shop = Config.Shops[id]
+	shopTitle.Text = shop.title .. "   (" .. (player:GetAttribute("Money") or 0) .. " MC)"
+	local o = 0
+	local function n()
+		o += 1
+		return o
+	end
+	local function buyBtn(itemId)
+		return function()
+			Action:FireServer("Buy", id, itemId)
+			task.wait(0.5)
+			if currentShop == id and shopPanel.Visible then
+				buildShop(id)
+			end
+		end
+	end
+	if id == "accesorios" then
+		local owned = csv("Accessories")
+		local eq = csv("Equipped")
+		local lvl = player:GetAttribute("Level") or 1
+		for _, aid in ipairs(Config.AccessoryOrder) do
+			local a = Config.Accessories[aid]
+			if has(owned, aid) then
+				local on = has(eq, aid)
+				row(shopBody, n(), a.name .. " (tuyo)", on and "Quitar" or "Ponerse", on and C(200, 80, 80) or C(60, 170, 90), function()
+					Action:FireServer("Equip", aid)
+					task.wait(0.5)
+					buildShop(id)
+				end)
+			elseif lvl < a.level then
+				row(shopBody, n(), a.name .. " - " .. a.price .. " MC  (nivel " .. a.level .. ")", "Bloqueado", C(90, 90, 100))
+			else
+				row(shopBody, n(), a.name .. " - " .. a.price .. " MC", "Comprar", nil, buyBtn(aid))
+			end
+		end
+	elseif id == "coches" then
+		local owned = csv("Cars")
+		for _, cid in ipairs(Config.CarOrder) do
+			local s = Config.Cars[cid]
+			local text = s.name .. " [" .. s.category .. "]  Vel " .. s.maxSpeed .. "  Acel " .. s.accel
+			if has(owned, cid) then
+				row(shopBody, n(), text .. " (tuyo)", "Seleccionar", C(60, 120, 220), buyBtn(cid))
+			else
+				row(shopBody, n(), text .. "  - " .. s.price .. " MC", "Comprar", nil, buyBtn(cid))
+			end
+		end
+		row(shopBody, n(), "Los coches del aparcamiento se pueden probar GRATIS.")
+	elseif id == "taller" then
+		for _, item in ipairs(shop.items) do
+			row(shopBody, n(), item.label .. " - " .. item.price .. " MC", player:GetAttribute("Turbo") and "Instalado" or "Comprar", nil, buyBtn(item.id))
+		end
+		header(shopBody, n(), "PINTURA (" .. shop.paintPrice .. " MC)")
+		local grid = new("Frame", { LayoutOrder = n(), Size = UDim2.new(1, -12, 0, 120), BackgroundTransparency = 1 }, shopBody)
+		new("UIGridLayout", { CellSize = UDim2.fromOffset(150, 52), CellPadding = UDim2.fromOffset(8, 8) }, grid)
+		for _, pc in ipairs(Config.PaintColors) do
+			local b = button(grid, pc.id, { BackgroundColor3 = pc.color }, buyBtn("Paint:" .. pc.id))
+			b.TextStrokeTransparency = 0
+		end
+	else
+		for _, item in ipairs(shop.items) do
+			row(shopBody, n(), item.label .. " (" .. item.desc .. ") - " .. item.price .. " MC", "Comprar", nil, buyBtn(item.id))
+		end
+	end
+end
+player:GetAttributeChangedSignal("Money"):Connect(function()
+	if shopPanel.Visible and currentShop then
+		shopTitle.Text = Config.Shops[currentShop].title .. "   (" .. (player:GetAttribute("Money") or 0) .. " MC)"
+	end
+end)
+
+----------------------------------------------------------------------
+-- Botonera lateral (pensada para el pulgar en movil)
+----------------------------------------------------------------------
+local firstPerson = false
+local side = new("Frame", { Size = UDim2.fromOffset(76, 420), Position = UDim2.new(1, -10, 0, 10), AnchorPoint = Vector2.new(1, 0), BackgroundTransparency = 1 }, gui)
+new("UIListLayout", { Padding = UDim.new(0, 8) }, side)
+local function sideButton(icon, caption, color, onClick)
+	local b = button(side, "", { Size = UDim2.fromOffset(76, 74), BackgroundColor3 = color }, onClick)
+	stroke(b, C(255, 255, 255), 2)
+	label(b, { Text = icon, Size = UDim2.new(1, 0, 0, 40), Position = UDim2.fromOffset(0, 2) })
+	local cap = label(b, { Text = caption, Size = UDim2.new(1, 0, 0, 20), Position = UDim2.new(0, 0, 1, -24) })
+	return b, cap
+end
+sideButton("🐱", "Gatos", C(255, 120, 60), function()
+	buildCats()
+	openPanel("Gatos")
+end)
+sideButton("🗺️", "Mapa", C(60, 150, 220), function()
+	openPanel("Mapa")
+end)
+sideButton("🎒", "Mochila", C(70, 170, 100), function()
+	buildInventory()
+	openPanel("Mochila")
+end)
+sideButton("💃", "Bailes", C(150, 90, 220), function()
+	openPanel("Bailes")
+end)
+local camCaption
+_, camCaption = sideButton("🎥", "3a pers.", C(80, 80, 110), function()
+	firstPerson = not firstPerson
+	if firstPerson then
+		player.CameraMode = Enum.CameraMode.LockFirstPerson
+	else
+		player.CameraMode = Enum.CameraMode.Classic
+		player.CameraMinZoomDistance = 6
+		task.delay(0.3, function()
+			player.CameraMinZoomDistance = 0.5
+		end)
+	end
+	camCaption.Text = firstPerson and "1a pers." or "3a pers."
+end)
+player.CameraMaxZoomDistance = 60
+
+----------------------------------------------------------------------
+-- Correr (boton tactil + Shift)
+----------------------------------------------------------------------
+local running = false
+local function runAction(_, state, input)
+	if input and input.UserInputType == Enum.UserInputType.Touch then
+		if state == Enum.UserInputState.Begin then
+			running = not running
+			ContextActionService:SetTitle("CurroRun", running and "ANDAR" or "CORRER")
+		end
+	else
+		running = state == Enum.UserInputState.Begin
+	end
+	return Enum.ContextActionResult.Sink
+end
+ContextActionService:BindAction("CurroRun", runAction, true, Enum.KeyCode.LeftShift, Enum.KeyCode.ButtonL3)
+ContextActionService:SetTitle("CurroRun", "CORRER")
+ContextActionService:SetPosition("CurroRun", UDim2.new(1, -190, 1, -110))
+
+----------------------------------------------------------------------
+-- Animacion procedural de todos los gatos
+----------------------------------------------------------------------
+local animState = setmetatable({}, { __mode = "k" })
+local localCats = {}
+
+local function getMotors(model)
+	local st = animState[model]
+	if st then
+		return st
+	end
+	local hrp = model:FindFirstChild("HumanoidRootPart")
+	local body = model:FindFirstChild("Body")
+	if not hrp or not body then
+		return nil
+	end
+	st = {
+		phase = math.random() * 6,
+		Root = hrp:FindFirstChild("Root"),
+		Neck = body:FindFirstChild("Neck"),
+		HipL = body:FindFirstChild("HipL"),
+		HipR = body:FindFirstChild("HipR"),
+		ShoulderL = body:FindFirstChild("ShoulderL"),
+		ShoulderR = body:FindFirstChild("ShoulderR"),
+		TailJoint = body:FindFirstChild("TailJoint"),
+		offset = math.random() * 10,
+	}
+	animState[model] = st
+	return st
+end
+
+local A = CFrame.Angles
+local function animateCat(model, dt, t)
+	local st = getMotors(model)
+	if not st or not st.Root then
+		return
+	end
+	local hrp = model.PrimaryPart
+	if not hrp then
+		return
+	end
+	t = t + st.offset
+	local S = model:GetAttribute("CatScale") or 1
+	local hum = model:FindFirstChildOfClass("Humanoid")
+	local speed = model:GetAttribute("FakeSpeed")
+	if not speed then
+		local v = hrp.AssemblyLinearVelocity
+		speed = Vector3.new(v.X, 0, v.Z).Magnitude
+	end
+	local emote = model:GetAttribute("Emote")
+	local sitting = hum and hum.Sit
+	local airborne = hum and not sitting and hum.FloorMaterial == Enum.Material.Air
+	if hum and hum.SeatPart then
+		speed = 0
+	end
+	st.phase += dt * (3 + speed * 0.42)
+	local s = math.min(speed / 16, 1.5)
+	local sw = math.sin(st.phase)
+
+	local root = CFrame.new(0, math.abs(math.cos(st.phase)) * 0.18 * s * S, 0) * A(-0.1 * s, 0, 0)
+	local hipL, hipR = A(sw * 0.75 * s, 0, 0), A(-sw * 0.75 * s, 0, 0)
+	local shL, shR = A(-sw * 0.6 * s, 0, 0.05), A(sw * 0.6 * s, 0, -0.05)
+	local neck = A(0.05 * math.sin(t * 1.3), 0.15 * math.sin(t * 0.6), 0)
+	local tail = A(0.15 * math.sin(t * 2.1), 0.4 * math.sin(t * 1.7), 0)
+
+	if airborne then
+		hipL, hipR = A(0.5, 0, 0), A(-0.2, 0, 0)
+		shL, shR = A(2.5, 0, 0.3), A(2.5, 0, -0.3)
+		tail = A(0.6, 0, 0)
+	end
+	if sitting or emote == "Sit" then
+		root = CFrame.new(0, -0.85 * S, 0) * A(-0.05, 0, 0)
+		hipL, hipR = A(1.45, 0, 0.12), A(1.45, 0, -0.12)
+		shL, shR = A(0.5, 0, 0.1), A(0.5, 0, -0.1)
+	end
+	if emote == "Sleep" then
+		local h = model:GetAttribute("HrpHeight") or 2.7
+		root = CFrame.new(0, -(h - 1.0 * S), 0) * A(0, 0, math.pi / 2)
+		hipL, hipR = A(1.3, 0, 0), A(1.1, 0, 0)
+		shL, shR = A(1.0, 0, 0), A(1.2, 0, 0)
+		neck = A(-0.2, 0, -0.3 + math.sin(t * 1.2) * 0.04)
+		tail = A(-0.6, 0.8, 0)
+	elseif emote == "Dance" then
+		root = CFrame.new(0, math.abs(math.sin(t * 8)) * 0.4 * S, 0) * A(0, math.sin(t * 4) * 0.6, math.sin(t * 8) * 0.15)
+		shL, shR = A(2.6 + math.sin(t * 8) * 0.4, 0, 0.5), A(2.6 - math.sin(t * 8) * 0.4, 0, -0.5)
+		hipL, hipR = A(math.sin(t * 8) * 0.4, 0, 0), A(-math.sin(t * 8) * 0.4, 0, 0)
+		neck = A(0, 0, math.sin(t * 8) * 0.25)
+		tail = A(0.3, math.sin(t * 10) * 0.8, 0)
+	elseif emote == "Wave" then
+		shR = A(2.8, 0, -0.2 + math.sin(t * 10) * 0.45)
+		neck = A(0.1, -0.2, 0.15)
+	elseif emote == "Eat" then
+		neck = A(-0.35 + math.sin(t * 14) * 0.15, 0, 0)
+		shL, shR = A(1.3, 0, -0.3), A(1.3, 0, 0.3)
+	end
+
+	local alpha = 1 - math.exp(-dt * 12)
+	st.Root.Transform = st.Root.Transform:Lerp(root, alpha)
+	if st.Neck then
+		st.Neck.Transform = st.Neck.Transform:Lerp(neck, alpha)
+	end
+	if st.HipL then
+		st.HipL.Transform = st.HipL.Transform:Lerp(hipL, alpha)
+		st.HipR.Transform = st.HipR.Transform:Lerp(hipR, alpha)
+	end
+	if st.ShoulderL then
+		st.ShoulderL.Transform = st.ShoulderL.Transform:Lerp(shL, alpha)
+		st.ShoulderR.Transform = st.ShoulderR.Transform:Lerp(shR, alpha)
+	end
+	if st.TailJoint then
+		st.TailJoint.Transform = st.TailJoint.Transform:Lerp(tail, alpha)
+	end
+end
+
+RunService.Stepped:Connect(function(t, dt)
+	for _, model in ipairs(CollectionService:GetTagged("CurroCat")) do
+		if model:IsDescendantOf(workspace) then
+			animateCat(model, dt, t)
+		end
+	end
+	for _, model in ipairs(localCats) do
+		animateCat(model, dt, t)
+	end
+end)
+
+----------------------------------------------------------------------
+-- Velocidad, correr, primera persona y conduccion
+----------------------------------------------------------------------
+local drive = { car = nil, speed = 0 }
+
+RunService.Heartbeat:Connect(function(dt)
+	local char = player.Character
+	local hum = char and char:FindFirstChildOfClass("Humanoid")
+	if not hum then
+		return
+	end
+	local catId = player:GetAttribute("Cat") or "Milica"
+	local stats = Config.Cats[catId].stats
+	local energy = player:GetAttribute("Energy") or 100
+	local sleep = player:GetAttribute("Sleep") or 100
+	local walk = stats.walk * (sleep < 15 and 0.7 or 1)
+	if running and energy > 3 then
+		hum.WalkSpeed = stats.run
+	else
+		hum.WalkSpeed = walk
+	end
+	bars.Health.Size = UDim2.fromScale(math.clamp(hum.Health / hum.MaxHealth, 0, 1), 1)
+
+	if firstPerson then
+		for _, d in ipairs(char:GetDescendants()) do
+			if d:IsA("BasePart") then
+				d.LocalTransparencyModifier = 1
+			end
+		end
+	end
+
+	-- Conduccion arcade (el cliente es dueno fisico del coche que conduce)
+	local seat = hum.SeatPart
+	if seat and seat:IsA("VehicleSeat") then
+		local car = seat.Parent
+		local chassis = car:FindFirstChild("Chassis")
+		local lv = chassis and chassis:FindFirstChild("Drive")
+		local av = chassis and chassis:FindFirstChild("Turn")
+		if lv and av then
+			local look = chassis.CFrame.LookVector
+			local flatLook = Vector3.new(look.X, 0, look.Z)
+			if flatLook.Magnitude < 0.1 then
+				flatLook = Vector3.new(0, 0, -1)
+			end
+			flatLook = flatLook.Unit
+			local actual = flatLook:Dot(chassis.AssemblyLinearVelocity)
+			if drive.car ~= car then
+				drive.car = car
+				drive.speed = actual
+			end
+			local maxS = car:GetAttribute("MaxSpeed") or 80
+			local acc = car:GetAttribute("Accel") or 30
+			local turnRate = car:GetAttribute("TurnRate") or 2.2
+			local thr = seat.ThrottleFloat
+			local steer = seat.SteerFloat
+			if thr > 0.05 then
+				if drive.speed < 0 then
+					drive.speed += acc * 2.5 * dt
+				else
+					drive.speed += acc * thr * dt
+				end
+			elseif thr < -0.05 then
+				if drive.speed > 0 then
+					drive.speed -= acc * 2.5 * dt
+				else
+					drive.speed += acc * thr * 0.6 * dt
+				end
+			else
+				local decel = math.min(math.abs(drive.speed), 15 * dt)
+				drive.speed -= math.sign(drive.speed) * decel
+			end
+			drive.speed = math.clamp(drive.speed, -maxS * 0.4, maxS)
+			if math.abs(actual) + 14 < math.abs(drive.speed) then
+				drive.speed = actual + math.sign(drive.speed) * 14
+			end
+			local v = flatLook * drive.speed
+			lv.PlaneVelocity = Vector2.new(v.X, v.Z)
+			local grip = math.clamp(math.abs(drive.speed) / 12, 0, 1)
+			local dir = drive.speed >= 0 and 1 or -1
+			av.AngularVelocity = Vector3.new(0, -steer * turnRate * grip * dir, 0)
+			speedLabel.Visible = true
+			speedLabel.Text = math.floor(math.abs(drive.speed) * 1.2) .. " km/h"
+		end
+	else
+		drive.car = nil
+		speedLabel.Visible = false
+	end
+end)
+
+----------------------------------------------------------------------
+-- Baliza de objetivo (waypoint)
+----------------------------------------------------------------------
+local beam = new("Part", {
+	Name = "CurroWaypoint",
+	Anchored = true,
+	CanCollide = false,
+	CanQuery = false,
+	CanTouch = false,
+	Shape = Enum.PartType.Cylinder,
+	Size = Vector3.new(400, 4, 4),
+	Material = Enum.Material.Neon,
+	Color = C(255, 220, 60),
+	Transparency = 0.45,
+})
+local beamGui = new("BillboardGui", { Size = UDim2.fromOffset(220, 60), AlwaysOnTop = true, StudsOffset = Vector3.new(0, -180, 0) }, beam)
+local beamLabel = label(beamGui, { Size = UDim2.fromScale(1, 1), TextStrokeTransparency = 0, Text = "" })
+local waypointPos, waypointName
+
+local function setWaypoint(pos, name)
+	waypointPos, waypointName = pos, name
+	if pos then
+		beam.CFrame = CFrame.new(pos + Vector3.new(0, 200, 0)) * CFrame.Angles(0, 0, math.rad(90))
+		beam.Parent = workspace
+		wpDot.Visible = true
+		wpDot.Position = mapPos(pos)
+	else
+		beam.Parent = nil
+		wpDot.Visible = false
+	end
+end
+
+RunService.RenderStepped:Connect(function()
+	local char = player.Character
+	local hrp = char and char:FindFirstChild("HumanoidRootPart")
+	if waypointPos and hrp then
+		local d = (Vector3.new(hrp.Position.X, 0, hrp.Position.Z) - Vector3.new(waypointPos.X, 0, waypointPos.Z)).Magnitude
+		beamLabel.Text = (waypointName or "Objetivo") .. "\n" .. math.floor(d) .. " m"
+	end
+	if hrp and mapPanel.Visible then
+		meDot.Position = mapPos(hrp.Position)
+	end
+end)
+
+----------------------------------------------------------------------
+-- Temporizador de carrera
+----------------------------------------------------------------------
+local timerEnd = 0
+RunService.RenderStepped:Connect(function()
+	if timerEnd > 0 then
+		local left = timerEnd - os.clock()
+		if left <= 0 then
+			timerEnd = 0
+			timerLabel.Visible = false
+		else
+			timerLabel.Visible = true
+			timerLabel.Text = string.format("%.1f", left)
+		end
+	end
+end)
+
+----------------------------------------------------------------------
+-- Mensajes del servidor
+----------------------------------------------------------------------
+Notify.OnClientEvent:Connect(function(kind, a, b, c)
+	if kind == "toast" then
+		showToast(a)
+	elseif kind == "dialog" then
+		showDialog(a, b)
+	elseif kind == "waypoint" then
+		setWaypoint(a, b)
+	elseif kind == "shop" then
+		buildShop(a)
+		closePanels()
+		shopPanel.Visible = true
+	elseif kind == "timer" then
+		if a and a > 0 then
+			timerEnd = os.clock() + a
+		else
+			timerEnd = 0
+			timerLabel.Visible = false
+		end
+	elseif kind == "levelup" then
+		showBanner("NIVEL " .. a .. "!", C(120, 220, 255))
+		playSound("rbxasset://sounds/electronicpingshort.wav", 0.8)
+	elseif kind == "mission" then
+		local text = "MISION COMPLETADA\n" .. a .. "  (+" .. b .. " MC)"
+		if c then
+			text = text .. "\nNuevo gato desbloqueado: " .. c .. "!"
+		end
+		showBanner(text)
+		playSound("rbxasset://sounds/electronicpingshort.wav", 1)
+	elseif kind == "coin" then
+		playSound("rbxasset://sounds/electronicpingshort.wav", 0.35)
+	end
+end)
+
+----------------------------------------------------------------------
+-- Vida en la ciudad (todo local: no cuesta red)
+----------------------------------------------------------------------
+local lifeFolder = new("Folder", { Name = "VidaLocal" }, workspace)
+
+-- Trafico
+local traffic = {}
+local function makeLoop(half, clockwise)
+	local corners = {
+		Vector3.new(half, 0, half), Vector3.new(-half, 0, half),
+		Vector3.new(-half, 0, -half), Vector3.new(half, 0, -half),
+	}
+	if clockwise then
+		corners = { corners[4], corners[3], corners[2], corners[1] }
+	end
+	local pts = {}
+	for i = 1, 4 do
+		local a, b = corners[i], corners[i % 4 + 1]
+		local dir = (b - a).Unit
+		local right = Vector3.new(-dir.Z, 0, dir.X)
+		table.insert(pts, { a = a + right * 6, b = b + right * 6, len = (b - a).Magnitude })
+	end
+	return pts
+end
+local loops = { makeLoop(240, false), makeLoop(480, true) }
+local trafficColors = { C(220, 60, 60), C(60, 120, 220), C(240, 240, 240), C(60, 60, 66), C(250, 200, 40), C(90, 180, 110) }
+for li, loop in ipairs(loops) do
+	local total = 0
+	for _, s in ipairs(loop) do
+		total += s.len
+	end
+	for k = 1, 4 do
+		local specId = Config.CarOrder[(k + li) % #Config.CarOrder + 1]
+		local car = CarBuilder.build(Config.Cars[specId], CFrame.new(0, -100, 0), { drivable = false, color = trafficColors[math.random(#trafficColors)] })
+		car.Parent = lifeFolder
+		table.insert(traffic, { model = car, loop = loop, total = total, d = total * (k - 1) / 4 + li * 37, speed = 26 + math.random() * 10 })
+	end
+end
+
+-- Peatones gatunos
+local pedColors = {
+	{ C(240, 150, 60), C(250, 230, 200) }, { C(120, 120, 130), C(220, 220, 225) }, { C(250, 250, 250), C(255, 220, 220) },
+	{ C(90, 60, 40), C(200, 170, 140) }, { C(200, 180, 150), C(240, 230, 215) }, { C(60, 60, 65), C(240, 240, 240) },
+}
+local peds = {}
+local pedBlocks = { { -120, -120 }, { 120, -120 }, { -120, 120 }, { 120, 120 }, { -360, -120 }, { 360, 120 }, { -120, 360 }, { 120, 360 } }
+for i, b in ipairs(pedBlocks) do
+	local col = pedColors[(i - 1) % #pedColors + 1]
+	local look = {
+		fur = col[1], belly = col[2], muzzle = col[2], ears = col[1], earInner = C(240, 170, 170), paws = col[2], tail = col[1],
+		eyes = C(math.random(80, 200), math.random(150, 220), math.random(60, 200)), nose = C(230, 140, 140),
+		collar = i % 2 == 0 and trafficColors[i % #trafficColors + 1] or nil, size = 0.85 + math.random() * 0.2,
+		stripes = i % 3 == 0 and C(80, 60, 50) or nil, stripeCount = 4, tailRings = true,
+	}
+	local m = CatBuilder.build(look, { name = "Vecino", anchorRoot = true })
+	m:SetAttribute("FakeSpeed", 8)
+	m.Parent = lifeFolder
+	table.insert(localCats, m)
+	local half = 104
+	local cx, cz = b[1], b[2]
+	local loop = {}
+	local corners = { Vector3.new(cx + half, 0, cz + half), Vector3.new(cx - half, 0, cz + half), Vector3.new(cx - half, 0, cz - half), Vector3.new(cx + half, 0, cz - half) }
+	if i % 2 == 0 then
+		corners = { corners[4], corners[3], corners[2], corners[1] }
+	end
+	for j = 1, 4 do
+		local a2, b2 = corners[j], corners[j % 4 + 1]
+		table.insert(loop, { a = a2, b = b2, len = (b2 - a2).Magnitude })
+	end
+	table.insert(peds, { model = m, loop = loop, total = half * 8, d = math.random() * half * 8, speed = 7 + math.random() * 2 })
+end
+
+local function loopPos(loop, d)
+	for _, s in ipairs(loop) do
+		if d <= s.len then
+			local dir = (s.b - s.a).Unit
+			return s.a + dir * d, dir
+		end
+		d -= s.len
+	end
+	local s = loop[#loop]
+	return s.b, (s.b - s.a).Unit
+end
+
+-- Animales
+local wanderers = {}
+local function addWanderer(model, home, radius, speed, ground)
+	model.Parent = lifeFolder
+	local lift = model:GetPivot().Position.Y - home.Y
+	table.insert(wanderers, { model = model, home = home, radius = radius, speed = speed, pos = home, target = home, wait = math.random() * 3, ground = ground or 0, lift = lift })
+end
+for _ = 1, 9 do
+	local home = Vector3.new(-120 + math.random(-30, 30), 0, -95 + math.random(-12, 12))
+	addWanderer(AnimalBuilder.bird("Paloma", CFrame.new(home)), home, 18, 4)
+end
+for _ = 1, 5 do
+	local home = Vector3.new(100 + math.random(-15, 15), 0, 150 + math.random(-10, 10))
+	addWanderer(AnimalBuilder.bird("Pato", CFrame.new(home)), home, 14, 3, 0.15)
+end
+for _ = 1, 3 do
+	local home = Vector3.new(120 + math.random(-40, 40), 0, 110 + math.random(-30, 30))
+	addWanderer(AnimalBuilder.quadruped("Perro", CFrame.new(home), 1), home, 45, 9)
+end
+local gulls = {}
+for i = 1, 7 do
+	local g = AnimalBuilder.bird("Gaviota", CFrame.new(0, 30, 640))
+	g.Parent = lifeFolder
+	table.insert(gulls, { model = g, r = 30 + i * 12, h = 22 + i * 3, sp = 0.15 + i * 0.03, off = i })
+end
+-- Animales del zoo (los crea el servidor)
+local zooSeen = {}
+local function addZoo(m)
+	if zooSeen[m] then
+		return
+	end
+	zooSeen[m] = true
+	local home = m:GetAttribute("Home") or m:GetPivot().Position
+	local lift = m:GetPivot().Position.Y - home.Y
+	table.insert(wanderers, { model = m, home = home, radius = m:GetAttribute("Radius") or 15, speed = 3, pos = home, target = home, wait = 2, ground = 0, lift = lift })
+end
+for _, m in ipairs(CollectionService:GetTagged("Wander")) do
+	addZoo(m)
+end
+CollectionService:GetInstanceAddedSignal("Wander"):Connect(addZoo)
+
+-- Lluvia
+local rainPart = new("Part", { Anchored = true, CanCollide = false, CanQuery = false, CanTouch = false, Transparency = 1, Size = Vector3.new(90, 1, 90) })
+local rain = new("ParticleEmitter", {
+	Rate = 0,
+	Lifetime = NumberRange.new(1.1, 1.4),
+	Speed = NumberRange.new(90, 110),
+	EmissionDirection = Enum.NormalId.Bottom,
+	Size = NumberSequence.new(0.12),
+	Squash = NumberSequence.new(3),
+	Color = ColorSequence.new(C(190, 210, 255)),
+	Transparency = NumberSequence.new(0.35),
+	LightEmission = 0.2,
+}, rainPart)
+rainPart.Parent = lifeFolder
+local atm = Lighting:FindFirstChildOfClass("Atmosphere")
+local cc = Lighting:FindFirstChild("CurroColor")
+local flashT = 0
+
+local lightTimer = 0
+RunService.RenderStepped:Connect(function(dt)
+	local t = os.clock()
+	-- Monedas girando
+	for _, coin in ipairs(CollectionService:GetTagged("Coin")) do
+		local p = coin.Position
+		coin.CFrame = CFrame.new(p) * CFrame.Angles(0, t * 2.5 + p.X * 0.1, 0)
+	end
+	-- Noria y tiovivo
+	for _, m in ipairs(CollectionService:GetTagged("Spin")) do
+		local sp = (m:GetAttribute("SpinSpeed") or 0.2) * dt
+		local pv = m:GetPivot()
+		if m:GetAttribute("SpinAxis") == "Y" then
+			m:PivotTo(CFrame.new(pv.Position) * CFrame.Angles(0, sp, 0) * pv.Rotation)
+		else
+			m:PivotTo(pv * CFrame.Angles(sp, 0, 0))
+		end
+	end
+	-- Trafico
+	for _, c in ipairs(traffic) do
+		c.d = (c.d + c.speed * dt) % c.total
+		local pos, dir = loopPos(c.loop, c.d)
+		c.model:PivotTo(CFrame.lookAt(pos + Vector3.new(0, 0.75, 0), pos + Vector3.new(0, 0.75, 0) + dir))
+	end
+	-- Peatones
+	for _, pd in ipairs(peds) do
+		pd.d = (pd.d + pd.speed * dt) % pd.total
+		local pos, dir = loopPos(pd.loop, pd.d)
+		CatBuilder.place(pd.model, CFrame.lookAt(pos + Vector3.new(0, 0.1, 0), pos + Vector3.new(0, 0.1, 0) + dir))
+	end
+	-- Animales que pasean
+	for _, w in ipairs(wanderers) do
+		if w.model.Parent then
+			if w.wait > 0 then
+				w.wait -= dt
+			else
+				local to = w.target - w.pos
+				local dist = Vector3.new(to.X, 0, to.Z).Magnitude
+				if dist < 0.5 then
+					w.wait = 1 + math.random() * 4
+					local a = math.random() * math.pi * 2
+					local r = math.random() * w.radius
+					w.target = w.home + Vector3.new(math.cos(a) * r, 0, math.sin(a) * r)
+				else
+					local step = math.min(dist, w.speed * dt)
+					local dir = Vector3.new(to.X, 0, to.Z).Unit
+					w.pos = w.pos + dir * step
+					local hop = math.abs(math.sin(t * 10)) * 0.2
+					w.model:PivotTo(CFrame.lookAt(w.pos, w.pos + dir) + Vector3.new(0, w.lift + w.ground + hop, 0))
+				end
+			end
+		end
+	end
+	-- Gaviotas
+	for _, g in ipairs(gulls) do
+		local a = t * g.sp + g.off
+		local p = Vector3.new(math.cos(a) * g.r, g.h + math.sin(t + g.off) * 2, 640 + math.sin(a) * g.r * 0.5)
+		local tan = Vector3.new(-math.sin(a), 0, math.cos(a) * 0.5)
+		g.model:PivotTo(CFrame.lookAt(p, p + tan) * CFrame.Angles(0, 0, 0.3))
+	end
+	-- Lluvia y tormenta
+	local weather = workspace:GetAttribute("Weather") or "Clear"
+	rainPart.CFrame = CFrame.new(camera.CFrame.Position + Vector3.new(0, 40, 0))
+	rain.Rate = weather == "Clear" and 0 or (weather == "Rain" and 700 or 1400)
+	if atm then
+		local targetDensity = weather == "Clear" and 0.28 or (weather == "Rain" and 0.45 or 0.55)
+		atm.Density += (targetDensity - atm.Density) * math.min(1, dt)
+	end
+	if cc then
+		local targetB = weather == "Clear" and 0 or -0.08
+		if weather == "Storm" then
+			flashT -= dt
+			if flashT <= 0 then
+				flashT = 4 + math.random() * 8
+				cc.Brightness = 0.6
+			end
+		end
+		cc.Brightness += (targetB - cc.Brightness) * math.min(1, dt * 4)
+	end
+	-- Faros de los coches por la noche
+	lightTimer -= dt
+	if lightTimer <= 0 then
+		lightTimer = 2
+		local night = Lighting.ClockTime < 6.6 or Lighting.ClockTime > 18 or weather ~= "Clear"
+		for _, folder in ipairs({ workspace:FindFirstChild("Coches"), lifeFolder }) do
+			if folder then
+				for _, d in ipairs(folder:GetDescendants()) do
+					if d:IsA("SpotLight") then
+						d.Enabled = night
+					end
+				end
+			end
+		end
+	end
+end)
+
+----------------------------------------------------------------------
+-- Inicio
+----------------------------------------------------------------------
+showToast("Bienvenido/a a Curro City! Sigue la mision de la izquierda.", 6)
+print("[THE CURRO CATS] Cliente listo")

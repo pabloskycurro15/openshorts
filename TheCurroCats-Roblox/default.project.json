@@ -1,0 +1,21 @@
+{
+  "name": "TheCurroCats",
+  "tree": {
+    "$className": "DataModel",
+    "ReplicatedStorage": {
+      "CurroConfig": { "$path": "src/ReplicatedStorage/CurroConfig.lua" },
+      "CatBuilder": { "$path": "src/ReplicatedStorage/CatBuilder.lua" },
+      "CarBuilder": { "$path": "src/ReplicatedStorage/CarBuilder.lua" },
+      "AnimalBuilder": { "$path": "src/ReplicatedStorage/AnimalBuilder.lua" }
+    },
+    "ServerScriptService": {
+      "WorldBuilder": { "$path": "src/ServerScriptService/WorldBuilder.lua" },
+      "GameServer": { "$path": "src/ServerScriptService/GameServer.server.lua" }
+    },
+    "StarterPlayer": {
+      "StarterPlayerScripts": {
+        "CurroClient": { "$path": "src/StarterPlayerScripts/CurroClient.client.lua" }
+      }
+    }
+  }
+}
