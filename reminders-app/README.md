@@ -1,0 +1,126 @@
+# Recordatorios IA
+
+App móvil de recordatorios (Android e iOS) con creación manual, por voz y en lenguaje natural, notificaciones del sistema que funcionan con la app cerrada, calendario mensual y semanal, organizador con Gemini y una integración preparada para JARVIS. Todo se guarda **solo en el dispositivo**.
+
+Hecha con **Expo SDK 58**, React Native 0.88, TypeScript estricto, expo-router y SQLite.
+
+## Funciones
+
+- **Recordatorios**: título, notas, fecha, hora, categoría (estudio, examen, deberes, cita, evento, hábito, diario, otra, más categorías propias), prioridad (baja, media, alta, urgente) y repetición (diaria, semanal por días, mensual, cada N, hasta una fecha).
+- **Inicio**: pendientes, hoy, completadas hoy, próximo recordatorio con cuenta atrás, vencidos y próximos 7 días. Sin estadísticas ni gráficas.
+- **Calendario**: vista mensual y semanal, puntos por categoría, deslizar para cambiar de periodo, crear desde un día.
+- **Notificaciones**: con sonido y vibración, canales de Android, acciones "Completar" y "Posponer 10 min", alarmas exactas, reprogramación tras reiniciar y diagnóstico. Ver [docs/NOTIFICACIONES.md](docs/NOTIFICACIONES.md).
+- **Asistente** (texto y voz): crea con vista previa y confirmación, consulta datos reales, y pide confirmación antes de completar, mover o borrar. Escucha solo al pulsar el botón. Ver [docs/VOZ.md](docs/VOZ.md).
+- **Gemini (opcional)**: lenguaje natural y organizador que **sugiere** sin modificar nada sin tu permiso. Ver [docs/GEMINI.md](docs/GEMINI.md).
+- **JARVIS (futuro)**: conector HTTP versionado, desactivado por defecto. Ver [docs/JARVIS_API.md](docs/JARVIS_API.md).
+- **Ajustes**: tema claro, oscuro o del sistema, color de acento, sonido, vibración, modo alarma, permisos, Gemini, voz (idioma, velocidad, voz), zona horaria, JARVIS, exportar e importar, y acerca de. En español.
+
+Arquitectura: [docs/ARQUITECTURA.md](docs/ARQUITECTURA.md).
+
+## Requisitos
+
+- Node.js 20 o superior (los tests usan `node:sqlite`, que requiere Node 22.5 o superior)
+- Para compilar: una cuenta gratuita de Expo/EAS (compilación en la nube), **o** Android Studio (Android) / Xcode en macOS (iOS) para compilar en local.
+
+> ⚠️ **No funciona en Expo Go.** Usa módulos nativos (reconocimiento de voz, alarmas exactas, tareas en segundo plano), así que necesita un *development build* o un APK.
+
+## Instalación
+
+```bash
+cd reminders-app
+npm install
+cp .env.example .env      # opcional; no pongas secretos ahí
+```
+
+## Ejecutar
+
+### Opción 1: APK en la nube con EAS (sin Android Studio)
+
+```bash
+npm install -g eas-cli
+eas login
+eas build -p android --profile preview      # genera un APK instalable
+```
+
+Descarga el APK desde el enlace que muestra EAS e instálalo en el teléfono. La primera vez, `eas build` te pedirá crear el proyecto en tu cuenta (añade `extra.eas.projectId` a `app.json`).
+
+Para desarrollar con recarga en caliente:
+
+```bash
+eas build -p android --profile development  # instala este APK una vez
+npm start                                   # y abre la app: se conecta al servidor Metro
+```
+
+### Opción 2: compilación local
+
+```bash
+npx expo run:android      # requiere Android SDK y un dispositivo o emulador
+npx expo run:ios          # requiere macOS + Xcode
+```
+
+Las carpetas `android/` e `ios/` se generan automáticamente (Continuous Native Generation) y no se versionan.
+
+### iOS en un iPhone real
+
+Requiere una cuenta de Apple Developer (para `eas build -p ios`) o Xcode con un equipo de firma personal.
+
+## Calidad
+
+```bash
+npm test             # 101 tests (Jest): fechas, recurrencias, servicio, notificaciones, IA, JARVIS, copias
+npm run typecheck    # TypeScript estricto
+npm run lint         # ESLint (expo lint)
+npm run doctor       # expo-doctor
+```
+
+Los tests se ejecutan con `TZ=Europe/Madrid` para cubrir los cambios de hora.
+
+## Variables de entorno
+
+| Archivo | Variable | Uso |
+|---|---|---|
+| `.env` (app) | `EXPO_PUBLIC_GEMINI_PROXY_URL` | URL por defecto del proxy (opcional) |
+| | `EXPO_PUBLIC_GEMINI_MODEL` | Modelo por defecto (opcional) |
+| | `EXPO_PUBLIC_JARVIS_URL` | URL por defecto de JARVIS (opcional) |
+| `server/.env` (proxy) | `GEMINI_API_KEY` | Clave de Gemini (**secreta**, solo en el servidor) |
+| | `PROXY_ACCESS_TOKEN` | Token que la app envía al proxy |
+| | `GEMINI_MODEL`, `PORT`, `HOST`, `RATE_LIMIT_PER_MINUTE` | Opcionales |
+
+Las variables `EXPO_PUBLIC_*` **son públicas**: se incrustan en el paquete de la app. Las claves se introducen dentro de la app y se guardan en el almacenamiento seguro (Keychain/Keystore), o se quedan en el servidor proxy. El repositorio no contiene ninguna clave.
+
+## Privacidad
+
+- Sin cuentas ni servidores propios: los datos viven en SQLite en el teléfono.
+- La copia de seguridad (JSON) incluye recordatorios, completados y ajustes visuales; **no** incluye claves, tokens ni la URL de JARVIS.
+- Gemini solo recibe lo indicado en [docs/GEMINI.md](docs/GEMINI.md). JARVIS solo recibe datos si lo activas.
+
+## Estado del proyecto
+
+### Hecho y verificado aquí
+
+- Toda la app (pantallas, servicio, base de datos, notificaciones, asistente, voz, IA, JARVIS, copias de seguridad).
+- 101 tests unitarios en verde, `tsc` sin errores, ESLint sin avisos y `expo-doctor` 20/20.
+- Configuración nativa validada con `expo prebuild`: el manifiesto de Android contiene los permisos y el receptor de reinicio.
+- Paquetes JavaScript de Android e iOS generados correctamente con `expo export`.
+- Proxy de Gemini probado en local: salud, autenticación, validación y llamada real a Google (rechazada con una clave de prueba, como debe ser).
+
+### No verificado (no había dispositivo ni SDK de Android en el entorno)
+
+- Compilación del APK y pruebas en un teléfono real: entrega de notificaciones con la app cerrada, tras reiniciar y en modo Doze; reconocimiento de voz; selector de fecha nativo. **Recomendado**: probar en al menos un Android con la checklist de [docs/NOTIFICACIONES.md](docs/NOTIFICACIONES.md).
+
+### Necesita configuración externa
+
+| Qué | Dónde |
+|---|---|
+| Clave de Gemini **o** desplegar el proxy | <https://aistudio.google.com/apikey> · [docs/GEMINI.md](docs/GEMINI.md) |
+| Cuenta de Expo/EAS para compilar el APK | <https://expo.dev/signup> |
+| Cuenta de Apple Developer para iPhone | <https://developer.apple.com> |
+| Servidor JARVIS (no existe todavía) | [docs/JARVIS_API.md](docs/JARVIS_API.md) |
+| Iconos y pantalla de carga propios (ahora son los de la plantilla de Expo) | `assets/` |
+
+### No implementado (a propósito o como mejora futura)
+
+- Palabra de activación y escucha permanente (ver motivos en [docs/VOZ.md](docs/VOZ.md)); atajos de Siri o Google Assistant.
+- Notificaciones push desde un servidor (JARVIS solo se comunica con la app abierta).
+- Sincronización entre dispositivos y widgets.
+- Otros idiomas de interfaz (todo está en español; el idioma de voz sí es configurable).
