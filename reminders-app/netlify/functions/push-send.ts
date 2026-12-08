@@ -26,7 +26,7 @@ export default async () => {
   setVapidDetails(
     process.env.VAPID_SUBJECT ||
       process.env.URL ||
-      "https://recordatorios-ia.netlify.app",
+      "https://recordatorios-ia-2.netlify.app",
     publicKey,
     privateKey,
   );

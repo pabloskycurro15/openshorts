@@ -51,7 +51,7 @@ const LEGACY_DEFAULT_ACCENT = '#6C5CE7';
 // Acceso directo a process.env.EXPO_PUBLIC_*: Expo solo inyecta las variables escritas así.
 // Estas variables NO son secretas (acaban dentro de la app compilada).
 export const SETTINGS_VERSION = 2;
-export const DEFAULT_SERVER_URL = process.env.EXPO_PUBLIC_SYNC_URL || 'https://recordatorios-ia.netlify.app';
+export const DEFAULT_SERVER_URL = process.env.EXPO_PUBLIC_SYNC_URL || 'https://recordatorios-ia-2.netlify.app';
 
 export const DEFAULT_SETTINGS: AppSettings = {
   settingsVersion: SETTINGS_VERSION,
