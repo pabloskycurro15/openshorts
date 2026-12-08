@@ -120,3 +120,17 @@ export function createExpoGateway(getPrefs: () => NotificationPrefs, getAlarmClo
     },
   };
 }
+
+/** Número de avisos programados en el sistema (diagnóstico). */
+export async function getScheduledCount(): Promise<number> {
+  return (await Notifications.getAllScheduledNotificationsAsync()).length;
+}
+
+/** Programa una notificación de prueba dentro de `seconds` segundos. */
+export async function scheduleTestNotification(prefs: NotificationPrefs, seconds = 15): Promise<void> {
+  await Notifications.scheduleNotificationAsync({
+    identifier: `test:${Date.now()}`,
+    content: { title: 'Prueba de recordatorio', body: 'Si ves esto con la app cerrada, los avisos funcionan.', sound: prefs.sound ? 'default' : false },
+    trigger: { type: Notifications.SchedulableTriggerInputTypes.TIME_INTERVAL, seconds, channelId: channelFor(prefs) },
+  });
+}

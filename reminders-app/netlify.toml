@@ -1,0 +1,8 @@
+# Versión WEB (limitada) de Recordatorios IA.
+# Si conectas el repositorio a Netlify, usa "reminders-app" como directorio base.
+[build]
+  command = "npx expo export --platform web --output-dir dist"
+  publish = "dist"
+
+[build.environment]
+  NODE_VERSION = "22"

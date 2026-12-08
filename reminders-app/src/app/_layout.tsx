@@ -1,19 +1,17 @@
-import * as Notifications from 'expo-notifications';
-import { router, Stack } from 'expo-router';
+import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import * as SystemUI from 'expo-system-ui';
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { ActivityIndicator, Text, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { registerBackgroundSync } from '../services/backgroundSync';
 import {
-  ACTION_COMPLETE,
-  ACTION_SNOOZE,
   configureForegroundPresentation,
   setupNotificationCategories,
   setupNotificationChannels,
 } from '../services/notifications/expoGateway';
 import { AppProvider, useApp } from '../state/AppContext';
+import { NotificationResponder } from '../ui/components/NotificationResponder';
 import { getContainer, type Container } from '../state/container';
 import { reportError, toUserMessage } from '../utils/errors';
 
@@ -91,43 +89,4 @@ function ThemedStack() {
       </Stack>
     </>
   );
-}
-
-/**
- * Gestiona toques y botones de las notificaciones (también si la app estaba
- * cerrada: `useLastNotificationResponse` entrega la respuesta que la abrió).
- */
-function NotificationResponder() {
-  const { container } = useApp();
-  const response = Notifications.useLastNotificationResponse();
-  const handled = useRef(new Set<string>());
-
-  useEffect(() => {
-    if (!response) return;
-    const key = `${response.notification.request.identifier}|${response.actionIdentifier}|${response.notification.date}`;
-    if (handled.current.has(key)) return;
-    handled.current.add(key);
-    const data = response.notification.request.content.data as { reminderId?: string; date?: string } | undefined;
-    const id = data?.reminderId;
-    if (!id) return;
-    const { service } = container;
-    (async () => {
-      try {
-        if (response.actionIdentifier === ACTION_COMPLETE) {
-          const r = await service.getReminder(id);
-          // Solo completa si la notificación corresponde a la aparición pendiente actual.
-          if (r.status === 'pending' && (!data?.date || data.date === r.date)) await service.completeReminder(id);
-          await Notifications.dismissNotificationAsync(response.notification.request.identifier).catch(() => undefined);
-        } else if (response.actionIdentifier === ACTION_SNOOZE) {
-          await service.snoozeReminder(id, 10);
-          await Notifications.dismissNotificationAsync(response.notification.request.identifier).catch(() => undefined);
-        } else {
-          router.push(`/reminder/${id}`);
-        }
-      } catch (e) {
-        reportError(e, 'notification-response');
-      }
-    })();
-  }, [response, container]);
-  return null;
 }

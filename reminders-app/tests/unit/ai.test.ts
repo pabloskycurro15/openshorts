@@ -244,7 +244,19 @@ describe('asistente: flujos completos', () => {
     expect((await service.getReminders())[0]).toMatchObject({ date: '2026-12-11', time: '09:00', category: 'exam' });
   });
 
-  test('decir "no" cancela sin guardar', async () => {
+  test('sin IA: crea con el intérprete local, pregunta lo que falta y confirma', async () => {
+    const { engine, service } = await setup(null);
+    const r1 = await engine.handle('Recuérdame llamar a Lucía');
+    expect(r1.text).toMatch(/qué día y a qué hora/);
+    expect(await service.getReminders()).toHaveLength(0);
+    const r2 = await engine.handle('mañana a las 18:30');
+    expect(r2.action?.kind).toBe('confirm_create');
+    expect(await service.getReminders()).toHaveLength(0);
+    await engine.confirm();
+    expect((await service.getReminders())[0]).toMatchObject({ title: 'Llamar a Lucía', date: '2026-12-09', time: '18:30' });
+  });
+
+    test('decir "no" cancela sin guardar', async () => {
     const { engine, service } = await setup([
       { intent: 'create_reminder', title: 'Algo', date: { kind: 'relative_days', amount: 1 }, time: { hour: 20, minute: 0 } },
     ]);
@@ -278,18 +290,24 @@ describe('asistente: flujos completos', () => {
     expect(r.action).toBeUndefined();
   });
 
-  test('sin Gemini: consultas locales funcionan y crear abre el formulario', async () => {
+  test('sin Gemini: consultas locales funcionan y crear usa el intérprete local', async () => {
     const { engine, service } = await setup(null);
     await service.createReminder({ title: 'Llamar a mamá', date: '2026-12-09', time: '19:00' });
     expect((await engine.handle('¿Cuál es mi próximo recordatorio?')).text).toContain('Llamar a mamá');
     const r = await engine.handle('Recuérdame estudiar mañana');
-    expect(r.openEditor).toBeDefined();
+    expect(r.openEditor).toBeUndefined();
+    expect(r.action?.kind).toBe('choose_time');
+    expect(r.text).toContain('Estudiar');
+    // Una frase que no entiende y no es una orden de crear no inventa nada.
+    const r2 = await engine.handle('Ponte a bailar');
+    expect(r2.action).toBeUndefined();
+    expect(await service.getReminders()).toHaveLength(1);
   });
 
   test('si Gemini falla, hace fallback local y si no puede informa del error', async () => {
     const { engine } = await setup([new AppError('ai_rate_limited', 'x'), new AppError('ai_network', 'x')]);
     expect((await engine.handle('¿Qué tareas tengo pendientes?')).text).toContain('No tienes tareas pendientes');
-    const r = await engine.handle('Recuérdame algo raro');
+    const r = await engine.handle('¿Me cuentas un chiste?');
     expect(r.error).toBe(true);
     expect(r.text).toContain('conexión');
   });

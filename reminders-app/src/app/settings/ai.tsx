@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Linking, View } from 'react-native';
+import { Linking, Platform, View } from 'react-native';
 import { parseModelJson } from '../../ai/GeminiClient';
 import type { AiMode } from '../../data/settings';
 import { useApp } from '../../state/AppContext';
@@ -62,6 +62,14 @@ export default function AiSettings() {
         title="Privacidad"
         text="La IA solo recibe el texto que escribes o dictas al asistente, junto con la fecha y hora actuales. Tus recordatorios no se envían, salvo si pides «organizar mi día» (y entonces solo título, fecha, hora, categoría y prioridad, con tu permiso). Sin IA, la app funciona igual de forma manual."
       />
+
+      {Platform.OS === 'web' && (
+        <Banner
+          tone="warning"
+          title="Versión web: la clave se guarda en este navegador"
+          text="En la web no hay almacén cifrado como en el móvil. La clave o el token quedan en el almacenamiento local de este navegador. No la uses en un ordenador compartido; si puedes, usa el modo Proxy."
+        />
+      )}
 
       <Group title="Modo">
         <View style={{ paddingVertical: spacing.md }}>

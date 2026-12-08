@@ -16,8 +16,9 @@ import type { LocalDate, LocalTime, Reminder } from '../domain/types';
 import type { ReminderService } from '../services/ReminderService';
 import { AppError, toAppError, toUserMessage } from '../utils/errors';
 import { formatRelativeDate } from '../utils/format';
-import { interpretCommand, interpretLocally, type AssistantCommand, type ReminderDraft } from './commands';
-import { parseSpanishTime } from './dateResolver';
+import { interpretCommand, interpretLocally, type AssistantCommand, type MissingField, type ReminderDraft } from './commands';
+import { ambiguousTimeOptions } from './dateResolver';
+import { parseLocalCreate, parseWhenLocally } from './localParser';
 import { parseModelJson, type AiTransport } from './GeminiClient';
 import { organize, type OrganizerResult, type SuggestedChange } from './organizer';
 import { COMMAND_SYSTEM_PROMPT, nowContext } from './prompts';
@@ -110,10 +111,16 @@ export class AssistantEngine {
     if (this.clarifying) {
       const clar = this.clarifying;
       if (!this.aiAvailable) {
-        const t = parseSpanishTime(text);
-        if (t && !clar.draft.time) {
+        // Sin IA: se extrae la fecha/hora de la respuesta y se completa el borrador.
+        const when = parseWhenLocally(text, this.deps.now());
+        if (when.date || when.time) {
           this.clarifying = null;
-          return this.proposeCreate({ ...clar.draft, time: t.time }, t.ambiguous);
+          const draft = { ...clar.draft, date: clar.draft.date ?? when.date, time: clar.draft.time ?? when.time?.time ?? null };
+          const missing: MissingField[] = [];
+          if (!draft.date) missing.push('date');
+          if (!draft.time) missing.push('time');
+          const opts = !clar.draft.time && when.time?.ambiguous ? ambiguousTimeOptions(when.time.time) : [];
+          return this.execute({ type: 'create', draft, missing, timeOptions: opts.length > 1 ? opts : [], question: null }, `${clar.text}. ${text}`);
         }
       } else {
         this.clarifying = null;
@@ -135,16 +142,16 @@ export class AssistantEngine {
         command = interpretCommand(parseModelJson(raw), now);
       } catch (e) {
         // Si la IA falla, intentamos el intérprete local para consultas.
-        command = interpretLocally(text, now);
+        command = parseLocalCreate(text, now) ?? interpretLocally(text, now);
         if (!command) return { text: toUserMessage(e), error: true };
       }
     } else {
-      command = interpretLocally(text, now);
+      command = parseLocalCreate(text, now) ?? interpretLocally(text, now);
       if (!command) {
         const wantsCreate = /recu[eé]rdame|a[ñn]ade|crea|apunta|tengo (un|una)/i.test(text);
         return {
           text: wantsCreate
-            ? 'Para crear recordatorios con lenguaje natural necesito Gemini configurado. Te abro el formulario para que lo crees a mano.'
+            ? 'No he entendido bien la orden sin IA. Te abro el formulario para que lo crees a mano (o prueba con «Recuérdame mañana a las 18:00 llamar a mamá»).'
             : 'Sin IA puedo decirte qué tienes hoy, tu próximo recordatorio, tus pendientes o marcar una tarea como completada. Configura Gemini en Ajustes para más.',
           openEditor: wantsCreate ? { title: '', notes: '', category: 'other', priority: 'medium', date: null, time: null, recurrence: { freq: 'none', interval: 1, weekdays: [], until: null } } : undefined,
         };

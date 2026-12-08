@@ -57,6 +57,15 @@ export default function HomeScreen() {
             <IconButton icon="settings-outline" label="Ajustes" filled onPress={() => router.push('/(tabs)/settings')} />
           </View>
 
+          {Platform.OS === 'web' && (
+            <Banner
+              tone="warning"
+              icon="globe-outline"
+              title="Versión web (limitada)"
+              text="En el navegador, los avisos solo llegan con esta pestaña abierta. Para avisos con la app cerrada, instala la app en el móvil."
+            />
+          )}
+
           {/* Permisos */}
           {health?.notifications === 'undetermined' && (
             <Banner

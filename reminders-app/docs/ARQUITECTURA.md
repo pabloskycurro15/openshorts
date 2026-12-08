@@ -27,7 +27,8 @@ src/
 │   ├── GeminiClient.ts      Transportes: directo (clave en el dispositivo) y proxy
 │   ├── prompts.ts           Prompts del sistema
 │   ├── dateResolver.ts      Resuelve las expresiones de fecha de la IA en local
-│   ├── commands.ts          Valida la salida de la IA + intérprete local sin IA
+│   ├── commands.ts          Valida la salida de la IA + consultas locales sin IA
+│   ├── localParser.ts       Crear recordatorios sin IA ("recuérdame mañana a las 9…")
 │   ├── organizer.ts         Organizador (datos mínimos, validación de sugerencias)
 │   └── AssistantEngine.ts   Conversación: intención → vista previa → confirmación
 ├── voice/speech.ts          STT (expo-speech-recognition) y TTS (expo-speech)

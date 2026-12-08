@@ -60,6 +60,24 @@ npx expo run:ios          # requiere macOS + Xcode
 
 Las carpetas `android/` e `ios/` se generan automáticamente (Continuous Native Generation) y no se versionan.
 
+### Opción 3: versión web (Netlify), limitada
+
+```bash
+npx expo export --platform web --output-dir dist   # genera la web estática en dist/
+```
+
+`netlify.toml` ya está preparado (directorio base `reminders-app`, publica `dist`). `public/_headers` añade las cabeceras COOP/COEP que necesita SQLite en el navegador.
+
+Limitaciones de la versión web (también se avisan dentro de la app):
+
+- Los avisos **solo llegan con la pestaña abierta**: un navegador no puede programar notificaciones con la página cerrada.
+- No hay alarmas exactas, ni ajustes de batería, ni sincronización en segundo plano.
+- La clave de Gemini se guarda en el almacenamiento local del navegador, que es menos seguro que el Keychain o el Keystore del móvil. En la web se recomienda el modo Proxy.
+- El dictado por voz depende del navegador (funciona en Chrome y Edge).
+- Los datos viven en ese navegador. Si borras sus datos, se pierden: exporta copias de seguridad.
+
+Para usarla de verdad como app de recordatorios, instala el APK (opciones 1 y 2).
+
 ### iOS en un iPhone real
 
 Requiere una cuenta de Apple Developer (para `eas build -p ios`) o Xcode con un equipo de firma personal.
@@ -67,7 +85,7 @@ Requiere una cuenta de Apple Developer (para `eas build -p ios`) o Xcode con un 
 ## Calidad
 
 ```bash
-npm test             # 101 tests (Jest): fechas, recurrencias, servicio, notificaciones, IA, JARVIS, copias
+npm test             # 114 tests (Jest): fechas, recurrencias, servicio, notificaciones, IA, intérprete local, JARVIS, copias
 npm run typecheck    # TypeScript estricto
 npm run lint         # ESLint (expo lint)
 npm run doctor       # expo-doctor
@@ -99,7 +117,7 @@ Las variables `EXPO_PUBLIC_*` **son públicas**: se incrustan en el paquete de l
 ### Hecho y verificado aquí
 
 - Toda la app (pantallas, servicio, base de datos, notificaciones, asistente, voz, IA, JARVIS, copias de seguridad).
-- 101 tests unitarios en verde, `tsc` sin errores, ESLint sin avisos y `expo-doctor` 20/20.
+- 114 tests unitarios en verde, `tsc` sin errores, ESLint sin avisos y `expo-doctor` 20/20.
 - Configuración nativa validada con `expo prebuild`: el manifiesto de Android contiene los permisos y el receptor de reinicio.
 - Paquetes JavaScript de Android e iOS generados correctamente con `expo export`.
 - Proxy de Gemini probado en local: salud, autenticación, validación y llamada real a Google (rechazada con una clave de prueba, como debe ser).

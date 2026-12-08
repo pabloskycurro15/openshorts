@@ -1,7 +1,6 @@
-import * as Notifications from 'expo-notifications';
 import React, { useCallback, useEffect, useState } from 'react';
 import { Platform, View } from 'react-native';
-import { channelFor } from '../../services/notifications/planner';
+import { getScheduledCount, scheduleTestNotification } from '../../services/notifications/expoGateway';
 import type { SyncReport } from '../../services/notifications/NotificationSync';
 import {
   openAppSettings,
@@ -22,9 +21,9 @@ export default function NotificationSettings() {
 
   const load = useCallback(
     () =>
-      Promise.all([container.service.syncNotifications(), Notifications.getAllScheduledNotificationsAsync(), refreshHealth()]).then(([r, all]) => {
+      Promise.all([container.service.syncNotifications(), getScheduledCount(), refreshHealth()]).then(([r, count]) => {
         setReport(r);
-        setScheduledCount(all.length);
+        setScheduledCount(count);
       }),
     [container, refreshHealth],
   );
@@ -38,16 +37,12 @@ export default function NotificationSettings() {
 
   const test = async () => {
     try {
-      await Notifications.scheduleNotificationAsync({
-        identifier: `test:${Date.now()}`,
-        content: { title: 'Prueba de recordatorio', body: 'Si ves esto con la app cerrada, los avisos funcionan.', sound: settings.notificationSound ? 'default' : false },
-        trigger: {
-          type: Notifications.SchedulableTriggerInputTypes.TIME_INTERVAL,
-          seconds: 15,
-          channelId: channelFor({ sound: settings.notificationSound, vibration: settings.notificationVibration }),
-        },
-      });
-      setMsg('Notificación de prueba programada en 15 segundos. Cierra la app (deslízala fuera de recientes) para comprobar que llega igualmente.');
+      await scheduleTestNotification({ sound: settings.notificationSound, vibration: settings.notificationVibration });
+      setMsg(
+        Platform.OS === 'web'
+          ? 'Notificación de prueba en 15 segundos. Deja esta pestaña abierta.'
+          : 'Notificación de prueba programada en 15 segundos. Cierra la app (deslízala fuera de recientes) para comprobar que llega igualmente.',
+      );
     } catch (e) {
       setMsg(toUserMessage(e));
     }
@@ -58,6 +53,13 @@ export default function NotificationSettings() {
 
   return (
     <Screen edges={['bottom']}>
+      {Platform.OS === 'web' && (
+        <Banner
+          tone="warning"
+          title="Versión web"
+          text="El navegador solo puede avisar mientras esta pestaña está abierta. Con la pestaña o el navegador cerrados no llegan avisos. No hay alarmas exactas ni ajustes de batería."
+        />
+      )}
       {perm === 'denied' && <Banner tone="danger" title="Permiso denegado" text="Android/iOS no mostrará ningún aviso. Actívalo en los ajustes del sistema." action="Abrir ajustes del sistema" onAction={openAppSettings} />}
       {syncErr && <Banner tone="warning" title="Error al programar avisos" text={toUserMessage(syncErr)} />}
 
