@@ -1,12 +1,11 @@
 /**
- * Inicio: cabecera editorial, cuenta atrás del siguiente aviso, franja de la
- * semana y la línea temporal de hoy con la marca de "ahora".
+ * Inicio: saludo con tu nombre, los próximos 7 días, hoy (con la marca de
+ * "ahora" y lo que quedó pendiente) y esta semana.
  */
 import { router } from "expo-router";
 import React, { useEffect, useMemo, useState } from "react";
 import {
   Animated,
-  Easing,
   LayoutAnimation,
   Platform,
   Pressable,
@@ -14,34 +13,26 @@ import {
   View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import Svg, { Circle } from "react-native-svg";
-import { categoryMeta } from "../../domain/catalog";
 import {
   addDays,
   localTimeOf,
   parseDate,
-  toInstant,
   weekdayOf,
 } from "../../domain/dates";
 import type { Occurrence, Reminder } from "../../domain/types";
-import {
-  openAppSettings,
-  requestNotificationPermission,
-} from "../../services/notifications/permissions";
 import { useApp, useLiveQuery } from "../../state/AppContext";
 import {
   AppText,
-  Banner,
   Card,
   EmptyState,
   ScalePressable,
   SectionHeader,
 } from "../../ui/components/primitives";
+import { Planet } from "../../ui/components/Planet";
 import { ReminderItem } from "../../ui/components/ReminderItem";
 import { AnimatedNumber, Reveal, Starfield, useLoop } from "../../ui/motion";
 import { alpha, families, font, radius, spacing } from "../../ui/theme/theme";
 import { reportError } from "../../utils/errors";
-import { formatRelativeDate } from "../../utils/format";
 
 if (Platform.OS === "android")
   UIManager.setLayoutAnimationEnabledExperimental?.(true);
@@ -63,16 +54,16 @@ const MONTH_SHORT = [
 ];
 const DAY_SHORT = ["DOM", "LUN", "MAR", "MIÉ", "JUE", "VIE", "SÁB"];
 
-function greetingParts(now: Date): [string, string] {
+function greeting(now: Date): string {
   const h = now.getHours();
-  if (h < 6) return ["Buenas", "noches."];
-  if (h < 13) return ["Buenos", "días."];
-  if (h < 21) return ["Buenas", "tardes."];
-  return ["Buenas", "noches."];
+  if (h < 6) return "Buenas noches,";
+  if (h < 13) return "Buenos días,";
+  if (h < 21) return "Buenas tardes,";
+  return "Buenas noches,";
 }
 
 export default function HomeScreen() {
-  const { container, palette: p, health, refreshHealth, settings } = useApp();
+  const { container, palette: p, account } = useApp();
   const { data } = useLiveQuery((c) => c.service.getDaySummary());
   const today = data?.today ?? "";
   const { data: week } = useLiveQuery(
@@ -83,7 +74,6 @@ export default function HomeScreen() {
     [today],
   );
   const [now, setNow] = useState(() => new Date());
-  const [showDone, setShowDone] = useState(false);
   const [scrollY] = useState(() => new Animated.Value(0));
 
   useEffect(() => {
@@ -102,10 +92,8 @@ export default function HomeScreen() {
   };
   const open = (r: Reminder) => router.push(`/reminder/${r.id}`);
 
-  const [g1, g2] = greetingParts(now);
   const pendingToday = data?.todayPending.length ?? 0;
   const overdueN = data?.overdue.length ?? 0;
-  const next = data?.next ?? null;
 
   // Hero con paralaje al hacer scroll.
   const heroShift = scrollY.interpolate({
@@ -121,7 +109,20 @@ export default function HomeScreen() {
 
   return (
     <View style={{ flex: 1, backgroundColor: p.bg }}>
-      {p.dark && <Starfield density={70} />}
+      {p.dark && <Starfield density={120} />}
+      {/* Planeta al fondo, detrás del saludo */}
+      <Animated.View
+        pointerEvents="none"
+        style={{
+          position: "absolute",
+          top: 40,
+          right: -60,
+          opacity: heroFade,
+          transform: [{ translateY: Animated.multiply(heroShift, 0.6) }],
+        }}
+      >
+        <Planet size={250} color={p.primary} accent={p.secondary} />
+      </Animated.View>
       <SafeAreaView edges={["top"]} style={{ flex: 1 }}>
         <Animated.ScrollView
           contentContainerStyle={{ padding: spacing.lg, paddingBottom: 150 }}
@@ -176,12 +177,18 @@ export default function HomeScreen() {
           >
             <Reveal index={1}>
               <AppText variant="display" accessibilityRole="header">
-                {g1}
+                {greeting(now)}
               </AppText>
             </Reveal>
             <Reveal index={2}>
-              <AppText variant="display" color="primary">
-                {g2}
+              <AppText
+                variant="display"
+                color="primary"
+                numberOfLines={2}
+                adjustsFontSizeToFit
+                style={{ textShadowColor: alpha(p.primary, 0.45), textShadowRadius: 18 }}
+              >
+                {account?.name ?? ""}.
               </AppText>
             </Reveal>
             <Reveal index={3}>
@@ -218,76 +225,15 @@ export default function HomeScreen() {
             </Reveal>
           </Animated.View>
 
-          {/* Avisos de permisos / web */}
-          {Platform.OS === "web" && (
-            <Banner
-              tone="warning"
-              icon="globe-outline"
-              title="Versión web"
-              text="Los avisos solo llegan con esta pestaña abierta. Para avisos con la app cerrada, usa la app del móvil."
-            />
-          )}
-          {health?.notifications === "undetermined" && (
-            <Banner
-              icon="notifications-outline"
-              title="Activa los avisos"
-              text="Sin permiso, los recordatorios se guardan pero no suenan."
-              action="Permitir"
-              onAction={async () => {
-                await requestNotificationPermission();
-                await refreshHealth();
-                container.service.syncNotifications();
-              }}
-            />
-          )}
-          {health?.notifications === "denied" && (
-            <Banner
-              tone="danger"
-              title="Avisos desactivados"
-              text="No recibirás notificaciones."
-              action="Abrir ajustes"
-              onAction={openAppSettings}
-            />
-          )}
-
-          {/* Siguiente aviso */}
-          <Reveal index={4} from="scale" style={{ marginTop: spacing.xl }}>
-            <NextCard
-              next={next}
-              today={today}
-              onOpen={open}
-              customCategories={settings.customCategories}
-            />
-          </Reveal>
-
           {/* Semana */}
           <Reveal index={5}>
             <WeekStrip today={today} occurrences={week ?? []} />
           </Reveal>
 
-          {/* Vencidos */}
-          {overdueN > 0 && (
-            <>
-              <SectionHeader title="Vencidos" count={overdueN} tone="danger" />
-              {data!.overdue.map((r, i) => (
-                <Reveal key={r.id} index={i} from="right">
-                  <ReminderItem
-                    reminder={r}
-                    today={today}
-                    showDate
-                    overdue
-                    onPress={() => open(r)}
-                    onToggle={() => toggle(r, false)}
-                  />
-                </Reveal>
-              ))}
-            </>
-          )}
-
           {/* Línea temporal de hoy */}
           <SectionHeader
             title="Hoy"
-            count={pendingToday}
+            count={pendingToday + overdueN}
             action="+ Añadir"
             onAction={() =>
               router.push({
@@ -296,7 +242,20 @@ export default function HomeScreen() {
               })
             }
           />
-          {data && pendingToday === 0 ? (
+          {/* Lo que se quedó pendiente de días anteriores va al principio de hoy */}
+          {data?.overdue.map((r, i) => (
+            <Reveal key={r.id} index={i} from="right">
+              <ReminderItem
+                reminder={r}
+                today={today}
+                showDate
+                overdue
+                onPress={() => open(r)}
+                onToggle={() => toggle(r, false)}
+              />
+            </Reveal>
+          ))}
+          {data && pendingToday === 0 && overdueN === 0 ? (
             <Card>
               <EmptyState
                 icon="moon-outline"
@@ -304,7 +263,7 @@ export default function HomeScreen() {
                 subtitle="Nada pendiente hoy. Toca el núcleo y di: «Recuérdame estudiar a las seis»."
               />
             </Card>
-          ) : (
+          ) : pendingToday === 0 ? null : (
             <Timeline
               items={data?.todayPending ?? []}
               now={now}
@@ -336,33 +295,6 @@ export default function HomeScreen() {
             </>
           )}
 
-          {/* Completadas */}
-          {!!data?.completedToday.length && (
-            <>
-              <SectionHeader
-                title="Hechas hoy"
-                count={data.completedToday.length}
-                action={showDone ? "Ocultar" : "Ver"}
-                onAction={() => {
-                  LayoutAnimation.configureNext(
-                    LayoutAnimation.Presets.easeInEaseOut,
-                  );
-                  setShowDone((v) => !v);
-                }}
-              />
-              {showDone &&
-                data.completedToday.map((o) => (
-                  <ReminderItem
-                    key={`${o.reminder.id}-${o.date}`}
-                    reminder={{ ...o.reminder, date: o.date }}
-                    today={today}
-                    completed
-                    onPress={() => open(o.reminder)}
-                    onToggle={() => toggle(o.reminder, true)}
-                  />
-                ))}
-            </>
-          )}
         </Animated.ScrollView>
       </SafeAreaView>
     </View>
@@ -403,198 +335,6 @@ function LiveDot({ color }: { color: string }) {
         style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: color }}
       />
     </View>
-  );
-}
-
-// ---------------------------------------------------------------------------
-// Tarjeta del siguiente aviso: anillo de progreso y cuenta atrás con segundos.
-// ---------------------------------------------------------------------------
-
-const AnimatedCircle = Animated.createAnimatedComponent(Circle);
-const RING = 92;
-const STROKE = 4;
-const CIRC = 2 * Math.PI * ((RING - STROKE) / 2);
-
-function splitCountdown(ms: number) {
-  const s = Math.max(0, Math.floor(ms / 1000));
-  const d = Math.floor(s / 86400);
-  const h = Math.floor((s % 86400) / 3600);
-  const m = Math.floor((s % 3600) / 60);
-  const sec = s % 60;
-  return {
-    d,
-    hms: `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}:${String(sec).padStart(2, "0")}`,
-  };
-}
-
-function NextCard({
-  next,
-  today,
-  onOpen,
-  customCategories,
-}: {
-  next: Reminder | null;
-  today: string;
-  onOpen: (r: Reminder) => void;
-  customCategories: Parameters<typeof categoryMeta>[1];
-}) {
-  const { palette: p } = useApp();
-  const [tick, setTick] = useState(() => Date.now());
-  const [progress] = useState(() => new Animated.Value(0));
-  const target = next ? toInstant(next.date, next.time).getTime() : 0;
-
-  useEffect(() => {
-    if (!next) return;
-    const t = setInterval(() => setTick(Date.now()), 1000);
-    return () => clearInterval(t);
-  }, [next]);
-
-  const remaining = target - tick;
-  // El anillo se llena a medida que se acerca el aviso (ventana de 24 h).
-  const fraction = next
-    ? Math.min(1, Math.max(0.02, 1 - remaining / 86_400_000))
-    : 0;
-  useEffect(() => {
-    Animated.timing(progress, {
-      toValue: fraction,
-      duration: 1200,
-      easing: Easing.out(Easing.cubic),
-      useNativeDriver: false,
-    }).start();
-  }, [progress, fraction]);
-
-  if (!next) {
-    return (
-      <Card>
-        <AppText variant="tiny" color="faint">
-          Siguiente aviso
-        </AppText>
-        <AppText variant="h2" style={{ marginTop: 8 }}>
-          Sin avisos programados
-        </AppText>
-        <AppText color="muted" style={{ marginTop: 4 }}>
-          Crea uno con el botón + o pídeselo al núcleo.
-        </AppText>
-      </Card>
-    );
-  }
-
-  const cat = categoryMeta(next.category, customCategories);
-  const { d, hms } = splitCountdown(remaining);
-  const offset = progress.interpolate({
-    inputRange: [0, 1],
-    outputRange: [CIRC, 0],
-  });
-
-  return (
-    <Card
-      onPress={() => onOpen(next)}
-      glow={p.primary}
-      accessibilityLabel={`Siguiente aviso: ${next.title}, ${formatRelativeDate(next.date, today)} a las ${next.time}`}
-      style={{ padding: spacing.lg + 2 }}
-    >
-      <View
-        style={{ flexDirection: "row", alignItems: "center", gap: spacing.lg }}
-      >
-        <View
-          style={{
-            width: RING,
-            height: RING,
-            alignItems: "center",
-            justifyContent: "center",
-          }}
-        >
-          <Svg
-            width={RING}
-            height={RING}
-            style={{ position: "absolute", transform: [{ rotate: "-90deg" }] }}
-          >
-            <Circle
-              cx={RING / 2}
-              cy={RING / 2}
-              r={(RING - STROKE) / 2}
-              stroke={alpha(p.primary, 0.15)}
-              strokeWidth={STROKE}
-              fill="none"
-            />
-            <AnimatedCircle
-              cx={RING / 2}
-              cy={RING / 2}
-              r={(RING - STROKE) / 2}
-              stroke={p.primary}
-              strokeWidth={STROKE}
-              strokeLinecap="round"
-              strokeDasharray={`${CIRC} ${CIRC}`}
-              strokeDashoffset={offset}
-              fill="none"
-            />
-          </Svg>
-          <AppText
-            variant="mono"
-            style={{
-              color: p.secondary,
-              fontSize: 22,
-              fontFamily: families.monoBold,
-            }}
-          >
-            {next.time}
-          </AppText>
-          <AppText variant="tiny" color="faint" style={{ fontSize: 8.5 }}>
-            {formatRelativeDate(next.date, today)}
-          </AppText>
-        </View>
-        <View style={{ flex: 1 }}>
-          <AppText variant="tiny" color="primary">
-            Siguiente aviso
-          </AppText>
-          <AppText variant="h2" numberOfLines={2} style={{ marginTop: 4 }}>
-            {next.title}
-          </AppText>
-          <View
-            style={{
-              flexDirection: "row",
-              alignItems: "center",
-              gap: 6,
-              marginTop: 6,
-            }}
-          >
-            <View
-              style={{
-                width: 6,
-                height: 6,
-                borderRadius: 3,
-                backgroundColor: cat.color,
-              }}
-            />
-            <AppText variant="small" color="muted">
-              {cat.label}
-            </AppText>
-          </View>
-        </View>
-      </View>
-      <View
-        style={{
-          flexDirection: "row",
-          alignItems: "baseline",
-          justifyContent: "space-between",
-          marginTop: spacing.lg,
-          paddingTop: spacing.md,
-          borderTopWidth: 1,
-          borderTopColor: p.border,
-        }}
-      >
-        <AppText variant="tiny" color="faint">
-          Faltan
-        </AppText>
-        <AppText
-          style={[font.monoBig, { color: p.secondary, fontSize: 26 }]}
-          accessibilityLabel={`Faltan ${d ? d + " días y " : ""}${hms}`}
-        >
-          {d > 0 ? `${d}d ` : ""}
-          {hms}
-        </AppText>
-      </View>
-    </Card>
   );
 }
 

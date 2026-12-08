@@ -21,6 +21,8 @@ import {
 import { AppProvider, useApp } from '../state/AppContext';
 import { families } from '../ui/theme/theme';
 import { NotificationResponder } from '../ui/components/NotificationResponder';
+import { NotificationPrompt } from '../ui/components/NotificationPrompt';
+import { Welcome } from '../ui/components/Welcome';
 import { getContainer, type Container } from '../state/container';
 import { reportError, toUserMessage } from '../utils/errors';
 
@@ -79,10 +81,18 @@ export default function RootLayout() {
 }
 
 function ThemedStack() {
-  const { palette: p } = useApp();
+  const { palette: p, account } = useApp();
   useEffect(() => {
     SystemUI.setBackgroundColorAsync(p.bg).catch(() => undefined);
   }, [p.bg]);
+  if (!account) {
+    return (
+      <>
+        <StatusBar style="light" />
+        <Welcome />
+      </>
+    );
+  }
   return (
     <>
       <StatusBar style={p.dark ? 'light' : 'dark'} />
@@ -104,10 +114,11 @@ function ThemedStack() {
         <Stack.Screen name="settings/voice" options={{ title: 'Asistente de voz' }} />
         <Stack.Screen name="settings/notifications" options={{ title: 'Notificaciones' }} />
         <Stack.Screen name="settings/jarvis" options={{ title: 'Integración JARVIS' }} />
-        <Stack.Screen name="settings/sync" options={{ title: 'Sincronización' }} />
+        <Stack.Screen name="settings/account" options={{ title: 'Cuenta' }} />
         <Stack.Screen name="settings/categories" options={{ title: 'Categorías' }} />
         <Stack.Screen name="settings/about" options={{ title: 'Acerca de' }} />
       </Stack>
+      <NotificationPrompt />
     </>
   );
 }

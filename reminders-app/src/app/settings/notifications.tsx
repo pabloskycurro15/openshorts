@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { Platform, View } from 'react-native';
 import { getScheduledCount, scheduleTestNotification } from '../../services/notifications/expoGateway';
 import type { SyncReport } from '../../services/notifications/NotificationSync';
+import { enablePush, pushActive } from '../../services/pwa';
 import {
   openAppSettings,
   openBatteryOptimizationSettings,
@@ -55,9 +56,9 @@ export default function NotificationSettings() {
     <Screen edges={['bottom']}>
       {Platform.OS === 'web' && (
         <Banner
-          tone="warning"
-          title="Versión web"
-          text="El navegador solo puede avisar mientras esta pestaña está abierta. Con la pestaña o el navegador cerrados no llegan avisos. No hay alarmas exactas ni ajustes de batería."
+          icon="phone-portrait-outline"
+          title="Web instalada (PWA)"
+          text={pushActive() ? 'Avisos push activos: llegan aunque cierres la app (con hasta ~1 minuto de margen).' : 'Activa el permiso para recibir avisos con la app cerrada. En iPhone, primero añade la web a la pantalla de inicio (Compartir → Añadir a pantalla de inicio).'}
         />
       )}
       {perm === 'denied' && <Banner tone="danger" title="Permiso denegado" text="Android/iOS no mostrará ningún aviso. Actívalo en los ajustes del sistema." action="Abrir ajustes del sistema" onAction={openAppSettings} />}
@@ -71,7 +72,7 @@ export default function NotificationSettings() {
           onPress={async () => {
             if (perm === 'granted') return;
             if (perm === 'denied' && !health?.canAskAgain) return openAppSettings();
-            await requestNotificationPermission();
+            if (await requestNotificationPermission()) await enablePush();
             refresh();
           }}
           last={Platform.OS !== 'android'}

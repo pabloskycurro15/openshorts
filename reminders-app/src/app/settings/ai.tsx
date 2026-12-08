@@ -63,7 +63,7 @@ export default function AiSettings() {
         text="La IA solo recibe el texto que escribes o dictas al asistente, junto con la fecha y hora actuales. Tus recordatorios no se envían, salvo si pides «organizar mi día» (y entonces solo título, fecha, hora, categoría y prioridad, con tu permiso). Sin IA, la app funciona igual de forma manual."
       />
 
-      {Platform.OS === 'web' && (
+      {Platform.OS === 'web' && (mode === 'direct' || mode === 'proxy') && (
         <Banner
           tone="warning"
           title="Versión web: la clave se guarda en este navegador"
@@ -77,13 +77,20 @@ export default function AiSettings() {
             value={mode}
             onChange={setMode}
             options={[
-              { value: 'disabled', label: 'Desactivada' },
-              { value: 'direct', label: 'Clave propia' },
+              { value: 'account', label: 'Cuenta' },
+              { value: 'disabled', label: 'No' },
+              { value: 'direct', label: 'Clave' },
               { value: 'proxy', label: 'Proxy' },
             ]}
           />
         </View>
       </Group>
+
+      {mode === 'account' && (
+        <Group title="Gemini con tu cuenta" footer="Recomendado. La clave de Gemini está guardada en el servidor (variable GEMINI_API_KEY de Netlify) y nunca llega a tu móvil. La app usa tu sesión para pedir respuestas. Hay un límite de uso por hora para proteger la cuota.">
+          <View style={{ height: spacing.sm }} />
+        </Group>
+      )}
 
       {mode === 'direct' && (
         <Group title="Clave de Gemini" footer="Se guarda cifrada en el almacén seguro del sistema (Android Keystore / iOS Keychain). Nunca se incluye en el código ni en las copias de seguridad.">

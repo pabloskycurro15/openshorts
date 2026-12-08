@@ -1,9 +1,11 @@
 import type { CustomCategory } from '../domain/types';
 
 export type ThemeMode = 'system' | 'light' | 'dark';
-export type AiMode = 'disabled' | 'direct' | 'proxy';
+export type AiMode = 'disabled' | 'account' | 'direct' | 'proxy';
 
 export interface AppSettings {
+  /** Versión del formato de ajustes (para migraciones). */
+  settingsVersion: number;
   themeMode: ThemeMode;
   accentColor: string;
   notificationSound: boolean;
@@ -30,10 +32,10 @@ export interface AppSettings {
     allowWrite: boolean;
     pollSeconds: number;
   };
-  /** Sincronización opcional con la base de datos de Netlify. Desactivada por defecto. */
+  /** Copia de tus recordatorios en tu cuenta (base de datos de Netlify). */
   sync: {
     enabled: boolean;
-    /** URL del sitio de Netlify, p. ej. https://mi-sitio.netlify.app */
+    /** URL del servidor de cuentas (sitio de Netlify), p. ej. https://mi-sitio.netlify.app */
     serverUrl: string;
     /** Sincroniza sola tras cada cambio y al abrir la app. */
     auto: boolean;
@@ -48,7 +50,11 @@ const LEGACY_DEFAULT_ACCENT = '#6C5CE7';
 
 // Acceso directo a process.env.EXPO_PUBLIC_*: Expo solo inyecta las variables escritas así.
 // Estas variables NO son secretas (acaban dentro de la app compilada).
+export const SETTINGS_VERSION = 2;
+export const DEFAULT_SERVER_URL = process.env.EXPO_PUBLIC_SYNC_URL || 'https://recordatorios-ia.netlify.app';
+
 export const DEFAULT_SETTINGS: AppSettings = {
+  settingsVersion: SETTINGS_VERSION,
   themeMode: 'dark',
   accentColor: ACCENT_PRESETS[0],
   notificationSound: true,
@@ -61,7 +67,8 @@ export const DEFAULT_SETTINGS: AppSettings = {
   voiceId: null,
   speakResponses: true,
   ai: {
-    mode: 'disabled',
+    // Gemini a través de tu cuenta: la clave vive en el servidor, nunca en el móvil.
+    mode: 'account',
     model: process.env.EXPO_PUBLIC_GEMINI_MODEL || 'gemini-2.5-flash',
     proxyUrl: process.env.EXPO_PUBLIC_GEMINI_PROXY_URL || '',
     privacyAccepted: false,
@@ -73,8 +80,8 @@ export const DEFAULT_SETTINGS: AppSettings = {
     pollSeconds: 60,
   },
   sync: {
-    enabled: false,
-    serverUrl: process.env.EXPO_PUBLIC_SYNC_URL || '',
+    enabled: true,
+    serverUrl: '',
     auto: true,
   },
   customCategories: [],
@@ -84,7 +91,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
 /** Fusiona valores guardados con los predeterminados (tolera versiones antiguas). */
 export function mergeSettings(saved: Partial<AppSettings> | null | undefined): AppSettings {
   if (!saved || typeof saved !== 'object') return structuredCloneSafe(DEFAULT_SETTINGS);
-  return {
+  const merged: AppSettings = {
     ...DEFAULT_SETTINGS,
     ...saved,
     // El violeta del diseño anterior pasa al nuevo verde por defecto.
@@ -94,6 +101,13 @@ export function mergeSettings(saved: Partial<AppSettings> | null | undefined): A
     sync: { ...DEFAULT_SETTINGS.sync, ...(saved.sync ?? {}) },
     customCategories: Array.isArray(saved.customCategories) ? saved.customCategories : [],
   };
+  // v1 → v2: llegan las cuentas. La IA pasa a ir por la cuenta y la copia en la nube se activa.
+  if ((saved.settingsVersion ?? 1) < 2) {
+    if (merged.ai.mode === 'disabled') merged.ai = { ...merged.ai, mode: 'account' };
+    merged.sync = { ...merged.sync, enabled: true };
+  }
+  merged.settingsVersion = SETTINGS_VERSION;
+  return merged;
 }
 
 function structuredCloneSafe<T>(v: T): T {

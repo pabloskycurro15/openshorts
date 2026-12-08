@@ -4,6 +4,8 @@ import type { AppSettings } from '../data/settings';
 import { getNotificationHealth, type NotificationHealth } from '../services/notifications/permissions';
 import { buildPalette, type Palette } from '../ui/theme/theme';
 import { reportError } from '../utils/errors';
+import type { Account } from '../services/AccountService';
+import { disablePush, enablePush } from '../services/pwa';
 import type { Container } from './container';
 
 interface AppContextValue {
@@ -15,6 +17,10 @@ interface AppContextValue {
   health: NotificationHealth | null;
   refreshHealth: () => Promise<void>;
   palette: Palette;
+  /** Cuenta con la sesión iniciada (null = pantalla de bienvenida). */
+  account: Account | null;
+  signIn: (account: Account) => void;
+  signOut: (opts?: { alreadyLoggedOut?: boolean }) => Promise<void>;
 }
 
 const Ctx = createContext<AppContextValue | null>(null);
@@ -25,6 +31,38 @@ export function AppProvider({ container, children }: { container: Container; chi
   const [health, setHealth] = useState<NotificationHealth | null>(null);
   const scheme = useColorScheme();
   const lastDay = useRef(new Date().toDateString());
+  const [account, setAccount] = useState<Account | null>(container.account.current());
+
+  useEffect(() => container.onSessionExpired(() => setAccount(null)), [container]);
+  // Al abrir: si la cuenta se borró o la sesión caducó en el servidor, se vuelve a la bienvenida.
+  useEffect(() => {
+    if (!container.account.current()) return;
+    container.account.verify().then((ok) => {
+      if (!ok) container.account.expire().then(() => setAccount(null));
+    });
+  }, [container]);
+
+  const signIn = useCallback(
+    (a: Account) => {
+      setAccount(a);
+      enablePush().catch(() => undefined);
+      // Cuenta nueva o distinta: se sube y descarga todo desde cero.
+      container.sync
+        .resetState()
+        .then(() => container.sync.syncNow())
+        .catch((e) => reportError(e, 'sync'));
+    },
+    [container],
+  );
+  const signOut = useCallback(
+    async (opts?: { alreadyLoggedOut?: boolean }) => {
+      await disablePush().catch(() => undefined);
+      if (!opts?.alreadyLoggedOut) await container.account.logout();
+      await container.sync.resetState();
+      setAccount(null);
+    },
+    [container],
+  );
 
   useEffect(() => container.service.subscribe(() => setRevision((r) => r + 1)), [container]);
 
@@ -97,8 +135,8 @@ export function AppProvider({ container, children }: { container: Container; chi
   const palette = useMemo(() => buildPalette(dark, settings.accentColor), [dark, settings.accentColor]);
 
   const value = useMemo(
-    () => ({ container, settings, updateSettings, revision, health, refreshHealth, palette }),
-    [container, settings, updateSettings, revision, health, refreshHealth, palette],
+    () => ({ container, settings, updateSettings, revision, health, refreshHealth, palette, account, signIn, signOut }),
+    [container, settings, updateSettings, revision, health, refreshHealth, palette, account, signIn, signOut],
   );
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

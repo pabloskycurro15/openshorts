@@ -17,7 +17,7 @@ import { openAppDatabase } from '../data/expoSqlite';
 import { KeyValueStore } from '../data/KeyValueStore';
 import { SqliteReminderRepository } from '../data/ReminderRepository';
 import { secureSecretStore, type SecretStore } from '../data/secrets';
-import { mergeSettings, SETTINGS_KEY, type AppSettings } from '../data/settings';
+import { DEFAULT_SERVER_URL, mergeSettings, SETTINGS_KEY, type AppSettings } from '../data/settings';
 import { toJarvisEvent } from '../integrations/jarvis/events';
 import { JarvisCommandHandler } from '../integrations/jarvis/JarvisCommandHandler';
 import { JarvisConnector } from '../integrations/jarvis/JarvisConnector';
@@ -25,8 +25,10 @@ import type { JarvisEvent } from '../integrations/jarvis/protocol';
 import { createExpoGateway, PLATFORM_LIMIT } from '../services/notifications/expoGateway';
 import { NotificationSync } from '../services/notifications/NotificationSync';
 import { ReminderService } from '../services/ReminderService';
+import { AccountService } from '../services/AccountService';
+import { configurePush, registerServiceWorker } from '../services/pwa';
 import { HttpSyncTransport, SyncService } from '../services/SyncService';
-import { reportError } from '../utils/errors';
+import { AppError, reportError } from '../utils/errors';
 
 export interface Container {
   service: ReminderService;
@@ -39,8 +41,11 @@ export interface Container {
   createAssistant(): AssistantEngine;
   jarvis: JarvisConnector;
   sync: SyncService;
-  /** URL efectiva del servidor de sincronización ('' si no hay). */
+  account: AccountService;
+  /** URL efectiva del servidor (cuentas, Gemini, copia en la nube). */
   syncServerUrl(): string;
+  /** Avisa cuando el servidor rechaza la sesión (cuenta borrada o caducada). */
+  onSessionExpired(listener: () => void): () => void;
   appVersion: string;
 }
 
@@ -69,9 +74,27 @@ async function build(): Promise<Container> {
   const service = new ReminderService(repo, sync, { now: () => new Date() }, () => Crypto.randomUUID());
   const appVersion = Constants.expoConfig?.version ?? '1.0.0';
 
+  // Servidor: el sitio de Netlify (en la web, el propio sitio).
+  const syncServerUrl = () => {
+    const url = settings.sync.serverUrl.trim();
+    if (url) return url;
+    if (typeof window !== 'undefined' && window.location?.origin?.startsWith('http')) return window.location.origin;
+    return DEFAULT_SERVER_URL;
+  };
+  const account = new AccountService(kv, secureSecretStore, syncServerUrl);
+  await account.load();
+  // Web/PWA: service worker y push (en el móvil nativo no hace nada).
+  registerServiceWorker().then(() => configurePush({ serverUrl: syncServerUrl, token: () => account.token() }));
+  const expiredListeners = new Set<() => void>();
+  const sessionExpired = async () => {
+    await account.expire();
+    expiredListeners.forEach((l) => l());
+  };
+
   // La configuración de IA se lee en cada uso: cambiar ajustes no requiere reiniciar.
   const getAiTransport = (): AiTransport | null => {
     const ai = settings.ai;
+    if (ai.mode === 'account') return account.current() ? new ProxyGeminiTransport(`${syncServerUrl().replace(/\/+$/, '')}/api`, () => account.token()) : null;
     if (ai.mode === 'direct') return new DirectGeminiTransport(() => secureSecretStore.get('gemini_api_key'), ai.model);
     if (ai.mode === 'proxy' && ai.proxyUrl) return new ProxyGeminiTransport(ai.proxyUrl, () => secureSecretStore.get('gemini_proxy_token'));
     return null;
@@ -105,35 +128,29 @@ async function build(): Promise<Container> {
     jarvis.publish(toJarvisEvent(e, Crypto.randomUUID(), new Date(), deviceTimeZone())).catch((err) => reportError(err, 'jarvis'));
   });
 
-  // --- Sincronización con Netlify Database (opcional) ---
-  const syncServerUrl = () => {
-    const url = settings.sync.serverUrl.trim();
-    if (url) return url;
-    // En la web, el propio sitio de Netlify sirve la API.
-    return typeof window !== 'undefined' && window.location?.origin?.startsWith('http') ? window.location.origin : '';
-  };
+  // --- Copia de los recordatorios en la cuenta (Netlify Database) ---
   const syncService = new SyncService(
     repo,
     kv,
     async () => {
-      if (!settings.sync.enabled) return null;
-      const url = syncServerUrl();
-      const code = await secureSecretStore.get('sync_code');
-      return url && code ? new HttpSyncTransport(url, code) : null;
+      if (!settings.sync.enabled || !account.current()) return null;
+      const token = await account.token();
+      return token ? new HttpSyncTransport(syncServerUrl(), token) : null;
     },
     (count) => service.afterRemoteChanges(count),
   );
+  const runSync = () =>
+    syncService.syncNow().catch((err) => {
+      if (err instanceof AppError && err.code === 'sync_auth') sessionExpired();
+      else reportError(err, 'sync');
+    });
   let syncTimer: ReturnType<typeof setTimeout> | null = null;
   service.subscribe((e) => {
     if (e.type === 'synced' || !settings.sync.enabled || !settings.sync.auto) return;
     if (syncTimer) clearTimeout(syncTimer);
-    syncTimer = setTimeout(() => {
-      syncService.syncNow().catch((err) => reportError(err, 'sync'));
-    }, 2500);
+    syncTimer = setTimeout(runSync, 2500);
   });
-  if (settings.sync.enabled && settings.sync.auto) {
-    syncService.syncNow().catch((err) => reportError(err, 'sync'));
-  }
+  if (settings.sync.enabled && settings.sync.auto && account.current()) runSync();
 
   const saveSettings = async (next: AppSettings) => {
     const soundChanged = next.notificationSound !== settings.notificationSound || next.notificationVibration !== settings.notificationVibration || next.alarmClockDelivery !== settings.alarmClockDelivery;
@@ -154,11 +171,21 @@ async function build(): Promise<Container> {
         saveSettings({ ...settings, ai: { ...settings.ai, privacyAccepted: true } }).catch((e) => reportError(e, 'settings'));
       },
       syncNow: async () => {
-        if (!settings.sync.enabled) return 'La sincronización está desactivada. Actívala en Ajustes → Sincronización.';
+        if (!settings.sync.enabled) return 'La copia en tu cuenta está desactivada. Actívala en Ajustes → Cuenta.';
         const r = await syncService.syncNow();
         return r.applied > 0 ? `Sincronizado. He traído ${r.applied} ${r.applied === 1 ? 'cambio' : 'cambios'} de tus otros dispositivos.` : 'Sincronizado. Todo estaba al día.';
       },
     });
 
-  return { service, kv, secrets: secureSecretStore, getSettings, saveSettings, getAiTransport, createAssistant, jarvis, sync: syncService, syncServerUrl, appVersion };
+  return { service, kv, secrets: secureSecretStore, getSettings, saveSettings, getAiTransport, createAssistant,
+    jarvis,
+    sync: syncService,
+    account,
+    syncServerUrl,
+    onSessionExpired: (l) => {
+      expiredListeners.add(l);
+      return () => expiredListeners.delete(l);
+    },
+    appVersion,
+  };
 }

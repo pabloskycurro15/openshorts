@@ -1,14 +1,13 @@
 /**
  * Adaptador WEB de notificaciones (API Notification del navegador).
  *
- * LIMITACIÓN: un navegador no puede programar avisos para cuando la página
- * está cerrada (no existe una API estándar de notificaciones programadas).
- * Aquí los avisos se mantienen con temporizadores mientras la pestaña está
- * abierta. Con la pestaña cerrada, o el navegador en suspensión, NO llegan.
- * Para avisos fiables hay que usar la app instalada (APK / iOS).
+ * - Con push activado (PWA + cuenta + permiso): el plan de avisos se sube al
+ *   servidor, que los envía a su hora aunque la app esté cerrada.
+ * - Sin push: temporizadores mientras la página está abierta.
  */
 import { router } from 'expo-router';
 import type { NotificationGateway } from './NotificationSync';
+import { pushActive, queuePushSchedule, showViaServiceWorker } from '../pwa';
 import type { NotificationPrefs, PlannedNotification } from './planner';
 
 export const REMINDER_CATEGORY = 'reminder';
@@ -23,6 +22,17 @@ const VIBRATION_PATTERN = [300, 200, 300];
 const MAX_DELAY_MS = 2_000_000_000;
 
 const timers = new Map<string, ReturnType<typeof setTimeout>>();
+const planned = new Map<string, PlannedNotification>();
+
+function uploadPlan() {
+  const now = Date.now();
+  queuePushSchedule(
+    [...planned.values()]
+      .filter((n) => n.fireAt.getTime() > now - 60_000)
+      .sort((a, b) => a.fireAt.getTime() - b.fireAt.getTime())
+      .map((n) => ({ id: n.identifier, fireAt: n.fireAt.toISOString(), title: n.title, body: n.body })),
+  );
+}
 
 function supported(): boolean {
   return typeof window !== 'undefined' && 'Notification' in window;
@@ -35,9 +45,15 @@ function show(title: string, body: string, tag: string, prefs: NotificationPrefs
     tag,
     silent: !prefs.sound,
     requireInteraction: urgent,
-    icon: '/favicon.ico',
+    icon: '/icons/icon-192.png',
   };
   if (prefs.vibration) options.vibrate = VIBRATION_PATTERN;
+  showViaServiceWorker(title, { ...options, badge: '/icons/badge-96.png', data: { url: reminderId ? `/reminder/${reminderId}` : '/' } }).then((ok) => {
+    if (!ok) showDirect(title, options, reminderId);
+  });
+}
+
+function showDirect(title: string, options: NotificationOptions, reminderId?: string) {
   try {
     const n = new Notification(title, options);
     n.onclick = () => {
@@ -59,6 +75,8 @@ function arm(n: PlannedNotification, getPrefs: () => NotificationPrefs) {
         return;
       }
       timers.delete(n.identifier);
+      // Con push activo, el aviso lo manda el servidor: así no llega dos veces.
+      if (pushActive()) return;
       show(n.title, n.body, n.identifier, getPrefs(), n.reminderId, n.priority === 'urgent');
     },
     Math.max(0, Math.min(remaining, MAX_DELAY_MS)),
@@ -73,23 +91,27 @@ export function configureForegroundPresentation(_getPrefs: () => NotificationPre
 export function createExpoGateway(getPrefs: () => NotificationPrefs, _getAlarmClock: () => boolean): NotificationGateway {
   return {
     async getScheduledIds() {
-      return [...timers.keys()];
+      return [...planned.keys()];
     },
     async schedule(n: PlannedNotification) {
       const old = timers.get(n.identifier);
       if (old) clearTimeout(old);
+      planned.set(n.identifier, n);
       arm(n, getPrefs);
+      uploadPlan();
     },
     async cancel(identifier: string) {
       const t = timers.get(identifier);
       if (t) clearTimeout(t);
       timers.delete(identifier);
+      planned.delete(identifier);
+      uploadPlan();
     },
   };
 }
 
 export async function getScheduledCount(): Promise<number> {
-  return timers.size;
+  return planned.size;
 }
 
 export async function scheduleTestNotification(prefs: NotificationPrefs, seconds = 15): Promise<void> {

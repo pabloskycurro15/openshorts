@@ -65,7 +65,7 @@ export class DirectGeminiTransport implements AiTransport {
   constructor(
     private readonly getApiKey: () => Promise<string | null>,
     private readonly model: string,
-    private readonly fetchImpl: FetchLike = fetch as unknown as FetchLike,
+    private readonly fetchImpl: FetchLike = ((url, init) => fetch(url, init)) as FetchLike,
   ) {}
 
   async generateJson(system: string, user: string): Promise<string> {
@@ -95,7 +95,7 @@ export class ProxyGeminiTransport implements AiTransport {
   constructor(
     private readonly baseUrl: string,
     private readonly getToken: () => Promise<string | null>,
-    private readonly fetchImpl: FetchLike = fetch as unknown as FetchLike,
+    private readonly fetchImpl: FetchLike = ((url, init) => fetch(url, init)) as FetchLike,
   ) {}
 
   async generateJson(system: string, user: string): Promise<string> {

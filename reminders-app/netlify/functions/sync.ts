@@ -4,13 +4,13 @@
  *   POST   /api/v1/sync  { since, items[] } -> { items[], cursor, more }
  *   DELETE /api/v1/sync                      -> borra todo el espacio
  *
- * Autenticación: "Authorization: Bearer <código de sincronización>". El
- * servidor solo guarda el SHA-256 del código (espacio), nunca el código.
+ * Autenticación: sesión de la cuenta ("Authorization: Bearer <token>").
  * Conflictos: gana el cambio con la marca de tiempo más reciente.
  */
 import type { Config } from '@netlify/functions';
 import { getDatabase } from '@netlify/database';
-import { bearer, json, readJson, sha256 } from '../lib/http';
+import { accountFromRequest, syncSpace } from '../lib/auth';
+import { json, readJson } from '../lib/http';
 
 const MAX_BODY = 2 * 1024 * 1024;
 const MAX_ITEMS = 500;
@@ -40,10 +40,10 @@ function validItems(raw: unknown): InItem[] | null {
 }
 
 export default async (req: Request) => {
-  const code = bearer(req);
-  if (!code || code.length < 32 || code.length > 128) return json({ error: 'unauthorized' }, 401);
-  const space = sha256(code);
   const db = getDatabase();
+  const account = await accountFromRequest(db.pool, req);
+  if (!account) return json({ error: 'unauthorized' }, 401);
+  const space = syncSpace(account.id);
 
   if (req.method === 'DELETE') {
     await db.sql`DELETE FROM sync_items WHERE space_id = ${space}`;

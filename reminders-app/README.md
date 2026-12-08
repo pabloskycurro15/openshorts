@@ -1,6 +1,6 @@
 # Recordatorios IA
 
-App móvil de recordatorios (Android e iOS) con creación manual, por voz y en lenguaje natural, notificaciones del sistema que funcionan con la app cerrada, calendario mensual y semanal, organizador con Gemini y una integración preparada para JARVIS. Todo se guarda **en el dispositivo**; si quieres, se sincroniza con una base de datos de **Netlify** (opcional, desactivada por defecto).
+App móvil de recordatorios (Android e iOS) con creación manual, por voz y en lenguaje natural, notificaciones del sistema que funcionan con la app cerrada, calendario mensual y semanal, organizador con Gemini y una integración preparada para JARVIS. Cada persona **crea una cuenta** (solo nombre y número); las cuentas y la copia de los recordatorios viven en la base de datos de **Netlify**, y la app sigue funcionando sin conexión con SQLite en el dispositivo.
 
 Hecha con **Expo SDK 58**, React Native 0.88, TypeScript estricto, expo-router y SQLite.
 
@@ -8,12 +8,14 @@ Hecha con **Expo SDK 58**, React Native 0.88, TypeScript estricto, expo-router y
 
 - **Recordatorios**: título, notas, fecha, hora, categoría (estudio, examen, deberes, cita, evento, hábito, diario, otra, más categorías propias), prioridad (baja, media, alta, urgente) y repetición (diaria, semanal por días, mensual, cada N, hasta una fecha).
 - **Diseño «Órbita»**: fondo espacial con estrellas en paralaje, nebulosas y estrellas fugaces; verde fósforo y ámbar; tipografías Space Grotesk y JetBrains Mono; barra de pestañas flotante con indicador animado; animaciones escalonadas en todas las listas. Respeta «Reducir movimiento».
-- **Inicio**: saludo, reloj en vivo, próximo recordatorio con anillo de progreso y cuenta atrás al segundo, barras de la semana, vencidos, línea de tiempo de hoy con marcador «ahora», próximos días y hechas hoy. Sin estadísticas.
+- **Cuentas**: bienvenida espacial obligatoria; nombre + número (mínimo 6 cifras). Ver [docs/NETLIFY_DATABASE.md](docs/NETLIFY_DATABASE.md).
+- **Inicio**: «Buenas tardes, *tu nombre*.», planeta con anillos, próximos 7 días, hoy (con la marca «ahora» y lo que quedó pendiente) y esta semana. Sin estadísticas.
+- **PWA**: la web se instala en el móvil, pide permiso de notificaciones al abrirla y recibe avisos push con la app cerrada.
 - **Calendario**: vista mensual y semanal, puntos por categoría, deslizar para cambiar de periodo, crear desde un día.
 - **Notificaciones**: con sonido y vibración, canales de Android, acciones "Completar" y "Posponer 10 min", alarmas exactas, reprogramación tras reiniciar y diagnóstico. Ver [docs/NOTIFICACIONES.md](docs/NOTIFICACIONES.md).
 - **Núcleo** (asistente tipo JARVIS): un átomo de energía en el espacio; **se toca el núcleo para hablar** (o se escribe). Tiene acceso a toda la app: crea, busca, mueve, completa y borra recordatorios (con confirmación), abre cualquier pantalla, cambia tema, color, sonido y vibración, y sincroniza. Su «cerebro» es Gemini si lo configuras; sin Gemini usa un intérprete local. Ver [docs/VOZ.md](docs/VOZ.md).
 - **Gemini (opcional)**: lenguaje natural y organizador que **sugiere** sin modificar nada sin tu permiso. Ver [docs/GEMINI.md](docs/GEMINI.md).
-- **Sincronización (opcional)**: Netlify Database (Postgres) mediante funciones de Netlify. Ver [docs/NETLIFY_DATABASE.md](docs/NETLIFY_DATABASE.md).
+- **Copia en tu cuenta**: Netlify Database (Postgres) mediante funciones de Netlify; se puede desactivar.
 - **JARVIS (futuro)**: conector HTTP versionado, desactivado por defecto. Ver [docs/JARVIS_API.md](docs/JARVIS_API.md).
 - **Ajustes**: tema claro, oscuro o del sistema, color de acento, sonido, vibración, modo alarma, permisos, Gemini, voz (idioma, velocidad, voz), zona horaria, JARVIS, exportar e importar, y acerca de. En español.
 
@@ -70,13 +72,13 @@ npx expo export --platform web --output-dir dist   # genera la web estática en 
 
 `netlify.toml` ya está preparado (directorio base `reminders-app`, publica `dist`). `public/_headers` añade las cabeceras COOP/COEP que necesita SQLite en el navegador.
 
-Limitaciones de la versión web (también se avisan dentro de la app):
+Limitaciones de la versión web:
 
-- Los avisos **solo llegan con la pestaña abierta**: un navegador no puede programar notificaciones con la página cerrada.
-- No hay alarmas exactas, ni ajustes de batería, ni sincronización en segundo plano.
+- Avisos con la app cerrada: solo con la web **instalada** y el permiso concedido (push desde Netlify, hasta ~1 minuto de retraso). En iPhone requiere iOS 16.4+ y añadirla a la pantalla de inicio.
+- No hay alarmas exactas ni ajustes de batería.
 - La clave de Gemini se guarda en el almacenamiento local del navegador, que es menos seguro que el Keychain o el Keystore del móvil. En la web se recomienda el modo Proxy.
 - El dictado por voz depende del navegador (funciona en Chrome y Edge).
-- Los datos viven en ese navegador. Si borras sus datos, se pierden: exporta copias de seguridad o activa la sincronización.
+- Los datos locales viven en ese navegador; la copia en tu cuenta los recupera al volver a entrar.
 
 Para usarla de verdad como app de recordatorios, instala el APK (opciones 1 y 2).
 
@@ -87,7 +89,7 @@ Requiere una cuenta de Apple Developer (para `eas build -p ios`) o Xcode con un 
 ## Calidad
 
 ```bash
-npm test             # 129 tests (Jest): fechas, recurrencias, servicio, notificaciones, IA, intérprete local, órdenes de la app, sincronización, JARVIS, copias
+npm test             # 136 tests (Jest): fechas, recurrencias, servicio, notificaciones, IA, intérprete local, órdenes de la app, cuentas, sincronización, JARVIS, copias
 npm run typecheck    # TypeScript estricto
 npm run lint         # ESLint (expo lint)
 npm run doctor       # expo-doctor
@@ -103,7 +105,9 @@ Los tests se ejecutan con `TZ=Europe/Madrid` para cubrir los cambios de hora.
 | | `EXPO_PUBLIC_GEMINI_MODEL` | Modelo por defecto (opcional) |
 | | `EXPO_PUBLIC_JARVIS_URL` | URL por defecto de JARVIS (opcional) |
 | | `EXPO_PUBLIC_SYNC_URL` | URL del sitio de Netlify para sincronizar (opcional) |
-| Netlify (variables del sitio) | `GEMINI_API_KEY`, `PROXY_ACCESS_TOKEN`, `GEMINI_MODEL` | Proxy de Gemini en `/api/v1/generate` (**secretas**, solo en Netlify) |
+| Netlify (variables del sitio) | `GEMINI_API_KEY` | Clave de Gemini (**secreta**, solo en Netlify) |
+| | `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` | Avisos push de la PWA (ya configuradas) |
+| | `GEMINI_MODEL`, `AI_HOURLY_LIMIT`, `PROXY_ACCESS_TOKEN`, `VAPID_SUBJECT` | Opcionales |
 | | `NETLIFY_DB_URL` | La pone Netlify al crear la base de datos; no se toca |
 | `server/.env` (proxy) | `GEMINI_API_KEY` | Clave de Gemini (**secreta**, solo en el servidor) |
 | | `PROXY_ACCESS_TOKEN` | Token que la app envía al proxy |
@@ -113,7 +117,7 @@ Las variables `EXPO_PUBLIC_*` **son públicas**: se incrustan en el paquete de l
 
 ## Privacidad
 
-- Sin cuentas: los datos viven en SQLite en el teléfono. Solo si activas la sincronización se copian a la base de datos de **tu** sitio de Netlify, protegidos por un código aleatorio que el servidor guarda como huella SHA-256.
+- Cuenta con nombre y número; el número se guarda solo como hash scrypt. Los recordatorios se copian a la base de datos de **tu** sitio de Netlify (desactivable en Ajustes → Cuenta) y puedes borrar la cuenta con todo su contenido.
 - La copia de seguridad (JSON) incluye recordatorios, completados y ajustes visuales; **no** incluye claves, tokens ni la URL de JARVIS.
 - Gemini solo recibe lo indicado en [docs/GEMINI.md](docs/GEMINI.md). JARVIS solo recibe datos si lo activas.
 
@@ -122,7 +126,7 @@ Las variables `EXPO_PUBLIC_*` **son públicas**: se incrustan en el paquete de l
 ### Hecho y verificado aquí
 
 - Toda la app (pantallas, servicio, base de datos, notificaciones, asistente, voz, IA, JARVIS, copias de seguridad).
-- 129 tests unitarios en verde (incluida una simulación de dos dispositivos sincronizando), `tsc` sin errores, ESLint sin avisos y `expo-doctor` 20/20.
+- 136 tests unitarios en verde (incluida una simulación de dos dispositivos sincronizando), `tsc` sin errores, ESLint sin avisos y `expo-doctor` 20/20.
 - Configuración nativa validada con `expo prebuild`: el manifiesto de Android contiene los permisos y el receptor de reinicio.
 - Paquetes JavaScript de Android e iOS generados correctamente con `expo export`.
 - Proxy de Gemini probado en local: salud, autenticación, validación y llamada real a Google (rechazada con una clave de prueba, como debe ser).

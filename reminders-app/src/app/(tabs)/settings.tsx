@@ -10,18 +10,22 @@ import { isValidHex, spacing } from '../../ui/theme/theme';
 import { toUserMessage } from '../../utils/errors';
 
 export default function SettingsScreen() {
-  const { container, settings, updateSettings, palette: p, health } = useApp();
+  const { container, settings, updateSettings, palette: p, health, account } = useApp();
   const [hex, setHex] = useState(settings.accentColor);
   const jarvisStatus = container.jarvis.getStatus();
 
   const notifLabel = health?.notifications === 'granted' ? 'Activadas' : health?.notifications === 'denied' ? 'Desactivadas' : 'Sin configurar';
-  const aiLabel = settings.ai.mode === 'direct' ? 'Clave propia' : settings.ai.mode === 'proxy' ? 'Servidor proxy' : 'Desactivada';
+  const aiLabel = settings.ai.mode === 'account' ? 'Con tu cuenta' : settings.ai.mode === 'direct' ? 'Clave propia' : settings.ai.mode === 'proxy' ? 'Servidor proxy' : 'Desactivada';
 
   return (
     <Screen>
       <AppText variant="title" accessibilityRole="header">
         Ajustes
       </AppText>
+
+      <Group title="Cuenta">
+        <ListRow icon="person-circle-outline" iconColor="#34E89E" label={account?.name ?? 'Cuenta'} value={settings.sync.enabled ? 'Copia activada' : 'Solo este móvil'} onPress={() => router.push('/settings/account')} last />
+      </Group>
 
       <Group title="Apariencia">
         <View style={{ paddingVertical: spacing.md, gap: spacing.md }}>
@@ -87,18 +91,12 @@ export default function SettingsScreen() {
           label="JARVIS"
           value={!settings.jarvis.enabled ? 'Desactivado' : jarvisStatus.state === 'connected' ? 'Conectado' : 'Sin conectar'}
           onPress={() => router.push('/settings/jarvis')}
-        />
-        <ListRow
-          icon="cloud-outline"
-          iconColor="#5CF2D6"
-          label="Sincronización (Netlify Database)"
-          value={settings.sync.enabled ? 'Activada' : 'Desactivada'}
-          onPress={() => router.push('/settings/sync')}
           last
         />
+
       </Group>
 
-      <Group title="Datos" footer="Todo se guarda en este dispositivo (y en tu base de datos de Netlify solo si activas la sincronización). La copia de seguridad no incluye claves ni tokens.">
+      <Group title="Datos" footer="Todo se guarda en este dispositivo y, si lo tienes activado, en tu cuenta. La copia de seguridad no incluye claves ni tokens.">
         <ListRow
           icon="download-outline"
           label="Exportar copia de seguridad"

@@ -2,11 +2,16 @@
  * Proxy de Gemini en Netlify. Mismo protocolo que server/gemini-proxy.mjs:
  *   POST /api/v1/generate  { system, prompt } -> { text }
  * La clave de Gemini vive en las variables de entorno de Netlify
- * (GEMINI_API_KEY); la app solo conoce la URL y un token propio
- * (PROXY_ACCESS_TOKEN). No se guarda ni registra el contenido.
+ * (GEMINI_API_KEY). Acceso: con la sesión de una cuenta (límite por hora) o,
+ * opcionalmente, con PROXY_ACCESS_TOKEN. No se guarda ni registra el contenido.
  */
 import type { Config } from '@netlify/functions';
+import { getDatabase } from '@netlify/database';
+import { accountFromRequest } from '../lib/auth';
 import { bearer, json, readJson, sameSecret } from '../lib/http';
+
+/** Peticiones a Gemini por cuenta y hora (protege tu cuota de abusos). */
+const HOURLY_LIMIT = Number(process.env.AI_HOURLY_LIMIT || 120);
 
 const MAX_BODY = 64 * 1024;
 const MAX_FIELD = 20_000;
@@ -14,10 +19,21 @@ const MAX_FIELD = 20_000;
 export default async (req: Request) => {
   if (req.method !== 'POST') return json({ error: 'method_not_allowed' }, 405);
   const apiKey = process.env.GEMINI_API_KEY ?? '';
-  const access = process.env.PROXY_ACCESS_TOKEN ?? '';
-  if (!apiKey || access.length < 24) return json({ error: 'not_configured', message: 'Faltan GEMINI_API_KEY o PROXY_ACCESS_TOKEN en Netlify' }, 503);
+  if (!apiKey) return json({ error: 'not_configured', message: 'Falta GEMINI_API_KEY en las variables de Netlify' }, 503);
   const token = bearer(req);
-  if (!token || !sameSecret(token, access)) return json({ error: 'unauthorized' }, 401);
+  if (!token) return json({ error: 'unauthorized' }, 401);
+  const access = process.env.PROXY_ACCESS_TOKEN ?? '';
+  if (!(access.length >= 24 && sameSecret(token, access))) {
+    const pool = getDatabase().pool;
+    const account = await accountFromRequest(pool, req);
+    if (!account) return json({ error: 'unauthorized' }, 401);
+    const usage = await pool.query(
+      `INSERT INTO ai_usage (account_id, window_start, count) VALUES ($1, date_trunc('hour', NOW()), 1)
+       ON CONFLICT (account_id, window_start) DO UPDATE SET count = ai_usage.count + 1 RETURNING count`,
+      [account.id],
+    );
+    if (Number(usage.rows[0]?.count) > HOURLY_LIMIT) return json({ error: 'rate_limited' }, 429);
+  }
 
   let body: { system?: unknown; prompt?: unknown };
   try {

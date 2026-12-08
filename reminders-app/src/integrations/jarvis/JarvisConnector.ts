@@ -81,7 +81,7 @@ export class JarvisConnector {
     private readonly handler: JarvisCommandHandler,
     private readonly outbox: OutboxStore,
     private readonly appVersion: string,
-    private readonly fetchImpl: FetchLike = fetch as unknown as FetchLike,
+    private readonly fetchImpl: FetchLike = ((url, init) => fetch(url, init)) as FetchLike,
     private readonly now: () => Date = () => new Date(),
   ) {}
 

@@ -50,7 +50,7 @@ export class HttpSyncTransport implements SyncTransport {
   constructor(
     private readonly baseUrl: string,
     private readonly code: string,
-    private readonly fetchImpl: FetchLike = fetch as unknown as FetchLike,
+    private readonly fetchImpl: FetchLike = ((url, init) => fetch(url, init)) as FetchLike,
   ) {}
 
   private async call(method: 'POST' | 'DELETE', body?: string): Promise<string> {

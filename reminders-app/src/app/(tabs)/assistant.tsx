@@ -50,7 +50,7 @@ const SCREEN_ROUTES: Record<AppScreen, string> = {
   voice: '/settings/voice',
   categories: '/settings/categories',
   jarvis: '/settings/jarvis',
-  sync: '/settings/sync',
+  sync: '/settings/account',
   about: '/settings/about',
   new: '/reminder/new',
 };
