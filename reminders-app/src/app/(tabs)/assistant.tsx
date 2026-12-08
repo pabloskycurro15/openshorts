@@ -98,6 +98,7 @@ export default function AssistantScreen() {
   const [activeId, setActiveId] = useState<string | null>(null);
   const list = useRef<FlatList<Message>>(null);
   const finalText = useRef('');
+  const listenGuard = useRef<ReturnType<typeof setTimeout> | null>(null);
   const aiOn = container.getAiTransport() !== null;
   const compact = messages.length > 0;
 
@@ -121,7 +122,8 @@ export default function AssistantScreen() {
   }, [typing, typeAnim]);
 
   const push = useCallback((m: Message) => {
-    setMessages((ms) => [...ms, m]);
+    // Se guardan los últimos mensajes (una conversación con el asistente es corta).
+    setMessages((ms) => [...ms, m].slice(-80));
     setTimeout(() => list.current?.scrollToEnd({ animated: true }), 80);
   }, []);
 
@@ -162,14 +164,18 @@ export default function AssistantScreen() {
     async (text: string, viaVoice: boolean) => {
       const t = text.trim();
       if (!t) return;
+      textToSpeech.unlock(); // dentro del toque: permite hablar en iPhone
+      textToSpeech.stop();
       setInput('');
       setPartial('');
       push({ id: newId(), role: 'user', text: t });
       setOrb('thinking');
+      // Habla también cuando se escribe (si "Leer respuestas" está activado).
+      void viaVoice;
       try {
-        respond(await engine.handle(t), viaVoice);
+        respond(await engine.handle(t), true);
       } catch (e) {
-        respond({ text: toUserMessage(e), error: true }, viaVoice);
+        respond({ text: toUserMessage(e), error: true }, true);
       }
     },
     [engine, push, respond],
@@ -206,6 +212,21 @@ export default function AssistantScreen() {
     finalText.current = '';
     setPartial('');
     setOrb('listening');
+    // Seguridad: si el navegador nunca avisa de que dejó de escuchar, no nos
+    // quedamos bloqueados en "Escuchando".
+    if (listenGuard.current) clearTimeout(listenGuard.current);
+    listenGuard.current = setTimeout(() => {
+      listenGuard.current = null;
+      try {
+        speechToText.abort();
+      } catch {
+        /* ya parado */
+      }
+      const t = finalText.current;
+      finalText.current = '';
+      if (t) send(t, true);
+      else setOrb((o) => (o === 'listening' ? 'idle' : o));
+    }, 15_000);
     speechToText.start(settings.voiceLanguage, {
       onPartial: setPartial,
       onFinal: (t) => {
@@ -218,6 +239,9 @@ export default function AssistantScreen() {
         if (err.message !== 'No he oído nada.') respond({ text: err.message, error: true }, false);
       },
       onEnd: () => {
+        if (!listenGuard.current) return; // ya lo resolvió el temporizador
+        clearTimeout(listenGuard.current);
+        listenGuard.current = null;
         setLevel(0);
         const t = finalText.current;
         if (t) send(t, true);
@@ -227,6 +251,7 @@ export default function AssistantScreen() {
   }, [settings, respond, send]);
 
   const onCorePress = () => {
+    textToSpeech.unlock();
     if (orb === 'listening') speechToText.stop();
     else if (orb === 'speaking') {
       textToSpeech.stop();
@@ -246,6 +271,7 @@ export default function AssistantScreen() {
 
   useEffect(
     () => () => {
+      if (listenGuard.current) clearTimeout(listenGuard.current);
       textToSpeech.stop();
       try {
         speechToText.abort();
@@ -321,6 +347,12 @@ export default function AssistantScreen() {
           data={messages}
           keyExtractor={(m) => m.id}
           style={{ flex: 1 }}
+          // Lista corta: se pinta entera y siempre se baja al último mensaje.
+          initialNumToRender={80}
+          maxToRenderPerBatch={80}
+          windowSize={41}
+          removeClippedSubviews={false}
+          onContentSizeChange={() => list.current?.scrollToEnd({ animated: true })}
           contentContainerStyle={{ paddingHorizontal: spacing.lg, paddingTop: spacing.sm, paddingBottom: spacing.lg, flexGrow: 1 }}
           ListEmptyComponent={
             <View style={{ alignItems: 'center', gap: spacing.md, paddingTop: spacing.sm }}>

@@ -6,9 +6,8 @@
  *   escucha mientras el usuario pulsa el botón: no hay escucha permanente ni
  *   palabra de activación (requerirían servicio en primer plano, más permisos y
  *   batería; ver docs/VOZ.md).
- * - Síntesis (texto → voz): `expo-speech` (TTS del sistema, sin red).
+ * - Síntesis (texto → voz): ver tts.ts (móvil) y tts.web.ts (navegador).
  */
-import * as Speech from 'expo-speech';
 import { ExpoSpeechRecognitionModule } from 'expo-speech-recognition';
 import { AppError } from '../utils/errors';
 
@@ -90,32 +89,4 @@ export const speechToText: SpeechToText = {
   },
 };
 
-export interface SpeakOptions {
-  language: string;
-  rate: number;
-  voice?: string | null;
-  onDone?: () => void;
-}
-
-export const textToSpeech = {
-  speak(text: string, opts: SpeakOptions) {
-    Speech.stop();
-    // Limpia símbolos que el TTS leería literalmente.
-    const clean = text.replace(/[«»"]/g, '').replace(/\s+/g, ' ');
-    Speech.speak(clean, {
-      language: opts.language,
-      rate: opts.rate,
-      voice: opts.voice ?? undefined,
-      onDone: opts.onDone,
-      onStopped: opts.onDone,
-      onError: () => opts.onDone?.(),
-    });
-  },
-  stop() {
-    return Speech.stop();
-  },
-  async listSpanishVoices() {
-    const voices = await Speech.getAvailableVoicesAsync();
-    return voices.filter((v) => v.language?.toLowerCase().startsWith('es'));
-  },
-};
+export { textToSpeech, type SpeakOptions } from './tts';

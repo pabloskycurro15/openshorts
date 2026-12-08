@@ -47,7 +47,8 @@ export default async (req: Request) => {
   }
 
   const model = process.env.GEMINI_MODEL || 'gemini-3.5-flash-lite';
-  const upstream = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`, {
+  const ask = () =>
+    fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', 'x-goog-api-key': apiKey },
     body: JSON.stringify({
@@ -55,8 +56,17 @@ export default async (req: Request) => {
       contents: [{ role: 'user', parts: [{ text: prompt }] }],
       generationConfig: { temperature: 0.2, responseMimeType: 'application/json' },
     }),
-    signal: AbortSignal.timeout(25_000),
+    signal: AbortSignal.timeout(8_500),
   }).catch(() => null);
+  // Gemini a veces responde "mucha demanda" (503) un instante: se reintenta una
+  // vez si hay tiempo (las funciones de Netlify tienen un límite de segundos).
+  const started = Date.now();
+  let upstream = await ask();
+  if (upstream && (upstream.status === 503 || upstream.status === 500) && Date.now() - started < 3500) {
+    console.error('gemini busy, retrying', upstream.status);
+    await new Promise((r) => setTimeout(r, 600));
+    upstream = await ask();
+  }
   if (!upstream) {
     console.error('gemini unreachable');
     return json({ error: 'upstream_unreachable' }, 502);
