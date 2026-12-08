@@ -52,7 +52,7 @@ Si quieres que la URL venga rellenada por defecto, define `EXPO_PUBLIC_GEMINI_PR
 
 ## Modelo
 
-Por defecto se usa `gemini-2.5-flash`. Puedes cambiarlo en Ajustes → Gemini o con `EXPO_PUBLIC_GEMINI_MODEL` (app) / `GEMINI_MODEL` (proxy). Las peticiones piden `responseMimeType: application/json` y `temperature: 0.2`.
+Por defecto se usa `gemini-3.5-flash-lite`. Puedes cambiarlo en Ajustes → Gemini o con `EXPO_PUBLIC_GEMINI_MODEL` (app) / `GEMINI_MODEL` (proxy). Las peticiones piden `responseMimeType: application/json` y `temperature: 0.2`.
 
 ## Errores habituales
 

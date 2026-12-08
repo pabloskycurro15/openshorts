@@ -131,7 +131,7 @@ describe('cliente de Gemini', () => {
 
   test('envía la clave en cabecera (no en la URL) y extrae el texto', async () => {
     const f = fakeFetch(200, geminiOk('{"intent":"list_today"}'));
-    const t = new DirectGeminiTransport(async () => 'CLAVE', 'gemini-2.5-flash', f);
+    const t = new DirectGeminiTransport(async () => 'CLAVE', 'gemini-3.5-flash-lite', f);
     expect(await t.generateJson('sys', 'hola')).toBe('{"intent":"list_today"}');
     expect(f.calls[0].url).not.toContain('CLAVE');
     expect(f.calls[0].init.headers['x-goog-api-key']).toBe('CLAVE');

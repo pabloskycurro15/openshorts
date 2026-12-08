@@ -13,7 +13,7 @@
  * Variables de entorno (ver server/.env.example):
  *   GEMINI_API_KEY        (obligatoria)
  *   PROXY_ACCESS_TOKEN    (obligatoria, mínimo 24 caracteres)
- *   GEMINI_MODEL          (opcional, por defecto gemini-2.5-flash)
+ *   GEMINI_MODEL          (opcional, por defecto gemini-3.5-flash-lite)
  *   PORT                  (opcional, por defecto 8787)
  *   HOST                  (opcional, por defecto 0.0.0.0)
  *   RATE_LIMIT_PER_MINUTE (opcional, por defecto 30 peticiones/minuto por IP)
@@ -27,7 +27,7 @@ import { Buffer } from 'node:buffer';
 
 const API_KEY = process.env.GEMINI_API_KEY ?? '';
 const ACCESS_TOKEN = process.env.PROXY_ACCESS_TOKEN ?? '';
-const MODEL = process.env.GEMINI_MODEL || 'gemini-2.5-flash';
+const MODEL = process.env.GEMINI_MODEL || 'gemini-3.5-flash-lite';
 const PORT = Number(process.env.PORT || 8787);
 const HOST = process.env.HOST || '0.0.0.0';
 const RATE_LIMIT = Number(process.env.RATE_LIMIT_PER_MINUTE || 30);

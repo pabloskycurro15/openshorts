@@ -125,7 +125,7 @@ export default function AiSettings() {
       {mode !== 'disabled' && (
         <Group title="Modelo">
           <View style={{ paddingTop: spacing.md }}>
-            <Field label="Modelo de Gemini" value={model} onChangeText={setModel} autoCapitalize="none" autoCorrect={false} hint="Por defecto gemini-2.5-flash. Puedes usar cualquier modelo disponible en tu cuenta." />
+            <Field label="Modelo de Gemini" value={model} onChangeText={setModel} autoCapitalize="none" autoCorrect={false} hint="Por defecto gemini-3.5-flash-lite. Puedes usar cualquier modelo disponible en tu cuenta." />
           </View>
           <ListRow
             icon="eye-outline"

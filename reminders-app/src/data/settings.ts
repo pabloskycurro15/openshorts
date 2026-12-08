@@ -69,7 +69,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   ai: {
     // Gemini a través de tu cuenta: la clave vive en el servidor, nunca en el móvil.
     mode: 'account',
-    model: process.env.EXPO_PUBLIC_GEMINI_MODEL || 'gemini-2.5-flash',
+    model: process.env.EXPO_PUBLIC_GEMINI_MODEL || 'gemini-3.5-flash-lite',
     proxyUrl: process.env.EXPO_PUBLIC_GEMINI_PROXY_URL || '',
     privacyAccepted: false,
   },
