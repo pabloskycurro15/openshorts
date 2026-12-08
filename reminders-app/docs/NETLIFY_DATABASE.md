@@ -9,6 +9,7 @@ La app es *local-first*: funciona entera sin conexión con SQLite en el disposit
 | `netlify/database/migrations/20261208120000_create_sync_items.sql` | Tabla `sync_items` (Postgres). Netlify la aplica sola al desplegar. **No se edita nunca** una vez aplicada: los cambios van en migraciones nuevas. |
 | `netlify/functions/sync.ts` | `POST /api/v1/sync` (subir cambios y traer los nuevos) y `DELETE /api/v1/sync` (borrar tus datos del servidor). |
 | `netlify/functions/generate.ts` | `POST /api/v1/generate`: proxy de Gemini con la clave en las variables de Netlify. Mismo protocolo que `server/gemini-proxy.mjs`. |
+| `netlify/lib/http.ts` | Utilidades compartidas (no es una función). |
 | `netlify/functions/health.ts` | `GET /api/health`: dice si Gemini y la base de datos están configurados (sin revelar nada). |
 | `src/services/SyncService.ts` | Cliente: decide qué subir, aplica lo recibido y re-programa los avisos. |
 | `src/app/settings/sync.tsx` | Pantalla Ajustes → Sincronización. |

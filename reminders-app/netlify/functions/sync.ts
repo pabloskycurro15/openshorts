@@ -10,7 +10,7 @@
  */
 import type { Config } from '@netlify/functions';
 import { getDatabase } from '@netlify/database';
-import { bearer, json, readJson, sha256 } from './_shared';
+import { bearer, json, readJson, sha256 } from '../lib/http';
 
 const MAX_BODY = 2 * 1024 * 1024;
 const MAX_ITEMS = 500;

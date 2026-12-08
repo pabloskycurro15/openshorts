@@ -6,7 +6,7 @@
  * (PROXY_ACCESS_TOKEN). No se guarda ni registra el contenido.
  */
 import type { Config } from '@netlify/functions';
-import { bearer, json, readJson, sameSecret } from './_shared';
+import { bearer, json, readJson, sameSecret } from '../lib/http';
 
 const MAX_BODY = 64 * 1024;
 const MAX_FIELD = 20_000;

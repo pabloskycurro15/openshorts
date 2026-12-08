@@ -1,5 +1,5 @@
 import type { Config } from '@netlify/functions';
-import { json } from './_shared';
+import { json } from '../lib/http';
 
 /** Estado del backend: qué partes están configuradas (sin revelar secretos). */
 export default async () =>
