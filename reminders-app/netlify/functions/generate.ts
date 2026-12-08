@@ -57,7 +57,15 @@ export default async (req: Request) => {
     }),
     signal: AbortSignal.timeout(25_000),
   }).catch(() => null);
-  if (!upstream) return json({ error: 'upstream_unreachable' }, 502);
+  if (!upstream) {
+    console.error('gemini unreachable');
+    return json({ error: 'upstream_unreachable' }, 502);
+  }
+  if (!upstream.ok) {
+    // Solo el motivo que da Google (nunca la clave ni el texto del usuario).
+    const err = (await upstream.json().catch(() => null)) as { error?: { status?: string; message?: string } } | null;
+    console.error('gemini error', upstream.status, err?.error?.status ?? '', (err?.error?.message ?? '').slice(0, 300));
+  }
   if (!upstream.ok) return json({ error: 'upstream_error', status: upstream.status }, upstream.status === 429 ? 429 : 502);
 
   const data = (await upstream.json().catch(() => null)) as { candidates?: { content?: { parts?: { text?: string; thought?: boolean }[] } }[] } | null;
