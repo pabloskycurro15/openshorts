@@ -37,13 +37,13 @@ export class FakeClock implements Clock {
   }
 }
 
-export async function createTestService(now = new Date(2026, 11, 8, 10, 0)) {
+export async function createTestService(now = new Date(2026, 11, 8, 10, 0), idPrefix = 'id') {
   const db = await createTestDatabase();
   const repo = new SqliteReminderRepository(db);
   const gateway = new FakeGateway();
   const clock = new FakeClock(now);
   const sync = new NotificationSync(gateway, () => ({ sound: true, vibration: true }), { maxTotal: 60, horizonDays: 60, maxPerReminder: 30 }, () => clock.now());
   let n = 0;
-  const service = new ReminderService(repo, sync, clock, () => `id-${++n}`);
+  const service = new ReminderService(repo, sync, clock, () => `${idPrefix}-${++n}`);
   return { db, repo, gateway, clock, service };
 }

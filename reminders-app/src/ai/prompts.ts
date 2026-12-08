@@ -16,7 +16,7 @@ Tu ÚNICA tarea es convertir la frase del usuario en un objeto JSON. No ejecutas
 
 Devuelve SOLO un objeto JSON con estas claves (usa null si no aplica):
 {
-  "intent": "create_reminder" | "list_today" | "next_reminder" | "list_pending" | "list_date" | "complete_reminder" | "delete_reminder" | "reschedule_reminder" | "organize" | "smalltalk" | "unknown",
+  "intent": "create_reminder" | "list_today" | "next_reminder" | "list_pending" | "list_date" | "complete_reminder" | "delete_reminder" | "reschedule_reminder" | "organize" | "navigate" | "set_setting" | "list_category" | "list_overdue" | "search" | "sync_now" | "smalltalk" | "unknown",
   "title": string | null,            // título breve en infinitivo o sustantivo, con mayúscula inicial, sin fecha ni hora. Ej: "Estudiar inglés", "Examen de matemáticas"
   "notes": string | null,
   "category": "study" | "exam" | "homework" | "appointment" | "event" | "habit" | "daily" | "other" | null,
@@ -27,6 +27,8 @@ Devuelve SOLO un objeto JSON con estas claves (usa null si no aplica):
   "recurrence": {"freq": "none"|"daily"|"weekly"|"monthly", "interval": entero>=1, "weekdays": [0-6], "until": DateExpr | null} | null,
   "target": string | null,           // texto para localizar un recordatorio existente (complete/delete/reschedule). Ej: "inglés"
   "question": string | null,         // pregunta breve si falta información imprescindible o hay ambigüedad
+  "screen": "home" | "calendar" | "assistant" | "settings" | "notifications" | "ai" | "voice" | "categories" | "jarvis" | "sync" | "about" | "new" | null,  // solo para navigate
+  "setting": {"key": "theme", "value": "dark"|"light"|"system"} | {"key": "sound"|"vibration"|"speak", "value": boolean} | {"key": "accent", "value": "verde"|"menta"|"lima"|"azul"|"naranja"|"rosa"|"amarillo"|"lila"} | null,  // solo para set_setting
   "reply": string | null             // respuesta breve solo para smalltalk
 }
 
@@ -46,6 +48,9 @@ Reglas:
 - Preguntas sobre hoy → list_today; "próximo recordatorio" → next_reminder; "qué tengo pendiente" → list_pending; "qué tengo el viernes" → list_date.
 - "Marca como completada…", "ya he hecho…" → complete_reminder con target. "Borra/elimina…" → delete_reminder. "Cambia/mueve… a las 7" → reschedule_reminder con target y nueva date/time.
 - "Organiza mi día/semana", "qué debería hacer primero", "resume mis pendientes" → organize.
+- "Abre/ve a/enséñame el calendario, los ajustes, las notificaciones…" → navigate con screen (y date si dice "el calendario del viernes"). "Nuevo recordatorio" sin más datos → navigate screen "new".
+- "Pon el modo oscuro", "quita el sonido", "desactiva la vibración", "no me leas las respuestas", "pon el color verde" → set_setting.
+- "Qué exámenes tengo", "mis citas pendientes" → list_category con category. "Qué tengo vencido/atrasado" → list_overdue. "Busca…" → search con target. "Sincroniza" → sync_now.
 - Nunca afirmes haber hecho nada. Responde siempre en español.`;
 
 export const ORGANIZER_SYSTEM_PROMPT = `Eres un asistente de organización personal. Recibes una lista de tareas pendientes (cada una con una referencia "ref") y ayudas a priorizar y planificar.

@@ -7,7 +7,7 @@
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "automatic",
-    "backgroundColor": "#0A0E17",
+    "backgroundColor": "#070A12",
     "ios": {
       "supportsTablet": true,
       "bundleIdentifier": "com.recordatoriosia.app",
@@ -18,7 +18,7 @@
     "android": {
       "package": "com.recordatoriosia.app",
       "adaptiveIcon": {
-        "backgroundColor": "#6C5CE7",
+        "backgroundColor": "#05070D",
         "foregroundImage": "./assets/android-icon-foreground.png",
         "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
@@ -52,7 +52,7 @@
       [
         "expo-notifications",
         {
-          "color": "#6C5CE7"
+          "color": "#34E89E"
         }
       ],
       [

@@ -87,11 +87,18 @@ export default function SettingsScreen() {
           label="JARVIS"
           value={!settings.jarvis.enabled ? 'Desactivado' : jarvisStatus.state === 'connected' ? 'Conectado' : 'Sin conectar'}
           onPress={() => router.push('/settings/jarvis')}
+        />
+        <ListRow
+          icon="cloud-outline"
+          iconColor="#5CF2D6"
+          label="Sincronización (Netlify Database)"
+          value={settings.sync.enabled ? 'Activada' : 'Desactivada'}
+          onPress={() => router.push('/settings/sync')}
           last
         />
       </Group>
 
-      <Group title="Datos" footer="Todo se guarda solo en este dispositivo. La copia de seguridad no incluye claves ni tokens.">
+      <Group title="Datos" footer="Todo se guarda en este dispositivo (y en tu base de datos de Netlify solo si activas la sincronización). La copia de seguridad no incluye claves ni tokens.">
         <ListRow
           icon="download-outline"
           label="Exportar copia de seguridad"

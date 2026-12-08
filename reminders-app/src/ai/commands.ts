@@ -21,6 +21,27 @@ export interface ReminderDraft {
 
 export type MissingField = 'title' | 'date' | 'time';
 
+/** Pantallas a las que el asistente puede llevar al usuario. */
+export const APP_SCREENS = ['home', 'calendar', 'assistant', 'settings', 'notifications', 'ai', 'voice', 'categories', 'jarvis', 'sync', 'about', 'new'] as const;
+export type AppScreen = (typeof APP_SCREENS)[number];
+
+/** Colores de acento con nombre (los mismos que en Ajustes). */
+export const ACCENT_NAMES: Record<string, string> = {
+  verde: '#34E89E',
+  menta: '#5CF2D6',
+  lima: '#B8F35A',
+  azul: '#4FC3F7',
+  naranja: '#FF8A5C',
+  rosa: '#FF5C8A',
+  amarillo: '#E8E46A',
+  lila: '#C3A6FF',
+};
+
+export type SettingChange =
+  | { key: 'theme'; value: 'dark' | 'light' | 'system' }
+  | { key: 'sound' | 'vibration' | 'speak'; value: boolean }
+  | { key: 'accent'; value: string };
+
 export type AssistantCommand =
   | { type: 'create'; draft: ReminderDraft; missing: MissingField[]; timeOptions: LocalTime[]; question: string | null }
   | { type: 'list_today' }
@@ -32,6 +53,12 @@ export type AssistantCommand =
   | { type: 'reschedule'; target: string; date: LocalDate | null; time: LocalTime | null }
   | { type: 'organize' }
   | { type: 'reply'; text: string }
+  | { type: 'navigate'; screen: AppScreen; date: LocalDate | null }
+  | { type: 'set_setting'; change: SettingChange }
+  | { type: 'list_category'; category: CategoryId }
+  | { type: 'list_overdue' }
+  | { type: 'search'; target: string }
+  | { type: 'sync_now' }
   | { type: 'unknown'; question: string | null };
 
 const INTENTS = [
@@ -44,9 +71,28 @@ const INTENTS = [
   'delete_reminder',
   'reschedule_reminder',
   'organize',
+  'navigate',
+  'set_setting',
+  'list_category',
+  'list_overdue',
+  'search',
+  'sync_now',
   'smalltalk',
   'unknown',
 ] as const;
+
+function parseSetting(raw: unknown): SettingChange | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const { key, value } = raw as { key?: unknown; value?: unknown };
+  if (key === 'theme' && (value === 'dark' || value === 'light' || value === 'system')) return { key, value };
+  if ((key === 'sound' || key === 'vibration' || key === 'speak') && typeof value === 'boolean') return { key, value };
+  if (key === 'accent' && typeof value === 'string') {
+    const named = ACCENT_NAMES[value.toLowerCase()];
+    const hex = named ?? (/^#[0-9a-f]{6}$/i.test(value) ? value : null);
+    return hex ? { key, value: hex } : null;
+  }
+  return null;
+}
 
 const str = (v: unknown, max = 500): string | null =>
   typeof v === 'string' && v.trim() ? v.trim().slice(0, max) : null;
@@ -121,6 +167,22 @@ export function interpretCommand(raw: unknown, now: Date): AssistantCommand {
       return { type: 'reschedule', target, date, time };
     case 'organize':
       return { type: 'organize' };
+    case 'navigate': {
+      const screen = (APP_SCREENS as readonly string[]).includes(o.screen as string) ? (o.screen as AppScreen) : null;
+      return screen ? { type: 'navigate', screen, date } : { type: 'unknown', question: question ?? '¿Qué pantalla quieres abrir?' };
+    }
+    case 'set_setting': {
+      const change = parseSetting(o.setting);
+      return change ? { type: 'set_setting', change } : { type: 'unknown', question: question ?? '¿Qué ajuste quieres cambiar?' };
+    }
+    case 'list_category':
+      return isCategoryId(o.category) && !String(o.category).startsWith('custom:') ? { type: 'list_category', category: o.category as CategoryId } : { type: 'list_pending' };
+    case 'list_overdue':
+      return { type: 'list_overdue' };
+    case 'search':
+      return target ? { type: 'search', target } : { type: 'unknown', question: question ?? '¿Qué quieres que busque?' };
+    case 'sync_now':
+      return { type: 'sync_now' };
     case 'smalltalk':
       return { type: 'reply', text: str(o.reply, 600) ?? '¡Aquí estoy! ¿En qué te ayudo con tus recordatorios?' };
     default:
@@ -132,13 +194,25 @@ export function interpretCommand(raw: unknown, now: Date): AssistantCommand {
  * Intérprete local mínimo (sin IA) para consultas frecuentes. Permite usar el
  * asistente de voz para consultar aunque Gemini no esté configurado.
  */
-export function interpretLocally(text: string, now: Date): AssistantCommand | null {
-  const s = text
+function normalizeOrder(text: string): string {
+  return text
     .toLowerCase()
     .normalize('NFD')
-    .replace(/[̀-ͯ]/g, '')
+    .replace(/[\u0300-\u036f]/g, '')
     .replace(/[¿?¡!.,]/g, ' ')
     .trim();
+}
+
+/** Órdenes sobre la app (navegar, ajustes, búsquedas). Tienen prioridad sobre "crear". */
+export function interpretAppCommandLocally(text: string): AssistantCommand | null {
+  const s = normalizeOrder(text);
+  // "Recuérdame…", "tengo un examen…": es crear, no una orden sobre la app.
+  if (/\b(recuerdame|recordar|anade|anadir|apunta|apuntame|crea|crear|avisame)\b|\btengo (un|una)\b|\brecordatorio (de|para)\b/.test(s)) return null;
+  return interpretAppCommand(s);
+}
+
+export function interpretLocally(text: string, now: Date): AssistantCommand | null {
+  const s = normalizeOrder(text);
   const today = localDateOf(now);
   const completeMatch = /^(?:marca(?:r)?(?: como)? (?:completad[ao]|hech[ao])|completa(?:r)?|he (?:terminado|hecho)|ya (?:he )?(?:hecho|terminado))\s+(?:la tarea de |el recordatorio de |la tarea |el recordatorio |la |el )?(.+)$/.exec(s);
   if (completeMatch) {
@@ -154,5 +228,58 @@ export function interpretLocally(text: string, now: Date): AssistantCommand | nu
   }
   if (/\bhoy\b/.test(s) && /\b(que|tengo|tareas|hacer)\b/.test(s) && !/recuerdame|anade|crea/.test(s)) return { type: 'list_today' };
   if (/\borganiza|resume|resumen\b/.test(s)) return { type: 'organize' };
+  return interpretAppCommand(s);
+}
+
+const SCREEN_WORDS: [RegExp, AppScreen][] = [
+  [/\b(calendario|agenda)\b/, 'calendar'],
+  [/\bnotificaciones|avisos\b/, 'notifications'],
+  [/\b(inteligencia artificial|gemini|cerebro|ia)\b/, 'ai'],
+  [/\b(ajustes de voz|voz)\b/, 'voice'],
+  [/\bcategorias\b/, 'categories'],
+  [/\bjarvis\b/, 'jarvis'],
+  [/\b(sincronizacion|nube|base de datos)\b/, 'sync'],
+  [/\b(acerca de|informacion de la app)\b/, 'about'],
+  [/\b(ajustes|configuracion|opciones)\b/, 'settings'],
+  [/\b(inicio|pantalla principal|home)\b/, 'home'],
+  [/\b(nuevo recordatorio|formulario)\b/, 'new'],
+];
+
+const CATEGORY_WORDS: [RegExp, CategoryId][] = [
+  [/\bexamenes?\b/, 'exam'],
+  [/\bdeberes|entregas?\b/, 'homework'],
+  [/\bestudios?|estudiar\b/, 'study'],
+  [/\bcitas?\b/, 'appointment'],
+  [/\beventos?\b/, 'event'],
+  [/\bhabitos?\b/, 'habit'],
+  [/\btareas diarias|rutinas?\b/, 'daily'],
+];
+
+/** Órdenes sobre la propia app (navegar, ajustes, búsquedas). `s` ya viene normalizado. */
+function interpretAppCommand(s: string): AssistantCommand | null {
+  const verbOpen = /^(abre|abrir|abreme|ve a|vete a|ir a|llevame a|muestrame|muestra|ensename|quiero ver)\b/;
+  if (verbOpen.test(s)) {
+    for (const [re, screen] of SCREEN_WORDS) if (re.test(s)) return { type: 'navigate', screen, date: null };
+  }
+  const theme = /\b(modo|tema)\s+(oscuro|noche|claro|dia|del sistema|automatico)\b/.exec(s);
+  if (theme) {
+    const v = theme[2];
+    return { type: 'set_setting', change: { key: 'theme', value: v === 'oscuro' || v === 'noche' ? 'dark' : v === 'claro' || v === 'dia' ? 'light' : 'system' } };
+  }
+  const off = /\b(desactiva|quita|apaga|silencia|sin)\b/.test(s);
+  const on = /\b(activa|pon|enciende|con)\b/.test(s);
+  if (/\bsonido\b/.test(s) && (on || off)) return { type: 'set_setting', change: { key: 'sound', value: !off } };
+  if (/\bvibracion\b/.test(s) && (on || off)) return { type: 'set_setting', change: { key: 'vibration', value: !off } };
+  if (/\b(respuestas habladas|leer en voz alta|hablar las respuestas)\b/.test(s) && (on || off)) return { type: 'set_setting', change: { key: 'speak', value: !off } };
+  if (/^silencio\b|^callate\b/.test(s)) return { type: 'set_setting', change: { key: 'speak', value: false } };
+  const color = /\bcolor\b.*\b(verde|menta|lima|azul|naranja|rosa|amarillo|lila)\b/.exec(s);
+  if (color) return { type: 'set_setting', change: { key: 'accent', value: ACCENT_NAMES[color[1]] } };
+  if (/\b(vencid|atrasad|se me ha pasado|olvidad)/.test(s)) return { type: 'list_overdue' };
+  if (/\bsincroniza/.test(s)) return { type: 'sync_now' };
+  const search = /^(busca|buscar|buscame|encuentra)\s+(?:el |la |los |las |un |una )?(?:recordatorio (?:de |del )?)?(.+)$/.exec(s);
+  if (search) return { type: 'search', target: search[2].trim() };
+  if (/\b(que|cuales|cuantos|cuantas|tengo)\b/.test(s)) {
+    for (const [re, category] of CATEGORY_WORDS) if (re.test(s)) return { type: 'list_category', category };
+  }
   return null;
 }

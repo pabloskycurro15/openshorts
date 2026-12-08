@@ -9,10 +9,14 @@ export interface ReminderRepository {
   get(id: string): Promise<Reminder | null>;
   insert(r: Reminder): Promise<void>;
   update(r: Reminder): Promise<void>;
-  delete(id: string): Promise<void>;
+  /** Borra y deja una lápida (para propagar el borrado al sincronizar). */
+  delete(id: string, deletedAt?: string): Promise<void>;
   addCompletion(c: Completion): Promise<void>;
   removeCompletion(reminderId: string, occurrenceDate: LocalDate): Promise<void>;
   listCompletions(from?: LocalDate, to?: LocalDate): Promise<Completion[]>;
+  listTombstones(): Promise<{ id: string; deletedAt: string }[]>;
+  /** Escribe un recordatorio llegado de la sincronización con sus compleciones. Atómico. */
+  applyRemote(r: Reminder, completions: Completion[]): Promise<void>;
   /** Reemplaza todo (importación). Atómico. */
   replaceAll(reminders: Reminder[], completions: Completion[]): Promise<void>;
 }
@@ -112,6 +116,27 @@ export class SqliteReminderRepository implements ReminderRepository {
     return this.guard(() => this.db.run(INSERT_SQL, reminderParams(r)));
   }
 
+  listTombstones() {
+    return this.guard(async () => {
+      const rows = await this.db.all<{ id: string; deleted_at: string }>('SELECT id, deleted_at FROM tombstones');
+      return rows.map((r) => ({ id: r.id, deletedAt: r.deleted_at }));
+    });
+  }
+
+  applyRemote(r: Reminder, completions: Completion[]) {
+    return this.guard(() =>
+      this.db.transaction(async () => {
+        await this.db.run('DELETE FROM tombstones WHERE id = ?', [r.id]);
+        await this.db.run('DELETE FROM completions WHERE reminder_id = ?', [r.id]);
+        await this.db.run('DELETE FROM reminders WHERE id = ?', [r.id]);
+        await this.db.run(INSERT_SQL, reminderParams(r));
+        for (const c of completions) {
+          await this.db.run('INSERT OR REPLACE INTO completions (reminder_id, occurrence_date, completed_at) VALUES (?, ?, ?)', [r.id, c.occurrenceDate, c.completedAt]);
+        }
+      }),
+    );
+  }
+
   update(r: Reminder) {
     return this.guard(() =>
       this.db.run(
@@ -122,11 +147,12 @@ export class SqliteReminderRepository implements ReminderRepository {
     );
   }
 
-  delete(id: string) {
+  delete(id: string, deletedAt = new Date().toISOString()) {
     return this.guard(() =>
       this.db.transaction(async () => {
         await this.db.run('DELETE FROM completions WHERE reminder_id = ?', [id]);
         await this.db.run('DELETE FROM reminders WHERE id = ?', [id]);
+        await this.db.run('INSERT OR REPLACE INTO tombstones (id, deleted_at) VALUES (?, ?)', [id, deletedAt]);
       }),
     );
   }

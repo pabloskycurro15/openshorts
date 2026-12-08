@@ -1,3 +1,11 @@
+import { JetBrainsMono_500Medium, JetBrainsMono_700Bold } from '@expo-google-fonts/jetbrains-mono';
+import {
+  SpaceGrotesk_400Regular,
+  SpaceGrotesk_500Medium,
+  SpaceGrotesk_600SemiBold,
+  SpaceGrotesk_700Bold,
+} from '@expo-google-fonts/space-grotesk';
+import { useFonts } from 'expo-font';
 import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import * as SystemUI from 'expo-system-ui';
@@ -11,6 +19,7 @@ import {
   setupNotificationChannels,
 } from '../services/notifications/expoGateway';
 import { AppProvider, useApp } from '../state/AppContext';
+import { families } from '../ui/theme/theme';
 import { NotificationResponder } from '../ui/components/NotificationResponder';
 import { getContainer, type Container } from '../state/container';
 import { reportError, toUserMessage } from '../utils/errors';
@@ -28,6 +37,15 @@ async function bootstrap(): Promise<Container> {
 export default function RootLayout() {
   const [container, setContainer] = useState<Container | null>(null);
   const [error, setError] = useState<string | null>(null);
+  // Si una fuente no carga, se sigue con la del sistema (fontError) en lugar de bloquear la app.
+  const [fontsLoaded, fontError] = useFonts({
+    SpaceGrotesk_400Regular,
+    SpaceGrotesk_500Medium,
+    SpaceGrotesk_600SemiBold,
+    SpaceGrotesk_700Bold,
+    JetBrainsMono_500Medium,
+    JetBrainsMono_700Bold,
+  });
 
   useEffect(() => {
     bootstrap()
@@ -37,16 +55,16 @@ export default function RootLayout() {
 
   if (error) {
     return (
-      <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24, backgroundColor: '#0A0E17' }}>
-        <Text style={{ color: '#fff', fontSize: 18, fontWeight: '700', marginBottom: 8 }}>No se pudo iniciar la app</Text>
+      <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24, backgroundColor: '#070A12' }}>
+        <Text style={{ color: '#E9F1EC', fontSize: 18, fontWeight: '700', marginBottom: 8 }}>No se pudo iniciar la app</Text>
         <Text style={{ color: '#A3B0C5', textAlign: 'center' }}>{error}</Text>
       </View>
     );
   }
-  if (!container) {
+  if (!container || (!fontsLoaded && !fontError)) {
     return (
-      <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: '#0A0E17' }}>
-        <ActivityIndicator color="#6C5CE7" />
+      <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: '#070A12' }}>
+        <ActivityIndicator color="#34E89E" />
       </View>
     );
   }
@@ -72,18 +90,21 @@ function ThemedStack() {
         screenOptions={{
           headerStyle: { backgroundColor: p.bg },
           headerTintColor: p.text,
+          headerTitleStyle: { fontFamily: families.semibold, fontSize: 17 },
           headerShadowVisible: false,
           contentStyle: { backgroundColor: p.bg },
           headerBackTitle: 'Atrás',
           animation: 'slide_from_right',
+          animationDuration: 320,
         }}
       >
         <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
-        <Stack.Screen name="reminder/[id]" options={{ presentation: 'modal', title: 'Recordatorio', animation: 'slide_from_bottom' }} />
+        <Stack.Screen name="reminder/[id]" options={{ presentation: 'modal', title: 'Recordatorio', animation: 'fade_from_bottom' }} />
         <Stack.Screen name="settings/ai" options={{ title: 'Inteligencia artificial' }} />
         <Stack.Screen name="settings/voice" options={{ title: 'Asistente de voz' }} />
         <Stack.Screen name="settings/notifications" options={{ title: 'Notificaciones' }} />
         <Stack.Screen name="settings/jarvis" options={{ title: 'Integración JARVIS' }} />
+        <Stack.Screen name="settings/sync" options={{ title: 'Sincronización' }} />
         <Stack.Screen name="settings/categories" options={{ title: 'Categorías' }} />
         <Stack.Screen name="settings/about" options={{ title: 'Acerca de' }} />
       </Stack>

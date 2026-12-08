@@ -30,16 +30,26 @@ export interface AppSettings {
     allowWrite: boolean;
     pollSeconds: number;
   };
+  /** Sincronización opcional con la base de datos de Netlify. Desactivada por defecto. */
+  sync: {
+    enabled: boolean;
+    /** URL del sitio de Netlify, p. ej. https://mi-sitio.netlify.app */
+    serverUrl: string;
+    /** Sincroniza sola tras cada cambio y al abrir la app. */
+    auto: boolean;
+  };
   customCategories: CustomCategory[];
   onboardingDone: boolean;
 }
 
-export const ACCENT_PRESETS = ['#6C5CE7', '#3B82F6', '#06B6D4', '#10B981', '#F59E0B', '#EF4444', '#EC4899', '#8B5CF6'];
+/** Verde "fósforo" por defecto; el ámbar es el color secundario fijo de la identidad. */
+export const ACCENT_PRESETS = ['#34E89E', '#5CF2D6', '#B8F35A', '#4FC3F7', '#FF8A5C', '#FF5C8A', '#E8E46A', '#C3A6FF'];
+const LEGACY_DEFAULT_ACCENT = '#6C5CE7';
 
 // Acceso directo a process.env.EXPO_PUBLIC_*: Expo solo inyecta las variables escritas así.
 // Estas variables NO son secretas (acaban dentro de la app compilada).
 export const DEFAULT_SETTINGS: AppSettings = {
-  themeMode: 'system',
+  themeMode: 'dark',
   accentColor: ACCENT_PRESETS[0],
   notificationSound: true,
   notificationVibration: true,
@@ -62,6 +72,11 @@ export const DEFAULT_SETTINGS: AppSettings = {
     allowWrite: false,
     pollSeconds: 60,
   },
+  sync: {
+    enabled: false,
+    serverUrl: process.env.EXPO_PUBLIC_SYNC_URL || '',
+    auto: true,
+  },
   customCategories: [],
   onboardingDone: false,
 };
@@ -72,8 +87,11 @@ export function mergeSettings(saved: Partial<AppSettings> | null | undefined): A
   return {
     ...DEFAULT_SETTINGS,
     ...saved,
+    // El violeta del diseño anterior pasa al nuevo verde por defecto.
+    accentColor: !saved.accentColor || saved.accentColor === LEGACY_DEFAULT_ACCENT ? DEFAULT_SETTINGS.accentColor : saved.accentColor,
     ai: { ...DEFAULT_SETTINGS.ai, ...(saved.ai ?? {}) },
     jarvis: { ...DEFAULT_SETTINGS.jarvis, ...(saved.jarvis ?? {}) },
+    sync: { ...DEFAULT_SETTINGS.sync, ...(saved.sync ?? {}) },
     customCategories: Array.isArray(saved.customCategories) ? saved.customCategories : [],
   };
 }

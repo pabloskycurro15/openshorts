@@ -3,7 +3,7 @@
 ```
 src/
 ├── app/                 Pantallas (expo-router: rutas = archivos)
-│   ├── (tabs)/          Inicio · Calendario · Asistente · Ajustes
+│   ├── (tabs)/          Inicio · Agenda · Núcleo (asistente) · Ajustes
 │   ├── reminder/[id]    Editor (crear / editar), modal
 │   └── settings/        Subpantallas de ajustes
 ├── domain/              Lógica pura, sin dependencias de React Native
@@ -22,6 +22,7 @@ src/
 ├── services/
 │   ├── ReminderService.ts   API interna única: la usan UI, asistente y JARVIS
 │   ├── notifications/       Planificador puro + sincronización + adaptador Expo
+│   ├── SyncService.ts       Sincronización opcional con Netlify Database (last-write-wins)
 │   └── backgroundSync.ts    Tarea en segundo plano (re-sincroniza avisos)
 ├── ai/
 │   ├── GeminiClient.ts      Transportes: directo (clave en el dispositivo) y proxy
@@ -34,8 +35,13 @@ src/
 ├── voice/speech.ts          STT (expo-speech-recognition) y TTS (expo-speech)
 ├── integrations/jarvis/     Protocolo v1, conector HTTP, ejecutor de órdenes
 ├── state/                   Contenedor de dependencias + contexto React
-├── ui/                      Tema (claro/oscuro, acento) y componentes
+├── ui/                      Tema «Órbita», animaciones (motion.tsx: Starfield, Reveal…),
+│                            Core (núcleo atómico), OrbitTabBar y componentes
 └── utils/                   Errores tipados (mensajes en español), formato
+
+netlify/
+├── database/migrations/     SQL de Postgres (Netlify los aplica al desplegar)
+└── functions/               /api/v1/sync · /api/v1/generate (proxy Gemini) · /api/health
 ```
 
 ## Principios

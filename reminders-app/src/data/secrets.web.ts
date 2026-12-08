@@ -5,7 +5,7 @@
  * navegador podría leerlos. La pantalla de Ajustes → Gemini lo advierte.
  * Nunca se envían a otro sitio que no sea el servicio configurado.
  */
-export type SecretKey = 'gemini_api_key' | 'gemini_proxy_token' | 'jarvis_token';
+export type SecretKey = 'gemini_api_key' | 'gemini_proxy_token' | 'jarvis_token' | 'sync_code';
 
 export interface SecretStore {
   get(key: SecretKey): Promise<string | null>;

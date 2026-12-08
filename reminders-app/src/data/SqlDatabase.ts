@@ -53,6 +53,16 @@ export const MIGRATIONS: Migration[] = [
       );
     `,
   },
+  {
+    // Lápidas: recuerdan qué se borró para propagarlo al sincronizar.
+    version: 2,
+    sql: `
+      CREATE TABLE IF NOT EXISTS tombstones (
+        id TEXT PRIMARY KEY NOT NULL,
+        deleted_at TEXT NOT NULL
+      );
+    `,
+  },
 ];
 
 export async function migrate(db: SqlDatabase): Promise<void> {

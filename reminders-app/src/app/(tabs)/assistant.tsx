@@ -1,17 +1,27 @@
+/**
+ * Núcleo: el asistente a pantalla completa. Un átomo de energía flotando en
+ * el espacio; se toca para hablar (sin botón de micrófono). Debajo, la
+ * transcripción en estilo HUD. Puede consultar y modificar recordatorios
+ * (siempre con confirmación), navegar por la app y cambiar ajustes.
+ */
 import { Ionicons } from '@expo/vector-icons';
-import { router, useLocalSearchParams } from 'expo-router';
+import { router, useLocalSearchParams, type Href } from 'expo-router';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { FlatList, KeyboardAvoidingView, Platform, Pressable, TextInput, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { Animated, Easing, FlatList, KeyboardAvoidingView, Platform, Pressable, TextInput, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { AssistantResponse, PendingAction } from '../../ai/AssistantEngine';
+import type { AppScreen, SettingChange } from '../../ai/commands';
 import type { SuggestedChange } from '../../ai/organizer';
+import type { AppSettings } from '../../data/settings';
 import { categoryMeta, PRIORITY_META } from '../../domain/catalog';
 import { localDateOf } from '../../domain/dates';
+import type { LocalDate } from '../../domain/types';
 import { describeRecurrence } from '../../domain/recurrence';
 import { useApp } from '../../state/AppContext';
-import { AppText, Button, Chip, IconButton } from '../../ui/components/primitives';
-import { VoiceOrb, type OrbState } from '../../ui/components/VoiceOrb';
-import { radius, spacing, font } from '../../ui/theme/theme';
+import { Core, type CoreState } from '../../ui/components/Core';
+import { AppText, Button, ScalePressable } from '../../ui/components/primitives';
+import { Reveal, Starfield, useLoop, useReduceMotion } from '../../ui/motion';
+import { alpha, families, font, radius, spacing } from '../../ui/theme/theme';
 import { AppError, toUserMessage } from '../../utils/errors';
 import { formatLongDate, formatRelativeDate } from '../../utils/format';
 import { speechToText, textToSpeech } from '../../voice/speech';
@@ -23,47 +33,129 @@ interface Message {
   response?: AssistantResponse;
 }
 
-const SUGGESTIONS = ['¿Qué tengo que hacer hoy?', '¿Cuál es mi próximo recordatorio?', 'Recuérdame estudiar inglés mañana a las seis', 'Organiza mi día'];
+const SUGGESTIONS = ['¿Qué tengo hoy?', 'Mi próximo recordatorio', 'Recuérdame estudiar inglés mañana a las seis', 'Organiza mi día', 'Abre el calendario', '¿Qué tengo vencido?'];
+
+const CORE_SIZE = 250;
 
 let msgSeq = 0;
 const newId = () => `m${++msgSeq}`;
 
+const SCREEN_ROUTES: Record<AppScreen, string> = {
+  home: '/(tabs)',
+  calendar: '/(tabs)/calendar',
+  assistant: '/(tabs)/assistant',
+  settings: '/(tabs)/settings',
+  notifications: '/settings/notifications',
+  ai: '/settings/ai',
+  voice: '/settings/voice',
+  categories: '/settings/categories',
+  jarvis: '/settings/jarvis',
+  sync: '/settings/sync',
+  about: '/settings/about',
+  new: '/reminder/new',
+};
+
+function settingPatch(c: SettingChange): Partial<AppSettings> {
+  switch (c.key) {
+    case 'theme':
+      return { themeMode: c.value };
+    case 'sound':
+      return { notificationSound: c.value };
+    case 'vibration':
+      return { notificationVibration: c.value };
+    case 'speak':
+      return { speakResponses: c.value };
+    case 'accent':
+      return { accentColor: c.value };
+  }
+}
+
+function navigateTo(screen: AppScreen, date: LocalDate | null) {
+  if (screen === 'assistant') return;
+  const pathname = SCREEN_ROUTES[screen];
+  router.push((screen === 'calendar' && date ? { pathname, params: { date } } : pathname) as Href);
+}
+
+const STATUS: Record<CoreState, string> = {
+  idle: 'Toca el núcleo para hablar',
+  listening: 'Escuchando',
+  thinking: 'Procesando',
+  speaking: 'Respondiendo · toca para callar',
+};
+
 export default function AssistantScreen() {
-  const { container, settings, palette: p } = useApp();
+  const { container, settings, updateSettings, palette: p } = useApp();
+  const insets = useSafeAreaInsets();
+  const reduce = useReduceMotion();
   const params = useLocalSearchParams<{ listen?: string }>();
   const [engine] = useState(() => container.createAssistant());
   const [messages, setMessages] = useState<Message[]>([]);
-  const [orb, setOrb] = useState<OrbState>('idle');
-  const [level, setLevel] = useState(-2);
+  const [orb, setOrb] = useState<CoreState>('idle');
+  const [level, setLevel] = useState(0);
   const [partial, setPartial] = useState('');
   const [input, setInput] = useState('');
+  const [typing, setTyping] = useState(false);
   const [activeId, setActiveId] = useState<string | null>(null);
   const list = useRef<FlatList<Message>>(null);
   const finalText = useRef('');
-  // Se evalúa en cada render: refleja al momento los cambios en Ajustes > IA.
   const aiOn = container.getAiTransport() !== null;
+  const compact = messages.length > 0;
+
+  // El núcleo se encoge y sube cuando empieza la conversación.
+  const [shrink] = useState(() => new Animated.Value(0));
+  useEffect(() => {
+    Animated.spring(shrink, { toValue: compact ? 1 : 0, useNativeDriver: true, friction: 9, tension: 40 }).start();
+  }, [compact, shrink]);
+  const coreScale = shrink.interpolate({ inputRange: [0, 1], outputRange: [1, 0.5] });
+
+  // Entrada: el núcleo "se enciende" desde un punto.
+  const [boot] = useState(() => new Animated.Value(reduce ? 1 : 0));
+  useEffect(() => {
+    Animated.timing(boot, { toValue: 1, duration: 1100, easing: Easing.out(Easing.exp), useNativeDriver: true }).start();
+  }, [boot]);
+
+  // Panel de texto desplegable.
+  const [typeAnim] = useState(() => new Animated.Value(0));
+  useEffect(() => {
+    Animated.timing(typeAnim, { toValue: typing ? 1 : 0, duration: 280, easing: Easing.out(Easing.cubic), useNativeDriver: true }).start();
+  }, [typing, typeAnim]);
 
   const push = useCallback((m: Message) => {
     setMessages((ms) => [...ms, m]);
-    setTimeout(() => list.current?.scrollToEnd({ animated: true }), 60);
+    setTimeout(() => list.current?.scrollToEnd({ animated: true }), 80);
   }, []);
+
+  const applyEffects = useCallback(
+    (res: AssistantResponse) => {
+      const fx = res.effects;
+      if (fx?.settings) updateSettings(settingPatch(fx.settings));
+      if (fx?.navigate) {
+        const { screen, date } = fx.navigate;
+        setTimeout(() => navigateTo(screen, date), 650);
+      }
+    },
+    [updateSettings],
+  );
 
   const respond = useCallback(
     (res: AssistantResponse, speak: boolean) => {
       const id = newId();
       push({ id, role: 'assistant', text: res.text, response: res });
       setActiveId(res.action || res.organizer || res.openEditor ? id : null);
-      if (speak && settings.voiceEnabled && settings.speakResponses) {
+      // Un ajuste de "callar" debe respetarse ya en esta misma respuesta.
+      const speakNow = res.effects?.settings?.key === 'speak' ? res.effects.settings.value : settings.speakResponses;
+      if (speak && settings.voiceEnabled && speakNow) {
         setOrb('speaking');
         textToSpeech.speak(res.text, { language: settings.voiceLanguage, rate: settings.voiceRate, voice: settings.voiceId, onDone: () => setOrb('idle') });
       } else {
         setOrb('idle');
       }
+      applyEffects(res);
       if (res.openEditor) {
         router.push({ pathname: '/reminder/[id]', params: { id: 'new', draft: JSON.stringify(res.openEditor) } });
       }
     },
-    [push, settings],
+    [push, settings, applyEffects],
   );
 
   const send = useCallback(
@@ -88,22 +180,23 @@ export default function AssistantScreen() {
       setOrb('thinking');
       setActiveId(null);
       try {
-        respond(await fn(), orb === 'speaking' || settings.speakResponses);
+        respond(await fn(), settings.speakResponses);
       } catch (e) {
         respond({ text: toUserMessage(e), error: true }, false);
       }
     },
-    [respond, orb, settings.speakResponses],
+    [respond, settings.speakResponses],
   );
 
   const startListening = useCallback(async () => {
     if (!settings.voiceEnabled) {
-      respond({ text: 'El asistente de voz está desactivado. Actívalo en Ajustes → Asistente de voz, o escríbeme.' }, false);
+      respond({ text: 'La voz está desactivada. Actívala en Ajustes → Asistente de voz, o escríbeme con el teclado.' }, false);
       return;
     }
     textToSpeech.stop();
     if (!speechToText.isAvailable()) {
-      respond({ text: toUserMessage(new AppError('voice_unavailable', '')) + ' Puedes escribirme.', error: true }, false);
+      respond({ text: toUserMessage(new AppError('voice_unavailable', '')) + ' Puedes escribirme con el teclado.', error: true }, false);
+      setTyping(true);
       return;
     }
     if (!(await speechToText.ensurePermission())) {
@@ -119,12 +212,13 @@ export default function AssistantScreen() {
         finalText.current = t;
         setPartial(t);
       },
-      onVolume: setLevel,
+      // El reconocedor da el volumen entre -2 y 10 aprox.
+      onVolume: (v) => setLevel(Math.max(0, Math.min(1, (v + 2) / 12))),
       onError: (err) => {
         if (err.message !== 'No he oído nada.') respond({ text: err.message, error: true }, false);
       },
       onEnd: () => {
-        setLevel(-2);
+        setLevel(0);
         const t = finalText.current;
         if (t) send(t, true);
         else setOrb((o) => (o === 'listening' ? 'idle' : o));
@@ -132,7 +226,7 @@ export default function AssistantScreen() {
     });
   }, [settings, respond, send]);
 
-  const onOrbPress = () => {
+  const onCorePress = () => {
     if (orb === 'listening') speechToText.stop();
     else if (orb === 'speaking') {
       textToSpeech.stop();
@@ -140,15 +234,13 @@ export default function AssistantScreen() {
     } else if (orb === 'idle') startListening();
   };
 
-  // El botón de voz de Inicio abre esta pantalla con ?listen=… para empezar a escuchar.
-  // Se espera a que termine la transición de pantalla antes de abrir el micrófono.
   const startRef = useRef(startListening);
   useEffect(() => {
     startRef.current = startListening;
   });
   useEffect(() => {
     if (!params.listen) return;
-    const t = setTimeout(() => startRef.current(), 350);
+    const t = setTimeout(() => startRef.current(), 450);
     return () => clearTimeout(t);
   }, [params.listen]);
 
@@ -164,36 +256,63 @@ export default function AssistantScreen() {
     [],
   );
 
-  const compact = messages.length > 0;
+  const reset = () => {
+    engine.reset();
+    setMessages([]);
+    setActiveId(null);
+  };
+
+  const bottomPad = Math.max(insets.bottom, 10) + 84;
 
   return (
-    <SafeAreaView edges={['top']} style={{ flex: 1, backgroundColor: p.bg }}>
-      <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined} keyboardVerticalOffset={Platform.OS === 'ios' ? 80 : 0}>
-        <View style={{ flexDirection: 'row', alignItems: 'center', paddingHorizontal: spacing.lg, paddingTop: spacing.sm }}>
-          <AppText variant="title" style={{ flex: 1 }} accessibilityRole="header">
-            Asistente
+    <View style={{ flex: 1, backgroundColor: p.bgDeep }}>
+      <Starfield density={130} style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }} />
+      <KeyboardAvoidingView style={{ flex: 1, paddingTop: insets.top }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+        {/* HUD superior */}
+        <Reveal from="scale" style={{ flexDirection: 'row', alignItems: 'center', paddingHorizontal: spacing.lg, paddingTop: spacing.sm, gap: spacing.sm }}>
+          <LiveDot color={p.primary} />
+          <AppText variant="tiny" color="primary" style={{ flex: 1 }} accessibilityRole="header">
+            Núcleo
           </AppText>
-          <Pressable
+          <ScalePressable
             onPress={() => router.push('/settings/ai')}
             accessibilityRole="button"
-            accessibilityLabel={aiOn ? 'Gemini activo. Abrir ajustes de IA' : 'Sin IA. Configurar Gemini'}
-            style={{ flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 10, paddingVertical: 6, borderRadius: radius.pill, backgroundColor: aiOn ? `${p.success}22` : p.surfaceAlt }}
+            accessibilityLabel={aiOn ? 'Cerebro: Gemini. Abrir ajustes' : 'Cerebro local. Configurar Gemini'}
+            style={{ flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 10, paddingVertical: 6, borderRadius: radius.pill, borderWidth: 1, borderColor: alpha(aiOn ? p.primary : p.secondary, 0.5), backgroundColor: alpha(aiOn ? p.primary : p.secondary, 0.08) }}
           >
-            <View style={{ width: 7, height: 7, borderRadius: 4, backgroundColor: aiOn ? p.success : p.textFaint }} />
-            <AppText variant="small" style={{ fontWeight: '600', color: aiOn ? p.success : p.textMuted }}>
-              {aiOn ? 'Gemini' : 'Sin IA · Configurar'}
+            <Ionicons name={aiOn ? 'sparkles' : 'hardware-chip-outline'} size={12} color={aiOn ? p.primary : p.secondary} />
+            <AppText variant="tiny" style={{ color: aiOn ? p.primary : p.secondary }}>
+              {aiOn ? 'Gemini' : 'Local · conectar Gemini'}
             </AppText>
-          </Pressable>
+          </ScalePressable>
           {compact && (
-            <IconButton
-              icon="refresh"
-              label="Nueva conversación"
-              onPress={() => {
-                engine.reset();
-                setMessages([]);
-                setActiveId(null);
-              }}
-            />
+            <ScalePressable onPress={reset} accessibilityRole="button" accessibilityLabel="Nueva conversación" style={{ padding: 6 }}>
+              <Ionicons name="refresh" size={18} color={p.textMuted} />
+            </ScalePressable>
+          )}
+        </Reveal>
+
+        {/* Núcleo */}
+        <Animated.View style={{ height: compact ? CORE_SIZE * 0.56 : CORE_SIZE + 40, alignItems: 'center', justifyContent: 'center' }}>
+          <Pressable
+            onPress={onCorePress}
+            accessibilityRole="button"
+            accessibilityLabel={orb === 'listening' ? 'Dejar de escuchar' : orb === 'speaking' ? 'Callar' : 'Hablar con el asistente'}
+            accessibilityHint="Toca el núcleo para dictar una orden"
+          >
+            <Animated.View style={{ opacity: boot, transform: [{ scale: Animated.multiply(coreScale, boot.interpolate({ inputRange: [0, 1], outputRange: [0.2, 1] })) }] }}>
+              <Core size={CORE_SIZE} state={orb} level={level} color={p.primary} accent={p.secondary} />
+            </Animated.View>
+          </Pressable>
+        </Animated.View>
+
+        {/* Estado y transcripción en vivo */}
+        <View style={{ alignItems: 'center', paddingHorizontal: spacing.xl, minHeight: 36 }}>
+          <StatusLine text={STATUS[orb]} color={orb === 'thinking' ? p.secondary : p.primary} />
+          {!!partial && (
+            <AppText style={{ textAlign: 'center', marginTop: 4, fontFamily: families.medium, color: p.text }} accessibilityLiveRegion="polite">
+              «{partial}»
+            </AppText>
           )}
         </View>
 
@@ -201,24 +320,34 @@ export default function AssistantScreen() {
           ref={list}
           data={messages}
           keyExtractor={(m) => m.id}
-          contentContainerStyle={{ padding: spacing.lg, paddingBottom: spacing.md, flexGrow: 1 }}
+          style={{ flex: 1 }}
+          contentContainerStyle={{ paddingHorizontal: spacing.lg, paddingTop: spacing.sm, paddingBottom: spacing.lg, flexGrow: 1 }}
           ListEmptyComponent={
-            <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', gap: spacing.md }}>
-              <AppText variant="h2" style={{ textAlign: 'center' }}>
-                ¿En qué te ayudo?
-              </AppText>
-              <AppText color="muted" style={{ textAlign: 'center', maxWidth: 300 }}>
-                Pulsa el micrófono y habla, o escríbeme abajo. Te pediré confirmación antes de cambiar nada.
-              </AppText>
-              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, justifyContent: 'center', marginTop: spacing.sm }}>
-                {SUGGESTIONS.map((s) => (
-                  <Chip key={s} label={s} onPress={() => send(s, false)} />
+            <View style={{ alignItems: 'center', gap: spacing.md, paddingTop: spacing.sm }}>
+              <Reveal index={2}>
+                <AppText color="muted" style={{ textAlign: 'center', maxWidth: 310 }}>
+                  Puedo crear, buscar, mover y completar recordatorios, abrir cualquier pantalla y cambiar ajustes. Antes de modificar tus recordatorios te pediré confirmación.
+                </AppText>
+              </Reveal>
+              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, justifyContent: 'center' }}>
+                {SUGGESTIONS.map((s, i) => (
+                  <Reveal key={s} index={3 + i} from="scale">
+                    <ScalePressable
+                      onPress={() => send(s, false)}
+                      accessibilityRole="button"
+                      style={{ paddingHorizontal: 12, paddingVertical: 8, borderRadius: radius.pill, borderWidth: 1, borderColor: alpha(p.primary, 0.28), backgroundColor: alpha(p.bg, 0.6) }}
+                    >
+                      <AppText variant="small" style={{ color: p.text }}>
+                        {s}
+                      </AppText>
+                    </ScalePressable>
+                  </Reveal>
                 ))}
               </View>
             </View>
           }
           renderItem={({ item }) => (
-            <Bubble
+            <Line
               msg={item}
               active={item.id === activeId}
               onConfirm={() => run(() => engine.confirm())}
@@ -237,49 +366,91 @@ export default function AssistantScreen() {
           )}
         />
 
-        <View style={{ alignItems: 'center', paddingTop: compact ? 0 : spacing.sm }}>
-          {(orb === 'listening' || partial) && (
-            <AppText color="muted" style={{ paddingHorizontal: spacing.xl, textAlign: 'center', fontStyle: 'italic' }} accessibilityLiveRegion="polite">
-              {partial || 'Escuchando…'}
-            </AppText>
-          )}
-          {orb === 'thinking' && (
-            <AppText color="muted" accessibilityLiveRegion="polite">
-              Pensando…
-            </AppText>
-          )}
-          <VoiceOrb state={orb} level={level} onPress={onOrbPress} size={compact ? 64 : 120} />
-        </View>
-
-        <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: spacing.sm, paddingHorizontal: spacing.lg, paddingBottom: spacing.md }}>
-          <TextInput
-            value={input}
-            onChangeText={setInput}
-            placeholder="Escribe un mensaje…"
-            placeholderTextColor={p.textFaint}
-            accessibilityLabel="Mensaje para el asistente"
-            multiline
-            onSubmitEditing={() => send(input, false)}
-            blurOnSubmit
-            returnKeyType="send"
-            style={[font.body, { flex: 1, color: p.text, backgroundColor: p.surface, borderRadius: radius.lg, borderWidth: 1, borderColor: p.border, paddingHorizontal: spacing.lg, paddingTop: 12, paddingBottom: 12, maxHeight: 120 }]}
-          />
-          <Pressable
-            onPress={() => send(input, false)}
-            disabled={!input.trim() || orb === 'thinking'}
+        {/* Entrada de texto (opcional) */}
+        <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: spacing.sm, paddingHorizontal: spacing.lg, paddingBottom: bottomPad, paddingTop: spacing.xs }}>
+          <ScalePressable
+            onPress={() => setTyping((v) => !v)}
             accessibilityRole="button"
-            accessibilityLabel="Enviar"
-            style={{ width: 48, height: 48, borderRadius: 24, backgroundColor: input.trim() ? p.primary : p.surfaceAlt, alignItems: 'center', justifyContent: 'center' }}
+            accessibilityLabel={typing ? 'Ocultar teclado' : 'Escribir en lugar de hablar'}
+            style={{ width: 44, height: 44, borderRadius: 22, borderWidth: 1, borderColor: alpha(p.primary, 0.35), backgroundColor: alpha(p.bg, 0.7), alignItems: 'center', justifyContent: 'center' }}
           >
-            <Ionicons name="arrow-up" size={22} color={input.trim() ? p.onPrimary : p.textFaint} />
-          </Pressable>
+            <Ionicons name={typing ? 'close' : 'text'} size={18} color={p.primary} />
+          </ScalePressable>
+          {typing && (
+            <Animated.View style={{ flex: 1, flexDirection: 'row', gap: spacing.sm, opacity: typeAnim, transform: [{ translateX: typeAnim.interpolate({ inputRange: [0, 1], outputRange: [-24, 0] }) }] }}>
+              <TextInput
+                autoFocus
+                value={input}
+                onChangeText={setInput}
+                placeholder="Escribe una orden…"
+                placeholderTextColor={p.textFaint}
+                accessibilityLabel="Orden para el asistente"
+                onSubmitEditing={() => send(input, false)}
+                returnKeyType="send"
+                style={[font.body, { flex: 1, color: p.text, backgroundColor: alpha(p.bg, 0.85), borderRadius: radius.pill, borderWidth: 1, borderColor: alpha(p.primary, 0.35), paddingHorizontal: spacing.lg, height: 44 }]}
+              />
+              <ScalePressable
+                onPress={() => send(input, false)}
+                disabled={!input.trim() || orb === 'thinking'}
+                accessibilityRole="button"
+                accessibilityLabel="Enviar"
+                style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: input.trim() ? p.primary : alpha(p.primary, 0.15), alignItems: 'center', justifyContent: 'center' }}
+              >
+                <Ionicons name="arrow-up" size={20} color={input.trim() ? p.onPrimary : p.textFaint} />
+              </ScalePressable>
+            </Animated.View>
+          )}
         </View>
       </KeyboardAvoidingView>
-    </SafeAreaView>
+    </View>
   );
 }
 
-function Bubble({
+function LiveDot({ color }: { color: string }) {
+  const t = useLoop(1600);
+  return (
+    <View style={{ width: 10, height: 10, alignItems: 'center', justifyContent: 'center' }}>
+      <Animated.View
+        style={{
+          position: 'absolute',
+          width: 10,
+          height: 10,
+          borderRadius: 5,
+          backgroundColor: color,
+          opacity: t.interpolate({ inputRange: [0, 1], outputRange: [0.6, 0] }),
+          transform: [{ scale: t.interpolate({ inputRange: [0, 1], outputRange: [0.6, 2.2] }) }],
+        }}
+      />
+      <View style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: color }} />
+    </View>
+  );
+}
+
+/** Línea de estado que se "teclea" letra a letra al cambiar. */
+function StatusLine({ text, color }: { text: string; color: string }) {
+  const reduce = useReduceMotion();
+  const [shown, setShown] = useState(text);
+  const [last, setLast] = useState(text);
+  if (last !== text) {
+    setLast(text);
+    setShown(reduce ? text : '');
+  }
+  useEffect(() => {
+    if (shown.length >= text.length) return;
+    const t = setTimeout(() => setShown(text.slice(0, shown.length + 1)), 22);
+    return () => clearTimeout(t);
+  }, [shown, text]);
+  return (
+    <AppText variant="tiny" style={{ color }} accessibilityLiveRegion="polite" accessibilityLabel={text}>
+      {shown}
+      <AppText variant="tiny" style={{ color: alpha(color, 0.6) }}>
+        {shown.length < text.length ? '▍' : ''}
+      </AppText>
+    </AppText>
+  );
+}
+
+function Line({
   msg,
   active,
   onConfirm,
@@ -303,34 +474,35 @@ function Bubble({
   const res = msg.response;
   const action = res?.action;
   const today = localDateOf(new Date());
+  const tone = res?.error ? p.danger : mine ? p.secondary : p.primary;
+  const panel = { marginTop: spacing.sm, backgroundColor: alpha(p.bg, 0.82), borderRadius: radius.md, borderWidth: 1, borderColor: alpha(p.primary, 0.3), padding: spacing.md, gap: 6 } as const;
+
   return (
-    <View style={{ alignItems: mine ? 'flex-end' : 'flex-start', marginBottom: spacing.md }}>
-      <View
-        accessible
-        accessibilityLabel={`${mine ? 'Tú' : 'Asistente'}: ${msg.text}`}
-        style={{
-          maxWidth: '88%',
-          backgroundColor: mine ? p.primary : res?.error ? `${p.danger}1A` : p.surface,
-          borderWidth: mine ? 0 : 1,
-          borderColor: res?.error ? `${p.danger}55` : p.border,
-          paddingHorizontal: spacing.md,
-          paddingVertical: 10,
-          borderRadius: radius.lg,
-          borderBottomRightRadius: mine ? 6 : radius.lg,
-          borderBottomLeftRadius: mine ? radius.lg : 6,
-        }}
-      >
-        <AppText style={{ color: mine ? p.onPrimary : p.text }}>{msg.text}</AppText>
+    <Reveal from={mine ? 'right' : 'left'} distance={24} style={{ marginBottom: spacing.md, alignItems: mine ? 'flex-end' : 'stretch' }}>
+      <View accessible accessibilityLabel={`${mine ? 'Tú' : 'Núcleo'}: ${msg.text}`} style={{ maxWidth: mine ? '86%' : '100%', flexDirection: 'row', gap: spacing.sm }}>
+        {!mine && <View style={{ width: 2, borderRadius: 1, backgroundColor: tone }} />}
+        <View style={{ flexShrink: 1, alignItems: mine ? 'flex-end' : 'flex-start' }}>
+          <AppText variant="tiny" style={{ color: alpha(tone, 0.85), marginBottom: 2 }}>
+            {mine ? 'Tú ›' : res?.error ? '‹ Aviso' : '‹ Núcleo'}
+          </AppText>
+          <AppText style={{ color: mine ? p.textMuted : p.text, textAlign: mine ? 'right' : 'left', fontFamily: mine ? families.regular : families.medium }}>{msg.text}</AppText>
+        </View>
       </View>
 
+      {res?.effects?.navigate && (
+        <AppText variant="tiny" color="faint" style={{ marginTop: 4, marginLeft: 10 }}>
+          → navegando
+        </AppText>
+      )}
+
       {action?.kind === 'confirm_create' && (
-        <View style={{ width: '88%', marginTop: spacing.sm, backgroundColor: p.surface, borderRadius: radius.lg, borderWidth: 1, borderColor: p.primary, padding: spacing.md, gap: 6 }}>
+        <View style={[panel, { borderColor: alpha(p.primary, 0.6) }]}>
           <AppText variant="tiny" color="primary">
-            VISTA PREVIA
+            Vista previa
           </AppText>
           <AppText variant="h3">{action.draft.title}</AppText>
           <Row icon="calendar-outline" text={formatLongDate(action.draft.date).replace(/^./, (c) => c.toUpperCase())} />
-          <Row icon="time-outline" text={action.draft.time} />
+          <Row icon="time-outline" text={action.draft.time} mono />
           <Row icon="pricetag-outline" text={`${categoryMeta(action.draft.category, settings.customCategories).label} · Prioridad ${PRIORITY_META[action.draft.priority].label.toLowerCase()}`} />
           {action.draft.recurrence.freq !== 'none' && <Row icon="repeat" text={describeRecurrence({ startDate: action.draft.date, recurrence: action.draft.recurrence })} />}
           {!!action.draft.notes && <Row icon="document-text-outline" text={action.draft.notes} />}
@@ -347,14 +519,14 @@ function Bubble({
       {action?.kind === 'choose_time' && active && (
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, marginTop: spacing.sm }}>
           {action.options.map((t) => (
-            <Button key={t} title={t} compact variant="secondary" icon="time-outline" onPress={() => onChooseTime(t)} />
+            <Button key={t} title={t} compact variant="amber" icon="time-outline" onPress={() => onChooseTime(t)} />
           ))}
           <Button title="Otra hora…" compact variant="ghost" onPress={() => onEdit(action)} />
         </View>
       )}
 
       {action?.kind === 'choose_reminder' && active && (
-        <View style={{ width: '88%', gap: spacing.sm, marginTop: spacing.sm }}>
+        <View style={{ gap: spacing.sm, marginTop: spacing.sm }}>
           {action.candidates.map((r) => (
             <Button key={r.id} title={`${r.title} · ${formatRelativeDate(r.date, today)} ${r.time}`} compact variant="secondary" onPress={() => onChooseReminder(r.id)} />
           ))}
@@ -369,18 +541,36 @@ function Bubble({
         </View>
       )}
 
+      {!!res?.reminders?.length && !action && (
+        <View style={panel}>
+          {res.reminders.slice(0, 8).map((r) => (
+            <Pressable key={r.id} onPress={() => router.push({ pathname: '/reminder/[id]', params: { id: r.id } })} accessibilityRole="button" style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm, paddingVertical: 3 }}>
+              <View style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: PRIORITY_META[r.priority].color }} />
+              <AppText style={{ flex: 1, fontFamily: families.medium }} numberOfLines={1}>
+                {r.title}
+              </AppText>
+              <AppText variant="mono" color="secondary">
+                {formatRelativeDate(r.date, today)} {r.time}
+              </AppText>
+            </Pressable>
+          ))}
+        </View>
+      )}
+
       {res?.organizer && (
-        <View style={{ width: '92%', marginTop: spacing.sm, backgroundColor: p.surface, borderRadius: radius.lg, borderWidth: 1, borderColor: p.border, padding: spacing.md, gap: spacing.sm }}>
+        <View style={[panel, { gap: spacing.sm }]}>
           {res.organizer.order.length > 0 && (
             <>
               <AppText variant="tiny" color="primary">
-                ORDEN SUGERIDO
+                Orden sugerido
               </AppText>
               {res.organizer.order.map((o, i) => (
                 <View key={o.reminderId} style={{ flexDirection: 'row', gap: spacing.sm }}>
-                  <AppText style={{ fontWeight: '700', color: p.primary, width: 18 }}>{i + 1}</AppText>
+                  <AppText variant="mono" color="secondary" style={{ width: 22 }}>
+                    {String(i + 1).padStart(2, '0')}
+                  </AppText>
                   <View style={{ flex: 1 }}>
-                    <AppText style={{ fontWeight: '600' }}>{o.title}</AppText>
+                    <AppText style={{ fontFamily: families.semibold }}>{o.title}</AppText>
                     {!!o.reason && (
                       <AppText variant="small" color="muted">
                         {o.reason}
@@ -393,8 +583,8 @@ function Bubble({
           )}
           {res.organizer.conflicts.length > 0 && (
             <>
-              <AppText variant="tiny" style={{ color: p.warning }}>
-                POSIBLES CONFLICTOS
+              <AppText variant="tiny" color="secondary">
+                Posibles conflictos
               </AppText>
               {res.organizer.conflicts.map((c) => (
                 <AppText key={`${c.a.id}-${c.b.id}-${c.date}`} variant="small" color="muted">
@@ -406,12 +596,12 @@ function Bubble({
           {res.organizer.changes.length > 0 && (
             <>
               <AppText variant="tiny" color="primary">
-                CAMBIOS PROPUESTOS (REQUIEREN TU CONFIRMACIÓN)
+                Cambios propuestos · requieren confirmación
               </AppText>
               {res.organizer.changes.map((c, i) => (
                 <View key={`${c.reminderId}-${i}`} style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm }}>
                   <View style={{ flex: 1 }}>
-                    <AppText variant="small" style={{ fontWeight: '600' }}>
+                    <AppText variant="small" style={{ fontFamily: families.semibold }}>
                       {c.action === 'set_priority' ? `«${c.title}» → prioridad ${PRIORITY_META[c.priority!].label.toLowerCase()}` : `«${c.title}» → ${c.date ? formatRelativeDate(c.date, today) : ''} ${c.time ?? ''}`}
                     </AppText>
                     {!!c.reason && (
@@ -427,24 +617,24 @@ function Bubble({
           )}
           {res.organizer.tips.map((t) => (
             <AppText key={t} variant="small" color="muted">
-              • {t}
+              · {t}
             </AppText>
           ))}
-          <AppText variant="small" color="faint">
-            Se enviaron {res.organizer.sentCount} tareas (sin notas) a Gemini.
+          <AppText variant="tiny" color="faint">
+            Enviadas {res.organizer.sentCount} tareas (sin notas) a Gemini
           </AppText>
         </View>
       )}
-    </View>
+    </Reveal>
   );
 }
 
-function Row({ icon, text }: { icon: keyof typeof Ionicons.glyphMap; text: string }) {
+function Row({ icon, text, mono }: { icon: keyof typeof Ionicons.glyphMap; text: string; mono?: boolean }) {
   const p = useApp().palette;
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
       <Ionicons name={icon} size={14} color={p.textMuted} />
-      <AppText variant="small" color="muted" style={{ flex: 1 }}>
+      <AppText variant={mono ? 'mono' : 'small'} color={mono ? 'secondary' : 'muted'} style={{ flex: 1 }}>
         {text}
       </AppText>
     </View>

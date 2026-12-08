@@ -2,15 +2,16 @@
 
 ## Cómo funciona
 
-1. Pulsas el **micrófono** (pestaña Asistente, o el botón de micrófono de Inicio).
+1. Tocas el **núcleo** (el átomo de la pestaña central). No hay botón de micrófono: el propio núcleo es el botón. También puedes pulsar «Aa» y escribir.
 2. El reconocimiento de voz del sistema (`expo-speech-recognition`) transcribe en tiempo real y se detiene solo al dejar de hablar. Puedes cancelar en cualquier momento.
 3. El texto pasa al **motor del asistente**, que:
    - interpreta la orden con Gemini (si está configurado) o con el intérprete local;
-   - consulta **solo datos reales** de la base de datos local ("¿qué tengo hoy?", "¿cuál es el siguiente?");
+   - consulta **solo datos reales** de la base de datos local ("¿qué tengo hoy?", "¿cuál es el siguiente?", "¿qué tengo vencido?", "busca dentista", "¿qué exámenes tengo?");
+   - controla la app: "abre el calendario", "ve a los ajustes de notificaciones", "pon el modo claro", "quita el sonido", "pon el color rosa", "sincroniza". Los cambios de ajustes son reversibles y se aplican al momento;
    - para **crear**, muestra una vista previa (título, fecha, hora, repetición) con Guardar / Editar / Cancelar;
    - para **completar, borrar, mover o cambiar**, busca el recordatorio y **pide confirmación**. Si hay varios parecidos, te deja elegir;
    - si la hora es ambigua ("a las 5"), pregunta si es mañana o tarde.
-4. La respuesta se muestra en el chat y, si lo activas, se lee en voz alta (`expo-speech`).
+4. El núcleo cambia de estado (escuchando: reacciona al volumen; procesando: gira en ámbar; respondiendo). La respuesta se muestra en la transcripción y, si lo activas, se lee en voz alta (`expo-speech`).
 
 El asistente nunca inventa tareas. Si no encuentra algo, lo dice.
 

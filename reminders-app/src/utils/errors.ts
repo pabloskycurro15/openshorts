@@ -23,6 +23,10 @@ export type ErrorCode =
   | 'jarvis_protocol'
   | 'forbidden'
   | 'import_invalid'
+  | 'sync_not_configured'
+  | 'sync_network'
+  | 'sync_auth'
+  | 'sync_server'
   | 'unknown';
 
 export class AppError extends Error {
@@ -57,6 +61,10 @@ const USER_MESSAGES: Record<ErrorCode, string> = {
   jarvis_protocol: 'JARVIS respondió con un formato o versión no compatible.',
   forbidden: 'Esta operación no está permitida.',
   import_invalid: 'El archivo de copia de seguridad no es válido.',
+  sync_not_configured: 'La sincronización no está configurada. Actívala en Ajustes → Sincronización.',
+  sync_network: 'No se pudo conectar con el servidor de sincronización.',
+  sync_auth: 'El servidor ha rechazado el código de sincronización.',
+  sync_server: 'El servidor de sincronización no está disponible (¿base de datos de Netlify sin activar?).',
   unknown: 'Ha ocurrido un error inesperado.',
 };
 

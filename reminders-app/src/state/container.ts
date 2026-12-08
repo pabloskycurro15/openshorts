@@ -25,6 +25,7 @@ import type { JarvisEvent } from '../integrations/jarvis/protocol';
 import { createExpoGateway, PLATFORM_LIMIT } from '../services/notifications/expoGateway';
 import { NotificationSync } from '../services/notifications/NotificationSync';
 import { ReminderService } from '../services/ReminderService';
+import { HttpSyncTransport, SyncService } from '../services/SyncService';
 import { reportError } from '../utils/errors';
 
 export interface Container {
@@ -37,6 +38,9 @@ export interface Container {
   getAiTransport(): AiTransport | null;
   createAssistant(): AssistantEngine;
   jarvis: JarvisConnector;
+  sync: SyncService;
+  /** URL efectiva del servidor de sincronización ('' si no hay). */
+  syncServerUrl(): string;
   appVersion: string;
 }
 
@@ -101,6 +105,36 @@ async function build(): Promise<Container> {
     jarvis.publish(toJarvisEvent(e, Crypto.randomUUID(), new Date(), deviceTimeZone())).catch((err) => reportError(err, 'jarvis'));
   });
 
+  // --- Sincronización con Netlify Database (opcional) ---
+  const syncServerUrl = () => {
+    const url = settings.sync.serverUrl.trim();
+    if (url) return url;
+    // En la web, el propio sitio de Netlify sirve la API.
+    return typeof window !== 'undefined' && window.location?.origin?.startsWith('http') ? window.location.origin : '';
+  };
+  const syncService = new SyncService(
+    repo,
+    kv,
+    async () => {
+      if (!settings.sync.enabled) return null;
+      const url = syncServerUrl();
+      const code = await secureSecretStore.get('sync_code');
+      return url && code ? new HttpSyncTransport(url, code) : null;
+    },
+    (count) => service.afterRemoteChanges(count),
+  );
+  let syncTimer: ReturnType<typeof setTimeout> | null = null;
+  service.subscribe((e) => {
+    if (e.type === 'synced' || !settings.sync.enabled || !settings.sync.auto) return;
+    if (syncTimer) clearTimeout(syncTimer);
+    syncTimer = setTimeout(() => {
+      syncService.syncNow().catch((err) => reportError(err, 'sync'));
+    }, 2500);
+  });
+  if (settings.sync.enabled && settings.sync.auto) {
+    syncService.syncNow().catch((err) => reportError(err, 'sync'));
+  }
+
   const saveSettings = async (next: AppSettings) => {
     const soundChanged = next.notificationSound !== settings.notificationSound || next.notificationVibration !== settings.notificationVibration || next.alarmClockDelivery !== settings.alarmClockDelivery;
     settings = next;
@@ -119,7 +153,12 @@ async function build(): Promise<Container> {
       grantOrganizerConsent: () => {
         saveSettings({ ...settings, ai: { ...settings.ai, privacyAccepted: true } }).catch((e) => reportError(e, 'settings'));
       },
+      syncNow: async () => {
+        if (!settings.sync.enabled) return 'La sincronización está desactivada. Actívala en Ajustes → Sincronización.';
+        const r = await syncService.syncNow();
+        return r.applied > 0 ? `Sincronizado. He traído ${r.applied} ${r.applied === 1 ? 'cambio' : 'cambios'} de tus otros dispositivos.` : 'Sincronizado. Todo estaba al día.';
+      },
     });
 
-  return { service, kv, secrets: secureSecretStore, getSettings, saveSettings, getAiTransport, createAssistant, jarvis, appVersion };
+  return { service, kv, secrets: secureSecretStore, getSettings, saveSettings, getAiTransport, createAssistant, jarvis, sync: syncService, syncServerUrl, appVersion };
 }

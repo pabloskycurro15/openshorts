@@ -19,7 +19,8 @@ export type ReminderEvent =
   | { type: 'completed'; reminder: Reminder; occurrenceDate: LocalDate }
   | { type: 'uncompleted'; reminder: Reminder }
   | { type: 'deleted'; id: string }
-  | { type: 'imported'; count: number };
+  | { type: 'imported'; count: number }
+  | { type: 'synced'; count: number };
 
 export interface Clock {
   now(): Date;
@@ -337,7 +338,7 @@ export class ReminderService {
 
   async deleteReminder(id: string): Promise<void> {
     await this.getReminder(id);
-    await this.repo.delete(id);
+    await this.repo.delete(id, this.clock.now().toISOString());
     await this.syncNotifications();
     this.emit({ type: 'deleted', id });
   }
@@ -348,6 +349,13 @@ export class ReminderService {
     }
     const r = await this.getReminder(id);
     return this.scheduler.snooze(r, minutes);
+  }
+
+  /** Tras aplicar cambios llegados de otro dispositivo: re-programa avisos y avisa a la UI. */
+  async afterRemoteChanges(count: number): Promise<void> {
+    if (count === 0) return;
+    await this.syncNotifications();
+    this.emit({ type: 'synced', count });
   }
 
   async importAll(reminders: Reminder[], completions: Parameters<ReminderRepository['replaceAll']>[1]): Promise<void> {

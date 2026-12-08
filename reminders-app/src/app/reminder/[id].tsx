@@ -12,7 +12,7 @@ import { validateReminderInput, type ValidationErrors } from '../../domain/valid
 import { useApp } from '../../state/AppContext';
 import { DateTimeField } from '../../ui/components/DateTimeField';
 import { AppText, Banner, Button, Chip, Field, Screen, Segmented } from '../../ui/components/primitives';
-import { radius, spacing } from '../../ui/theme/theme';
+import { radius, spacing, families } from '../../ui/theme/theme';
 import { AppError, toAppError, toUserMessage } from '../../utils/errors';
 import { formatLongDate, formatRelativeDate, WEEKDAYS } from '../../utils/format';
 
@@ -237,7 +237,7 @@ export default function ReminderEditor() {
                   <View key={i} style={{ width: 5, height: 5, borderRadius: 3, backgroundColor: PRIORITY_META[pr].color }} />
                 ))}
               </View>
-              <AppText variant="small" style={{ fontWeight: '600', color: form.priority === pr ? PRIORITY_META[pr].color : p.textMuted }}>
+              <AppText variant="small" style={{ fontFamily: families.semibold, color: form.priority === pr ? PRIORITY_META[pr].color : p.textMuted }}>
                 {PRIORITY_META[pr].label}
               </AppText>
             </Pressable>
@@ -280,7 +280,7 @@ export default function ReminderEditor() {
                       accessibilityLabel={WEEKDAYS[d]}
                       style={{ width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center', backgroundColor: sel ? p.primary : p.surfaceAlt }}
                     >
-                      <AppText style={{ fontWeight: '700', color: sel ? p.onPrimary : p.textMuted }}>{WEEK_LABELS[d]}</AppText>
+                      <AppText style={{ fontFamily: families.bold, color: sel ? p.onPrimary : p.textMuted }}>{WEEK_LABELS[d]}</AppText>
                     </Pressable>
                   );
                 })}
@@ -334,7 +334,7 @@ function Stepper({ label, value, onChange }: { label: string; value: number; onC
   );
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md }} accessibilityLabel={label}>
-      <AppText style={{ flex: 1, fontWeight: '600' }}>{label}</AppText>
+      <AppText style={{ flex: 1, fontFamily: families.semibold }}>{label}</AppText>
       {btn('remove', -1)}
       <AppText variant="h3" style={{ minWidth: 28, textAlign: 'center' }}>
         {value}

@@ -33,7 +33,7 @@ export async function setupNotificationChannels(): Promise<void> {
     lockscreenVisibility: AndroidNotificationVisibility.PRIVATE,
     showBadge: true,
     enableLights: true,
-    lightColor: '#6C5CE7',
+    lightColor: '#34E89E',
   };
   await Notifications.setNotificationChannelAsync(CHANNELS.soundVibration, {
     ...base,

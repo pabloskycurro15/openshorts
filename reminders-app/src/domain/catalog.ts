@@ -8,14 +8,14 @@ export interface CategoryMeta {
 }
 
 export const BUILTIN_CATEGORY_META: Record<BuiltinCategoryId, CategoryMeta> = {
-  study: { id: 'study', label: 'Estudios', color: '#6366F1', icon: 'book-outline' },
-  exam: { id: 'exam', label: 'Exámenes', color: '#EF4444', icon: 'school-outline' },
-  homework: { id: 'homework', label: 'Deberes', color: '#F59E0B', icon: 'create-outline' },
-  appointment: { id: 'appointment', label: 'Citas', color: '#14B8A6', icon: 'people-outline' },
-  event: { id: 'event', label: 'Eventos', color: '#EC4899', icon: 'sparkles-outline' },
-  habit: { id: 'habit', label: 'Hábitos', color: '#22C55E', icon: 'leaf-outline' },
-  daily: { id: 'daily', label: 'Tareas diarias', color: '#0EA5E9', icon: 'sunny-outline' },
-  other: { id: 'other', label: 'General', color: '#94A3B8', icon: 'bookmark-outline' },
+  study: { id: 'study', label: 'Estudios', color: '#7FB2FF', icon: 'book-outline' },
+  exam: { id: 'exam', label: 'Exámenes', color: '#FF6B6B', icon: 'school-outline' },
+  homework: { id: 'homework', label: 'Deberes', color: '#FFB648', icon: 'create-outline' },
+  appointment: { id: 'appointment', label: 'Citas', color: '#5CF2D6', icon: 'people-outline' },
+  event: { id: 'event', label: 'Eventos', color: '#FF7AB6', icon: 'sparkles-outline' },
+  habit: { id: 'habit', label: 'Hábitos', color: '#34E89E', icon: 'leaf-outline' },
+  daily: { id: 'daily', label: 'Tareas diarias', color: '#B8F35A', icon: 'sunny-outline' },
+  other: { id: 'other', label: 'General', color: '#8FA3B8', icon: 'bookmark-outline' },
 };
 
 export function categoryMeta(id: CategoryId, custom: CustomCategory[] = []): CategoryMeta {
@@ -29,8 +29,8 @@ export function categoryMeta(id: CategoryId, custom: CustomCategory[] = []): Cat
 }
 
 export const PRIORITY_META: Record<Priority, { label: string; color: string; rank: number }> = {
-  low: { label: 'Baja', color: '#64748B', rank: 0 },
-  medium: { label: 'Media', color: '#0EA5E9', rank: 1 },
-  high: { label: 'Alta', color: '#F59E0B', rank: 2 },
-  urgent: { label: 'Urgente', color: '#EF4444', rank: 3 },
+  low: { label: 'Baja', color: '#6F8297', rank: 0 },
+  medium: { label: 'Media', color: '#5CF2D6', rank: 1 },
+  high: { label: 'Alta', color: '#FFB648', rank: 2 },
+  urgent: { label: 'Urgente', color: '#FF5C5C', rank: 3 },
 };

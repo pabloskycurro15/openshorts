@@ -16,6 +16,7 @@ export function toJarvisEvent(e: ReminderEvent, id: string, now: Date, timeZone:
     case 'deleted':
       return { ...base, type: 'reminder.deleted', reminderId: e.id };
     case 'imported':
+    case 'synced':
       return { ...base, type: 'reminders.imported' };
   }
 }

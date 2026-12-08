@@ -1,14 +1,14 @@
 import { Ionicons } from '@expo/vector-icons';
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import React, { useMemo, useState } from 'react';
 import { Animated, PanResponder, Pressable, View } from 'react-native';
 import { categoryMeta } from '../../domain/catalog';
-import { addDays, addMonthsClamped, localDateOf, monthMatrix, parseDate, startOfWeekMonday, weekdayOf } from '../../domain/dates';
+import { addDays, addMonthsClamped, isValidLocalDate, localDateOf, monthMatrix, parseDate, startOfWeekMonday, weekdayOf } from '../../domain/dates';
 import type { LocalDate, Occurrence } from '../../domain/types';
 import { useApp, useLiveQuery } from '../../state/AppContext';
 import { AppText, Button, Card, EmptyState, IconButton, Screen, Segmented } from '../../ui/components/primitives';
 import { ReminderItem } from '../../ui/components/ReminderItem';
-import { spacing } from '../../ui/theme/theme';
+import { spacing, families } from '../../ui/theme/theme';
 import { reportError } from '../../utils/errors';
 import { formatLongDate, formatMonthYear, MONTHS, WEEKDAYS } from '../../utils/format';
 
@@ -21,6 +21,16 @@ export default function CalendarScreen() {
   const [mode, setMode] = useState<View_>('month');
   const [selected, setSelected] = useState<LocalDate>(today);
   const [anchor, setAnchor] = useState<LocalDate>(today); // fecha que define el mes/semana visible
+  // Abrir un día concreto (desde la franja semanal del inicio o el asistente).
+  const params = useLocalSearchParams<{ date?: string }>();
+  const [lastParam, setLastParam] = useState<string | undefined>(undefined);
+  if (params.date !== lastParam) {
+    setLastParam(params.date);
+    if (params.date && isValidLocalDate(params.date)) {
+      setSelected(params.date);
+      setAnchor(params.date);
+    }
+  }
   const [slide] = useState(() => new Animated.Value(0));
 
   const { y, m } = parseDate(anchor);
@@ -140,7 +150,7 @@ export default function CalendarScreen() {
                         borderColor: p.primary,
                       }}
                     >
-                      <AppText style={{ fontWeight: isSel || isToday ? '700' : '500', color: isSel ? p.onPrimary : inMonth ? p.text : p.textFaint }}>{parseDate(d).d}</AppText>
+                      <AppText style={{ fontFamily: isSel || isToday ? families.bold : families.medium, color: isSel ? p.onPrimary : inMonth ? p.text : p.textFaint }}>{parseDate(d).d}</AppText>
                     </View>
                     <View style={{ flexDirection: 'row', gap: 3, height: 8, marginTop: 3 }}>
                       {colors.map((c) => (

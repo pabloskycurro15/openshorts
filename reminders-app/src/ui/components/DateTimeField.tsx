@@ -4,7 +4,7 @@ import React, { useState } from 'react';
 import { Platform, Pressable, View } from 'react-native';
 import { localDateOf, localTimeOf, parseDate, parseTime } from '../../domain/dates';
 import { usePalette } from '../../state/AppContext';
-import { radius, spacing } from '../theme/theme';
+import { families, radius, spacing } from '../theme/theme';
 import { AppText } from './primitives';
 
 /**
@@ -65,7 +65,7 @@ export function DateTimeField({
           <AppText variant="tiny" color="faint">
             {label.toUpperCase()}
           </AppText>
-          <AppText style={{ fontWeight: '600' }} numberOfLines={1}>
+          <AppText style={{ fontFamily: families.semibold }} numberOfLines={1}>
             {display}
           </AppText>
         </View>

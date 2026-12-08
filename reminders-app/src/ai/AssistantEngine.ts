@@ -11,12 +11,13 @@
  *    confirmación explícita, y solo se informa de "hecho" tras completarse.
  */
 import { localDateOf } from '../domain/dates';
+import { BUILTIN_CATEGORY_META } from '../domain/catalog';
 import { describeRecurrence } from '../domain/recurrence';
-import type { LocalDate, LocalTime, Reminder } from '../domain/types';
+import type { BuiltinCategoryId, LocalDate, LocalTime, Reminder } from '../domain/types';
 import type { ReminderService } from '../services/ReminderService';
 import { AppError, toAppError, toUserMessage } from '../utils/errors';
 import { formatRelativeDate } from '../utils/format';
-import { interpretCommand, interpretLocally, type AssistantCommand, type MissingField, type ReminderDraft } from './commands';
+import { interpretAppCommandLocally, interpretCommand, interpretLocally, type AppScreen, type AssistantCommand, type MissingField, type ReminderDraft, type SettingChange } from './commands';
 import { ambiguousTimeOptions } from './dateResolver';
 import { parseLocalCreate, parseWhenLocally } from './localParser';
 import { parseModelJson, type AiTransport } from './GeminiClient';
@@ -40,6 +41,8 @@ export interface AssistantResponse {
   organizer?: OrganizerResult;
   /** Sugerencia para abrir el editor manual con un borrador. */
   openEditor?: ReminderDraft;
+  /** Efectos sobre la interfaz que la pantalla aplica (navegar, cambiar un ajuste). */
+  effects?: { navigate?: { screen: AppScreen; date: LocalDate | null }; settings?: SettingChange };
   error?: boolean;
 }
 
@@ -52,6 +55,38 @@ export interface AssistantDeps {
   organizerConsent: () => boolean;
   /** Guarda que el usuario aceptó enviar datos mínimos al organizador. */
   grantOrganizerConsent?: () => void;
+  /** Sincroniza con la base de datos en la nube; devuelve un resumen legible. */
+  syncNow?: () => Promise<string>;
+}
+
+const SCREEN_NAMES: Record<AppScreen, string> = {
+  home: 'el inicio',
+  calendar: 'la agenda',
+  assistant: 'el núcleo',
+  settings: 'los ajustes',
+  notifications: 'los ajustes de notificaciones',
+  ai: 'los ajustes de Gemini',
+  voice: 'los ajustes de voz',
+  categories: 'las categorías',
+  jarvis: 'la integración JARVIS',
+  sync: 'la sincronización',
+  about: 'la información de la app',
+  new: 'un recordatorio nuevo',
+};
+
+function describeSetting(c: SettingChange): string {
+  switch (c.key) {
+    case 'theme':
+      return c.value === 'dark' ? 'He activado el modo oscuro.' : c.value === 'light' ? 'He activado el modo claro.' : 'El tema seguirá al del sistema.';
+    case 'sound':
+      return c.value ? 'Sonido de avisos activado.' : 'Sonido de avisos desactivado.';
+    case 'vibration':
+      return c.value ? 'Vibración activada.' : 'Vibración desactivada.';
+    case 'speak':
+      return c.value ? 'Leeré las respuestas en voz alta.' : 'Dejo de leer las respuestas en voz alta.';
+    case 'accent':
+      return 'Color de acento cambiado.';
+  }
 }
 
 // Se comparan sin acentos: en JS `\b` no reconoce límites tras letras acentuadas ("sí").
@@ -142,11 +177,11 @@ export class AssistantEngine {
         command = interpretCommand(parseModelJson(raw), now);
       } catch (e) {
         // Si la IA falla, intentamos el intérprete local para consultas.
-        command = parseLocalCreate(text, now) ?? interpretLocally(text, now);
+        command = interpretAppCommandLocally(text) ?? parseLocalCreate(text, now) ?? interpretLocally(text, now);
         if (!command) return { text: toUserMessage(e), error: true };
       }
     } else {
-      command = parseLocalCreate(text, now) ?? interpretLocally(text, now);
+      command = interpretAppCommandLocally(text) ?? parseLocalCreate(text, now) ?? interpretLocally(text, now);
       if (!command) {
         const wantsCreate = /recu[eé]rdame|a[ñn]ade|crea|apunta|tengo (un|una)/i.test(text);
         return {
@@ -235,6 +270,34 @@ export class AssistantEngine {
           };
         }
         return this.runOrganizer();
+      }
+      case 'navigate': {
+        const where = SCREEN_NAMES[cmd.screen];
+        const when = cmd.screen === 'calendar' && cmd.date ? ` en ${formatRelativeDate(cmd.date, today)}` : '';
+        return { text: `Abriendo ${where}${when}.`, effects: { navigate: { screen: cmd.screen, date: cmd.date } } };
+      }
+      case 'set_setting':
+        // Cambios de ajustes: reversibles al instante, se aplican sin confirmación.
+        return { text: describeSetting(cmd.change), effects: { settings: cmd.change } };
+      case 'list_category': {
+        const label = cmd.category.startsWith('custom:') ? 'esa categoría' : BUILTIN_CATEGORY_META[cmd.category as BuiltinCategoryId].label.toLowerCase();
+        const rs = (await service.getPending()).filter((r) => r.category === cmd.category);
+        if (rs.length === 0) return { text: `No tienes nada pendiente en ${label}.` };
+        return { text: `En ${label} tienes ${rs.length}: ${listText(rs, today, true)}.`, reminders: rs };
+      }
+      case 'list_overdue': {
+        const rs = (await service.getOverdue()).slice(0, 20);
+        if (rs.length === 0) return { text: 'No tienes nada vencido. Vas al día.' };
+        return { text: `Tienes ${rs.length} ${rs.length === 1 ? 'vencido' : 'vencidos'}: ${listText(rs, today, true)}.`, reminders: rs };
+      }
+      case 'search': {
+        const rs = await service.findReminders(cmd.target, { includeCompleted: true });
+        if (rs.length === 0) return { text: `No encuentro nada que coincida con «${cmd.target}».` };
+        return { text: `He encontrado ${rs.length}: ${listText(rs, today, true)}.`, reminders: rs };
+      }
+      case 'sync_now': {
+        if (!this.deps.syncNow) return { text: 'La sincronización en la nube no está configurada. Actívala en Ajustes → Sincronización.' };
+        return { text: await this.deps.syncNow() };
       }
       case 'reply':
         return { text: cmd.text };
