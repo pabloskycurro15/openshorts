@@ -107,18 +107,33 @@ export async function disablePush(): Promise<void> {
   }
 }
 
-function flush() {
+/** Si la subida falla, se reintenta con espera creciente (30 s … 5 min). */
+let retryDelay = 30_000;
+
+function flush(delay = 1500) {
   if (timer) clearTimeout(timer);
   timer = setTimeout(async () => {
+    timer = null;
     const items = pending;
     if (!items || !active) return;
+    let ok = false;
+    let retryable = true;
     try {
       const res = await call('PUT', '/api/v1/push/schedule', { items: items.slice(0, 200) });
-      if (res?.ok) pending = null;
+      ok = !!res?.ok;
+      // Sin sesión o petición inválida: reintentar no lo arregla.
+      if (!res || res.status === 400 || res.status === 401) retryable = false;
     } catch (e) {
       reportError(e, 'push-schedule');
     }
-  }, 1500);
+    if (ok) {
+      if (pending === items) pending = null;
+      retryDelay = 30_000;
+    } else if (retryable && pending === items) {
+      flush(retryDelay);
+      retryDelay = Math.min(retryDelay * 2, 5 * 60_000);
+    }
+  }, delay);
 }
 
 /** Guarda el plan de avisos para subirlo (se agrupan los cambios seguidos). */

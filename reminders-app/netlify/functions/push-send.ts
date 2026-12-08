@@ -1,10 +1,16 @@
 /**
  * Función programada (cada minuto): envía los avisos que ya tocan a todos los
  * navegadores suscritos de la cuenta. Precisión: hasta ~1 minuto de retraso.
+ *
+ * Para no gastar: primero mira una pista barata en Netlify Blobs con la hora
+ * del próximo aviso. Si aún no toca, termina sin despertar la base de datos.
+ * Ver netlify/lib/nextFire.ts.
  */
 import type { Config } from "@netlify/functions";
 import { getDatabase } from "@netlify/database";
+import { getStore } from "@netlify/blobs";
 import { sendNotification, setVapidDetails } from "web-push";
+import { readMarker, saveNextFire, shouldCheckDatabase } from "../lib/nextFire";
 
 interface DueRow {
   account_id: string;
@@ -25,7 +31,25 @@ export default async () => {
     privateKey,
   );
 
+  const store = getStore({ name: "push-state", consistency: "strong" });
+  const marker = await readMarker(store);
+  if (!shouldCheckDatabase(marker, Date.now())) return;
+
   const pool = getDatabase().pool;
+  try {
+    await sendDue(pool);
+  } finally {
+    // Próximo aviso pendiente (los muy atrasados ya no se envían).
+    const next = await pool.query(
+      `SELECT MIN(fire_at) AS at FROM push_schedule
+       WHERE sent_at IS NULL AND fire_at > NOW() - INTERVAL '15 minutes'`,
+    );
+    const at = next.rows[0]?.at ? new Date(next.rows[0].at) : null;
+    await saveNextFire(store, marker, at, new Date());
+  }
+};
+
+async function sendDue(pool: ReturnType<typeof getDatabase>["pool"]) {
   // Se marcan como enviados antes de enviar: nunca se mandan dos veces.
   const due = await pool.query(
     `UPDATE push_schedule SET sent_at = NOW()
@@ -77,6 +101,6 @@ export default async () => {
       "DELETE FROM push_subscriptions WHERE endpoint = ANY($1::text[])",
       [gone],
     );
-};
+}
 
 export const config: Config = { schedule: "* * * * *" };

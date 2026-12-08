@@ -31,6 +31,7 @@ La app sigue siendo *local-first* (SQLite en el dispositivo), pero ahora **cada 
 | `netlify/functions/generate.ts` | `POST /api/v1/generate`: Gemini con la clave en las variables de Netlify. Requiere sesión (límite por hora, `AI_HOURLY_LIMIT`, por defecto 120). |
 | `netlify/functions/push.ts` | `/api/v1/push/key`, `subscribe` y `schedule`. |
 | `netlify/functions/push-send.ts` | Función programada (cada minuto) que envía los avisos que tocan. |
+| `netlify/lib/nextFire.ts` | Pista en Netlify Blobs con la hora del próximo aviso, para no despertar la base de datos sin motivo. |
 | `netlify/lib/http.ts` | Utilidades compartidas (no es una función). |
 | `netlify/functions/health.ts` | `GET /api/health`: dice si Gemini y la base de datos están configurados (sin revelar nada). |
 | `src/services/SyncService.ts` | Cliente: decide qué subir, aplica lo recibido y re-programa los avisos. |
@@ -71,6 +72,18 @@ Mientras no esté puesta, el núcleo funciona con su intérprete local. Opcional
 - Al abrirla con la cuenta iniciada, pregunta **«¿Quieres activar las notificaciones?»**. Al aceptar, el navegador se suscribe a push y la app sube su plan de avisos; la función programada `push-send` los envía a su hora **aunque la app esté cerrada** (retraso de hasta ~1 minuto).
 - Variables: `VAPID_PUBLIC_KEY` y `VAPID_PRIVATE_KEY` (ya configuradas en el sitio; si las cambias, los navegadores tienen que volver a suscribirse). Opcional `VAPID_SUBJECT`.
 - Límites reales: en **iPhone** solo funciona con la web añadida a la pantalla de inicio (iOS 16.4 o superior). En Android y escritorio funciona en Chrome, Edge y Firefox. El sistema puede retrasar avisos en modo ahorro de batería. La función programada se ejecuta cada minuto y consume créditos de Netlify.
+
+### Coste de las notificaciones
+
+Enviar una notificación push no cuesta nada por sí mismo. Lo que gasta es **comprobar** cada minuto si toca enviar algo. Para que eso sea barato:
+
+1. La función mira primero una pista en **Netlify Blobs** (store `push-state`, clave `next`) con la hora del próximo aviso. Si aún no toca, termina **sin despertar la base de datos**.
+2. Cuando alguien cambia sus avisos, el servidor marca la pista como «sucia» después de guardarlos. Al minuto siguiente la función consulta la base de datos y guarda la nueva hora.
+3. La función solo guarda la hora si nadie tocó la pista mientras consultaba (`onlyIfMatch`). Si hubo un cambio entre medias, la pista sigue sucia y se vuelve a mirar. Así no se pierde ningún aviso.
+4. Ante cualquier duda (pista ausente o ilegible, error de Blobs) se consulta la base de datos. Además, hay una comprobación de seguridad cada hora.
+5. Si no se puede marcar la pista, el servidor responde con un error y la app reintenta la subida (de 30 s a 5 min).
+
+La base de datos sigue siendo la única fuente de verdad. La pista solo ahorra consultas.
 
 ## Desarrollo local
 

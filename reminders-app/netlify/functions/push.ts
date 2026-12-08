@@ -9,8 +9,10 @@
  */
 import type { Config } from '@netlify/functions';
 import { getDatabase } from '@netlify/database';
+import { getStore } from '@netlify/blobs';
 import { accountFromRequest } from '../lib/auth';
 import { json, readJson } from '../lib/http';
+import { markDirty } from '../lib/nextFire';
 
 const MAX_ITEMS = 200;
 
@@ -74,6 +76,11 @@ export default async (req: Request) => {
     } finally {
       client.release();
     }
+    // Aviso a la función de cada minuto de que hay cambios (después de guardar).
+    // Si no se puede, se responde error para que la app lo reintente: así
+    // ningún aviso nuevo se queda sin enviar.
+    const marked = await markDirty(getStore({ name: 'push-state', consistency: 'strong' }));
+    if (!marked) return json({ error: 'server_error' }, 503);
     return json({ ok: true, count: items.length });
   }
 
