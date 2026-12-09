@@ -52,7 +52,7 @@ export function Screen({
     <SafeAreaView edges={edges} style={{ flex: 1, backgroundColor: p.bg }}>
       {ambient && p.dark ? <Starfield density={46} nebula={false} shooting={false} /> : null}
       {scroll ? (
-        <ScrollView contentContainerStyle={[{ padding: spacing.lg, paddingBottom: 140 }, contentStyle]} keyboardShouldPersistTaps="handled" {...rest}>
+        <ScrollView contentContainerStyle={[{ padding: spacing.lg, paddingBottom: 140, width: '100%', maxWidth: 920, alignSelf: 'center' }, contentStyle]} keyboardShouldPersistTaps="handled" {...rest}>
           {children}
         </ScrollView>
       ) : (

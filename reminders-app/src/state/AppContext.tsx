@@ -65,6 +65,8 @@ export function AppProvider({ container, children }: { container: Container; chi
   );
 
   useEffect(() => container.service.subscribe(() => setRevision((r) => r + 1)), [container]);
+  // Viajes, memoria, reglas, objetivos…: también refrescan las pantallas.
+  useEffect(() => container.docs.subscribe(() => setRevision((r) => r + 1)), [container]);
 
   const refreshHealth = useCallback(async () => {
     try {

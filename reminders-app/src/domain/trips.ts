@@ -4,10 +4,10 @@
  * es una sugerencia de texto que el usuario puede guardar o descartar.
  */
 import { diffDays, isValidLocalDate, isValidLocalTime } from './dates';
+import type { LocalDate, LocalTime } from './types';
 
 /** Días de `a` a `b` (b - a). */
 const daysFrom = (a: string, b: string) => diffDays(b, a);
-import type { LocalDate, LocalTime } from './types';
 
 export const TRIP_TEXT_MAX = 160;
 export const TRIP_NOTES_MAX = 4000;
@@ -107,14 +107,11 @@ export function normalizeTrip(raw: unknown, id: string): Trip | null {
       time: optTime(x.time),
       reference: clean(x.reference, 60),
     })),
-    bookings: list(r.bookings, (x) =>
-      clean(x.name, TRIP_TEXT_MAX)
-        ? { id: x.id as string, kind: (kinds.includes(x.kind as string) ? x.kind : 'other') as TripBooking['kind'], name: clean(x.name, TRIP_TEXT_MAX), date: optDate(x.date), reference: clean(x.reference, 60) }
-        : null,
-    ),
+    // Reservas y actividades se conservan aunque aún no tengan nombre (el usuario las está escribiendo).
+    bookings: list(r.bookings, (x) => ({ id: x.id as string, kind: (kinds.includes(x.kind as string) ? x.kind : 'other') as TripBooking['kind'], name: clean(x.name, TRIP_TEXT_MAX), date: optDate(x.date), reference: clean(x.reference, 60) })),
     packing: list(r.packing, check),
     documents: list(r.documents, check),
-    activities: list(r.activities, (x) => (clean(x.title, TRIP_TEXT_MAX) ? { id: x.id as string, title: clean(x.title, TRIP_TEXT_MAX), date: optDate(x.date), time: optTime(x.time) } : null)),
+    activities: list(r.activities, (x) => ({ id: x.id as string, title: clean(x.title, TRIP_TEXT_MAX), date: optDate(x.date), time: optTime(x.time) })),
     notes: typeof r.notes === 'string' ? r.notes.slice(0, TRIP_NOTES_MAX) : '',
     aiPlan: typeof r.aiPlan === 'string' && r.aiPlan.trim() ? r.aiPlan.slice(0, TRIP_NOTES_MAX) : null,
     createdAt: typeof r.createdAt === 'string' ? r.createdAt : new Date(0).toISOString(),
@@ -151,8 +148,8 @@ export function checklistProgress(items: CheckItem[]): { done: number; total: nu
 export function tripPromptData(t: Trip): string {
   const lines = [`Destino: ${t.destination}`, `Fechas: del ${t.startDate} al ${t.endDate} (${daysFrom(t.startDate, t.endDate) + 1} días)`];
   if (t.transports.length) lines.push(`Transportes ya decididos: ${t.transports.map((x) => `${TRANSPORT_LABEL[x.mode]} ${x.from}→${x.to}${x.date ? ` el ${x.date}${x.time ? ` ${x.time}` : ''}` : ''}`).join('; ')}`);
-  if (t.bookings.length) lines.push(`Reservas que el usuario YA tiene: ${t.bookings.map((b) => `${BOOKING_LABEL[b.kind]}${b.date ? ` (${b.date})` : ''}`).join('; ')}`);
-  if (t.activities.length) lines.push(`Actividades que quiere hacer: ${t.activities.map((a) => a.title + (a.date ? ` (${a.date})` : '')).join('; ')}`);
+  if (t.bookings.some((b) => b.name)) lines.push(`Reservas que el usuario YA tiene: ${t.bookings.filter((b) => b.name).map((b) => `${BOOKING_LABEL[b.kind]}${b.date ? ` (${b.date})` : ''}`).join('; ')}`);
+  if (t.activities.some((a) => a.title)) lines.push(`Actividades que quiere hacer: ${t.activities.filter((a) => a.title).map((a) => a.title + (a.date ? ` (${a.date})` : '')).join('; ')}`);
   return lines.join('\n');
 }
 

@@ -1,13 +1,12 @@
 import { router } from 'expo-router';
 import React, { useState } from 'react';
-import { Alert, Pressable, View } from 'react-native';
+import { Pressable, View } from 'react-native';
 import { deviceTimeZone } from '../../domain/dates';
-import { exportBackup, importBackup } from '../../data/backupFiles';
+import { PROFILE_META } from '../../domain/profiles';
 import { ACCENT_PRESETS, type ThemeMode } from '../../data/settings';
 import { useApp } from '../../state/AppContext';
 import { AppText, Field, Group, ListRow, Screen, Segmented } from '../../ui/components/primitives';
 import { isValidHex, spacing } from '../../ui/theme/theme';
-import { toUserMessage } from '../../utils/errors';
 
 export default function SettingsScreen() {
   const { container, settings, updateSettings, palette: p, health, account } = useApp();
@@ -96,30 +95,17 @@ export default function SettingsScreen() {
 
       </Group>
 
-      <Group title="Datos" footer="Todo se guarda en este dispositivo y, si lo tienes activado, en tu cuenta. La copia de seguridad no incluye claves ni tokens.">
-        <ListRow
-          icon="download-outline"
-          label="Exportar copia de seguridad"
-          onPress={() => exportBackup(container).catch((e) => Alert.alert('No se pudo exportar', toUserMessage(e)))}
-        />
-        <ListRow
-          icon="cloud-upload-outline"
-          label="Importar copia de seguridad"
-          last
-          onPress={() =>
-            Alert.alert('Importar copia', 'Se reemplazarán todos los recordatorios actuales por los de la copia. ¿Continuar?', [
-              { text: 'Cancelar', style: 'cancel' },
-              {
-                text: 'Importar',
-                style: 'destructive',
-                onPress: () =>
-                  importBackup(container)
-                    .then((n) => n !== null && Alert.alert('Importación completada', `Se han restaurado ${n} recordatorios y reprogramado sus avisos.`))
-                    .catch((e) => Alert.alert('No se pudo importar', toUserMessage(e))),
-              },
-            ])
-          }
-        />
+      <Group title="Organización">
+        <ListRow icon="people-outline" iconColor="#4FC3F7" label="Perfiles y objetivos" value={settings.activeProfile === 'all' ? 'Todos' : PROFILE_META[settings.activeProfile].label} onPress={() => router.push('/profiles')} />
+        <ListRow icon="flash-outline" iconColor="#FFB648" label="Automatizaciones" onPress={() => router.push('/automations')} />
+        <ListRow icon="bulb-outline" iconColor="#C3A6FF" label="Memoria" value={settings.memoryEnabled ? 'Activada' : 'Desactivada'} onPress={() => router.push('/memory')} />
+        <ListRow icon="keypad-outline" iconColor="#5CF2D6" label="Comandos y atajos" onPress={() => router.push('/shortcuts')} last />
+      </Group>
+
+      <Group title="Datos" footer="Todo se guarda en este dispositivo y, si lo tienes activado, en tu cuenta. Las copias no incluyen claves ni tokens.">
+        <ListRow icon="shield-checkmark-outline" label="Copias de seguridad" value={settings.autoBackup ? 'Diaria' : 'Manual'} onPress={() => router.push('/backups')} />
+        <ListRow icon="download-outline" iconColor="#FF8A5C" label="Importar (CSV, JSON, calendario)" onPress={() => router.push('/import')} />
+        <ListRow icon="scan-outline" iconColor="#FF5C8A" label="Escáner de documentos" onPress={() => router.push('/scan')} last />
       </Group>
 
       <Group>

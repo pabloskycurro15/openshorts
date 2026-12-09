@@ -22,6 +22,8 @@ import { AppProvider, useApp } from '../state/AppContext';
 import { families } from '../ui/theme/theme';
 import { NotificationResponder } from '../ui/components/NotificationResponder';
 import { NotificationPrompt } from '../ui/components/NotificationPrompt';
+import { DialogHost } from '../ui/components/Dialog';
+import { CommandPalette } from '../ui/components/CommandPalette';
 import { Welcome } from '../ui/components/Welcome';
 import { getContainer, type Container } from '../state/container';
 import { reportError, toUserMessage } from '../utils/errors';
@@ -117,8 +119,22 @@ function ThemedStack() {
         <Stack.Screen name="settings/account" options={{ title: 'Cuenta' }} />
         <Stack.Screen name="settings/categories" options={{ title: 'Categorías' }} />
         <Stack.Screen name="settings/about" options={{ title: 'Acerca de' }} />
+        <Stack.Screen name="tools" options={{ title: 'Centro de control' }} />
+        <Stack.Screen name="plan" options={{ title: 'Planificar' }} />
+        <Stack.Screen name="profiles" options={{ title: 'Perfiles y objetivos' }} />
+        <Stack.Screen name="memory" options={{ title: 'Memoria' }} />
+        <Stack.Screen name="automations/index" options={{ title: 'Automatizaciones' }} />
+        <Stack.Screen name="automations/[id]" options={{ title: 'Regla', presentation: 'modal', animation: 'fade_from_bottom' }} />
+        <Stack.Screen name="trips/index" options={{ title: 'Modo viaje' }} />
+        <Stack.Screen name="trips/[id]" options={{ title: 'Viaje' }} />
+        <Stack.Screen name="scan" options={{ title: 'Escáner de documentos' }} />
+        <Stack.Screen name="import" options={{ title: 'Importar' }} />
+        <Stack.Screen name="backups" options={{ title: 'Copias de seguridad' }} />
+        <Stack.Screen name="shortcuts" options={{ title: 'Comandos y atajos' }} />
       </Stack>
       <NotificationPrompt />
+      <CommandPalette />
+      <DialogHost />
     </>
   );
 }

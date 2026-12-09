@@ -10,7 +10,7 @@ import { PASSWORD_MIN, validateEmail, validateName, validatePassword } from '../
 import { useApp } from '../../state/AppContext';
 import { toUserMessage } from '../../utils/errors';
 import { Reveal, Starfield, useReduceMotion } from '../motion';
-import { alpha, families, font, radius, spacing } from '../theme/theme';
+import { alpha, font, radius, spacing } from '../theme/theme';
 import { Core } from './Core';
 import { AppText, Button, Segmented } from './primitives';
 

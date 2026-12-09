@@ -1,6 +1,7 @@
 import * as Crypto from 'expo-crypto';
 import React, { useState } from 'react';
-import { Alert, Pressable, View } from 'react-native';
+import { Pressable, View } from 'react-native';
+import { showDialog } from '../../ui/components/Dialog';
 import { BUILTIN_CATEGORY_META } from '../../domain/catalog';
 import { useApp } from '../../state/AppContext';
 import { AppText, Button, Field, Group, ListRow, Screen } from '../../ui/components/primitives';
@@ -23,7 +24,7 @@ export default function CategoriesScreen() {
 
   const remove = async (id: string, label: string) => {
     const inUse = (await container.service.getReminders()).filter((r) => r.category === id).length;
-    Alert.alert('Eliminar categoría', inUse ? `${inUse} recordatorios la usan y pasarán a «General».` : `¿Eliminar «${label}»?`, [
+    showDialog('Eliminar categoría', inUse ? `${inUse} recordatorios la usan y pasarán a «General».` : `¿Eliminar «${label}»?`, [
       { text: 'Cancelar', style: 'cancel' },
       {
         text: 'Eliminar',

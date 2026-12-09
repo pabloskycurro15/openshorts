@@ -2,15 +2,20 @@ import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import React, { useEffect, useMemo, useState } from 'react';
-import { Alert, KeyboardAvoidingView, Platform, Pressable, View } from 'react-native';
+import { KeyboardAvoidingView, Platform, Pressable, View } from 'react-native';
+import { showDialog } from '../../ui/components/Dialog';
 import type { ReminderDraft } from '../../ai/commands';
 import { BUILTIN_CATEGORY_META, PRIORITY_META } from '../../domain/catalog';
 import { addDays, isValidLocalDate, localDateOf, localTimeOf, weekdayOf } from '../../domain/dates';
 import { describeRecurrence } from '../../domain/recurrence';
 import { NO_RECURRENCE, PRIORITIES, type CategoryId, type Priority, type Recurrence, type Reminder, type Weekday } from '../../domain/types';
 import { validateReminderInput, type ValidationErrors } from '../../domain/validation';
-import { useApp } from '../../state/AppContext';
+import { useApp, useLiveQuery } from '../../state/AppContext';
 import { DateTimeField } from '../../ui/components/DateTimeField';
+import { SubtasksEditor } from '../../ui/components/SubtasksEditor';
+import { DEFAULT_EXTRAS, PROFILES, type ProfileId, type Subtask } from '../../domain/extras';
+import { PROFILE_META } from '../../domain/profiles';
+import type { Trip } from '../../domain/trips';
 import { AppText, Banner, Button, Chip, Field, Screen, Segmented } from '../../ui/components/primitives';
 import { radius, spacing, families } from '../../ui/theme/theme';
 import { AppError, toAppError, toUserMessage } from '../../utils/errors';
@@ -28,10 +33,17 @@ interface FormState {
   date: string;
   time: string;
   recurrence: Recurrence;
+  profile: ProfileId;
+  durationMin: number | null;
+  locked: boolean;
+  subtasks: Subtask[];
+  tripId: string | null;
 }
 
+const DURATIONS = [15, 30, 45, 60, 90, 120];
+
 /** Estado inicial de un recordatorio nuevo (fecha del calendario o borrador del asistente). */
-function initialNewForm(paramDate: string | undefined, rawDraft: string | undefined, defaultTime: string): FormState {
+function initialNewForm(paramDate: string | undefined, rawDraft: string | undefined, defaultTime: string, profile: ProfileId, tripId: string | null): FormState {
   const now = new Date();
   let draft: Partial<ReminderDraft> = {};
   try {
@@ -51,17 +63,43 @@ function initialNewForm(paramDate: string | undefined, rawDraft: string | undefi
     date,
     time,
     recurrence: draft.recurrence ?? { ...NO_RECURRENCE },
+    ...DEFAULT_EXTRAS,
+    profile: tripId ? 'travel' : profile,
+    tripId,
   };
 }
 
 export default function ReminderEditor() {
-  const params = useLocalSearchParams<{ id: string; date?: string; draft?: string }>();
+  const params = useLocalSearchParams<{ id: string; date?: string; draft?: string; trip?: string; title?: string; time?: string }>();
   const { container, settings, palette: p } = useApp();
   const isNew = params.id === 'new';
   const [original, setOriginal] = useState<Reminder | null>(null);
   const [form, setForm] = useState<FormState | null>(() =>
-    isNew ? initialNewForm(params.date, params.draft, settings.defaultTime) : null,
+    isNew
+      ? (() => {
+          const f = initialNewForm(params.date, params.draft, settings.defaultTime, settings.activeProfile === 'all' ? 'personal' : settings.activeProfile, params.trip && /^[\w-]{1,64}$/.test(params.trip) ? params.trip : null);
+          if (params.title) f.title = String(params.title).slice(0, 200);
+          if (params.time && /^\d{2}:\d{2}$/.test(params.time)) f.time = params.time;
+          return f;
+        })()
+      : null,
   );
+  const trips = useLiveQuery((c) => c.ws.trips(), []).data ?? [];
+  const profileCfg = useLiveQuery((c) => c.ws.profileConfigs(), []).data;
+  // Recordatorio nuevo: se aplican las preferencias del perfil (prioridad y hora por defecto).
+  const [touched, setTouched] = useState<{ priority: boolean; time: boolean }>({ priority: !!params.draft, time: !!params.draft || !!params.time });
+  const applyProfile = (pr: ProfileId) =>
+    setForm((f) => {
+      if (!f) return f;
+      const cfg = profileCfg?.[pr];
+      if (!isNew || !cfg) return { ...f, profile: pr };
+      return { ...f, profile: pr, priority: touched.priority ? f.priority : cfg.defaultPriority, time: touched.time || !cfg.defaultTime ? f.time : cfg.defaultTime };
+    });
+  useEffect(() => {
+    // Al llegar la configuración de perfiles, aplica sus valores por defecto (en el siguiente ciclo).
+    if (isNew && profileCfg && form) queueMicrotask(() => applyProfile(form.profile));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [profileCfg]);
   const [errors, setErrors] = useState<ValidationErrors>({});
   const [saving, setSaving] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
@@ -74,11 +112,11 @@ export default function ReminderEditor() {
       .then((r) => {
         if (!alive) return;
         setOriginal(r);
-        setForm({ title: r.title, notes: r.notes, category: r.category, priority: r.priority, date: r.startDate, time: r.time, recurrence: r.recurrence });
+        setForm({ title: r.title, notes: r.notes, category: r.category, priority: r.priority, date: r.startDate, time: r.time, recurrence: r.recurrence, profile: r.profile, durationMin: r.durationMin, locked: r.locked, subtasks: r.subtasks, tripId: r.tripId });
       })
       .catch(() => {
         if (!alive) return;
-        Alert.alert('No encontrado', 'Este recordatorio ya no existe.');
+        showDialog('No encontrado', 'Este recordatorio ya no existe.');
         router.back();
       });
     return () => {
@@ -103,12 +141,13 @@ export default function ReminderEditor() {
     }
     setErrors({});
     setSaving(true);
+    const data = { ...form, subtasks: form.subtasks.filter((x) => x.title.trim()) };
     try {
-      if (isNew) await container.service.createReminder(form);
-      else await container.service.updateReminder(params.id, form);
+      if (isNew) await container.service.createReminder(data);
+      else await container.service.updateReminder(params.id, data);
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => undefined);
       const sync = container.service.getSyncStatus();
-      if (sync.error) Alert.alert('Guardado', toUserMessage(new AppError('notifications_failed', '')));
+      if (sync.error) showDialog('Guardado', toUserMessage(new AppError('notifications_failed', '')));
       router.back();
     } catch (e) {
       const err = toAppError(e);
@@ -121,7 +160,7 @@ export default function ReminderEditor() {
 
   const remove = () => {
     if (!original) return;
-    Alert.alert('Eliminar recordatorio', original.recurrence.freq !== 'none' ? 'Se eliminará toda la serie y sus avisos.' : '¿Seguro? Esta acción no se puede deshacer.', [
+    showDialog('Eliminar recordatorio', original.recurrence.freq !== 'none' ? 'Se eliminará toda la serie y sus avisos.' : '¿Seguro? Esta acción no se puede deshacer.', [
       { text: 'Cancelar', style: 'cancel' },
       {
         text: 'Eliminar',
@@ -162,7 +201,10 @@ export default function ReminderEditor() {
     }
   };
 
-  const categories = [...Object.values(BUILTIN_CATEGORY_META), ...settings.customCategories.map((c) => ({ id: c.id, label: c.name, color: c.color }))];
+  const preferred = profileCfg?.[form.profile].categories ?? [];
+  const categories = [...Object.values(BUILTIN_CATEGORY_META), ...settings.customCategories.map((c) => ({ id: c.id, label: c.name, color: c.color }))].sort(
+    (a, b) => Number(preferred.includes(b.id as CategoryId)) - Number(preferred.includes(a.id as CategoryId)),
+  );
   const rec = form.recurrence;
   const weekdays = rec.weekdays.length ? rec.weekdays : [weekdayOf(form.date)];
 
@@ -190,7 +232,16 @@ export default function ReminderEditor() {
         <View style={{ flexDirection: 'row', gap: spacing.sm, marginBottom: errors.date || errors.time ? 4 : spacing.md }}>
           <DateTimeField mode="date" label={rec.freq === 'none' ? 'Fecha' : 'Empieza'} value={form.date} display={formatRelativeDate(form.date, today).replace(/^el /, '').replace(/^./, (c) => c.toUpperCase())} onChange={(v) => set('date', v)} />
           <View style={{ width: 120 }}>
-            <DateTimeField mode="time" label="Hora" value={form.time} display={form.time} onChange={(v) => set('time', v)} />
+            <DateTimeField
+              mode="time"
+              label="Hora"
+              value={form.time}
+              display={form.time}
+              onChange={(v) => {
+                setTouched((t) => ({ ...t, time: true }));
+                set('time', v);
+              }}
+            />
           </View>
         </View>
         {(errors.date || errors.time) && (
@@ -216,7 +267,10 @@ export default function ReminderEditor() {
           {PRIORITIES.map((pr) => (
             <Pressable
               key={pr}
-              onPress={() => set('priority', pr)}
+              onPress={() => {
+                setTouched((t) => ({ ...t, priority: true }));
+                set('priority', pr);
+              }}
               accessibilityRole="radio"
               accessibilityState={{ selected: form.priority === pr }}
               accessibilityLabel={`Prioridad ${PRIORITY_META[pr].label}`}
@@ -307,6 +361,61 @@ export default function ReminderEditor() {
             {errors.recurrence}
           </AppText>
         )}
+
+        <AppText variant="tiny" color="muted" style={{ marginTop: spacing.lg, marginBottom: 6 }}>
+          PERFIL
+        </AppText>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm }}>
+          {PROFILES.map((pr) => (
+            <Chip key={pr} label={PROFILE_META[pr].label} color={profileCfg?.[pr].color ?? PROFILE_META[pr].color} selected={form.profile === pr} onPress={() => applyProfile(pr)} />
+          ))}
+        </View>
+
+        <AppText variant="tiny" color="muted" style={{ marginTop: spacing.lg, marginBottom: 6 }}>
+          DURACIÓN ESTIMADA
+        </AppText>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm }}>
+          <Chip label="Sin indicar" selected={form.durationMin === null} onPress={() => set('durationMin', null)} />
+          {DURATIONS.map((d) => (
+            <Chip key={d} label={d < 60 ? `${d} min` : `${d / 60} h`.replace('.5', ',5')} selected={form.durationMin === d} onPress={() => set('durationMin', d)} />
+          ))}
+        </View>
+        <AppText variant="small" color="faint" style={{ marginTop: 4 }}>
+          Se usa para planificar tu día y prever sobrecargas. Sin indicar, se calcula con 30 min.
+        </AppText>
+
+        <Pressable
+          onPress={() => set('locked', !form.locked)}
+          accessibilityRole="switch"
+          accessibilityState={{ checked: form.locked }}
+          style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md, marginTop: spacing.lg, padding: spacing.md, borderRadius: radius.md, borderWidth: 1, borderColor: form.locked ? p.secondary : p.border, backgroundColor: p.surface }}
+        >
+          <Ionicons name={form.locked ? 'lock-closed' : 'lock-open-outline'} size={20} color={form.locked ? p.secondary : p.textMuted} />
+          <View style={{ flex: 1 }}>
+            <AppText style={{ fontFamily: families.semibold }}>Horario fijo</AppText>
+            <AppText variant="small" color="muted">
+              El planificador nunca moverá esta tarea.
+            </AppText>
+          </View>
+          <Ionicons name={form.locked ? 'toggle' : 'toggle-outline'} size={30} color={form.locked ? p.secondary : p.textFaint} />
+        </Pressable>
+
+        {trips.length > 0 && (
+          <>
+            <AppText variant="tiny" color="muted" style={{ marginTop: spacing.lg, marginBottom: 6 }}>
+              VIAJE
+            </AppText>
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm }}>
+              <Chip label="Ninguno" selected={!form.tripId} onPress={() => set('tripId', null)} />
+              {trips.map((t: Trip) => (
+                <Chip key={t.id} label={t.name} icon="airplane-outline" selected={form.tripId === t.id} onPress={() => setForm((f) => (f ? { ...f, tripId: t.id, profile: 'travel' } : f))} />
+              ))}
+            </View>
+          </>
+        )}
+
+        <View style={{ height: spacing.lg }} />
+        <SubtasksEditor value={form.subtasks} onChange={(v) => set('subtasks', v)} task={{ title: form.title, notes: form.notes, category: form.category, durationMin: form.durationMin }} />
 
         <View style={{ height: spacing.lg }} />
         <Field label="Notas" value={form.notes} onChangeText={(t) => set('notes', t)} placeholder="Detalles opcionales" multiline style={{ minHeight: 90, textAlignVertical: 'top' }} error={errors.notes} maxLength={2000} />

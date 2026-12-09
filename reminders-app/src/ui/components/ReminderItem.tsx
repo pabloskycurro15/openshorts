@@ -3,6 +3,7 @@ import * as Haptics from 'expo-haptics';
 import React, { useEffect, useState } from 'react';
 import { Animated, Easing, Platform, Pressable, StyleSheet, View } from 'react-native';
 import { categoryMeta, PRIORITY_META } from '../../domain/catalog';
+import { PROFILE_META } from '../../domain/profiles';
 import type { Reminder } from '../../domain/types';
 import { useApp } from '../../state/AppContext';
 import { formatShortDate } from '../../utils/format';
@@ -102,6 +103,18 @@ export const ReminderItem = React.memo(function ReminderItem({ reminder: r, toda
             {cat.label}
           </AppText>
           {r.recurrence.freq !== 'none' && <Ionicons name="repeat" size={12} color={p.textFaint} />}
+          {settings.activeProfile === 'all' && r.profile !== 'personal' && <Ionicons name={PROFILE_META[r.profile].icon as 'person-outline'} size={12} color={PROFILE_META[r.profile].color} accessibilityLabel={`Perfil ${PROFILE_META[r.profile].label}`} />}
+          {r.locked && <Ionicons name="lock-closed" size={11} color={p.textFaint} accessibilityLabel="Horario fijo" />}
+          {r.subtasks.length > 0 && (
+            <AppText variant="mono" color="faint" style={{ fontSize: 11 }}>
+              {r.subtasks.filter((s) => s.done).length}/{r.subtasks.length}
+            </AppText>
+          )}
+          {r.durationMin ? (
+            <AppText variant="mono" color="faint" style={{ fontSize: 11 }}>
+              {r.durationMin}′
+            </AppText>
+          ) : null}
           {urgent && (
             <AppText variant="tiny" style={{ color: pr.color, fontSize: 9 }}>
               {pr.label}

@@ -1,6 +1,7 @@
 /** Ajustes → Cuenta: tu nombre, la copia en la nube y cerrar sesión. */
 import React, { useEffect, useState } from 'react';
-import { Alert, Platform, View } from 'react-native';
+import { View } from 'react-native';
+import { showDialog } from '../../ui/components/Dialog';
 import type { SyncState } from '../../services/SyncService';
 import { useApp } from '../../state/AppContext';
 import { AppText, Banner, Button, Group, ListRow, Screen } from '../../ui/components/primitives';
@@ -10,11 +11,7 @@ import { toUserMessage } from '../../utils/errors';
 const fmt = (iso: string | null) => (iso ? new Date(iso).toLocaleString('es-ES', { dateStyle: 'medium', timeStyle: 'short' }) : 'Nunca');
 
 function confirm(title: string, text: string, action: string, go: () => void) {
-  if (Platform.OS === 'web') {
-    if (window.confirm(`${title}\n\n${text}`)) go();
-    return;
-  }
-  Alert.alert(title, text, [
+  showDialog(title, text, [
     { text: 'Cancelar', style: 'cancel' },
     { text: action, style: 'destructive', onPress: go },
   ]);

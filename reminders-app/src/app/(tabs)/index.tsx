@@ -32,6 +32,10 @@ import { monthRange, TodayCalendar } from "../../ui/components/TodayCalendar";
 import { AnimatedNumber, Reveal, Starfield, useLoop } from "../../ui/motion";
 import { alpha, families, font, radius, spacing } from "../../ui/theme/theme";
 import { reportError } from "../../utils/errors";
+import { inProfile } from "../../domain/profiles";
+import { timeToMinutes } from "../../domain/planning";
+import { HomeInsights, ProfilePill, QuickActions } from "../../ui/components/HomeInsights";
+import { useWide } from "../../ui/components/OrbitTabBar";
 
 if (Platform.OS === "android")
   UIManager.setLayoutAnimationEnabledExperimental?.(true);
@@ -62,23 +66,37 @@ function greeting(now: Date): string {
 }
 
 export default function HomeScreen() {
-  const { container, palette: p, account } = useApp();
-  const { data } = useLiveQuery((c) => c.service.getDaySummary());
+  const { container, palette: p, account, settings } = useApp();
+  const active = settings.activeProfile;
+  const wide = useWide();
+  // El perfil activo filtra todo el inicio ("Todos" no filtra nada).
+  const { data } = useLiveQuery(
+    async (c) => {
+      const s = await c.service.getDaySummary();
+      return {
+        ...s,
+        todayPending: inProfile(s.todayPending, active),
+        overdue: inProfile(s.overdue, active),
+        upcoming: inProfile(s.upcoming, active),
+      };
+    },
+    [active],
+  );
   const today = data?.today ?? "";
   const { data: week } = useLiveQuery(
     (c) =>
       today
-        ? c.service.getOccurrences(today, addDays(today, 6))
+        ? c.service.getOccurrences(today, addDays(today, 6)).then((o) => o.filter((x) => active === "all" || x.reminder.profile === active))
         : Promise.resolve([] as Occurrence[]),
-    [today],
+    [today, active],
   );
   const month = today ? monthRange(today) : null;
   const { data: monthOcc } = useLiveQuery(
     (c) =>
       month
-        ? c.service.getOccurrences(month.from, month.to)
+        ? c.service.getOccurrences(month.from, month.to).then((o) => o.filter((x) => active === "all" || x.reminder.profile === active))
         : Promise.resolve([] as Occurrence[]),
-    [month?.from, month?.to],
+    [month?.from, month?.to, active],
   );
   const [now, setNow] = useState(() => new Date());
   const [scrollY] = useState(() => new Animated.Value(0));
@@ -132,7 +150,7 @@ export default function HomeScreen() {
       </Animated.View>
       <SafeAreaView edges={["top"]} style={{ flex: 1 }}>
         <Animated.ScrollView
-          contentContainerStyle={{ padding: spacing.lg, paddingBottom: 150 }}
+          contentContainerStyle={{ padding: spacing.lg, paddingBottom: wide ? 60 : 150, width: "100%", maxWidth: 1040, alignSelf: "center" }}
           scrollEventThrottle={16}
           onScroll={Animated.event(
             [{ nativeEvent: { contentOffset: { y: scrollY } } }],
@@ -161,6 +179,8 @@ export default function HomeScreen() {
                   {localTimeOf(now)}
                 </AppText>
               </View>
+              <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
+              <ProfilePill />
               <Pressable
                 onPress={() => router.push("/(tabs)/calendar")}
                 accessibilityRole="button"
@@ -171,6 +191,7 @@ export default function HomeScreen() {
                   Agenda →
                 </AppText>
               </Pressable>
+              </View>
             </View>
           </Reveal>
 
@@ -232,6 +253,10 @@ export default function HomeScreen() {
             </Reveal>
           </Animated.View>
 
+          <Reveal index={4}>
+            <QuickActions />
+          </Reveal>
+
           {/* Semana */}
           <Reveal index={5}>
             <WeekStrip today={today} occurrences={week ?? []} />
@@ -281,6 +306,11 @@ export default function HomeScreen() {
                 )}
               </TodayCalendar>
             </Reveal>
+          )}
+
+          {/* Prioridades, carga, viaje, objetivos y actividad (solo con datos reales) */}
+          {!!today && (
+            <HomeInsights today={today} nowMin={timeToMinutes(localTimeOf(now))} wide={wide} />
           )}
 
           {/* Más adelante */}
