@@ -8,7 +8,9 @@
  *   GET    /api/items              -> { items: [{ id, ...data }] }
  *   PUT    /api/items/:id  {data}  -> guarda/actualiza
  *   DELETE /api/items/:id
- *   POST   /api/files   (cuerpo = archivo; cabeceras x-file-name, content-type)
+ *   POST   /api/files   (cuerpo = archivo; cabeceras x-file-name, content-type) — hasta 4 MB
+ *   POST   /api/files/init · PUT /api/files/:id/part/:n · POST /api/files/:id/done — hasta 64 MB por partes
+ *   GET    /api/files/:id/meta · GET /api/files/:id/part/:n
  *   GET    /api/files/:id
  *   DELETE /api/files/:id
  *
@@ -24,6 +26,26 @@ const MAX_ATTEMPTS = 5;
 const LOCK_MINUTES = 15;
 const MAX_FILE = 4 * 1024 * 1024; // límite real del cuerpo de una función de Netlify
 const MAX_ITEM = 64 * 1024;
+const PART_SIZE = 3 * 1024 * 1024; // cada petición por debajo del límite de Netlify
+const MAX_BIG_FILE = 64 * 1024 * 1024;
+const MAX_PARTS = Math.ceil(MAX_BIG_FILE / PART_SIZE);
+
+interface FileMeta { contentType?: string; name?: string; size?: number }
+
+function fileResponse(data: ReadableStream | null, meta: FileMeta): Response {
+  const type = meta.contentType || 'application/octet-stream';
+  // Solo se muestran en el navegador tipos seguros; el resto se descarga.
+  const inline = /^(image\/(png|jpeg|gif|webp)|application\/pdf|video\/(mp4|webm)|audio\/(mpeg|wav)|text\/plain)$/.test(type);
+  return new Response(data, {
+    headers: {
+      'Content-Type': inline ? type : 'application/octet-stream',
+      'Content-Disposition': `${inline ? 'inline' : 'attachment'}; filename*=UTF-8''${encodeURIComponent(meta.name || 'archivo')}`,
+      'Cache-Control': 'private, max-age=86400',
+      'X-Content-Type-Options': 'nosniff',
+      ...(meta.size ? { 'Content-Length': String(meta.size) } : {}),
+    },
+  });
+}
 const COOKIE = 'bv';
 
 const json = (data: unknown, status = 200, headers: Record<string, string> = {}) =>
@@ -147,6 +169,12 @@ export default async (req: Request) => {
   }
 
   if (route === 'files') {
+    const store = files();
+    const sub = parts[2];
+    const n = parts[3] !== undefined ? Number(parts[3]) : NaN;
+    const validPart = Number.isInteger(n) && n >= 0 && n < MAX_PARTS;
+
+    // Archivo pequeño en una sola petición (también los guardados antes).
     if (req.method === 'POST' && !id) {
       const buf = await req.arrayBuffer();
       if (buf.byteLength === 0) return json({ error: 'empty' }, 400);
@@ -154,28 +182,73 @@ export default async (req: Request) => {
       const fileId = 'f' + randomBytes(12).toString('base64url');
       const contentType = (req.headers.get('content-type') || 'application/octet-stream').slice(0, 120);
       const name = decodeURIComponent(req.headers.get('x-file-name') || 'archivo').slice(0, 200);
-      await files().set(fileId, buf, { metadata: { contentType, name, size: buf.byteLength } });
+      await store.set(fileId, buf, { metadata: { contentType, name, size: buf.byteLength } });
       return json({ id: fileId, sizeBytes: buf.byteLength, contentType });
     }
+    // Archivo grande por partes: init -> part/N (x veces) -> done.
+    if (req.method === 'POST' && id === 'init') {
+      return json({ id: 'f' + randomBytes(12).toString('base64url'), partSize: PART_SIZE, maxSize: MAX_BIG_FILE });
+    }
     if (!validId) return json({ error: 'bad_id' }, 400);
+    if (sub === 'part' && req.method === 'PUT') {
+      if (!validPart) return json({ error: 'bad_part' }, 400);
+      const buf = await req.arrayBuffer();
+      if (buf.byteLength === 0 || buf.byteLength > MAX_FILE) return json({ error: 'too_large' }, 413);
+      await store.set(`${id}/p${n}`, buf);
+      return json({ ok: true });
+    }
+    if (sub === 'done' && req.method === 'POST') {
+      const info = await body();
+      const count = Number(info?.parts);
+      const size = Number(info?.size);
+      if (!Number.isInteger(count) || count < 1 || count > MAX_PARTS || !(size > 0) || size > MAX_BIG_FILE) return json({ error: 'bad_request' }, 400);
+      for (let i = 0; i < count; i++) {
+        if (!(await store.getMetadata(`${id}/p${i}`))) return json({ error: 'missing_part', part: i }, 409);
+      }
+      const meta = {
+        name: String(info?.name || 'archivo').slice(0, 200),
+        contentType: String(info?.contentType || 'application/octet-stream').slice(0, 120),
+        size,
+        parts: count,
+      };
+      await store.setJSON(`${id}/meta`, meta);
+      return json({ id, sizeBytes: size, contentType: meta.contentType });
+    }
     if (req.method === 'GET') {
-      const entry = await files().getWithMetadata(id, { type: 'stream' });
-      if (!entry) return json({ error: 'not_found' }, 404);
-      const meta = entry.metadata as { contentType?: string; name?: string };
-      const type = meta.contentType || 'application/octet-stream';
-      // Solo se muestran en el navegador tipos seguros; el resto se descarga.
-      const inline = /^(image\/(png|jpeg|gif|webp)|application\/pdf|video\/(mp4|webm)|audio\/(mpeg|wav)|text\/plain)$/.test(type);
-      return new Response(entry.data, {
-        headers: {
-          'Content-Type': inline ? type : 'application/octet-stream',
-          'Content-Disposition': `${inline ? 'inline' : 'attachment'}; filename*=UTF-8''${encodeURIComponent(meta.name || 'archivo')}`,
-          'Cache-Control': 'private, max-age=86400',
-          'X-Content-Type-Options': 'nosniff',
+      // Formato antiguo (una sola pieza)
+      if (!sub) {
+        const entry = await store.getWithMetadata(id, { type: 'stream' });
+        if (entry) return fileResponse(entry.data, entry.metadata as FileMeta);
+      }
+      const meta = (await store.get(`${id}/meta`, { type: 'json' })) as (FileMeta & { parts: number }) | null;
+      if (sub === 'meta') {
+        if (meta) return json(meta);
+        const legacy = await store.getMetadata(id);
+        return legacy ? json({ ...(legacy.metadata as FileMeta), parts: 0 }) : json({ error: 'not_found' }, 404);
+      }
+      if (!meta) return json({ error: 'not_found' }, 404);
+      if (sub === 'part') {
+        if (!validPart || n >= meta.parts) return json({ error: 'bad_part' }, 400);
+        const part = await store.get(`${id}/p${n}`, { type: 'stream' });
+        if (!part) return json({ error: 'not_found' }, 404);
+        return new Response(part, { headers: { 'Content-Type': 'application/octet-stream', 'Cache-Control': 'private, max-age=86400' } });
+      }
+      // Archivo completo: se envían las partes seguidas (útil para imágenes y archivos medianos).
+      let i = 0;
+      const stream = new ReadableStream<Uint8Array>({
+        async pull(controller) {
+          if (i >= meta.parts) return controller.close();
+          const buf = await store.get(`${id}/p${i++}`, { type: 'arrayBuffer' });
+          if (!buf) return controller.error(new Error('missing part'));
+          controller.enqueue(new Uint8Array(buf));
         },
       });
+      return fileResponse(stream, meta);
     }
     if (req.method === 'DELETE') {
-      await files().delete(id);
+      await store.delete(id);
+      const { blobs } = await store.list({ prefix: `${id}/` });
+      await Promise.all(blobs.map((bl) => store.delete(bl.key)));
       return json({ ok: true });
     }
   }

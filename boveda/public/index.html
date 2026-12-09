@@ -219,12 +219,12 @@ textarea{min-height:150px;resize:vertical}
       <button type="button" class="addl" id="bAddLink">+ Añadir otro enlace</button>
       <label>Archivos de la app</label>
       <div id="bFiles"></div>
-      <div class="drop" id="bDrop" tabindex="0" role="button">Toca para añadir archivos o suéltalos aquí<br><small>Puedes elegir varios a la vez · hasta 4 MB cada uno</small></div>
+      <div class="drop" id="bDrop" tabindex="0" role="button">Toca para añadir archivos o suéltalos aquí<br><small>Puedes elegir varios a la vez · hasta 64 MB cada uno</small></div>
       <input id="bIn" type="file" multiple hidden>
     </div>
     <div id="fLink"><label for="fUrl">Enlace</label><input id="fUrl" type="url" inputmode="url" placeholder="https://…"></div>
     <div id="fFile"><label>Archivo</label>
-      <div class="drop" id="drop" tabindex="0" role="button">Toca para elegir un archivo o suéltalo aquí<br><small>Imágenes, PDF, vídeo, texto… hasta 4 MB</small></div>
+      <div class="drop" id="drop" tabindex="0" role="button">Toca para elegir un archivo o suéltalo aquí<br><small>Imágenes, PDF, vídeo, texto… hasta 64 MB</small></div>
       <input id="fIn" type="file" hidden></div>
     <label for="fText" id="lText">Nota</label>
     <textarea id="fText" placeholder="Escribe lo que no quieras olvidar…"></textarea>
@@ -335,6 +335,7 @@ function sparks(x, y, color) {
   }
 }
 
+const MAX_UP = 64 * 1048576, PART = 3 * 1048576, BIG = 12 * 1048576;
 const fmtSize = (b) => !b ? '' : b < 1024 ? b + ' B' : b < 1048576 ? (b / 1024).toFixed(0) + ' KB' : (b / 1048576).toFixed(1) + ' MB';
 const fmtDate = (t) => new Date(t).toLocaleDateString('es-ES', { day: 'numeric', month: 'short', year: 'numeric' });
 const safeUrl = (u) => (/^https?:\/\//i.test(u || '') ? u : '');
@@ -375,7 +376,7 @@ function render() {
   $('grid').innerHTML = list.map((it, i) => {
     if (it.kind === 'app') return appCard(it, i);
     const url = safeUrl(it.url), b = blobUrl(it);
-    const isImg = it.kind === 'file' && /^image\//.test(it.contentType || '');
+    const isImg = it.kind === 'file' && /^image\//.test(it.contentType || '') && (it.size || 0) <= BIG;
     return `<article class="cap ${esc(it.kind)} ${it.pinned ? 'pinned' : ''}" style="animation-delay:${Math.min(i, 12) * 55}ms">
       ${it.pinned ? '<span class="star" title="Fijado">★</span>' : ''}
       <div class="top"><span class="ic">${ICON[it.kind] || ''}</span><div><h3 class="tt">${esc(it.title || it.fileName || 'Sin título')}</h3>
@@ -386,7 +387,7 @@ function render() {
       ${it.text ? `<div class="body">${esc(it.text)}</div>` : ''}
       <div class="acts">
         ${it.kind === 'link' && url ? `<a class="ab go" href="${esc(url)}" target="_blank" rel="noopener">Abrir</a><button class="ab" data-copy="${esc(it.id)}">Copiar</button>` : ''}
-        ${it.kind === 'file' && b ? `<a class="ab go" href="${b}" target="_blank" rel="noopener">Abrir</a>` : ''}
+        ${it.kind === 'file' && b ? openBtn({ assetId: it.assetId, fileName: it.fileName, size: it.size, contentType: it.contentType }) : ''}
         ${it.kind === 'note' ? `<button class="ab go" data-copy="${esc(it.id)}">Copiar</button>` : ''}
         <button class="ab" data-pin="${esc(it.id)}" aria-label="${it.pinned ? 'Quitar de fijados' : 'Fijar arriba'}">${it.pinned ? '★' : '☆'}</button>
         <button class="ab" data-edit="${esc(it.id)}">Editar</button>
@@ -395,18 +396,52 @@ function render() {
 }
 
 const fileUrl = (f) => '/api/files/' + encodeURIComponent(f.assetId);
+// Los archivos grandes se descargan por partes y se juntan en el móvil.
+function openBtn(f) {
+  if ((f.size || 0) > BIG) return `<button class="ab go" type="button" data-big="${esc(f.assetId)}" data-name="${esc(f.fileName || 'archivo')}" data-type="${esc(f.contentType || '')}">Descargar</button>`;
+  return `<a class="ab go" href="${fileUrl(f)}" target="_blank" rel="noopener">Abrir</a>`;
+}
+async function openBig(b) {
+  if (b.disabled) return;
+  b.disabled = true;
+  const label = b.textContent;
+  try {
+    const id = encodeURIComponent(b.dataset.big);
+    const meta = await api(`/files/${id}/meta`);
+    const chunks = [];
+    if (!meta.parts) {
+      b.textContent = 'Descargando…';
+      const r = await fetch(`/api/files/${id}`, { credentials: 'same-origin' });
+      if (!r.ok) throw new Error('fail');
+      chunks.push(await r.arrayBuffer());
+    } else {
+      for (let i = 0; i < meta.parts; i++) {
+        b.textContent = `${Math.round((i / meta.parts) * 100)} %`;
+        const r = await fetch(`/api/files/${id}/part/${i}`, { credentials: 'same-origin' });
+        if (!r.ok) throw new Error('fail');
+        chunks.push(await r.arrayBuffer());
+      }
+    }
+    const u = URL.createObjectURL(new Blob(chunks, { type: b.dataset.type || meta.contentType || 'application/octet-stream' }));
+    const a = Object.assign(document.createElement('a'), { href: u, download: b.dataset.name });
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(u), 60000);
+    toast('Descargado: ' + b.dataset.name);
+  } catch { toast('No se pudo descargar. Inténtalo otra vez.'); }
+  finally { b.disabled = false; b.textContent = label; }
+}
 function appCard(it, i) {
   const links = (it.links || []).filter((l) => safeUrl(l.url));
   const fls = it.files || [];
-  const imgs = fls.filter((f) => /^image\//.test(f.contentType || ''));
-  const docs = fls.filter((f) => !/^image\//.test(f.contentType || ''));
+  const imgs = fls.filter((f) => /^image\//.test(f.contentType || '') && (f.size || 0) <= BIG);
+  const docs = fls.filter((f) => !imgs.includes(f));
   return `<article class="cap app ${it.pinned ? 'pinned' : ''}" style="animation-delay:${Math.min(i, 12) * 55}ms">
     ${it.pinned ? '<span class="star" title="Fijado">★</span>' : ''}
     <div class="top"><span class="ic">${ICON.app}</span><div><h3 class="tt">${esc(it.title || it.app || 'App')}</h3>
       <div class="meta"><span class="tag">App</span><span>${links.length} ${links.length === 1 ? 'enlace' : 'enlaces'}</span><span>${fls.length} ${fls.length === 1 ? 'archivo' : 'archivos'}</span><span>${fmtDate(it.updatedAt)}</span></div></div></div>
     ${links.length ? `<p class="sec">Enlaces</p><div class="blist">${links.map((l) => `<div class="bl" style="--kc:var(--link)"><span class="k">${ICON.link}</span><span class="n">${esc(l.label || l.url.replace(/^https?:\/\//, ''))}${l.label ? `<small>${esc(l.url.replace(/^https?:\/\//, ''))}</small>` : ''}</span><a class="ab go" href="${esc(l.url)}" target="_blank" rel="noopener">Abrir</a></div>`).join('')}</div>` : ''}
     ${imgs.length ? `<p class="sec">Imágenes</p><div class="thumbs">${imgs.map((f) => `<a href="${fileUrl(f)}" target="_blank" rel="noopener" title="${esc(f.fileName)}"><img src="${fileUrl(f)}" alt="${esc(f.fileName)}" loading="lazy"></a>`).join('')}</div>` : ''}
-    ${docs.length ? `<p class="sec">Archivos</p><div class="blist">${docs.map((f) => `<div class="bl" style="--kc:var(--file)"><span class="k">${ICON.file}</span><span class="n">${esc(f.fileName)}<small>${fmtSize(f.size)}</small></span><a class="ab go" href="${fileUrl(f)}" target="_blank" rel="noopener">Abrir</a></div>`).join('')}</div>` : ''}
+    ${docs.length ? `<p class="sec">Archivos</p><div class="blist">${docs.map((f) => `<div class="bl" style="--kc:var(--file)"><span class="k">${ICON.file}</span><span class="n">${esc(f.fileName)}<small>${fmtSize(f.size)}</small></span>${openBtn(f)}</div>`).join('')}</div>` : ''}
     ${it.text ? `<div class="body">${esc(it.text)}</div>` : ''}
     <div class="acts">
       <button class="ab" data-pin="${esc(it.id)}" aria-label="${it.pinned ? 'Quitar de fijados' : 'Fijar arriba'}">${it.pinned ? '★' : '☆'}</button>
@@ -461,7 +496,7 @@ function drawBundle() {
 }
 function addPending(list) {
   for (const f of list) {
-    if (f.size > 4 * 1048576) { $('fErr').textContent = `«${f.name}» pasa de 4 MB y no se añadirá.`; continue; }
+    if (f.size > MAX_UP) { $('fErr').textContent = `«${f.name}» pasa de 64 MB y no se añadirá.`; continue; }
     bPending.push(f);
   }
   drawBundle();
@@ -469,7 +504,7 @@ function addPending(list) {
 const closeForm = () => { $('dlg').classList.remove('open'); editing = null; pending = null; };
 function pickFile(f) {
   if (!f) return;
-  if (f.size > 4 * 1048576) { $('fErr').textContent = 'Ese archivo pasa de 4 MB (límite de Netlify).'; return; }
+  if (f.size > MAX_UP) { $('fErr').textContent = 'Ese archivo pasa de 64 MB.'; return; }
   pending = f;
   $('drop').textContent = 'Archivo: ' + f.name + ' · ' + fmtSize(f.size);
   if (!$('fTitle').value) $('fTitle').value = f.name.replace(/\.[^.]+$/, '');
@@ -514,8 +549,7 @@ async function save(e) {
       const files = [...bFiles];
       for (let k = 0; k < bPending.length; k++) {
         const f = bPending[k];
-        $('save').textContent = `Subiendo ${k + 1} de ${bPending.length}…`;
-        const r = await assets.upload(f);
+        const r = await assets.upload(f, (pc) => { $('save').textContent = `Subiendo ${k + 1} de ${bPending.length} · ${pc} %`; });
         files.push({ assetId: r.id, fileName: f.name, size: r.sizeBytes ?? f.size, contentType: r.contentType || f.type });
       }
       it.files = files;
@@ -523,7 +557,7 @@ async function save(e) {
     }
     if (pending) {
       if (!assets) throw new Error('aquí no se pueden subir archivos');
-      const r = await assets.upload(pending);
+      const r = await assets.upload(pending, (pc) => { $('save').textContent = `Subiendo ${pc} %`; });
       it.assetId = r.id; it.fileName = pending.name; it.size = r.sizeBytes ?? pending.size; it.contentType = r.contentType || pending.type;
     }
     const { id, ...data } = it;
@@ -575,6 +609,7 @@ $('grid').addEventListener('click', async (e) => {
     const it = find(b.dataset.pin);
     if (it && col) { if (!it.pinned) { const r = b.getBoundingClientRect(); sparks(r.left + r.width / 2, r.top + r.height / 2, HEX.note); } col.doc(it.id).update({ pinned: !it.pinned }).catch(() => toast('No se pudo fijar')); }
   }
+  if (b.dataset.big) openBig(b);
   if (b.dataset.copy) {
     const it = find(b.dataset.copy);
     try { await navigator.clipboard.writeText(it.kind === 'link' ? it.url : it.text); toast('Copiado'); } catch { toast('No se pudo copiar'); }
@@ -646,7 +681,28 @@ const netCol = {
   }),
 };
 assets = {
-  upload: (file) => api('/files', { method: 'POST', body: file, headers: { 'Content-Type': file.type || 'application/octet-stream', 'x-file-name': encodeURIComponent(file.name) } }),
+  upload: async (file, onProgress = () => {}) => {
+    if (file.size <= PART) {
+      onProgress(0);
+      const r = await api('/files', { method: 'POST', body: file, headers: { 'Content-Type': file.type || 'application/octet-stream', 'x-file-name': encodeURIComponent(file.name) } });
+      onProgress(100);
+      return r;
+    }
+    // Archivo grande: se sube por partes de 3 MB (Netlify no admite peticiones mayores).
+    const { id } = await api('/files/init', { method: 'POST', body: '{}' });
+    const parts = Math.ceil(file.size / PART);
+    for (let i = 0; i < parts; i++) {
+      onProgress(Math.round((i / parts) * 100));
+      const chunk = file.slice(i * PART, Math.min(file.size, (i + 1) * PART));
+      let tries = 0;
+      for (;;) {
+        try { await api(`/files/${id}/part/${i}`, { method: 'PUT', body: chunk, headers: { 'Content-Type': 'application/octet-stream' } }); break; }
+        catch (e) { if (++tries >= 3) throw e; await new Promise((r) => setTimeout(r, 800 * tries)); }
+      }
+    }
+    onProgress(100);
+    return api(`/files/${id}/done`, { method: 'POST', body: JSON.stringify({ parts, size: file.size, name: file.name, contentType: file.type || 'application/octet-stream' }) });
+  },
   delete: (id) => api('/files/' + encodeURIComponent(id), { method: 'DELETE' }),
 };
 downloads = {
