@@ -80,7 +80,7 @@ export function toAppError(err: unknown): AppError {
 
 export function toUserMessage(err: unknown): string {
   const e = toAppError(err);
-  if (e.code === 'validation' && e.message) return e.message;
+  if ((e.code === 'validation' || e.code === 'import_invalid') && e.message) return e.message;
   return USER_MESSAGES[e.code];
 }
 

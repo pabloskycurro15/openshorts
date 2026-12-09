@@ -1,3 +1,6 @@
+import type { ProfileId } from '../domain/extras';
+import { isActiveProfile } from '../domain/profiles';
+import { DEFAULT_WORKDAY, type Workday } from '../domain/planning';
 import type { CustomCategory } from '../domain/types';
 
 export type ThemeMode = 'system' | 'light' | 'dark';
@@ -42,6 +45,16 @@ export interface AppSettings {
   };
   customCategories: CustomCategory[];
   onboardingDone: boolean;
+  /** Perfil que se está viendo ('all' = todos). Por dispositivo. */
+  activeProfile: ProfileId | 'all';
+  /** Usar las memorias activas como contexto en las peticiones de IA. */
+  memoryEnabled: boolean;
+  /** Jornada para el planificador y la predicción de sobrecarga. */
+  workday: Workday;
+  /** Atajos de teclado personalizados: id de comando -> combinación (p. ej. "mod+shift+n"). */
+  shortcuts: Record<string, string>;
+  /** Copia local automática una vez al día. */
+  autoBackup: boolean;
 }
 
 /** Verde "fósforo" por defecto; el ámbar es el color secundario fijo de la identidad. */
@@ -86,6 +99,11 @@ export const DEFAULT_SETTINGS: AppSettings = {
   },
   customCategories: [],
   onboardingDone: false,
+  activeProfile: 'all',
+  memoryEnabled: true,
+  workday: { ...DEFAULT_WORKDAY },
+  shortcuts: {},
+  autoBackup: true,
 };
 
 /** Fusiona valores guardados con los predeterminados (tolera versiones antiguas). */
@@ -100,6 +118,9 @@ export function mergeSettings(saved: Partial<AppSettings> | null | undefined): A
     jarvis: { ...DEFAULT_SETTINGS.jarvis, ...(saved.jarvis ?? {}) },
     sync: { ...DEFAULT_SETTINGS.sync, ...(saved.sync ?? {}) },
     customCategories: Array.isArray(saved.customCategories) ? saved.customCategories : [],
+    activeProfile: isActiveProfile(saved.activeProfile) ? saved.activeProfile : 'all',
+    workday: { ...DEFAULT_WORKDAY, ...(saved.workday ?? {}) },
+    shortcuts: saved.shortcuts && typeof saved.shortcuts === 'object' ? Object.fromEntries(Object.entries(saved.shortcuts).filter(([k, v]) => typeof k === 'string' && typeof v === 'string').slice(0, 60)) : {},
   };
   // v1 → v2: llegan las cuentas. La IA pasa a ir por la cuenta y la copia en la nube se activa.
   if ((saved.settingsVersion ?? 1) < 2) {

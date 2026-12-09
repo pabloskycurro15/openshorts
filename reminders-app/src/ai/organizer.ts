@@ -87,13 +87,14 @@ export async function organize(
   occurrences: Occurrence[],
   now: Date,
   timeZone: string,
+  memory = '',
 ): Promise<OrganizerResult> {
   const { items, refs } = buildOrganizerPayload(reminders, now);
   const conflicts = detectConflicts(occurrences);
   if (items.length === 0) {
     return { summary: 'No tienes tareas pendientes en los próximos 7 días. ¡Buen trabajo!', order: [], changes: [], tips: [], conflicts, sentCount: 0 };
   }
-  const user = `${nowContext(now, timeZone)}\nTareas pendientes (próximos 7 días y vencidas):\n${JSON.stringify(items)}`;
+  const user = `${nowContext(now, timeZone)}\n${memory ? `${memory}\n` : ''}Tareas pendientes (próximos 7 días y vencidas):\n${JSON.stringify(items)}`;
   const raw = parseModelJson(await transport.generateJson(ORGANIZER_SYSTEM_PROMPT, user)) as Record<string, unknown>;
   return { ...validateOrganizerOutput(raw, refs, localDateOf(now)), conflicts, sentCount: items.length };
 }

@@ -29,6 +29,11 @@ import { ReminderService } from '../services/ReminderService';
 import { AccountService } from '../services/AccountService';
 import { configurePush, registerServiceWorker } from '../services/pwa';
 import { SupabaseSyncTransport, SyncService } from '../services/SyncService';
+import { AutomationEngine } from '../services/AutomationEngine';
+import { BackupService } from '../services/BackupService';
+import { Workspace } from '../services/Workspace';
+import { memoryContext } from '../domain/memory';
+import { sha256Hex } from '../utils/hash';
 import { getSupabase } from '../services/supabase';
 import { AppError, reportError } from '../utils/errors';
 
@@ -37,6 +42,13 @@ export interface Container {
   kv: KeyValueStore;
   /** Documentos de la app: viajes, memoria, automatizaciones, objetivos… */
   docs: DocStore;
+  ws: Workspace;
+  automations: AutomationEngine;
+  backups: BackupService;
+  /** Memorias activas como contexto para la IA ('' si la memoria está desactivada). */
+  memoryContext(): Promise<string>;
+  /** Token de la sesión (para el escáner), o null. */
+  sessionToken(): Promise<string | null>;
   secrets: SecretStore;
   getSettings(): AppSettings;
   saveSettings(next: AppSettings): Promise<void>;
@@ -165,6 +177,11 @@ async function build(): Promise<Container> {
   });
   if (settings.sync.enabled && settings.sync.auto && account.current()) runSync();
 
+  const ws = new Workspace(docs, () => Crypto.randomUUID());
+  const memoryCtx = async () => (settings.memoryEnabled ? memoryContext(await ws.memories()) : '');
+  const automations = new AutomationEngine(service, ws);
+  automations.start();
+
   const saveSettings = async (next: AppSettings) => {
     const soundChanged = next.notificationSound !== settings.notificationSound || next.notificationVibration !== settings.notificationVibration || next.alarmClockDelivery !== settings.alarmClockDelivery;
     settings = next;
@@ -183,6 +200,7 @@ async function build(): Promise<Container> {
       grantOrganizerConsent: () => {
         saveSettings({ ...settings, ai: { ...settings.ai, privacyAccepted: true } }).catch((e) => reportError(e, 'settings'));
       },
+      memoryContext: memoryCtx,
       syncNow: async () => {
         if (!settings.sync.enabled) return 'La copia en tu cuenta está desactivada. Actívala en Ajustes → Cuenta.';
         const r = await syncService.syncNow();
@@ -190,7 +208,20 @@ async function build(): Promise<Container> {
       },
     });
 
-  return { service, kv, docs, secrets: secureSecretStore, getSettings, saveSettings, getAiTransport, createAssistant,
+  const backups = new BackupService(
+    service,
+    docs,
+    kv,
+    getSettings,
+    (s) => saveSettings(s),
+    sha256Hex,
+    () => (account.current() ? supabase : null),
+    () => new Date(),
+    () => Crypto.randomUUID(),
+  );
+  if (settings.autoBackup) backups.autoDaily().catch((e) => reportError(e, 'backup'));
+
+  return { service, kv, docs, ws, automations, backups, memoryContext: memoryCtx, sessionToken: () => account.token(), secrets: secureSecretStore, getSettings, saveSettings, getAiTransport, createAssistant,
     jarvis,
     sync: syncService,
     account,

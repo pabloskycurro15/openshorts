@@ -19,7 +19,7 @@ export interface ReminderRepository {
   /** Escribe un recordatorio llegado de la sincronización con sus compleciones. Atómico. */
   applyRemote(r: Reminder, completions: Completion[]): Promise<void>;
   /** Reemplaza todo (importación). Atómico. */
-  replaceAll(reminders: Reminder[], completions: Completion[]): Promise<void>;
+  replaceAll(reminders: Reminder[], completions: Completion[], opts?: { tombstoneAt?: string }): Promise<void>;
 }
 
 interface ReminderRow {
@@ -195,9 +195,18 @@ export class SqliteReminderRepository implements ReminderRepository {
     });
   }
 
-  replaceAll(reminders: Reminder[], completions: Completion[]) {
+  /** `tombstoneAt`: deja lápida de lo que desaparece (para que la sincronización lo borre también). */
+  replaceAll(reminders: Reminder[], completions: Completion[], opts: { tombstoneAt?: string } = {}) {
     return this.guard(() =>
       this.db.transaction(async () => {
+        if (opts.tombstoneAt) {
+          const keep = new Set(reminders.map((r) => r.id));
+          const existing = await this.db.all<{ id: string }>('SELECT id FROM reminders');
+          for (const e of existing) {
+            if (!keep.has(e.id)) await this.db.run('INSERT OR REPLACE INTO tombstones (id, deleted_at) VALUES (?, ?)', [e.id, opts.tombstoneAt]);
+          }
+          for (const r of reminders) await this.db.run('DELETE FROM tombstones WHERE id = ?', [r.id]);
+        }
         await this.db.run('DELETE FROM completions');
         await this.db.run('DELETE FROM reminders');
         for (const r of reminders) await this.db.run(INSERT_SQL, reminderParams(r));

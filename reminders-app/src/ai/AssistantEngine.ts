@@ -57,6 +57,8 @@ export interface AssistantDeps {
   grantOrganizerConsent?: () => void;
   /** Sincroniza con la base de datos en la nube; devuelve un resumen legible. */
   syncNow?: () => Promise<string>;
+  /** Preferencias guardadas por el usuario (memoria), si la tiene activada. */
+  memoryContext?: () => Promise<string>;
 }
 
 const SCREEN_NAMES: Record<AppScreen, string> = {
@@ -430,7 +432,7 @@ export class AssistantEngine {
     try {
       const today = this.today();
       const [all, occ] = await Promise.all([service.getReminders(), service.getOccurrences(today, localDateOf(new Date(now.getTime() + 7 * 86400000)))]);
-      const result = await organize(transport, all, occ, now, this.deps.timeZone());
+      const result = await organize(transport, all, occ, now, this.deps.timeZone(), (await this.deps.memoryContext?.().catch(() => '')) ?? '');
       let text = result.summary;
       if (result.conflicts.length) text += ` Ojo: hay ${result.conflicts.length} posible${result.conflicts.length > 1 ? 's' : ''} conflicto${result.conflicts.length > 1 ? 's' : ''} de horario.`;
       if (result.changes.length) text += ' Te propongo algunos cambios; ninguno se aplicará sin tu confirmación.';

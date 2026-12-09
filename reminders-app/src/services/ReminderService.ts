@@ -361,6 +361,21 @@ export class ReminderService {
     this.emit({ type: 'synced', count });
   }
 
+  /**
+   * Restaurar una copia: lo restaurado pasa a ser lo más reciente (para que la
+   * sincronización no lo deshaga) y lo que no está en la copia se borra con lápida.
+   */
+  async restoreAll(reminders: Reminder[], completions: Parameters<ReminderRepository['replaceAll']>[1]): Promise<void> {
+    const stamp = this.clock.now().toISOString();
+    await this.repo.replaceAll(
+      reminders.map((r) => ({ ...r, updatedAt: stamp })),
+      completions,
+      { tombstoneAt: stamp },
+    );
+    await this.syncNotifications();
+    this.emit({ type: 'imported', count: reminders.length });
+  }
+
   async importAll(reminders: Reminder[], completions: Parameters<ReminderRepository['replaceAll']>[1]): Promise<void> {
     await this.repo.replaceAll(reminders, completions);
     await this.syncNotifications();
