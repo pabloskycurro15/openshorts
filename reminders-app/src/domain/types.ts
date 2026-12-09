@@ -4,6 +4,8 @@
  * (UI, asistente, integración JARVIS).
  */
 
+import type { ReminderExtras } from './extras';
+
 /** Fecha local de calendario, formato `YYYY-MM-DD` (sin zona horaria). */
 export type LocalDate = string;
 /** Hora local de reloj, formato `HH:mm` (24 h). */
@@ -57,7 +59,7 @@ export const NO_RECURRENCE: Recurrence = { freq: 'none', interval: 1, weekdays: 
 
 export type ReminderStatus = 'pending' | 'completed';
 
-export interface Reminder {
+export interface Reminder extends ReminderExtras {
   id: string;
   title: string;
   notes: string;
@@ -84,6 +86,11 @@ export interface ReminderInput {
   date: LocalDate;
   time: LocalTime;
   recurrence?: Recurrence;
+  profile?: ReminderExtras['profile'];
+  durationMin?: number | null;
+  locked?: boolean;
+  subtasks?: ReminderExtras['subtasks'];
+  tripId?: string | null;
 }
 
 export type ReminderPatch = Partial<ReminderInput>;

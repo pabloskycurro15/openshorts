@@ -8,9 +8,11 @@
  * - Autenticación: la sesión de tu cuenta de Supabase.
  */
 import type { SupabaseClient } from '@supabase/supabase-js';
+import type { DocChange, DocStore } from '../data/DocStore';
 import type { KeyValueStore } from '../data/KeyValueStore';
 import type { ReminderRepository } from '../data/ReminderRepository';
 import { isValidLocalDate } from '../domain/dates';
+import { normalizeExtras } from '../domain/extras';
 import type { Completion, Reminder } from '../domain/types';
 import { validateReminderInput } from '../domain/validation';
 import { AppError } from '../utils/errors';
@@ -31,8 +33,15 @@ export interface SyncResponse {
   cursor: number;
   more: boolean;
 }
+export interface DocsResponse {
+  items: DocChange[];
+  cursor: number;
+  more: boolean;
+}
 export interface SyncTransport {
   exchange(req: SyncRequest): Promise<SyncResponse>;
+  /** Documentos (viajes, memoria, automatizaciones…). Opcional. */
+  exchangeDocs?(since: number, items: DocChange[]): Promise<DocsResponse>;
   wipe(): Promise<void>;
 }
 
@@ -41,9 +50,11 @@ export interface SyncState {
   /** Momento (reloj local) desde el que hay cambios sin subir. null = subir todo. */
   pushedUntil: string | null;
   lastSyncAt: string | null;
+  docsCursor: number;
+  docsPushedUntil: string | null;
 }
 const STATE_KEY = 'sync.state';
-const EMPTY: SyncState = { cursor: 0, pushedUntil: null, lastSyncAt: null };
+const EMPTY: SyncState = { cursor: 0, pushedUntil: null, lastSyncAt: null, docsCursor: 0, docsPushedUntil: null };
 const BATCH = 400;
 
 /** Transporte con Supabase: funciones sync_exchange / sync_wipe (solo los datos de tu cuenta, por RLS). */
@@ -69,6 +80,19 @@ export class SupabaseSyncTransport implements SyncTransport {
     return data;
   }
 
+  async exchangeDocs(since: number, items: DocChange[]): Promise<DocsResponse> {
+    let res;
+    try {
+      res = await this.sb.rpc('docs_exchange', { p_since: since, p_items: items });
+    } catch (e) {
+      this.fail({ message: e instanceof Error ? e.message : 'Fallo de red' }, true);
+    }
+    if (res.error) this.fail(res.error, /fetch|network/i.test(res.error.message));
+    const data = res.data as DocsResponse | null;
+    if (!data || !Array.isArray(data.items) || typeof data.cursor !== 'number') throw new AppError('sync_server', 'Respuesta no válida del servidor');
+    return data;
+  }
+
   async wipe(): Promise<void> {
     let res;
     try {
@@ -88,6 +112,7 @@ export function parseRemote(id: string, data: unknown): { reminder: Reminder; co
   const v = validateReminderInput({ ...r, date: r.startDate });
   if (!v.ok) return null;
   const reminder: Reminder = {
+    ...normalizeExtras(r),
     id,
     ...v.value,
     startDate: v.value.date,
@@ -118,6 +143,7 @@ export class SyncService {
     private readonly getTransport: () => Promise<SyncTransport | null>,
     private readonly afterApply: (count: number) => Promise<void>,
     private readonly now: () => Date = () => new Date(),
+    private readonly docs: DocStore | null = null,
   ) {}
 
   async getState(): Promise<SyncState> {
@@ -188,9 +214,28 @@ export class SyncService {
       if (sent >= out.length && !res.more) break;
     }
 
-    await this.kv.set(STATE_KEY, { cursor, pushedUntil: startedAt, lastSyncAt: this.now().toISOString() } satisfies SyncState);
+    let docsCursor = state.docsCursor;
+    let docsPushedUntil = state.docsPushedUntil;
+    let pushed = out.length;
+    if (this.docs && transport.exchangeDocs) {
+      const docsOut = await this.docs.changedSince(state.docsPushedUntil);
+      let dSent = 0;
+      for (;;) {
+        const batch = docsOut.slice(dSent, dSent + BATCH);
+        const res = await transport.exchangeDocs(docsCursor, batch);
+        dSent += batch.length;
+        pulled += res.items.length;
+        for (const it of res.items) if (await this.docs.applyRemote(it)) applied++;
+        docsCursor = res.cursor;
+        if (dSent >= docsOut.length && !res.more) break;
+      }
+      pushed += docsOut.length;
+      docsPushedUntil = startedAt;
+    }
+
+    await this.kv.set(STATE_KEY, { cursor, pushedUntil: startedAt, lastSyncAt: this.now().toISOString(), docsCursor, docsPushedUntil } satisfies SyncState);
     await this.afterApply(applied);
-    return { pushed: out.length, pulled, applied };
+    return { pushed, pulled, applied };
   }
 
   private async applyIncoming(items: SyncResponse['items']): Promise<number> {

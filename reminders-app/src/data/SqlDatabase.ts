@@ -63,6 +63,23 @@ export const MIGRATIONS: Migration[] = [
       );
     `,
   },
+  {
+    // Datos ampliados del recordatorio (perfil, duración, subtareas…) y un
+    // almacén de documentos (viajes, memoria, automatizaciones, objetivos…).
+    version: 3,
+    sql: `
+      ALTER TABLE reminders ADD COLUMN extra TEXT NOT NULL DEFAULT '{}';
+      CREATE TABLE IF NOT EXISTS docs (
+        kind TEXT NOT NULL,
+        id TEXT NOT NULL,
+        data TEXT,
+        deleted INTEGER NOT NULL DEFAULT 0,
+        updated_at TEXT NOT NULL,
+        PRIMARY KEY (kind, id)
+      );
+      CREATE INDEX IF NOT EXISTS idx_docs_updated ON docs(updated_at);
+    `,
+  },
 ];
 
 export async function migrate(db: SqlDatabase): Promise<void> {

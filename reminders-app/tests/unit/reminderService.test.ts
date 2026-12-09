@@ -1,3 +1,4 @@
+import { DEFAULT_EXTRAS } from '../../src/domain/extras';
 import fs from 'fs';
 import os from 'os';
 import path from 'path';
@@ -192,6 +193,11 @@ describe('Persistencia', () => {
       completedAt: null,
       createdAt: '2026-12-08T00:00:00.000Z',
       updatedAt: '2026-12-08T00:00:00.000Z',
+      ...DEFAULT_EXTRAS,
+      profile: 'study',
+      durationMin: 45,
+      locked: true,
+      subtasks: [{ id: 's1', title: 'Repasar tema 1', done: true }],
     });
     await repo1.addCompletion({ reminderId: 'a', occurrenceDate: '2026-12-08', completedAt: 'x' });
     const db2 = await createTestDatabase(file); // "reinicio de la app": migraciones idempotentes
@@ -199,6 +205,10 @@ describe('Persistencia', () => {
     const r = await repo2.get('a');
     expect(r?.recurrence).toEqual({ freq: 'weekly', interval: 2, weekdays: [1, 5], until: '2027-06-30' });
     expect(r?.priority).toBe('high');
+    expect(r?.profile).toBe('study');
+    expect(r?.durationMin).toBe(45);
+    expect(r?.locked).toBe(true);
+    expect(r?.subtasks).toEqual([{ id: 's1', title: 'Repasar tema 1', done: true }]);
     expect(await repo2.listCompletions()).toHaveLength(1);
   });
 
@@ -208,7 +218,7 @@ describe('Persistencia', () => {
     const base = {
       title: 't', notes: '', category: 'other' as const, priority: 'low' as const, startDate: '2026-12-08', date: '2026-12-08',
       time: '08:00', recurrence: { freq: 'none' as const, interval: 1, weekdays: [], until: null }, status: 'pending' as const,
-      completedAt: null, createdAt: 'x', updatedAt: 'x',
+      completedAt: null, createdAt: 'x', updatedAt: 'x', ...DEFAULT_EXTRAS,
     };
     await repo.insert({ ...base, id: 'keep' });
     await expect(repo.replaceAll([{ ...base, id: 'dup' }, { ...base, id: 'dup' }], [])).rejects.toMatchObject({ code: 'storage' });

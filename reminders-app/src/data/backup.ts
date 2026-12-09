@@ -1,3 +1,4 @@
+import { normalizeExtras } from '../domain/extras';
 /**
  * Copia de seguridad local en JSON (exportar/importar). No incluye secretos.
  * La lógica de (de)serialización es pura y se prueba en Node.
@@ -55,6 +56,7 @@ export function parseBackup(text: string): BackupFile {
     }
     ids.add(r.id);
     return {
+      ...normalizeExtras(r),
       id: r.id,
       ...v.value,
       startDate: v.value.date,

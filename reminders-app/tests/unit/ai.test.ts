@@ -1,3 +1,4 @@
+import { DEFAULT_EXTRAS } from '../../src/domain/extras';
 import { resolveDateExpr, parseSpanishTime, ambiguousTimeOptions } from '../../src/ai/dateResolver';
 import { interpretCommand, interpretLocally } from '../../src/ai/commands';
 import { DirectGeminiTransport, ProxyGeminiTransport, extractGeminiText, parseModelJson, type AiTransport } from '../../src/ai/GeminiClient';
@@ -351,7 +352,7 @@ describe('organizador (funciones puras)', () => {
 
   test('el payload no incluye notas ni ids', () => {
     const { items } = buildOrganizerPayload(
-      [{ id: 'secret-id', title: 'T', notes: 'privado', category: 'study', priority: 'high', startDate: TODAY, date: TODAY, time: '10:00', recurrence: { freq: 'none', interval: 1, weekdays: [], until: null }, status: 'pending', completedAt: null, createdAt: '', updatedAt: '' }],
+      [{ id: 'secret-id', title: 'T', notes: 'privado', category: 'study', priority: 'high', startDate: TODAY, date: TODAY, time: '10:00', recurrence: { freq: 'none', interval: 1, weekdays: [], until: null }, status: 'pending', completedAt: null, createdAt: '', updatedAt: '', ...DEFAULT_EXTRAS }],
       NOW,
     );
     expect(JSON.stringify(items)).not.toMatch(/secret-id|privado/);

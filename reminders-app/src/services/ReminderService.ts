@@ -6,6 +6,7 @@
  * (3) deja las notificaciones del sistema sincronizadas.
  */
 import { addDays, localDateOf, localTimeOf, maxDate } from '../domain/dates';
+import { normalizeExtras } from '../domain/extras';
 import { firstOccurrenceOnOrAfter, occurrencesBetween } from '../domain/recurrence';
 import type { LocalDate, Occurrence, Reminder, ReminderInput, ReminderPatch } from '../domain/types';
 import { validateReminderInput } from '../domain/validation';
@@ -222,6 +223,7 @@ export class ReminderService {
     if (!first) throw new AppError('validation', 'La repetición no genera ninguna fecha', { recurrence: 'Sin apariciones' });
     const nowIso = this.clock.now().toISOString();
     const reminder: Reminder = {
+      ...normalizeExtras(input),
       id: this.newId(),
       title: n.title,
       notes: n.notes,
@@ -264,6 +266,7 @@ export class ReminderService {
 
     let next: Reminder = {
       ...current,
+      ...normalizeExtras(patch, current),
       title: n.title,
       notes: n.notes,
       category: n.category,

@@ -1,3 +1,4 @@
+import { DEFAULT_EXTRAS } from '../../src/domain/extras';
 import { planNotifications, reconcile, channelFor, CHANNELS } from '../../src/services/notifications/planner';
 import { NotificationSync } from '../../src/services/notifications/NotificationSync';
 import type { Reminder } from '../../src/domain/types';
@@ -11,7 +12,7 @@ function reminder(p: Partial<Reminder>): Reminder {
   return {
     id: 'r1', title: 'T', notes: '', category: 'other', priority: 'medium', startDate: '2026-12-08', date: '2026-12-08',
     time: '18:00', recurrence: { freq: 'none', interval: 1, weekdays: [], until: null }, status: 'pending',
-    completedAt: null, createdAt: '', updatedAt: '', ...p,
+    completedAt: null, createdAt: '', updatedAt: '', ...DEFAULT_EXTRAS, ...p,
   };
 }
 

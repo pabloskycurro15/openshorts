@@ -1,3 +1,4 @@
+import { normalizeExtras, pickExtras } from '../domain/extras';
 import type { Completion, LocalDate, Recurrence, Reminder } from '../domain/types';
 import { NO_RECURRENCE } from '../domain/types';
 import { validateRecurrence } from '../domain/validation';
@@ -35,6 +36,7 @@ interface ReminderRow {
   completed_at: string | null;
   created_at: string;
   updated_at: string;
+  extra?: string;
 }
 
 function parseRecurrence(json: string): Recurrence {
@@ -46,8 +48,17 @@ function parseRecurrence(json: string): Recurrence {
   }
 }
 
+function parseExtra(json: string | undefined) {
+  try {
+    return normalizeExtras(json ? JSON.parse(json) : {});
+  } catch {
+    return normalizeExtras({});
+  }
+}
+
 function rowToReminder(row: ReminderRow): Reminder {
   return {
+    ...parseExtra(row.extra),
     id: row.id,
     title: row.title,
     notes: row.notes,
@@ -78,13 +89,14 @@ function reminderParams(r: Reminder) {
     r.completedAt,
     r.createdAt,
     r.updatedAt,
+    JSON.stringify(pickExtras(r)),
     r.id,
   ];
 }
 
 const INSERT_SQL = `INSERT INTO reminders
-  (title, notes, category, priority, start_date, date, time, recurrence, status, completed_at, created_at, updated_at, id)
-  VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`;
+  (title, notes, category, priority, start_date, date, time, recurrence, status, completed_at, created_at, updated_at, extra, id)
+  VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`;
 
 export class SqliteReminderRepository implements ReminderRepository {
   constructor(private readonly db: SqlDatabase) {}
@@ -141,7 +153,7 @@ export class SqliteReminderRepository implements ReminderRepository {
     return this.guard(() =>
       this.db.run(
         `UPDATE reminders SET title = ?, notes = ?, category = ?, priority = ?, start_date = ?, date = ?, time = ?,
-         recurrence = ?, status = ?, completed_at = ?, created_at = ?, updated_at = ? WHERE id = ?`,
+         recurrence = ?, status = ?, completed_at = ?, created_at = ?, updated_at = ?, extra = ? WHERE id = ?`,
         reminderParams(r),
       ),
     );

@@ -14,6 +14,7 @@ import { AssistantEngine } from '../ai/AssistantEngine';
 import { DirectGeminiTransport, ProxyGeminiTransport, type AiTransport } from '../ai/GeminiClient';
 import { deviceTimeZone } from '../domain/dates';
 import { openAppDatabase } from '../data/expoSqlite';
+import { DocStore } from '../data/DocStore';
 import { KeyValueStore } from '../data/KeyValueStore';
 import { SqliteReminderRepository } from '../data/ReminderRepository';
 import { secureSecretStore, type SecretStore } from '../data/secrets';
@@ -34,6 +35,8 @@ import { AppError, reportError } from '../utils/errors';
 export interface Container {
   service: ReminderService;
   kv: KeyValueStore;
+  /** Documentos de la app: viajes, memoria, automatizaciones, objetivos… */
+  docs: DocStore;
   secrets: SecretStore;
   getSettings(): AppSettings;
   saveSettings(next: AppSettings): Promise<void>;
@@ -72,6 +75,7 @@ async function build(): Promise<Container> {
   const gateway = createExpoGateway(prefs, () => settings.alarmClockDelivery);
   const sync = new NotificationSync(gateway, prefs, { maxTotal: PLATFORM_LIMIT, horizonDays: 60, maxPerReminder: 60 });
   const repo = new SqliteReminderRepository(db);
+  const docs = new DocStore(db);
   const service = new ReminderService(repo, sync, { now: () => new Date() }, () => Crypto.randomUUID());
   const appVersion = Constants.expoConfig?.version ?? '1.0.0';
 
@@ -139,6 +143,8 @@ async function build(): Promise<Container> {
       return (await account.token()) ? new SupabaseSyncTransport(supabase) : null;
     },
     (count) => service.afterRemoteChanges(count),
+    () => new Date(),
+    docs,
   );
   const runSync = () =>
     syncService.syncNow().catch((err) => {
@@ -146,10 +152,16 @@ async function build(): Promise<Container> {
       else reportError(err, 'sync');
     });
   let syncTimer: ReturnType<typeof setTimeout> | null = null;
-  service.subscribe((e) => {
-    if (e.type === 'synced' || !settings.sync.enabled || !settings.sync.auto) return;
+  const scheduleSync = () => {
+    if (!settings.sync.enabled || !settings.sync.auto) return;
     if (syncTimer) clearTimeout(syncTimer);
     syncTimer = setTimeout(runSync, 2500);
+  };
+  service.subscribe((e) => {
+    if (e.type !== 'synced') scheduleSync();
+  });
+  docs.subscribe((_kind, origin) => {
+    if (origin === 'local') scheduleSync();
   });
   if (settings.sync.enabled && settings.sync.auto && account.current()) runSync();
 
@@ -178,7 +190,7 @@ async function build(): Promise<Container> {
       },
     });
 
-  return { service, kv, secrets: secureSecretStore, getSettings, saveSettings, getAiTransport, createAssistant,
+  return { service, kv, docs, secrets: secureSecretStore, getSettings, saveSettings, getAiTransport, createAssistant,
     jarvis,
     sync: syncService,
     account,
