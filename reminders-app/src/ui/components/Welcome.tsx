@@ -1,12 +1,12 @@
 /**
- * Bienvenida: crear cuenta (nombre + número) o entrar. Obligatoria antes de
- * usar la app; la cuenta queda registrada en la base de datos de Netlify.
+ * Bienvenida: crear cuenta (nombre + correo + contraseña) o entrar.
+ * Obligatoria antes de usar la app; la cuenta vive en Supabase Auth.
  */
 import { Ionicons } from '@expo/vector-icons';
 import React, { useEffect, useState } from 'react';
 import { Animated, Easing, KeyboardAvoidingView, Platform, Pressable, ScrollView, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { validateName, validateNumber } from '../../services/AccountService';
+import { PASSWORD_MIN, validateEmail, validateName, validatePassword } from '../../services/AccountService';
 import { useApp } from '../../state/AppContext';
 import { toUserMessage } from '../../utils/errors';
 import { Reveal, Starfield, useReduceMotion } from '../motion';
@@ -22,7 +22,8 @@ export function Welcome() {
   const reduce = useReduceMotion();
   const [mode, setMode] = useState<Mode>('register');
   const [name, setName] = useState('');
-  const [number, setNumber] = useState('');
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
   const [show, setShow] = useState(false);
   const [touched, setTouched] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -41,16 +42,17 @@ export function Welcome() {
     return () => loop.stop();
   }, [float, reduce]);
 
-  const nameError = touched ? validateName(name) : null;
-  const numberError = touched ? validateNumber(number) : null;
+  const nameError = touched && mode === 'register' ? validateName(name) : null;
+  const emailError = touched ? validateEmail(email) : null;
+  const passwordError = touched ? (mode === 'register' ? validatePassword(password) : password ? null : 'Escribe tu contraseña.') : null;
 
   const submit = async () => {
     setTouched(true);
     setError(null);
-    if (validateName(name) || validateNumber(number)) return;
+    if ((mode === 'register' && (validateName(name) || validatePassword(password))) || validateEmail(email) || !password) return;
     setBusy(true);
     try {
-      const account = mode === 'register' ? await container.account.register(name, number) : await container.account.login(name, number);
+      const account = mode === 'register' ? await container.account.register(name, email, password) : await container.account.login(email, password);
       signIn(account);
     } catch (e) {
       setError(toUserMessage(e));
@@ -108,6 +110,7 @@ export function Welcome() {
             />
           </Reveal>
 
+          {mode === 'register' && (
           <Reveal index={4} style={{ marginTop: spacing.lg, gap: 6 }}>
             <AppText variant="tiny" color="muted">
               Tu nombre
@@ -130,35 +133,65 @@ export function Welcome() {
               </AppText>
             )}
           </Reveal>
+          )}
 
-          <Reveal index={5} style={{ marginTop: spacing.md, gap: 6 }}>
+          <Reveal index={5} style={{ marginTop: mode === 'register' ? spacing.md : spacing.lg, gap: 6 }}>
             <AppText variant="tiny" color="muted">
-              Tu número
+              Tu correo
+            </AppText>
+            <TextInput
+              value={email}
+              onChangeText={setEmail}
+              placeholder="tucorreo@ejemplo.com"
+              placeholderTextColor={p.textFaint}
+              accessibilityLabel="Tu correo"
+              autoCapitalize="none"
+              autoCorrect={false}
+              keyboardType="email-address"
+              autoComplete="email"
+              textContentType="emailAddress"
+              maxLength={254}
+              returnKeyType="next"
+              style={input(emailError)}
+            />
+            {!!emailError && (
+              <AppText variant="small" color="danger">
+                {emailError}
+              </AppText>
+            )}
+          </Reveal>
+
+          <Reveal index={6} style={{ marginTop: spacing.md, gap: 6 }}>
+            <AppText variant="tiny" color="muted">
+              Tu contraseña
             </AppText>
             <View style={{ flexDirection: 'row', gap: spacing.sm }}>
               <TextInput
-                value={number}
-                onChangeText={(t) => setNumber(t.replace(/[^\d]/g, '').slice(0, 15))}
-                placeholder="Mínimo 6 cifras"
+                value={password}
+                onChangeText={setPassword}
+                placeholder={mode === 'register' ? `Mínimo ${PASSWORD_MIN} caracteres` : 'Tu contraseña'}
                 placeholderTextColor={p.textFaint}
-                accessibilityLabel="Tu número"
-                keyboardType="number-pad"
+                accessibilityLabel="Tu contraseña"
+                autoCapitalize="none"
+                autoCorrect={false}
+                autoComplete={mode === 'register' ? 'new-password' : 'current-password'}
+                textContentType={mode === 'register' ? 'newPassword' : 'password'}
                 secureTextEntry={!show}
-                maxLength={15}
+                maxLength={72}
                 onSubmitEditing={submit}
-                style={[input(numberError), { flex: 1, fontFamily: families.mono, letterSpacing: 3 }]}
+                style={[input(passwordError), { flex: 1 }]}
               />
               <Pressable
                 onPress={() => setShow((v) => !v)}
                 accessibilityRole="button"
-                accessibilityLabel={show ? 'Ocultar número' : 'Mostrar número'}
+                accessibilityLabel={show ? 'Ocultar contraseña' : 'Mostrar contraseña'}
                 style={{ width: 52, height: 52, borderRadius: radius.md, borderWidth: 1, borderColor: alpha(p.primary, 0.35), alignItems: 'center', justifyContent: 'center', backgroundColor: alpha(p.bg, 0.75) }}
               >
                 <Ionicons name={show ? 'eye-off-outline' : 'eye-outline'} size={20} color={p.primary} />
               </Pressable>
             </View>
-            <AppText variant="small" color={numberError ? 'danger' : 'faint'}>
-              {numberError ?? 'Es tu llave para entrar: no lo compartas. Se guarda cifrado.'}
+            <AppText variant="small" color={passwordError ? 'danger' : 'faint'}>
+              {passwordError ?? 'Es tu llave para entrar: no la compartas. Supabase la guarda cifrada.'}
             </AppText>
           </Reveal>
 
@@ -170,12 +203,12 @@ export function Welcome() {
             </Reveal>
           )}
 
-          <Reveal index={6} style={{ marginTop: spacing.lg }}>
+          <Reveal index={7} style={{ marginTop: spacing.lg }}>
             <Button title={mode === 'register' ? 'Despegar' : 'Entrar'} icon={mode === 'register' ? 'rocket-outline' : 'log-in-outline'} loading={busy} onPress={submit} />
           </Reveal>
-          <Reveal index={7}>
+          <Reveal index={8}>
             <AppText variant="small" color="faint" style={{ textAlign: 'center', marginTop: spacing.md }}>
-              {mode === 'register' ? 'Tu cuenta y tus recordatorios se guardan en la base de datos de la app para que no se pierdan.' : '¿Móvil nuevo? Entra con el mismo nombre y número y recuperarás tus recordatorios.'}
+              {mode === 'register' ? 'Tu cuenta y tus recordatorios se guardan en la base de datos de la app (Supabase) para que no se pierdan.' : '¿Móvil nuevo? Entra con el mismo correo y contraseña y recuperarás tus recordatorios.'}
             </AppText>
           </Reveal>
         </ScrollView>

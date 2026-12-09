@@ -2,13 +2,13 @@
  * Proxy de Gemini en Netlify. Mismo protocolo que server/gemini-proxy.mjs:
  *   POST /api/v1/generate  { system, prompt } -> { text }
  * La clave de Gemini vive en las variables de entorno de Netlify
- * (GEMINI_API_KEY). Acceso: con la sesión de una cuenta (límite por hora) o,
- * opcionalmente, con PROXY_ACCESS_TOKEN. No se guarda ni registra el contenido.
+ * (GEMINI_API_KEY). Acceso: con la sesión de una cuenta de Supabase (límite por
+ * hora, contado en la base) o, opcionalmente, con PROXY_ACCESS_TOKEN.
+ * No se guarda ni registra el contenido.
  */
 import type { Config } from '@netlify/functions';
-import { getDatabase } from '@netlify/database';
-import { accountFromRequest } from '../lib/auth';
 import { bearer, json, readJson, sameSecret } from '../lib/http';
+import { rpc } from '../lib/supabase';
 
 /** Peticiones a Gemini por cuenta y hora (protege tu cuota de abusos). */
 const HOURLY_LIMIT = Number(process.env.AI_HOURLY_LIMIT || 120);
@@ -24,15 +24,15 @@ export default async (req: Request) => {
   if (!token) return json({ error: 'unauthorized' }, 401);
   const access = process.env.PROXY_ACCESS_TOKEN ?? '';
   if (!(access.length >= 24 && sameSecret(token, access))) {
-    const pool = getDatabase().pool;
-    const account = await accountFromRequest(pool, req);
-    if (!account) return json({ error: 'unauthorized' }, 401);
-    const usage = await pool.query(
-      `INSERT INTO ai_usage (account_id, window_start, count) VALUES ($1, date_trunc('hour', NOW()), 1)
-       ON CONFLICT (account_id, window_start) DO UPDATE SET count = ai_usage.count + 1 RETURNING count`,
-      [account.id],
-    );
-    if (Number(usage.rows[0]?.count) > HOURLY_LIMIT) return json({ error: 'rate_limited' }, 429);
+    if (token.length > 4096) return json({ error: 'unauthorized' }, 401);
+    // Valida la sesión y cuenta el uso en un solo paso (la base sabe quién es por el token).
+    const quota = await rpc<boolean>('use_ai_quota', { p_limit: HOURLY_LIMIT }, token);
+    if (quota.status === 401 || quota.status === 403) return json({ error: 'unauthorized' }, 401);
+    if (!quota.ok) {
+      console.error('quota check failed', quota.status);
+      return json({ error: 'server_error' }, 503);
+    }
+    if (quota.data !== true) return json({ error: 'rate_limited' }, 429);
   }
 
   let body: { system?: unknown; prompt?: unknown };

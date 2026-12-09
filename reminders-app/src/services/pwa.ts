@@ -10,7 +10,8 @@ export interface PushItem {
 }
 export interface PushApi {
   serverUrl: () => string;
-  token: () => Promise<string | null>;
+  supabase: import('@supabase/supabase-js').SupabaseClient;
+  signedIn: () => boolean;
 }
 
 export const isStandalone = (): boolean => false;

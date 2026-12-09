@@ -7,7 +7,8 @@ export default async () =>
     ok: true,
     gemini: Boolean(process.env.GEMINI_API_KEY),
     push: Boolean(process.env.VAPID_PUBLIC_KEY && process.env.VAPID_PRIVATE_KEY),
-    database: Boolean(process.env.NETLIFY_DB_URL),
+    pushScheduler: (process.env.PUSH_CRON_SECRET ?? '').length >= 32,
+    database: 'supabase',
   });
 
 export const config: Config = { path: '/api/health' };

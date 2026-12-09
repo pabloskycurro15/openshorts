@@ -1,20 +1,21 @@
 /**
- * Cuenta del usuario: nombre + número (mínimo 6 cifras). El registro vive en
- * la base de datos de Netlify; el dispositivo guarda un token de sesión en el
- * almacenamiento seguro y el nombre en local para mostrarlo sin conexión.
+ * Cuenta del usuario con Supabase Auth (como en Calma): nombre + correo +
+ * contraseña. La sesión la guarda y renueva el cliente de Supabase en el
+ * almacén seguro; el nombre se guarda también en local para mostrarlo sin conexión.
  */
+import type { SupabaseClient } from '@supabase/supabase-js';
 import type { KeyValueStore } from '../data/KeyValueStore';
-import type { SecretStore } from '../data/secrets';
 import { AppError } from '../utils/errors';
+import { isAuthError } from './supabase';
 
 export interface Account {
   id: string;
   name: string;
+  email: string;
 }
 
-type FetchLike = (url: string, init: { method: string; headers: Record<string, string>; body?: string; signal?: AbortSignal }) => Promise<{ ok: boolean; status: number; text(): Promise<string> }>;
-
 const ACCOUNT_KEY = 'account';
+export const PASSWORD_MIN = 8;
 
 export function validateName(name: string): string | null {
   const n = name.trim().replace(/\s+/g, ' ');
@@ -24,12 +25,32 @@ export function validateName(name: string): string | null {
   return null;
 }
 
-export function validateNumber(number: string): string | null {
-  const d = number.replace(/[\s-]/g, '');
-  if (!/^\d+$/.test(d)) return 'Solo cifras, por favor.';
-  if (d.length < 6) return 'Mínimo 6 cifras.';
-  if (d.length > 15) return 'Máximo 15 cifras.';
+export function validateEmail(email: string): string | null {
+  const e = email.trim();
+  if (!e) return 'Escribe tu correo.';
+  if (e.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(e)) return 'Ese correo no parece válido.';
   return null;
+}
+
+export function validatePassword(password: string): string | null {
+  if (password.length < PASSWORD_MIN) return `Mínimo ${PASSWORD_MIN} caracteres.`;
+  if (password.length > 72) return 'Máximo 72 caracteres.';
+  return null;
+}
+
+/** Traduce los errores de Supabase Auth a mensajes claros. */
+function authError(e: { message?: string; status?: number; code?: string }): AppError {
+  const code = e.code ?? '';
+  const msg = e.message ?? '';
+  if (code === 'invalid_credentials' || /invalid login credentials/i.test(msg)) return new AppError('account_auth', msg);
+  if (code === 'email_not_confirmed') return new AppError('validation', 'Aún no has confirmado tu correo. Abre el enlace que te enviamos y vuelve a entrar.');
+  if (code === 'user_already_exists' || code === 'email_exists' || /already registered/i.test(msg)) return new AppError('validation', 'Ya hay una cuenta con ese correo. Pulsa «Ya tengo cuenta» para entrar.');
+  if (code === 'weak_password') return new AppError('validation', 'Esa contraseña es demasiado fácil. Prueba con otra más larga.');
+  if (code === 'email_address_invalid') return new AppError('validation', 'Ese correo no es válido.');
+  if (code === 'over_email_send_rate_limit' || code === 'over_request_rate_limit' || e.status === 429) return new AppError('validation', 'Demasiados intentos seguidos. Espera unos minutos y vuelve a probar.');
+  if (code === 'signup_disabled') return new AppError('validation', 'El registro de cuentas nuevas está cerrado.');
+  if (!e.status || e.status >= 500) return new AppError('account_network', msg);
+  return new AppError('unknown', msg);
 }
 
 export class AccountService {
@@ -37,14 +58,28 @@ export class AccountService {
 
   constructor(
     private readonly kv: KeyValueStore,
-    private readonly secrets: SecretStore,
-    private readonly serverUrl: () => string,
-    private readonly fetchImpl: FetchLike = ((url, init) => fetch(url, init)) as FetchLike,
+    private readonly sb: SupabaseClient,
   ) {}
 
+  private async remember(user: { id: string; email?: string | null; user_metadata?: Record<string, unknown> }): Promise<Account> {
+    const prev = await this.kv.get<Account>(ACCOUNT_KEY);
+    const metaName = typeof user.user_metadata?.name === 'string' ? user.user_metadata.name : '';
+    const account: Account = { id: user.id, name: metaName || (prev?.id === user.id ? prev.name : '') || 'Tripulante', email: user.email ?? '' };
+    await this.kv.set(ACCOUNT_KEY, account);
+    this.cached = account;
+    return account;
+  }
+
+  /** Carga la sesión guardada (sin red). */
   async load(): Promise<Account | null> {
-    const token = await this.secrets.get('session_token');
-    this.cached = token ? await this.kv.get<Account>(ACCOUNT_KEY) : null;
+    const { data } = await this.sb.auth.getSession();
+    const user = data.session?.user;
+    if (!user) {
+      this.cached = null;
+      return null;
+    }
+    const saved = await this.kv.get<Account>(ACCOUNT_KEY);
+    this.cached = saved?.id === user.id ? saved : await this.remember(user);
     return this.cached;
   }
 
@@ -52,85 +87,66 @@ export class AccountService {
     return this.cached;
   }
 
-  token(): Promise<string | null> {
-    return this.secrets.get('session_token');
+  /** Token de acceso vigente (se renueva solo cuando caduca). */
+  async token(): Promise<string | null> {
+    const { data } = await this.sb.auth.getSession();
+    return data.session?.access_token ?? null;
   }
 
-  private async call(method: string, path: string, body?: unknown, auth = false): Promise<{ status: number; data: any }> {
-    const base = this.serverUrl().replace(/\/+$/, '');
-    if (!/^https?:\/\//.test(base)) throw new AppError('account_network', 'Sin URL de servidor');
-    const headers: Record<string, string> = { 'Content-Type': 'application/json' };
-    if (auth) {
-      const t = await this.token();
-      if (t) headers.Authorization = `Bearer ${t}`;
-    }
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 15_000);
+  async register(name: string, email: string, password: string): Promise<Account> {
+    const cleanName = name.trim().replace(/\s+/g, ' ');
+    let res;
     try {
-      const res = await this.fetchImpl(`${base}${path}`, { method, headers, body: body === undefined ? undefined : JSON.stringify(body), signal: controller.signal });
-      const text = await res.text();
-      let data: any = null;
-      try {
-        data = JSON.parse(text);
-      } catch {
-        data = null;
-      }
-      return { status: res.status, data };
+      res = await this.sb.auth.signUp({ email: email.trim().toLowerCase(), password, options: { data: { name: cleanName } } });
     } catch (e) {
       throw new AppError('account_network', e instanceof Error ? e.message : 'Fallo de red', e);
-    } finally {
-      clearTimeout(timer);
     }
-  }
-
-  private async enter(path: '/api/v1/auth/register' | '/api/v1/auth/login', name: string, number: string): Promise<Account> {
-    const { status, data } = await this.call('POST', path, { name: name.trim(), number: number.replace(/[\s-]/g, '') });
-    if ((status === 200 || status === 201) && typeof data?.token === 'string' && data.account?.id) {
-      const account: Account = { id: String(data.account.id), name: String(data.account.name) };
-      await this.secrets.set('session_token', data.token);
-      await this.kv.set(ACCOUNT_KEY, account);
-      this.cached = account;
-      return account;
+    if (res.error) throw authError(res.error);
+    if (!res.data.session || !res.data.user) {
+      // El proyecto pide confirmar el correo antes de entrar.
+      throw new AppError('validation', 'Te hemos enviado un correo para confirmar la cuenta. Ábrelo, pulsa el enlace y luego entra con «Ya tengo cuenta».');
     }
-    if (status === 401) throw new AppError('account_auth', 'Credenciales incorrectas');
-    if (typeof data?.message === 'string') throw new AppError('validation', data.message);
-    if (status === 0 || status >= 500 || status === 404) throw new AppError('account_network', `HTTP ${status}`);
-    throw new AppError('unknown', `HTTP ${status}`);
+    return this.remember(res.data.user);
   }
 
-  register(name: string, number: string) {
-    return this.enter('/api/v1/auth/register', name, number);
-  }
-
-  login(name: string, number: string) {
-    return this.enter('/api/v1/auth/login', name, number);
+  async login(email: string, password: string): Promise<Account> {
+    let res;
+    try {
+      res = await this.sb.auth.signInWithPassword({ email: email.trim().toLowerCase(), password });
+    } catch (e) {
+      throw new AppError('account_network', e instanceof Error ? e.message : 'Fallo de red', e);
+    }
+    if (res.error) throw authError(res.error);
+    return this.remember(res.data.user);
   }
 
   /** Comprueba la sesión con el servidor. true = válida o sin conexión; false = caducada. */
   async verify(): Promise<boolean> {
     try {
-      const { status } = await this.call('GET', '/api/v1/auth/me', undefined, true);
-      return status !== 401;
+      const { data, error } = await this.sb.auth.getUser();
+      if (error) return !isAuthError(error) && !(error.status && error.status < 500);
+      if (data.user) await this.remember(data.user);
+      return !!data.user;
     } catch {
       return true;
     }
   }
 
   private async clearLocal() {
-    await this.secrets.remove('session_token');
+    await this.sb.auth.signOut({ scope: 'local' }).catch(() => undefined);
     await this.kv.set(ACCOUNT_KEY, null);
     this.cached = null;
   }
 
   async logout(): Promise<void> {
-    await this.call('POST', '/api/v1/auth/logout', {}, true).catch(() => undefined);
+    await this.sb.auth.signOut().catch(() => undefined);
     await this.clearLocal();
   }
 
   /** Borra la cuenta y todo lo guardado en el servidor (los datos locales se quedan). */
   async deleteAccount(): Promise<void> {
-    const { status } = await this.call('DELETE', '/api/v1/auth/account', undefined, true);
-    if (status !== 200 && status !== 401) throw new AppError('account_network', `HTTP ${status}`);
+    const { error } = await this.sb.rpc('delete_my_account');
+    if (error && !isAuthError(error)) throw new AppError('account_network', error.message);
     await this.clearLocal();
   }
 

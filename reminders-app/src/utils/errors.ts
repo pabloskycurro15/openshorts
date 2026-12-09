@@ -67,8 +67,8 @@ const USER_MESSAGES: Record<ErrorCode, string> = {
   sync_network: 'No se pudo conectar con el servidor. Se sincronizará cuando vuelva la conexión.',
   sync_auth: 'Tu sesión ha caducado. Vuelve a entrar en tu cuenta.',
   account_network: 'No hay conexión con el servidor de cuentas. Comprueba tu conexión a internet.',
-  account_auth: 'Nombre o número incorrectos.',
-  sync_server: 'El servidor de sincronización no está disponible (¿base de datos de Netlify sin activar?).',
+  account_auth: 'Correo o contraseña incorrectos.',
+  sync_server: 'El servidor de sincronización no está disponible ahora mismo. Se reintentará más tarde.',
   unknown: 'Ha ocurrido un error inesperado.',
 };
 

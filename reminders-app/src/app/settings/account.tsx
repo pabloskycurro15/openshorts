@@ -67,11 +67,11 @@ export default function AccountSettings() {
           {account?.name}
         </AppText>
         <AppText variant="small" color="faint">
-          Tu cuenta está registrada en la base de datos de Netlify
+          {account?.email ? `${account.email} · ` : ''}Cuenta guardada en Supabase
         </AppText>
       </View>
 
-      <Group title="Copia en tu cuenta" footer="Tus recordatorios se guardan en tu cuenta para que no se pierdan y puedas entrar desde otro móvil con tu nombre y tu número. Si la desactivas, solo quedan en este dispositivo.">
+      <Group title="Copia en tu cuenta" footer="Tus recordatorios se guardan en tu cuenta para que no se pierdan y puedas entrar desde otro móvil con tu correo y tu contraseña. Si la desactivas, solo quedan en este dispositivo.">
         <ListRow icon="cloud-outline" label="Guardar en mi cuenta" toggle={settings.sync.enabled} onToggle={(v) => updateSettings((s) => ({ ...s, sync: { ...s.sync, enabled: v } }))} />
         <ListRow icon="repeat-outline" label="Automática" subtitle="Tras cada cambio y al abrir la app" toggle={settings.sync.auto} onToggle={(v) => updateSettings((s) => ({ ...s, sync: { ...s.sync, auto: v } }))} />
         <ListRow icon="time-outline" label="Última sincronización" value={fmt(state?.lastSyncAt ?? null)} last />
@@ -83,7 +83,7 @@ export default function AccountSettings() {
         title="Cerrar sesión"
         variant="secondary"
         icon="log-out-outline"
-        onPress={() => confirm('Cerrar sesión', 'Tus recordatorios se quedan en este dispositivo. Para volver a entrar necesitas tu nombre y tu número.', 'Cerrar sesión', run(signOut))}
+        onPress={() => confirm('Cerrar sesión', 'Tus recordatorios se quedan en este dispositivo. Para volver a entrar necesitas tu correo y tu contraseña.', 'Cerrar sesión', run(signOut))}
         style={{ marginTop: spacing.sm }}
       />
       <Button

@@ -32,7 +32,7 @@ export interface AppSettings {
     allowWrite: boolean;
     pollSeconds: number;
   };
-  /** Copia de tus recordatorios en tu cuenta (base de datos de Netlify). */
+  /** Copia de tus recordatorios en tu cuenta (base de datos de Supabase). */
   sync: {
     enabled: boolean;
     /** URL del servidor de cuentas (sitio de Netlify), p. ej. https://mi-sitio.netlify.app */

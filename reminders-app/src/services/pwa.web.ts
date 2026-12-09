@@ -1,7 +1,7 @@
 /**
  * PWA en la web: service worker, suscripción a push y subida del plan de
- * avisos al servidor, que los envía a su hora aunque la app esté cerrada
- * (función programada de Netlify, precisión ~1 minuto).
+ * avisos a Supabase. Una función programada de Netlify los envía a su hora
+ * aunque la app esté cerrada (precisión ~1 minuto), como en Calma.
  *
  * Requisitos reales: Android (Chrome/Edge/Firefox) y escritorio funcionan;
  * en iPhone solo con la web añadida a la pantalla de inicio (iOS 16.4+).
@@ -14,9 +14,11 @@ export interface PushItem {
   title: string;
   body: string;
 }
+import type { SupabaseClient } from '@supabase/supabase-js';
 export interface PushApi {
   serverUrl: () => string;
-  token: () => Promise<string | null>;
+  supabase: SupabaseClient;
+  signedIn: () => boolean;
 }
 
 let api: PushApi | null = null;
@@ -51,15 +53,16 @@ export function pushActive(): boolean {
   return active;
 }
 
-async function call(method: string, path: string, body: unknown): Promise<Response | null> {
-  if (!api) return null;
-  const token = await api.token();
-  if (!token) return null;
-  return fetch(`${api.serverUrl().replace(/\/+$/, '')}${path}`, {
-    method,
-    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-    body: body === undefined ? undefined : JSON.stringify(body),
-  });
+/** Resultado de una llamada a Supabase: ok, o si merece la pena reintentar. */
+type CallResult = { ok: boolean; retryable: boolean };
+
+async function rpc(fn: string, args: Record<string, unknown>): Promise<CallResult> {
+  if (!api || !api.signedIn()) return { ok: false, retryable: false };
+  const { error } = await api.supabase.rpc(fn, args);
+  if (!error) return { ok: true, retryable: false };
+  // Sin sesión o datos rechazados: reintentar no lo arregla.
+  const retryable = !(error.code === '42501' || error.code?.startsWith('22') || error.code?.startsWith('P0'));
+  return { ok: false, retryable };
 }
 
 function urlBase64ToUint8Array(base64: string): Uint8Array<ArrayBuffer> {
@@ -86,8 +89,9 @@ export async function enablePush(): Promise<boolean> {
       sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: urlBase64ToUint8Array(publicKey) });
     }
     const json = sub.toJSON();
-    const saved = await call('POST', '/api/v1/push/subscribe', { endpoint: json.endpoint, keys: json.keys });
-    active = !!saved?.ok;
+    const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
+    const saved = await rpc('register_push', { p_endpoint: json.endpoint, p_p256dh: json.keys?.p256dh ?? '', p_auth: json.keys?.auth ?? '', p_tz: tz, p_ua: navigator.userAgent });
+    active = saved.ok;
     if (active && pending) flush();
     return active;
   } catch (e) {
@@ -102,7 +106,7 @@ export async function disablePush(): Promise<void> {
   const reg = await navigator.serviceWorker.getRegistration();
   const sub = await reg?.pushManager.getSubscription();
   if (sub) {
-    await call('DELETE', '/api/v1/push/subscribe', { endpoint: sub.endpoint }).catch(() => undefined);
+    if (api?.signedIn()) await api.supabase.from('push_subscriptions').delete().eq('endpoint', sub.endpoint).then(() => undefined, () => undefined);
     await sub.unsubscribe().catch(() => undefined);
   }
 }
@@ -119,10 +123,11 @@ function flush(delay = 1500) {
     let ok = false;
     let retryable = true;
     try {
-      const res = await call('PUT', '/api/v1/push/schedule', { items: items.slice(0, 200) });
-      ok = !!res?.ok;
-      // Sin sesión o petición inválida: reintentar no lo arregla.
-      if (!res || res.status === 400 || res.status === 401) retryable = false;
+      const res = await rpc('replace_push_schedule', {
+        p_items: items.slice(0, 200).map((i) => ({ id: i.id, at: i.fireAt, title: i.title, body: i.body, url: '/' })),
+      });
+      ok = res.ok;
+      retryable = res.retryable;
     } catch (e) {
       reportError(e, 'push-schedule');
     }

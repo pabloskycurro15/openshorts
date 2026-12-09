@@ -1,92 +1,143 @@
+import type { SupabaseClient } from '@supabase/supabase-js';
 import { KeyValueStore } from '../../src/data/KeyValueStore';
-import type { SecretKey, SecretStore } from '../../src/data/secrets';
 import { DEFAULT_SETTINGS, mergeSettings } from '../../src/data/settings';
-import { AccountService, validateName, validateNumber } from '../../src/services/AccountService';
+import { AccountService, validateEmail, validateName, validatePassword } from '../../src/services/AccountService';
+import { SupabaseSyncTransport } from '../../src/services/SyncService';
 import { createTestService } from '../helpers/fakes';
 
-function memorySecrets(): SecretStore {
-  const m = new Map<SecretKey, string>();
-  return { get: async (k) => m.get(k) ?? null, set: async (k, v) => void m.set(k, v), remove: async (k) => void m.delete(k) };
-}
+type User = { id: string; email: string; user_metadata: Record<string, unknown> };
 
-function fakeServer() {
-  const calls: { method: string; url: string; body: any; auth?: string }[] = [];
-  const accounts = new Map<string, { id: string; name: string; number: string }>();
-  const fetchImpl = async (url: string, init: { method: string; headers: Record<string, string>; body?: string }) => {
-    const body = init.body ? JSON.parse(init.body) : undefined;
-    calls.push({ method: init.method, url, body, auth: init.headers.Authorization });
-    const reply = (status: number, data: unknown) => ({ ok: status < 300, status, text: async () => JSON.stringify(data) });
-    const path = new URL(url).pathname;
-    if (path.endsWith('/register')) {
-      const key = body.name.toLowerCase();
-      if (accounts.has(key)) return reply(409, { error: 'name_taken', message: 'Ese nombre ya está registrado.' });
-      const acc = { id: `id-${accounts.size + 1}`, name: body.name, number: body.number };
-      accounts.set(key, acc);
-      return reply(201, { token: `tok-${acc.id}-xxxxxxxxxxxxxxxxxxxx`, account: { id: acc.id, name: acc.name } });
-    }
-    if (path.endsWith('/login')) {
-      const acc = accounts.get(body.name.toLowerCase());
-      if (!acc || acc.number !== body.number) return reply(401, { error: 'invalid_credentials' });
-      return reply(200, { token: `tok-${acc.id}-yyyyyyyyyyyyyyyyyyyy`, account: { id: acc.id, name: acc.name } });
-    }
-    if (path.endsWith('/me')) return reply(init.headers.Authorization ? 200 : 401, {});
-    return reply(200, { ok: true });
+/** Imitación mínima de supabase.auth y supabase.rpc (sin red). */
+function fakeSupabase(opts: { confirmEmail?: boolean; offline?: boolean } = {}) {
+  const users = new Map<string, User & { password: string }>();
+  let session: { access_token: string; user: User } | null = null;
+  const calls: { fn: string; args: unknown }[] = [];
+  const offline = () => {
+    if (opts.offline) throw new TypeError('Failed to fetch');
   };
-  return { calls, fetchImpl };
+  const pub = (u: User & { password: string }): User => ({ id: u.id, email: u.email, user_metadata: u.user_metadata });
+  const sb = {
+    auth: {
+      async getSession() {
+        return { data: { session }, error: null };
+      },
+      async getUser() {
+        offline();
+        return session ? { data: { user: session.user }, error: null } : { data: { user: null }, error: { status: 401, message: 'no session' } };
+      },
+      async signUp({ email, password, options }: { email: string; password: string; options: { data: { name: string } } }) {
+        offline();
+        if (users.has(email)) return { data: { user: null, session: null }, error: { status: 422, code: 'user_already_exists', message: 'User already registered' } };
+        const u = { id: `id-${users.size + 1}`, email, password, user_metadata: { name: options.data.name } };
+        users.set(email, u);
+        if (opts.confirmEmail) return { data: { user: pub(u), session: null }, error: null };
+        session = { access_token: `tok-${u.id}`, user: pub(u) };
+        return { data: { user: pub(u), session }, error: null };
+      },
+      async signInWithPassword({ email, password }: { email: string; password: string }) {
+        offline();
+        const u = users.get(email);
+        if (!u || u.password !== password) return { data: { user: null, session: null }, error: { status: 400, code: 'invalid_credentials', message: 'Invalid login credentials' } };
+        session = { access_token: `tok-${u.id}`, user: pub(u) };
+        return { data: { user: pub(u), session }, error: null };
+      },
+      async signOut() {
+        session = null;
+        return { error: null };
+      },
+    },
+    async rpc(fn: string, args?: unknown) {
+      offline();
+      calls.push({ fn, args });
+      if (!session) return { data: null, error: { code: '42501', message: 'Sin sesión' } };
+      if (fn === 'delete_my_account') {
+        users.forEach((u, k) => u.id === session!.user.id && users.delete(k));
+        return { data: null, error: null };
+      }
+      if (fn === 'sync_exchange') return { data: { items: [], cursor: 7, more: false }, error: null };
+      return { data: null, error: null };
+    },
+  };
+  return { sb: sb as unknown as SupabaseClient, calls, users, killSession: () => (session = null) };
 }
 
-async function setup() {
+async function setup(opts?: Parameters<typeof fakeSupabase>[0]) {
   const { db } = await createTestService();
-  const server = fakeServer();
-  const secrets = memorySecrets();
-  const svc = new AccountService(new KeyValueStore(db), secrets, () => 'https://api.test', server.fetchImpl);
-  return { svc, server, secrets, db };
+  const fake = fakeSupabase(opts);
+  const svc = new AccountService(new KeyValueStore(db), fake.sb);
+  return { svc, db, ...fake };
 }
 
-describe('cuentas', () => {
-  test('validaciones de nombre y número', () => {
+describe('cuentas (Supabase Auth)', () => {
+  test('validaciones de nombre, correo y contraseña', () => {
     expect(validateName('A')).toMatch(/2 letras/);
     expect(validateName('Pablo')).toBeNull();
     expect(validateName('<script>')).toMatch(/letras/);
-    expect(validateNumber('12345')).toMatch(/6 cifras/);
-    expect(validateNumber('612 345 678')).toBeNull();
-    expect(validateNumber('12ab56')).toMatch(/cifras/);
+    expect(validateEmail('hola')).toMatch(/válido/);
+    expect(validateEmail('ana@correo.es')).toBeNull();
+    expect(validatePassword('1234567')).toMatch(/8/);
+    expect(validatePassword('una-buena-clave')).toBeNull();
   });
 
-  test('crear cuenta guarda la sesión y el nombre; se recupera al reiniciar', async () => {
-    const { svc, secrets, db, server } = await setup();
-    const acc = await svc.register('Pablo', '123 456');
-    expect(acc.name).toBe('Pablo');
-    expect(server.calls[0].body).toEqual({ name: 'Pablo', number: '123456' });
-    expect(await secrets.get('session_token')).toMatch(/^tok-/);
-    const again = new AccountService(new KeyValueStore(db), secrets, () => 'https://api.test', server.fetchImpl);
+  test('crear cuenta guarda el nombre y la sesión; se recupera al reiniciar', async () => {
+    const { svc, db, sb } = await setup();
+    const acc = await svc.register('Pablo', ' Pablo@Correo.es ', 'secreta123');
+    expect(acc).toEqual({ id: 'id-1', name: 'Pablo', email: 'pablo@correo.es' });
+    expect(await svc.token()).toBe('tok-id-1');
+    const again = new AccountService(new KeyValueStore(db), sb);
     expect(await again.load()).toEqual(acc);
   });
 
-  test('nombre repetido y credenciales incorrectas dan mensajes claros', async () => {
+  test('correo repetido y contraseña incorrecta dan mensajes claros', async () => {
     const { svc } = await setup();
-    await svc.register('Pablo', '123456');
-    await expect(svc.register('pablo', '999999')).rejects.toMatchObject({ code: 'validation', message: 'Ese nombre ya está registrado.' });
-    await expect(svc.login('Pablo', '000000')).rejects.toMatchObject({ code: 'account_auth' });
-    expect((await svc.login('PABLO', '123456')).name).toBe('Pablo');
+    await svc.register('Pablo', 'pablo@correo.es', 'secreta123');
+    await expect(svc.register('Otro', 'pablo@correo.es', 'otraclave1')).rejects.toMatchObject({ code: 'validation', message: expect.stringMatching(/Ya hay una cuenta/) });
+    await expect(svc.login('pablo@correo.es', 'mal-mal-mal')).rejects.toMatchObject({ code: 'account_auth' });
+    expect((await svc.login('PABLO@correo.es', 'secreta123')).name).toBe('Pablo');
   });
 
-  test('cerrar sesión borra el token local', async () => {
-    const { svc, secrets } = await setup();
-    await svc.register('Ana', '654321');
+  test('si el proyecto pide confirmar el correo, se avisa y no se entra', async () => {
+    const { svc } = await setup({ confirmEmail: true });
+    await expect(svc.register('Ana', 'ana@correo.es', 'secreta123')).rejects.toMatchObject({ code: 'validation', message: expect.stringMatching(/confirmar/) });
+    expect(svc.current()).toBeNull();
+  });
+
+  test('cerrar sesión y borrar cuenta', async () => {
+    const { svc, users, calls } = await setup();
+    await svc.register('Ana', 'ana@correo.es', 'secreta123');
     await svc.logout();
-    expect(await secrets.get('session_token')).toBeNull();
     expect(svc.current()).toBeNull();
     expect(await svc.load()).toBeNull();
+    await svc.login('ana@correo.es', 'secreta123');
+    await svc.deleteAccount();
+    expect(calls.map((c) => c.fn)).toContain('delete_my_account');
+    expect(users.size).toBe(0);
+    expect(svc.current()).toBeNull();
   });
 
-  test('sin conexión: error de red, no se inventa nada', async () => {
-    const { db } = await createTestService();
-    const svc = new AccountService(new KeyValueStore(db), memorySecrets(), () => 'https://api.test', async () => {
-      throw new Error('offline');
-    });
-    await expect(svc.register('Ana', '654321')).rejects.toMatchObject({ code: 'account_network' });
-    expect(svc.current()).toBeNull();
+  test('sesión caducada: verify devuelve false; sin conexión no se inventa nada', async () => {
+    const { svc, killSession } = await setup();
+    await svc.register('Ana', 'ana@correo.es', 'secreta123');
+    expect(await svc.verify()).toBe(true);
+    killSession();
+    expect(await svc.verify()).toBe(false);
+    const off = await setup({ offline: true });
+    await expect(off.svc.register('Ana', 'ana@correo.es', 'secreta123')).rejects.toMatchObject({ code: 'account_network' });
+    expect(off.svc.current()).toBeNull();
+  });
+});
+
+describe('transporte de sincronización con Supabase', () => {
+  test('usa sync_exchange y traduce errores de sesión y de red', async () => {
+    const { svc, sb, calls, killSession } = await setup();
+    await svc.register('Ana', 'ana@correo.es', 'secreta123');
+    const t = new SupabaseSyncTransport(sb);
+    expect(await t.exchange({ since: 3, items: [] })).toEqual({ items: [], cursor: 7, more: false });
+    expect(calls.at(-1)).toEqual({ fn: 'sync_exchange', args: { p_since: 3, p_items: [] } });
+    killSession();
+    await expect(t.exchange({ since: 0, items: [] })).rejects.toMatchObject({ code: 'sync_auth' });
+    const off = await setup({ offline: true });
+    await expect(new SupabaseSyncTransport(off.sb).exchange({ since: 0, items: [] })).rejects.toMatchObject({ code: 'sync_network' });
   });
 });
 

@@ -5,7 +5,7 @@
  */
 import * as SecureStore from 'expo-secure-store';
 
-export type SecretKey = 'gemini_api_key' | 'gemini_proxy_token' | 'jarvis_token' | 'session_token';
+export type SecretKey = 'gemini_api_key' | 'gemini_proxy_token' | 'jarvis_token' | 'session_token' | 'supabase_session';
 
 export interface SecretStore {
   get(key: SecretKey): Promise<string | null>;

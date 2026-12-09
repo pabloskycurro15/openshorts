@@ -27,7 +27,8 @@ import { NotificationSync } from '../services/notifications/NotificationSync';
 import { ReminderService } from '../services/ReminderService';
 import { AccountService } from '../services/AccountService';
 import { configurePush, registerServiceWorker } from '../services/pwa';
-import { HttpSyncTransport, SyncService } from '../services/SyncService';
+import { SupabaseSyncTransport, SyncService } from '../services/SyncService';
+import { getSupabase } from '../services/supabase';
 import { AppError, reportError } from '../utils/errors';
 
 export interface Container {
@@ -81,10 +82,11 @@ async function build(): Promise<Container> {
     if (typeof window !== 'undefined' && window.location?.origin?.startsWith('http')) return window.location.origin;
     return DEFAULT_SERVER_URL;
   };
-  const account = new AccountService(kv, secureSecretStore, syncServerUrl);
+  const supabase = getSupabase(secureSecretStore);
+  const account = new AccountService(kv, supabase);
   await account.load();
   // Web/PWA: service worker y push (en el móvil nativo no hace nada).
-  registerServiceWorker().then(() => configurePush({ serverUrl: syncServerUrl, token: () => account.token() }));
+  registerServiceWorker().then(() => configurePush({ serverUrl: syncServerUrl, supabase, signedIn: () => !!account.current() }));
   const expiredListeners = new Set<() => void>();
   const sessionExpired = async () => {
     await account.expire();
@@ -128,14 +130,13 @@ async function build(): Promise<Container> {
     jarvis.publish(toJarvisEvent(e, Crypto.randomUUID(), new Date(), deviceTimeZone())).catch((err) => reportError(err, 'jarvis'));
   });
 
-  // --- Copia de los recordatorios en la cuenta (Netlify Database) ---
+  // --- Copia de los recordatorios en la cuenta (Supabase) ---
   const syncService = new SyncService(
     repo,
     kv,
     async () => {
       if (!settings.sync.enabled || !account.current()) return null;
-      const token = await account.token();
-      return token ? new HttpSyncTransport(syncServerUrl(), token) : null;
+      return (await account.token()) ? new SupabaseSyncTransport(supabase) : null;
     },
     (count) => service.afterRemoteChanges(count),
   );

@@ -1,18 +1,20 @@
 /**
- * Sincronización opcional con la base de datos de Netlify (Postgres).
+ * Sincronización opcional con la base de datos de Supabase (Postgres).
  *
  * - Desactivada por defecto. Solo se envía algo si el usuario la activa.
  * - Unidad de sincronización: un recordatorio con sus compleciones.
  * - Conflictos: gana la marca `updatedAt` más reciente (last-write-wins).
  * - Borrados: se propagan mediante lápidas.
- * - Autenticación: un código aleatorio largo compartido entre tus dispositivos.
+ * - Autenticación: la sesión de tu cuenta de Supabase.
  */
+import type { SupabaseClient } from '@supabase/supabase-js';
 import type { KeyValueStore } from '../data/KeyValueStore';
 import type { ReminderRepository } from '../data/ReminderRepository';
 import { isValidLocalDate } from '../domain/dates';
 import type { Completion, Reminder } from '../domain/types';
 import { validateReminderInput } from '../domain/validation';
 import { AppError } from '../utils/errors';
+import { isAuthError } from './supabase';
 
 export interface SyncItem {
   id: string;
@@ -44,50 +46,37 @@ const STATE_KEY = 'sync.state';
 const EMPTY: SyncState = { cursor: 0, pushedUntil: null, lastSyncAt: null };
 const BATCH = 400;
 
-type FetchLike = (url: string, init: { method: string; headers: Record<string, string>; body?: string; signal?: AbortSignal }) => Promise<{ ok: boolean; status: number; text(): Promise<string> }>;
+/** Transporte con Supabase: funciones sync_exchange / sync_wipe (solo los datos de tu cuenta, por RLS). */
+export class SupabaseSyncTransport implements SyncTransport {
+  constructor(private readonly sb: SupabaseClient) {}
 
-export class HttpSyncTransport implements SyncTransport {
-  constructor(
-    private readonly baseUrl: string,
-    private readonly code: string,
-    private readonly fetchImpl: FetchLike = ((url, init) => fetch(url, init)) as FetchLike,
-  ) {}
-
-  private async call(method: 'POST' | 'DELETE', body?: string): Promise<string> {
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 20_000);
-    let res: Awaited<ReturnType<FetchLike>>;
-    try {
-      res = await this.fetchImpl(`${this.baseUrl.replace(/\/+$/, '')}/api/v1/sync`, {
-        method,
-        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${this.code}` },
-        body,
-        signal: controller.signal,
-      });
-    } catch (e) {
-      throw new AppError('sync_network', e instanceof Error ? e.message : 'Fallo de red', e);
-    } finally {
-      clearTimeout(timer);
-    }
-    const text = await res.text();
-    if (res.status === 401 || res.status === 403) throw new AppError('sync_auth', `HTTP ${res.status}`);
-    if (!res.ok) throw new AppError('sync_server', `HTTP ${res.status}`);
-    return text;
+  private fail(error: { message: string; code?: string; status?: number } | null, fetchFailed = false): never {
+    if (fetchFailed) throw new AppError('sync_network', error?.message ?? 'Fallo de red');
+    if (isAuthError(error)) throw new AppError('sync_auth', error?.message ?? '');
+    throw new AppError('sync_server', error?.message ?? '');
   }
 
   async exchange(req: SyncRequest): Promise<SyncResponse> {
-    const text = await this.call('POST', JSON.stringify(req));
+    let res;
     try {
-      const data = JSON.parse(text) as SyncResponse;
-      if (!Array.isArray(data.items) || typeof data.cursor !== 'number') throw new Error('formato');
-      return data;
-    } catch {
-      throw new AppError('sync_server', 'Respuesta no válida del servidor');
+      res = await this.sb.rpc('sync_exchange', { p_since: req.since, p_items: req.items });
+    } catch (e) {
+      this.fail({ message: e instanceof Error ? e.message : 'Fallo de red' }, true);
     }
+    if (res.error) this.fail(res.error, /fetch|network/i.test(res.error.message));
+    const data = res.data as SyncResponse | null;
+    if (!data || !Array.isArray(data.items) || typeof data.cursor !== 'number') throw new AppError('sync_server', 'Respuesta no válida del servidor');
+    return data;
   }
 
   async wipe(): Promise<void> {
-    await this.call('DELETE');
+    let res;
+    try {
+      res = await this.sb.rpc('sync_wipe');
+    } catch (e) {
+      this.fail({ message: e instanceof Error ? e.message : 'Fallo de red' }, true);
+    }
+    if (res.error) this.fail(res.error, /fetch|network/i.test(res.error.message));
   }
 }
 
