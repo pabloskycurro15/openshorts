@@ -1,0 +1,15 @@
+# Bóveda de apps: página estática + una función /api con base de datos (Netlify DB)
+# para enlaces y notas, y Netlify Blobs para los archivos.
+[build]
+  command = "echo 'sin compilación'"
+  publish = "public"
+
+[build.environment]
+  NODE_VERSION = "22"
+
+[[headers]]
+  for = "/*"
+  [headers.values]
+    X-Content-Type-Options = "nosniff"
+    Referrer-Policy = "same-origin"
+    X-Frame-Options = "DENY"
