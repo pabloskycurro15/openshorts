@@ -23,13 +23,12 @@ import type { Occurrence, Reminder } from "../../domain/types";
 import { useApp, useLiveQuery } from "../../state/AppContext";
 import {
   AppText,
-  Card,
-  EmptyState,
   ScalePressable,
   SectionHeader,
 } from "../../ui/components/primitives";
 import { Planet } from "../../ui/components/Planet";
 import { ReminderItem } from "../../ui/components/ReminderItem";
+import { monthRange, TodayCalendar } from "../../ui/components/TodayCalendar";
 import { AnimatedNumber, Reveal, Starfield, useLoop } from "../../ui/motion";
 import { alpha, families, font, radius, spacing } from "../../ui/theme/theme";
 import { reportError } from "../../utils/errors";
@@ -72,6 +71,14 @@ export default function HomeScreen() {
         ? c.service.getOccurrences(today, addDays(today, 6))
         : Promise.resolve([] as Occurrence[]),
     [today],
+  );
+  const month = today ? monthRange(today) : null;
+  const { data: monthOcc } = useLiveQuery(
+    (c) =>
+      month
+        ? c.service.getOccurrences(month.from, month.to)
+        : Promise.resolve([] as Occurrence[]),
+    [month?.from, month?.to],
   );
   const [now, setNow] = useState(() => new Date());
   const [scrollY] = useState(() => new Animated.Value(0));
@@ -242,35 +249,38 @@ export default function HomeScreen() {
               })
             }
           />
-          {/* Lo que se quedó pendiente de días anteriores va al principio de hoy */}
-          {data?.overdue.map((r, i) => (
-            <Reveal key={r.id} index={i} from="right">
-              <ReminderItem
-                reminder={r}
+          {/* Calendario de hoy: la agenda del día o, si no hay nada, el mes */}
+          {data && (
+            <Reveal index={6}>
+              <TodayCalendar
                 today={today}
-                showDate
-                overdue
-                onPress={() => open(r)}
-                onToggle={() => toggle(r, false)}
-              />
+                pending={pendingToday + overdueN}
+                monthOccurrences={monthOcc ?? []}
+              >
+                {/* Lo que se quedó pendiente de días anteriores va al principio de hoy */}
+                {data.overdue.map((r, i) => (
+                  <Reveal key={r.id} index={i} from="right">
+                    <ReminderItem
+                      reminder={r}
+                      today={today}
+                      showDate
+                      overdue
+                      onPress={() => open(r)}
+                      onToggle={() => toggle(r, false)}
+                    />
+                  </Reveal>
+                ))}
+                {pendingToday > 0 && (
+                  <Timeline
+                    items={data.todayPending}
+                    now={now}
+                    today={today}
+                    onOpen={open}
+                    onToggle={(r) => toggle(r, false)}
+                  />
+                )}
+              </TodayCalendar>
             </Reveal>
-          ))}
-          {data && pendingToday === 0 && overdueN === 0 ? (
-            <Card>
-              <EmptyState
-                icon="moon-outline"
-                title="Día despejado"
-                subtitle="Nada pendiente hoy. Toca el núcleo y di: «Recuérdame estudiar a las seis»."
-              />
-            </Card>
-          ) : pendingToday === 0 ? null : (
-            <Timeline
-              items={data?.todayPending ?? []}
-              now={now}
-              today={today}
-              onOpen={open}
-              onToggle={(r) => toggle(r, false)}
-            />
           )}
 
           {/* Más adelante */}
