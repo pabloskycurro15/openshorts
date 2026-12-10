@@ -114,8 +114,15 @@ export function proposeDayPlan(day: LocalDate, occurrences: Occurrence[], overdu
   const movable = cands.filter((c) => !c.fixed).sort((a, b) => score(b) - score(a));
 
   const fits = (b: Block) => b.start >= winStart && b.end <= winEnd && !occupied.some((o) => overlaps(o, b));
-  const firstFree = (dur: number): number | null => {
-    for (let s = winStart; s + dur <= winEnd; s += STEP) if (fits({ start: s, end: s + dur })) return s;
+  /** Hueco libre más cercano a `pref` (primero hacia después, luego hacia antes). */
+  const nearestFree = (dur: number, pref: number): number | null => {
+    const base = Math.min(Math.max(winStart, Math.ceil(pref / STEP) * STEP), winEnd);
+    for (let k = 0; base + k * STEP <= winEnd || base - k * STEP >= winStart; k++) {
+      const later = base + k * STEP;
+      if (later + dur <= winEnd && fits({ start: later, end: later + dur })) return later;
+      const earlier = base - k * STEP;
+      if (k > 0 && earlier >= winStart && fits({ start: earlier, end: earlier + dur })) return earlier;
+    }
     return null;
   };
 
@@ -135,7 +142,8 @@ export function proposeDayPlan(day: LocalDate, occurrences: Occurrence[], overdu
           : orig.start < toMin(workday.start) || orig.end > winEnd
             ? 'Fuera de tu horario'
             : 'Se solapaba con otra tarea';
-    const s = firstFree(c.dur);
+    // Si solo chocaba con otra tarea, se busca lo más cerca posible de su hora; si no, lo antes posible.
+    const s = nearestFree(c.dur, why === 'Se solapaba con otra tarea' ? orig.start : winStart);
     if (s !== null) {
       occupied.push({ start: s, end: s + c.dur });
       placed.set(c.r.id, { date: day, time: toTime(s), reason: `${why}: hueco libre a las ${toTime(s)}` });

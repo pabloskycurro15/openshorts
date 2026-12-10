@@ -29,7 +29,9 @@ export type Action =
   | { type: 'add_subtasks'; items: string[] }
   | { type: 'lock' }
   | { type: 'create_followup'; title: string; days: number; time: LocalTime }
-  | { type: 'move_overdue_today' };
+  | { type: 'move_overdue_today' }
+  | { type: 'raise_due_soon'; days: number; priority: Priority }
+  | { type: 'suggest_reschedule' };
 
 export type ActionType = Action['type'];
 
@@ -69,11 +71,16 @@ export const ACTION_LABEL: Record<ActionType, string> = {
   lock: 'Fijar su horario',
   create_followup: 'Crear un recordatorio de seguimiento',
   move_overdue_today: 'Pasar a hoy las tareas atrasadas',
+  raise_due_soon: 'Subir la prioridad de lo que vence pronto',
+  suggest_reschedule: 'Sugerir nueva fecha a lo atrasado',
 };
+
+export const DAILY_ACTIONS: ActionType[] = ['move_overdue_today', 'raise_due_soon', 'suggest_reschedule'];
+const PRIORITY_RANK: Record<Priority, number> = { low: 0, medium: 1, high: 2, urgent: 3 };
 
 /** Acciones válidas para cada disparador. */
 export function actionsFor(trigger: TriggerType): ActionType[] {
-  if (trigger === 'daily') return ['move_overdue_today'];
+  if (trigger === 'daily') return DAILY_ACTIONS;
   if (trigger === 'completed') return ['create_followup'];
   return ['set_priority', 'set_profile', 'set_duration', 'add_subtasks', 'lock', 'create_followup'];
 }
@@ -134,8 +141,16 @@ export function validateRule(raw: Partial<Rule>): { ok: true; value: Omit<Rule, 
       break;
     }
     case 'move_overdue_today':
+    case 'suggest_reschedule':
       action = { type: a.type };
       break;
+    case 'raise_due_soon': {
+      const days = Math.round(Number(a.days));
+      if (!Number.isFinite(days) || days < 0 || days > 30) return { ok: false, error: 'Días entre 0 y 30' };
+      if (!(PRIORITIES as readonly string[]).includes(a.priority)) return { ok: false, error: 'Prioridad no válida' };
+      action = { type: a.type, days, priority: a.priority };
+      break;
+    }
     default:
       return { ok: false, error: 'Acción desconocida' };
   }
@@ -189,8 +204,35 @@ export function effectFor(rule: Rule, r: Reminder, today: LocalDate): Effect {
       };
     }
     case 'move_overdue_today':
+    case 'raise_due_soon':
+    case 'suggest_reschedule':
       return { kind: 'none', summary: '' };
   }
+}
+
+/** Para `raise_due_soon`: pendientes que vencen entre hoy y hoy+N días con prioridad menor que la indicada. */
+export function dueSoonToRaise(rule: Rule, pending: Reminder[], today: LocalDate): Reminder[] {
+  const a = rule.action;
+  if (a.type !== 'raise_due_soon') return [];
+  const limit = addDays(today, a.days);
+  return pending.filter(
+    (r) => r.status === 'pending' && r.date >= today && r.date <= limit && PRIORITY_RANK[r.priority] < PRIORITY_RANK[a.priority] && matchesConditions(rule.conditions, r),
+  );
+}
+
+/**
+ * Para `suggest_reschedule`: propone (no aplica) el día con menos carga de los
+ * próximos 7 para cada tarea atrasada movible. `loadByDay` = tareas por día.
+ */
+export function rescheduleSuggestions(rule: Rule, pending: Reminder[], loadByDay: Map<LocalDate, number>, today: LocalDate): { reminder: Reminder; to: LocalDate }[] {
+  const load = new Map(loadByDay);
+  const days = Array.from({ length: 7 }, (_, i) => addDays(today, i));
+  return overdueToMove(rule, pending, today).map((reminder) => {
+    let best = days[0];
+    for (const d of days) if ((load.get(d) ?? 0) < (load.get(best) ?? 0)) best = d;
+    load.set(best, (load.get(best) ?? 0) + 1);
+    return { reminder, to: best };
+  });
 }
 
 /** Para `move_overdue_today`: tareas atrasadas movibles (no repetitivas, sin horario fijo). */

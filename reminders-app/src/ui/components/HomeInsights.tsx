@@ -63,13 +63,13 @@ export function QuickActions() {
 export function ProfilePill() {
   const { palette: p, settings } = useApp();
   const id = settings.activeProfile;
-  const label = id === 'all' ? 'Todos los perfiles' : PROFILE_META[id].label;
+  const label = id === 'all' ? 'Todos' : PROFILE_META[id].label;
   const icon = id === 'all' ? 'albums-outline' : PROFILE_META[id].icon;
   return (
     <ScalePressable
       onPress={() => router.push('/profiles')}
       accessibilityRole="button"
-      accessibilityLabel={`Perfil: ${label}. Cambiar`}
+      accessibilityLabel={`Perfil: ${id === 'all' ? 'todos los perfiles' : label}. Cambiar`}
       style={{ flexDirection: 'row', alignItems: 'center', gap: 6, paddingVertical: 5, paddingHorizontal: 10, borderRadius: 999, backgroundColor: alpha(p.primary, 0.12) }}
     >
       <Ionicons name={icon as 'person'} size={13} color={p.primary} />

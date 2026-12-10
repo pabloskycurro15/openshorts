@@ -26,6 +26,8 @@ function defaultAction(t: ActionType): Action {
       return { type: t, items: [] };
     case 'create_followup':
       return { type: t, title: 'Seguimiento: {titulo}', days: 1, time: '18:00' };
+    case 'raise_due_soon':
+      return { type: t, days: 1, priority: 'high' };
     default:
       return { type: t } as Action;
   }
@@ -77,7 +79,13 @@ export default function RuleEditor() {
     if (!rule.id) return;
     const stored = (await container.ws.rules()).find((r) => r.id === rule.id);
     if (!stored) return;
-    if (!(await confirmDialog('Ejecutar ahora', 'Se pasarán a hoy las tareas atrasadas que cumplan las condiciones.', 'Ejecutar'))) return;
+    const what =
+      stored.action.type === 'raise_due_soon'
+        ? 'Se subirá la prioridad de las tareas que vencen pronto y cumplan las condiciones.'
+        : stored.action.type === 'suggest_reschedule'
+          ? 'Se calcularán sugerencias de fecha para lo atrasado. No se moverá nada.'
+          : 'Se pasarán a hoy las tareas atrasadas que cumplan las condiciones.';
+    if (!(await confirmDialog('Ejecutar ahora', what, 'Ejecutar'))) return;
     try {
       setNotice(await container.automations.runDaily(stored));
       setRule((await container.ws.rules()).find((r) => r.id === rule.id) ?? rule);
@@ -184,6 +192,22 @@ export default function RuleEditor() {
             </View>
           </>
         )}
+        {action.type === 'raise_due_soon' && (
+          <>
+            <AppText color="muted">Las tareas pendientes que vencen en los próximos días suben a esta prioridad (nunca se baja ninguna).</AppText>
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm }}>
+              {[0, 1, 2, 3, 7].map((d) => (
+                <Chip key={d} label={d === 0 ? 'Vence hoy' : `En ${d} ${d === 1 ? 'día' : 'días'}`} selected={action.days === d} onPress={() => set({ action: { ...action, days: d } })} />
+              ))}
+            </View>
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm }}>
+              {PRIORITIES.filter((pr) => pr === 'high' || pr === 'urgent').map((pr) => (
+                <Chip key={pr} label={PRIORITY_META[pr].label} color={PRIORITY_META[pr].color} selected={action.priority === pr} onPress={() => set({ action: { ...action, priority: pr as Priority } })} />
+              ))}
+            </View>
+          </>
+        )}
+        {action.type === 'suggest_reschedule' && <AppText color="muted">Propone el día más libre de la semana para cada tarea atrasada y lo apunta en el historial. No mueve nada: tú decides en Planificar → Carga.</AppText>}
         {action.type === 'move_overdue_today' && <AppText color="muted">Las tareas atrasadas (sin repetición y sin horario fijo) pasan a hoy, a su misma hora.</AppText>}
       </Card>
 

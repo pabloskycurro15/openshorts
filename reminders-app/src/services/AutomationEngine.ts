@@ -7,8 +7,8 @@
  *
  * Los cambios que hace una regla no disparan otras reglas (evita bucles).
  */
-import { dailyDue, effectFor, matchesConditions, overdueToMove, withRun, type Rule } from '../domain/automations';
-import { localDateOf, localTimeOf } from '../domain/dates';
+import { dailyDue, dueSoonToRaise, effectFor, matchesConditions, overdueToMove, rescheduleSuggestions, withRun, type Rule } from '../domain/automations';
+import { addDays, localDateOf, localTimeOf, parseDate } from '../domain/dates';
 import type { Reminder } from '../domain/types';
 import { reportError, toUserMessage } from '../utils/errors';
 import type { ReminderEvent, ReminderService } from './ReminderService';
@@ -110,6 +110,8 @@ export class AutomationEngine {
 
   /** Ejecuta una regla diaria ahora (también desde "Probar ahora"). */
   async runDaily(rule: Rule, today = localDateOf(this.now())): Promise<string> {
+    if (rule.action.type === 'raise_due_soon') return this.runRaise(rule, today);
+    if (rule.action.type === 'suggest_reschedule') return this.runSuggest(rule, today);
     if (rule.action.type !== 'move_overdue_today') return '';
     const pending = await this.service.getPending();
     const list = overdueToMove(rule, pending, today);
@@ -127,6 +129,39 @@ export class AutomationEngine {
     });
     const summary = list.length === 0 ? 'No había tareas atrasadas' : `${moved} ${moved === 1 ? 'tarea pasada' : 'tareas pasadas'} a hoy${failed.length ? ` (fallaron ${failed.length})` : ''}`;
     await this.record(rule, failed.length === 0, summary, { lastRunDate: today });
+    return summary;
+  }
+
+  private async runRaise(rule: Rule, today: string): Promise<string> {
+    if (rule.action.type !== 'raise_due_soon') return '';
+    const { priority } = rule.action;
+    const list = dueSoonToRaise(rule, await this.service.getPending(), today);
+    let changed = 0;
+    const failed: string[] = [];
+    await this.withBusy(async () => {
+      for (const r of list) {
+        try {
+          await this.service.updateReminder(r.id, { priority });
+          changed++;
+        } catch {
+          failed.push(r.title);
+        }
+      }
+    });
+    const summary = list.length === 0 ? 'Nada que vencía pronto necesitaba más prioridad' : `Prioridad subida en ${changed} ${changed === 1 ? 'tarea' : 'tareas'}: ${list.slice(0, 3).map((r) => `"${r.title}"`).join(', ')}${list.length > 3 ? '…' : ''}${failed.length ? ` (fallaron ${failed.length})` : ''}`;
+    await this.record(rule, failed.length === 0, summary, { lastRunDate: today });
+    return summary;
+  }
+
+  /** Solo sugiere: no cambia ninguna tarea. Las sugerencias quedan en el historial de la regla. */
+  private async runSuggest(rule: Rule, today: string): Promise<string> {
+    const [pending, occ] = await Promise.all([this.service.getPending(), this.service.getOccurrences(today, addDays(today, 6))]);
+    const load = new Map<string, number>();
+    for (const o of occ) if (!o.completed) load.set(o.date, (load.get(o.date) ?? 0) + 1);
+    const sugg = rescheduleSuggestions(rule, pending, load, today);
+    const fmt = (d: string) => (d === today ? 'hoy' : `${parseDate(d).d}/${parseDate(d).m}`);
+    const summary = sugg.length === 0 ? 'No había tareas atrasadas' : `Sugerencia (sin aplicar): ${sugg.slice(0, 4).map((x) => `"${x.reminder.title}" → ${fmt(x.to)}`).join(', ')}${sugg.length > 4 ? ` y ${sugg.length - 4} más` : ''}. Puedes moverlas en Planificar → Carga.`;
+    await this.record(rule, true, summary, { lastRunDate: today });
     return summary;
   }
 }

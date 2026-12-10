@@ -17,6 +17,7 @@ Hecha con **Expo SDK 58**, React Native 0.88, TypeScript estricto, expo-router y
 - **Gemini (opcional)**: lenguaje natural y organizador que **sugiere** sin modificar nada sin tu permiso. Ver [docs/GEMINI.md](docs/GEMINI.md).
 - **Copia en tu cuenta**: Netlify Database (Postgres) mediante funciones de Netlify; se puede desactivar.
 - **JARVIS (futuro)**: conector HTTP versionado, desactivado por defecto. Ver [docs/JARVIS_API.md](docs/JARVIS_API.md).
+- **Funciones avanzadas** (ver [docs/FUNCIONES_AVANZADAS.md](docs/FUNCIONES_AVANZADAS.md)): reorganizar el día con comparación antes/después y aprobación, subtareas (con propuesta de la IA), memoria editable, perfiles (Personal, Trabajo, Estudios, Familia, Viajes) con objetivos y estadísticas, modo viaje, escáner de JPG/PNG/PDF, importador CSV/JSON/ICS con duplicados, paleta de comandos `Ctrl/⌘+K` y atajos configurables, predicción de sobrecarga, «¿qué hago primero?», automatizaciones con historial y copias de seguridad verificadas con SHA-256. Barra lateral en escritorio y Centro de control.
 - **Ajustes**: tema claro, oscuro o del sistema, color de acento, sonido, vibración, modo alarma, permisos, Gemini, voz (idioma, velocidad, voz), zona horaria, JARVIS, exportar e importar, y acerca de. En español.
 
 Arquitectura: [docs/ARQUITECTURA.md](docs/ARQUITECTURA.md).
@@ -126,7 +127,7 @@ Las variables `EXPO_PUBLIC_*` **son públicas**: se incrustan en el paquete de l
 ### Hecho y verificado aquí
 
 - Toda la app (pantallas, servicio, base de datos, notificaciones, asistente, voz, IA, JARVIS, copias de seguridad).
-- 136 tests unitarios en verde (incluida una simulación de dos dispositivos sincronizando), `tsc` sin errores, ESLint sin avisos y `expo-doctor` 20/20.
+- 170 tests unitarios en verde (incluida una simulación de dos dispositivos sincronizando), `tsc` sin errores, ESLint sin avisos y `expo-doctor` 20/20.
 - Configuración nativa validada con `expo prebuild`: el manifiesto de Android contiene los permisos y el receptor de reinicio.
 - Paquetes JavaScript de Android e iOS generados correctamente con `expo export`.
 - Proxy de Gemini probado en local: salud, autenticación, validación y llamada real a Google (rechazada con una clave de prueba, como debe ser).

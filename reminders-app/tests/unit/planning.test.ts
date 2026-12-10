@@ -28,6 +28,15 @@ const occ = (r: Reminder): Occurrence => ({ reminder: r, date: r.date, time: r.t
 const WD = { start: '09:00', end: '21:00', capacityMin: 360 };
 
 describe('planificador del día', () => {
+  test('un solapamiento se resuelve con el hueco más cercano a su hora, no al principio del día', () => {
+    const a = rem({ id: 'a', time: '18:00', priority: 'high' });
+    const b = rem({ id: 'b', time: '18:00', priority: 'low' });
+    const plan = proposeDayPlan(DAY, [a, b].map(occ), [], WD, null);
+    const byId = Object.fromEntries(plan.items.map((i) => [i.reminderId, i]));
+    expect(byId.a.changed).toBe(false);
+    expect(byId.b.after.time).toBe('18:30');
+  });
+
   test('resuelve un solapamiento moviendo la de menor prioridad, sin tocar el horario fijo', () => {
     const fixed = rem({ id: 'fijo', time: '10:00', durationMin: 60, locked: true, priority: 'low' });
     const high = rem({ id: 'alta', time: '10:30', durationMin: 30, priority: 'high' });

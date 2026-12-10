@@ -13,6 +13,8 @@ import { toUserMessage } from '../../utils/errors';
 const TEMPLATES: { name: string; rule: Partial<Rule> }[] = [
   { name: 'Exámenes siempre urgentes', rule: { name: 'Exámenes siempre urgentes', trigger: { type: 'created' }, conditions: { category: 'exam' }, action: { type: 'set_priority', priority: 'urgent' } } },
   { name: 'Rescatar lo atrasado cada mañana', rule: { name: 'Rescatar lo atrasado cada mañana', trigger: { type: 'daily', time: '08:00' }, conditions: {}, action: { type: 'move_overdue_today' } } },
+  { name: 'Subir prioridad de lo que vence mañana', rule: { name: 'Subir prioridad de lo que vence mañana', trigger: { type: 'daily', time: '09:00' }, conditions: {}, action: { type: 'raise_due_soon', days: 1, priority: 'high' } } },
+  { name: 'Sugerir fecha a lo atrasado', rule: { name: 'Sugerir fecha a lo atrasado', trigger: { type: 'daily', time: '20:00' }, conditions: {}, action: { type: 'suggest_reschedule' } } },
   { name: 'Seguimiento tras una cita', rule: { name: 'Seguimiento tras una cita', trigger: { type: 'completed' }, conditions: { category: 'appointment' }, action: { type: 'create_followup', title: 'Revisar notas de {titulo}', days: 1, time: '19:00' } } },
 ];
 

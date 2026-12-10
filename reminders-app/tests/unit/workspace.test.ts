@@ -76,7 +76,39 @@ describe('automatizaciones', () => {
     expect(rule.lastRunDate).toBe('2026-12-10');
   });
 
+  test('diaria: sube la prioridad de lo que vence pronto (nunca la baja)', async () => {
+    const { service, ws, clock } = await setup();
+    const soon = await service.createReminder({ title: 'Informe', date: '2026-12-11', time: '09:00', priority: 'low' });
+    const far = await service.createReminder({ title: 'Lejos', date: '2026-12-20', time: '09:00', priority: 'low' });
+    const urgent = await service.createReminder({ title: 'Ya urgente', date: '2026-12-10', time: '18:00', priority: 'urgent' });
+    const engine = new AutomationEngine(service, ws, () => clock.now());
+    await ws.saveRule({ name: 'Subir', trigger: { type: 'daily', time: '09:00' }, conditions: {}, action: { type: 'raise_due_soon', days: 1, priority: 'high' } });
+    await engine.tick();
+    expect((await service.getReminder(soon.id)).priority).toBe('high');
+    expect((await service.getReminder(far.id)).priority).toBe('low');
+    expect((await service.getReminder(urgent.id)).priority).toBe('urgent');
+    const [rule] = await ws.rules();
+    expect(rule.history[0].summary).toMatch(/1 tarea/);
+  });
+
+  test('diaria: sugiere fecha para lo atrasado SIN moverlo', async () => {
+    const { service, ws, clock } = await setup();
+    clock.set(new Date(2026, 11, 8, 10, 0));
+    const late = await service.createReminder({ title: 'Atrasada', date: '2026-12-08', time: '09:00' });
+    clock.set(new Date(2026, 11, 10, 21, 0));
+    await service.createReminder({ title: 'Hoy 1', date: '2026-12-10', time: '22:00' });
+    const engine = new AutomationEngine(service, ws, () => clock.now());
+    await ws.saveRule({ name: 'Sugerir', trigger: { type: 'daily', time: '20:00' }, conditions: {}, action: { type: 'suggest_reschedule' } });
+    await engine.tick();
+    expect((await service.getReminder(late.id)).date).toBe('2026-12-08');
+    const [rule] = await ws.rules();
+    expect(rule.history[0].summary).toContain('"Atrasada" → 11/12');
+    expect(rule.lastRunDate).toBe('2026-12-10');
+  });
+
   test('valida las reglas', () => {
+    expect(validateRule({ name: 'x', trigger: { type: 'daily', time: '09:00' }, action: { type: 'raise_due_soon', days: 99, priority: 'high' } }).ok).toBe(false);
+    expect(validateRule({ name: 'x', trigger: { type: 'created' }, action: { type: 'suggest_reschedule' } }).ok).toBe(false);
     expect(validateRule({ name: '', trigger: { type: 'created' }, action: { type: 'lock' } }).ok).toBe(false);
     expect(validateRule({ name: 'x', trigger: { type: 'daily' }, action: { type: 'move_overdue_today' } }).ok).toBe(false);
     expect(validateRule({ name: 'x', trigger: { type: 'completed' }, action: { type: 'lock' } }).ok).toBe(false);
