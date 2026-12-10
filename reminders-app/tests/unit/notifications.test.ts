@@ -111,4 +111,12 @@ describe('NotificationSync', () => {
     await sync.sync([{ ...r, status: 'completed' }]);
     expect(gw.scheduled.size).toBe(0);
   });
+  test('los urgentes suenan dos veces (a su hora y 2 minutos después); los demás, una', () => {
+    const plan = planNotifications([reminder({ id: 'u', priority: 'urgent' }), reminder({ id: 'n' })], now, prefs, opts);
+    const urgent = plan.filter((p) => p.reminderId === 'u');
+    expect(urgent).toHaveLength(2);
+    expect(+urgent[1].fireAt - +urgent[0].fireAt).toBe(2 * 60_000);
+    expect(new Set(urgent.map((p) => p.identifier)).size).toBe(2);
+    expect(plan.filter((p) => p.reminderId === 'n')).toHaveLength(1);
+  });
 });

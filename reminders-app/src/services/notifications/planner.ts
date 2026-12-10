@@ -19,6 +19,8 @@ import { firstOccurrenceOnOrAfter, nextOccurrenceAfter } from '../../domain/recu
 import type { Priority, Reminder } from '../../domain/types';
 
 export const REMINDER_PREFIX = 'rem:';
+/** Los recordatorios urgentes suenan dos veces: a su hora y este número de minutos después (si sigue pendiente). */
+export const URGENT_REPEAT_MINUTES = 2;
 export const SNOOZE_PREFIX = 'snooze:';
 
 export interface NotificationPrefs {
@@ -106,6 +108,20 @@ export function planNotifications(
           channelId,
           priority: r.priority,
         });
+        if (r.priority === 'urgent') {
+          // Segundo aviso: si completas la tarea con el primero, la sincronización lo cancela.
+          all.push({
+            identifier: `${REMINDER_PREFIX}${r.id}:${d}T${r.time}:${hash}:2`,
+            reminderId: r.id,
+            date: d,
+            time: r.time,
+            fireAt: new Date(fireAt.getTime() + URGENT_REPEAT_MINUTES * 60_000),
+            title: `🔁 ${title}`,
+            body: `Segundo aviso · ${body}`,
+            channelId,
+            priority: r.priority,
+          });
+        }
         count++;
       }
       d = r.recurrence.freq === 'none' ? null : nextOccurrenceAfter(r, d);

@@ -6,8 +6,10 @@
  * - /api/v1/generate y /api/v1/extract → reenvía a la función «orbita-ai» de
  *   Supabase (allí vive la clave de Gemini). Aquí no hay ninguna clave de IA.
  * - /api/v1/push/key → clave pública de avisos (VAPID_PUBLIC_KEY).
- * - POST /internal/push-send → envía los avisos que ya tocan. Solo lo llama el
- *   programador de Ample (cabecera Ample-Job-Token = AMPLE_JOB_TOKEN).
+ * - POST /api/v1/push/tick → envía los avisos que ya tocan (lo llama Supabase cada
+ *   minuto con pg_cron; como mucho una vez cada 20 s).
+ * - POST /internal/push-send → lo mismo, para el programador de Ample
+ *   (cabecera Ample-Job-Token = AMPLE_JOB_TOKEN).
  *
  * Variables: VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY, VAPID_SUBJECT, PUSH_CRON_SECRET,
  * y opcionales SUPABASE_URL / SUPABASE_PUBLISHABLE_KEY.
@@ -107,6 +109,7 @@ async function rpc(fn, args) {
 }
 
 let sending = false;
+let lastTick = 0;
 async function pushSend() {
   const publicKey = process.env.VAPID_PUBLIC_KEY;
   const privateKey = process.env.VAPID_PRIVATE_KEY;
@@ -187,6 +190,15 @@ createServer(async (req, res) => {
     if (pathname === '/api/v1/push/key') {
       const k = process.env.VAPID_PUBLIC_KEY;
       return k ? json(res, 200, { publicKey: k }) : json(res, 503, { error: 'not_configured' });
+    }
+    // Disparador público (Supabase lo llama cada minuto). Solo envía los avisos que ya
+    // tocan, así que no necesita secreto; se limita a una ejecución cada 20 s.
+    if (pathname === '/api/v1/push/tick') {
+      if (req.method !== 'POST') return json(res, 405, { error: 'method_not_allowed' });
+      const now = Date.now();
+      if (now - lastTick < 20_000) return json(res, 200, { skipped: true });
+      lastTick = now;
+      return json(res, 200, await pushSend());
     }
     if (pathname === '/internal/push-send') {
       if (req.method !== 'POST' || !sameSecret(req.headers['ample-job-token'] ?? '', process.env.AMPLE_JOB_TOKEN ?? '')) return json(res, 404, { error: 'not_found' });
