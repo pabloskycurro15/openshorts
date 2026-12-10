@@ -201,3 +201,18 @@ No hacen falta variables nuevas. El escáner usa `GEMINI_API_KEY` y el mismo lí
   - Perfiles, memoria, automatizaciones (plantilla), viajes, importación de CSV con vista previa, escáner, copias (copia automática creada), atajos, Centro de control, ajustes, agenda y asistente.
   - Sin errores en la consola.
 - **No probado aquí**: el escáner con un documento real contra Gemini (necesita la clave del servidor en producción) y las automatizaciones en un teléfono físico.
+
+## Publicación actual (Ample + Supabase)
+
+Netlify dejó de desplegar por falta de créditos. La web vive ahora en **https://orbita-recordatorios.ample.run**:
+
+- **Ample** ejecuta `server/orbita-web/server.mjs`, que hace tres cosas:
+  - Sirve la web compilada (`expo export`). Las carpetas `assets/node_modules` se suben como `assets/_nm`, porque Ample descarta las carpetas llamadas `node_modules`.
+  - Reenvía `/api/v1/generate` y `/api/v1/extract` a Supabase.
+  - Envía los avisos push.
+- **Supabase**:
+  - Función `orbita-ai` (`supabase/functions/orbita-ai`) para la IA y el escáner. La clave de Gemini va en *Edge Functions → Secrets → `GEMINI_API_KEY`*.
+  - Tarea `pg_cron` llamada `orbita-push-tick`, que cada minuto llama a `POST /api/v1/push/tick` con `pg_net`. Ese disparador no lleva secreto: solo envía los avisos que ya tocan, y como mucho una vez cada 20 s.
+- **Variables de Ample** (cifradas): `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` y `PUSH_CRON_SECRET`. En Supabase solo se guarda la huella SHA-256 del secreto, en `private.push_config`.
+
+**Avisos urgentes**: un recordatorio con prioridad *Urgente* suena **dos veces**: a su hora y 2 minutos después (`URGENT_REPEAT_MINUTES`). Si lo completas con el primer aviso, el segundo se cancela. Esto vale tanto para los avisos locales como para los push.
