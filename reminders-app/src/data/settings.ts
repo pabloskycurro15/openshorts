@@ -64,7 +64,17 @@ const LEGACY_DEFAULT_ACCENT = '#6C5CE7';
 // Acceso directo a process.env.EXPO_PUBLIC_*: Expo solo inyecta las variables escritas así.
 // Estas variables NO son secretas (acaban dentro de la app compilada).
 export const SETTINGS_VERSION = 2;
-export const DEFAULT_SERVER_URL = process.env.EXPO_PUBLIC_SYNC_URL || 'https://recordatorios-ia-2.netlify.app';
+/**
+ * Servidor de Órbita (IA y avisos). En la web publicada se usa el propio sitio
+ * (así funciona en cualquier dominio de Netlify sin configurar nada); en el
+ * móvil, la variable EXPO_PUBLIC_SYNC_URL o el sitio por defecto.
+ */
+function hostedOrigin(): string | null {
+  const loc = (globalThis as { location?: { protocol?: string; hostname?: string; origin?: string } }).location;
+  if (!loc?.origin || loc.protocol !== 'https:' || loc.hostname === 'localhost') return null;
+  return loc.origin;
+}
+export const DEFAULT_SERVER_URL = process.env.EXPO_PUBLIC_SYNC_URL || hostedOrigin() || 'https://recordatorios-ia-2.netlify.app';
 
 export const DEFAULT_SETTINGS: AppSettings = {
   settingsVersion: SETTINGS_VERSION,
