@@ -1,9 +1,9 @@
 /**
- * Inicio: saludo con tu nombre, los próximos 7 días, hoy (con la marca de
+* Inicio: saludo con tu nombre, hoy (calendario con la marca de
  * "ahora" y lo que quedó pendiente) y esta semana.
  */
 import { router } from "expo-router";
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useState } from "react";
 import {
   Animated,
   LayoutAnimation,
@@ -14,7 +14,6 @@ import {
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import {
-  addDays,
   localTimeOf,
   parseDate,
   weekdayOf,
@@ -23,14 +22,13 @@ import type { Occurrence, Reminder } from "../../domain/types";
 import { useApp, useLiveQuery } from "../../state/AppContext";
 import {
   AppText,
-  ScalePressable,
   SectionHeader,
 } from "../../ui/components/primitives";
 import { Planet } from "../../ui/components/Planet";
 import { ReminderItem } from "../../ui/components/ReminderItem";
 import { monthRange, TodayCalendar } from "../../ui/components/TodayCalendar";
 import { AnimatedNumber, Reveal, Starfield, useLoop } from "../../ui/motion";
-import { alpha, families, font, radius, spacing } from "../../ui/theme/theme";
+import { alpha, font, spacing } from "../../ui/theme/theme";
 import { reportError } from "../../utils/errors";
 import { inProfile } from "../../domain/profiles";
 import { timeToMinutes } from "../../domain/planning";
@@ -40,7 +38,6 @@ import { useWide } from "../../ui/components/OrbitTabBar";
 if (Platform.OS === "android")
   UIManager.setLayoutAnimationEnabledExperimental?.(true);
 
-const DAY_LETTER = ["D", "L", "M", "X", "J", "V", "S"];
 const MONTH_SHORT = [
   "ENE",
   "FEB",
@@ -83,13 +80,6 @@ export default function HomeScreen() {
     [active],
   );
   const today = data?.today ?? "";
-  const { data: week } = useLiveQuery(
-    (c) =>
-      today
-        ? c.service.getOccurrences(today, addDays(today, 6)).then((o) => o.filter((x) => active === "all" || x.reminder.profile === active))
-        : Promise.resolve([] as Occurrence[]),
-    [today, active],
-  );
   const month = today ? monthRange(today) : null;
   const { data: monthOcc } = useLiveQuery(
     (c) =>
@@ -253,15 +243,6 @@ export default function HomeScreen() {
             </Reveal>
           </Animated.View>
 
-          <Reveal index={4}>
-            <QuickActions />
-          </Reveal>
-
-          {/* Semana */}
-          <Reveal index={5}>
-            <WeekStrip today={today} occurrences={week ?? []} />
-          </Reveal>
-
           {/* Línea temporal de hoy */}
           <SectionHeader
             title="Hoy"
@@ -307,6 +288,11 @@ export default function HomeScreen() {
               </TodayCalendar>
             </Reveal>
           )}
+
+          {/* Accesos rápidos */}
+          <Reveal index={7}>
+            <QuickActions />
+          </Reveal>
 
           {/* Prioridades, carga, viaje, objetivos y actividad (solo con datos reales) */}
           {!!today && (
@@ -374,160 +360,6 @@ function LiveDot({ color }: { color: string }) {
       <View
         style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: color }}
       />
-    </View>
-  );
-}
-
-// ---------------------------------------------------------------------------
-// Franja semanal con barras de carga animadas.
-// ---------------------------------------------------------------------------
-
-function WeekStrip({
-  today,
-  occurrences,
-}: {
-  today: string;
-  occurrences: Occurrence[];
-}) {
-  const { palette: p } = useApp();
-  const days = useMemo(
-    () => (today ? Array.from({ length: 7 }, (_, i) => addDays(today, i)) : []),
-    [today],
-  );
-  const counts = useMemo(() => {
-    const m = new Map<string, number>();
-    for (const o of occurrences)
-      if (!o.completed) m.set(o.date, (m.get(o.date) ?? 0) + 1);
-    return m;
-  }, [occurrences]);
-  const max = Math.max(1, ...days.map((d) => counts.get(d) ?? 0));
-  if (!today) return null;
-  return (
-    <View style={{ marginTop: spacing.xl }}>
-      <SectionHeader title="Próximos 7 días" />
-      <View style={{ flexDirection: "row", gap: 6 }}>
-        {days.map((d, i) => (
-          <DayBar
-            key={d}
-            date={d}
-            count={counts.get(d) ?? 0}
-            max={max}
-            isToday={i === 0}
-            index={i}
-            palette={p}
-          />
-        ))}
-      </View>
-    </View>
-  );
-}
-
-function DayBar({
-  date,
-  count,
-  max,
-  isToday,
-  index,
-  palette: p,
-}: {
-  date: string;
-  count: number;
-  max: number;
-  isToday: boolean;
-  index: number;
-  palette: ReturnType<typeof useApp>["palette"];
-}) {
-  const [h] = useState(() => new Animated.Value(0));
-  useEffect(() => {
-    Animated.spring(h, {
-      toValue: count / max,
-      delay: 200 + index * 60,
-      useNativeDriver: true,
-      speed: 8,
-      bounciness: 10,
-    }).start();
-  }, [h, count, max, index]);
-  const color = isToday ? p.primary : count > 0 ? p.secondary : p.textFaint;
-  return (
-    <View style={{ flex: 1 }}>
-      <ScalePressable
-        onPress={() =>
-          router.push({ pathname: "/(tabs)/calendar", params: { date } })
-        }
-        accessibilityRole="button"
-        accessibilityLabel={`${DAY_SHORT[weekdayOf(date)]} ${parseDate(date).d}: ${count} recordatorios`}
-        style={{
-          flex: 1,
-          alignItems: "center",
-          paddingVertical: 10,
-          borderRadius: radius.md,
-          borderWidth: 1,
-          borderColor: isToday ? alpha(p.primary, 0.6) : p.border,
-          backgroundColor: isToday
-            ? alpha(p.primary, 0.08)
-            : p.dark
-              ? alpha(p.surface, 0.7)
-              : p.surface,
-        }}
-      >
-        <AppText
-          variant="tiny"
-          style={{ color: isToday ? p.primary : p.textFaint, fontSize: 9 }}
-        >
-          {DAY_LETTER[weekdayOf(date)]}
-        </AppText>
-        <AppText
-          style={{
-            fontFamily: families.bold,
-            fontSize: 17,
-            color: isToday ? p.primary : p.text,
-            marginTop: 2,
-          }}
-        >
-          {parseDate(date).d}
-        </AppText>
-        <View
-          style={{
-            height: 30,
-            width: 6,
-            marginTop: 6,
-            borderRadius: 3,
-            backgroundColor: alpha(
-              color.startsWith("#") ? color : "#888888",
-              0.12,
-            ),
-            justifyContent: "flex-end",
-            overflow: "hidden",
-          }}
-        >
-          <Animated.View
-            style={{
-              height: 30,
-              width: 6,
-              borderRadius: 3,
-              backgroundColor: color,
-              transform: [
-                {
-                  translateY: h.interpolate({
-                    inputRange: [0, 1],
-                    outputRange: [30, 0],
-                  }),
-                },
-              ],
-            }}
-          />
-        </View>
-        <AppText
-          variant="mono"
-          style={{
-            fontSize: 10,
-            color: count ? color : p.textFaint,
-            marginTop: 4,
-          }}
-        >
-          {count}
-        </AppText>
-      </ScalePressable>
     </View>
   );
 }
