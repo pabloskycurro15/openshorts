@@ -153,7 +153,10 @@ async function pushSend() {
 // ------------------------------------------------------------------ Estáticos
 async function serveStatic(req, res, pathname) {
   if (req.method !== 'GET' && req.method !== 'HEAD') return send(res, 405, 'Method not allowed');
-  const safe = normalize(decodeURIComponent(pathname)).replace(/^(\.\.[/\\])+/, '');
+  // Algunos alojamientos descartan las carpetas «node_modules» al subir: los
+  // recursos de Expo se empaquetan en assets/_nm y se sirven en su ruta original.
+  const mapped = pathname.startsWith('/assets/node_modules/') ? '/assets/_nm/' + pathname.slice('/assets/node_modules/'.length) : pathname;
+  const safe = normalize(decodeURIComponent(mapped)).replace(/^(\.\.[/\\])+/, '');
   let file = join(ROOT, safe);
   if (!file.startsWith(ROOT)) return send(res, 400, 'Bad request');
   let st = await stat(file).catch(() => null);
