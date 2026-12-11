@@ -158,30 +158,86 @@ Config.Enemies = {
 ----------------------------------------------------------------------
 -- VEHICULOS (originales, inspirados en categorias reales)
 ----------------------------------------------------------------------
-Config.CarOrder = { "Gatito", "Bigotes", "Zarpa", "Felino", "Pantera" }
+Config.CarOrder = {
+	"Bolita", "Gatito", "Michi", "Bigotudo", "Familia", "Taxi", "Furgo", "Ronroneo", "Bigotes", "Zarpa4x4",
+	"Zarpa", "LowGato", "Rugido", "Patrulla", "Felino", "Garra", "Monster", "Moto", "Limo", "Pantera", "Tigre",
+}
+-- style: car | van | pickup | moto | limo ; wheelR = radio de rueda
 Config.Cars = {
+	Bolita = { name = "Bolita", category = "Compacto", price = 250, color = C(255, 150, 190),
+		maxSpeed = 62, accel = 28, turn = 2.6, length = 8.5, width = 5.4, bodyH = 2.2, round = true , roof = true },
 	Gatito = { name = "Gatito Mini", category = "Compacto", price = 300, color = C(120, 200, 230),
-		maxSpeed = 70, accel = 30, turn = 2.4, length = 10, width = 5.6, bodyH = 1.9, spoiler = false },
-	Bigotes = { name = "Bigotes SUV", category = "SUV", price = 600, color = C(70, 110, 70),
-		maxSpeed = 75, accel = 28, turn = 2.0, length = 13, width = 6.6, bodyH = 2.8, spoiler = false },
-	Zarpa = { name = "Zarpa Clasico", category = "Clasico", price = 750, color = C(200, 40, 40),
-		maxSpeed = 82, accel = 30, turn = 2.1, length = 13, width = 6.2, bodyH = 1.9, spoiler = false, chrome = true },
-	Felino = { name = "Felino GT", category = "Deportivo", price = 900, color = C(250, 200, 30),
-		maxSpeed = 105, accel = 45, turn = 2.3, length = 12.5, width = 6.2, bodyH = 1.4, spoiler = true },
-	Pantera = { name = "Pantera V12", category = "Superdeportivo", price = 2000, color = C(30, 30, 34),
+		maxSpeed = 70, accel = 30, turn = 2.4, length = 10, width = 5.6, bodyH = 1.9 },
+	Michi = { name = "Michi Urbano", category = "Urbano", price = 450, color = C(170, 230, 120),
+		maxSpeed = 72, accel = 30, turn = 2.4, length = 10.5, width = 5.8, bodyH = 2.0 , roof = true },
+	Bigotudo = { name = "Bigotudo Sedan", category = "Berlina", price = 700, color = C(90, 100, 160),
+		maxSpeed = 82, accel = 32, turn = 2.2, length = 13, width = 6.2, bodyH = 1.8 , roof = true },
+	Familia = { name = "Familia Miau", category = "Familiar", price = 800, color = C(230, 220, 200),
+		maxSpeed = 76, accel = 28, turn = 2.1, length = 14, width = 6.4, bodyH = 2.2 , roof = true },
+	Taxi = { name = "Taxi Gatuno", category = "Taxi", price = 900, color = C(255, 205, 40),
+		maxSpeed = 80, accel = 32, turn = 2.3, length = 13, width = 6.2, bodyH = 1.9, roofSign = "TAXI" , roof = true },
+	Furgo = { name = "Furgo Felina", category = "Furgoneta", price = 1000, color = C(250, 250, 250),
+		maxSpeed = 68, accel = 24, turn = 1.9, length = 14, width = 6.8, bodyH = 2.2, style = "van" , roof = true },
+	Ronroneo = { name = "Ronroneo Pickup", category = "Pickup", price = 1200, color = C(200, 70, 50),
+		maxSpeed = 78, accel = 30, turn = 2.0, length = 14, width = 6.8, bodyH = 2.4, style = "pickup", wheelR = 1.4 },
+	Bigotes = { name = "Bigotes SUV", category = "SUV", price = 1300, color = C(70, 110, 70),
+		maxSpeed = 78, accel = 30, turn = 2.0, length = 13, width = 6.6, bodyH = 2.8, wheelR = 1.35 , roof = true },
+	Zarpa4x4 = { name = "Zarpa 4x4", category = "Todoterreno", price = 1600, color = C(150, 120, 80),
+		maxSpeed = 76, accel = 34, turn = 2.1, length = 12.5, width = 6.8, bodyH = 2.6, wheelR = 1.7 },
+	Zarpa = { name = "Zarpa Clasico", category = "Clasico", price = 1700, color = C(200, 40, 40),
+		maxSpeed = 84, accel = 30, turn = 2.1, length = 13, width = 6.2, bodyH = 1.9, chrome = true },
+	LowGato = { name = "Low Gato", category = "Lowrider", price = 2200, color = C(120, 40, 160),
+		maxSpeed = 80, accel = 30, turn = 2.1, length = 14, width = 6.4, bodyH = 1.6, chrome = true, low = true, hydraulics = true },
+	Rugido = { name = "Rugido V8", category = "Muscle", price = 2600, color = C(250, 120, 20),
+		maxSpeed = 100, accel = 48, turn = 2.0, length = 13.5, width = 6.6, bodyH = 1.8, stripes = C(30, 30, 30) },
+	Patrulla = { name = "Patrulla Bigotes", category = "Patrulla ficticia", price = 3000, color = C(240, 240, 245),
+		maxSpeed = 98, accel = 44, turn = 2.3, length = 13, width = 6.4, bodyH = 1.9, lightbar = true, stripes = C(40, 80, 200) , roof = true },
+	Felino = { name = "Felino GT", category = "Deportivo", price = 3500, color = C(250, 200, 30),
+		maxSpeed = 108, accel = 48, turn = 2.3, length = 12.5, width = 6.2, bodyH = 1.4, spoiler = true },
+	Garra = { name = "Garra RS", category = "Deportivo", price = 4500, color = C(40, 160, 230),
+		maxSpeed = 112, accel = 52, turn = 2.4, length = 12.5, width = 6.4, bodyH = 1.35, spoiler = true, stripes = C(255, 255, 255) },
+	Monster = { name = "Monster Michi", category = "Monster", price = 6000, color = C(60, 200, 90),
+		maxSpeed = 84, accel = 40, turn = 2.0, length = 13, width = 7.4, bodyH = 2.4, wheelR = 2.6 },
+	Moto = { name = "Moto Bigotes", category = "Moto", price = 700, color = C(230, 40, 60),
+		maxSpeed = 96, accel = 50, turn = 2.8, length = 7, width = 2.4, bodyH = 1.4, style = "moto" },
+	Limo = { name = "Limo Real", category = "Limusina", price = 8000, color = C(20, 20, 24),
+		maxSpeed = 82, accel = 26, turn = 1.6, length = 22, width = 6.6, bodyH = 1.9, chrome = true, style = "limo" , roof = true },
+	Pantera = { name = "Pantera V12", category = "Superdeportivo", price = 9000, color = C(30, 30, 34),
 		maxSpeed = 130, accel = 60, turn = 2.4, length = 13, width = 6.6, bodyH = 1.2, spoiler = true },
+	Tigre = { name = "Tigre Hyper", category = "Superdeportivo", price = 15000, color = C(255, 110, 20),
+		maxSpeed = 145, accel = 70, turn = 2.5, length = 13.5, width = 6.8, bodyH = 1.15, spoiler = true, stripes = C(20, 20, 20) },
 }
 
 Config.PaintColors = {
-	{ id = "Rojo", color = C(210, 40, 40) },
-	{ id = "Azul", color = C(40, 90, 210) },
-	{ id = "Verde", color = C(50, 170, 80) },
-	{ id = "Amarillo", color = C(250, 205, 40) },
-	{ id = "Rosa", color = C(240, 120, 180) },
+	{ id = "Rojo", color = C(230, 50, 50) },
+	{ id = "Azul", color = C(50, 110, 230) },
+	{ id = "Verde", color = C(60, 190, 90) },
+	{ id = "Amarillo", color = C(255, 210, 40) },
+	{ id = "Rosa", color = C(255, 130, 190) },
+	{ id = "Morado", color = C(150, 80, 220) },
+	{ id = "Naranja", color = C(255, 140, 30) },
+	{ id = "Turquesa", color = C(40, 210, 200) },
 	{ id = "Negro", color = C(25, 25, 28) },
-	{ id = "Blanco", color = C(240, 240, 240) },
-	{ id = "Naranja", color = C(255, 130, 20) },
+	{ id = "Blanco", color = C(245, 245, 245) },
+	{ id = "Oro", color = C(240, 190, 60), material = "Metal" },
+	{ id = "Cromo", color = C(210, 215, 225), material = "Metal" },
 }
+
+-- TALLER DE TUNEO (estilo garajes de tuneo): cada cambio cuesta MILICASH
+Config.CarMods = {
+	{ key = "paint", name = "Pintura", icon = "🎨", price = 60, options = { "Rojo", "Azul", "Verde", "Amarillo", "Rosa", "Morado", "Naranja", "Turquesa", "Negro", "Blanco", "Oro", "Cromo" } },
+	{ key = "stripes", name = "Rayas de carreras", icon = "🏁", price = 80, options = { "Ninguna", "Blanco", "Negro", "Rojo", "Azul", "Amarillo", "Rosa" } },
+	{ key = "rims", name = "Llantas", icon = "⚙️", price = 120, options = { "Clasicas", "Cromo", "Oro", "Negras", "Neon" } },
+	{ key = "wheels", name = "Tamano de ruedas", icon = "🛞", price = 200, options = { "Normal", "Grandes", "Monster" } },
+	{ key = "spoiler", name = "Aleron", icon = "🪽", price = 150, options = { "Ninguno", "Pequeno", "GT", "Gigante" } },
+	{ key = "neon", name = "Neones bajos", icon = "💜", price = 150, options = { "Ninguno", "Rosa", "Azul", "Verde", "Morado", "Naranja" } },
+	{ key = "height", name = "Suspension", icon = "↕️", price = 100, options = { "Normal", "Baja", "Alta" } },
+	{ key = "hydraulics", name = "Hidraulica (saltar)", icon = "🦘", price = 400, options = { "No", "Si" } },
+	{ key = "nitro", name = "Nitro", icon = "🔥", price = 500, options = { "No", "Si" } },
+	{ key = "turbo", name = "Turbo (+25% velocidad)", icon = "🚀", price = 400, options = { "No", "Si" } },
+}
+
+Config.NeonColors = { Rosa = C(255, 80, 200), Azul = C(60, 160, 255), Verde = C(80, 255, 120), Morado = C(170, 80, 255), Naranja = C(255, 150, 40) }
 
 ----------------------------------------------------------------------
 -- ACCESORIOS (con nivel minimo: progresion)
@@ -219,13 +275,7 @@ Config.Shops = {
 	},
 	accesorios = { title = "BOUTIQUE MIAU", kind = "accessory" },
 	coches = { title = "CONCESIONARIO RUEDAS FELINAS", kind = "car" },
-	taller = {
-		title = "TALLER EL TORNILLO",
-		items = {
-			{ id = "Turbo", label = "Turbo (+25% velocidad)", price = 400, kind = "turbo", desc = "Mejora tu coche" },
-		},
-		paintPrice = 50,
-	},
+	taller = { title = "TALLER DE TUNEO EL TORNILLO", kind = "tuning" },
 }
 
 ----------------------------------------------------------------------
@@ -238,7 +288,7 @@ Config.Missions = {
 		reward = 50, xp = 120, unlock = "Cebolleta", target = "super" },
 	{ title = "Al volante", desc = "Sube a un coche y conduce hasta la bandera de la playa.", goal = 1,
 		reward = 120, xp = 160, unlock = "Lechuga", target = "beachFlag" },
-	{ title = "Hogar, dulce hogar", desc = "Entra en la Casa Curro y echate una siesta en la cama.", goal = 1,
+	{ title = "Hogar, dulce hogar", desc = "Visita la Casa Curro (barrio residencial) y echate una siesta en una cama.", goal = 1,
 		reward = 80, xp = 160, unlock = "Zanahoria", target = "home" },
 	{ title = "La gata Rayas", desc = "Habla con la Rayas en el parque y ganale la carrera hasta la noria.", goal = 1,
 		reward = 200, xp = 250, unlock = "Langosta", target = "rayas" },

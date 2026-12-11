@@ -3,18 +3,57 @@
   "tree": {
     "$className": "DataModel",
     "ReplicatedStorage": {
-      "CurroConfig": { "$path": "src/ReplicatedStorage/CurroConfig.lua" },
-      "CatBuilder": { "$path": "src/ReplicatedStorage/CatBuilder.lua" },
-      "CarBuilder": { "$path": "src/ReplicatedStorage/CarBuilder.lua" },
-      "AnimalBuilder": { "$path": "src/ReplicatedStorage/AnimalBuilder.lua" }
+      "CurroConfig": {
+        "$path": "src/ReplicatedStorage/CurroConfig.lua"
+      },
+      "CatBuilder": {
+        "$path": "src/ReplicatedStorage/CatBuilder.lua"
+      },
+      "CarBuilder": {
+        "$path": "src/ReplicatedStorage/CarBuilder.lua"
+      },
+      "AnimalBuilder": {
+        "$path": "src/ReplicatedStorage/AnimalBuilder.lua"
+      },
+      "HouseConfig": {
+        "$path": "src/ReplicatedStorage/HouseConfig.lua"
+      },
+      "FurnitureBuilder": {
+        "$path": "src/ReplicatedStorage/FurnitureBuilder.lua"
+      },
+      "HouseBuilder": {
+        "$path": "src/ReplicatedStorage/HouseBuilder.lua"
+      }
     },
     "ServerScriptService": {
-      "WorldBuilder": { "$path": "src/ServerScriptService/WorldBuilder.lua" },
-      "GameServer": { "$path": "src/ServerScriptService/GameServer.server.lua" }
+      "WorldBuilder": {
+        "$path": "src/ServerScriptService/WorldBuilder.lua"
+      },
+      "HouseService": {
+        "$path": "src/ServerScriptService/HouseService.lua"
+      },
+      "GameServer": {
+        "$path": "src/ServerScriptService/GameServer.server.lua"
+      }
     },
     "StarterPlayer": {
       "StarterPlayerScripts": {
-        "CurroClient": { "$path": "src/StarterPlayerScripts/CurroClient.client.lua" }
+        "CurroClient": {
+          "$path": "src/StarterPlayerScripts/CurroClient.client.lua"
+        },
+        "CurroHouses": {
+          "$path": "src/StarterPlayerScripts/CurroHouses.client.lua"
+        }
+      }
+    },
+    "Lighting": {
+      "$properties": {
+        "Technology": "Future"
+      }
+    },
+    "Workspace": {
+      "$properties": {
+        "StreamingEnabled": false
       }
     }
   }

@@ -10,11 +10,13 @@ local CollectionService = game:GetService("CollectionService")
 local RunService = game:GetService("RunService")
 local Lighting = game:GetService("Lighting")
 local ProximityPromptService = game:GetService("ProximityPromptService")
+local HttpService = game:GetService("HttpService")
 
 local Config = require(ReplicatedStorage:WaitForChild("CurroConfig"))
 local CatBuilder = require(ReplicatedStorage:WaitForChild("CatBuilder"))
 local CarBuilder = require(ReplicatedStorage:WaitForChild("CarBuilder"))
 local World = require(script.Parent:WaitForChild("WorldBuilder"))
+local HouseService = require(script.Parent:WaitForChild("HouseService"))
 
 Players.CharacterAutoLoads = false
 
@@ -97,6 +99,9 @@ local function defaultData()
 		mission = 1, progress = 0,
 		accessories = {}, equipped = {},
 		cars = {}, activeCar = nil, carColor = nil, turbo = false,
+		carMods = {},
+		houses = { "clasica" }, homeHouse = "clasica", houseColors = {},
+		furniture = {}, layouts = {}, houseLock = "amigos",
 		deliveries = 0,
 		hunger = 100, thirst = 100, energy = 100, sleep = 100,
 		pos = nil,
@@ -119,23 +124,48 @@ local function sync(p)
 	p:SetAttribute("Equipped", table.concat(d.equipped, ","))
 	p:SetAttribute("Cars", table.concat(d.cars, ","))
 	p:SetAttribute("ActiveCar", d.activeCar or "")
-	p:SetAttribute("CarColor", d.carColor or "")
-	p:SetAttribute("Turbo", d.turbo == true)
+	local mods = (d.activeCar and d.carMods[d.activeCar]) or {}
+	p:SetAttribute("CarColor", mods.paint or "")
+	p:SetAttribute("Turbo", mods.turbo == "Si")
 	p:SetAttribute("Deliveries", d.deliveries)
+	p:SetAttribute("Houses", table.concat(d.houses, ","))
+	p:SetAttribute("HomeHouse", d.homeHouse)
+	p:SetAttribute("HouseLock", d.houseLock)
+	pcall(function()
+		p:SetAttribute("HouseColors", HttpService:JSONEncode(d.houseColors))
+		p:SetAttribute("CarMods", HttpService:JSONEncode(d.carMods))
+	end)
 	p:SetAttribute("Hunger", math.floor(d.hunger + 0.5))
 	p:SetAttribute("Thirst", math.floor(d.thirst + 0.5))
 	p:SetAttribute("Energy", math.floor(d.energy + 0.5))
 	p:SetAttribute("Sleep", math.floor(d.sleep + 0.5))
 end
 
+local function writeStore(p, copy)
+	-- Reintentos con espera creciente si DataStore falla (limites o caidas)
+	for attempt = 1, 3 do
+		local ok, err = pcall(function()
+			store:UpdateAsync("u_" .. p.UserId, function()
+				return copy
+			end)
+		end)
+		if ok then
+			return true
+		end
+		warn("[CurroCats] Guardado fallido (intento " .. attempt .. "): " .. tostring(err))
+		task.wait(attempt * 2)
+	end
+	return false
+end
+
 local function save(p)
 	local d = sessions[p]
 	if not d or not store or not d._canSave then
-		return
+		return false
 	end
 	local char = p.Character
 	local hrp = char and char:FindFirstChild("HumanoidRootPart")
-	if hrp then
+	if hrp and not p:GetAttribute("InHouse") then
 		local h = char:GetAttribute("HrpHeight") or 2.7
 		d.pos = { hrp.Position.X, hrp.Position.Y - h, hrp.Position.Z }
 	end
@@ -145,21 +175,54 @@ local function save(p)
 			copy[k] = v
 		end
 	end
-	local ok, err = pcall(function()
-		store:SetAsync("u_" .. p.UserId, copy)
-	end)
-	if not ok then
-		warn("[CurroCats] No se pudo guardar: " .. tostring(err))
+	d._lastSave = os.clock()
+	return writeStore(p, copy)
+end
+
+-- Guardado controlado: como mucho una escritura cada 7 s por jugador.
+-- Si se pide antes, queda UNA sola escritura pendiente (nunca se guarda cada movimiento).
+local SAVE_GAP = 7
+local function requestSave(p)
+	local d = sessions[p]
+	if not d then
+		return "Sin datos"
 	end
+	if not d._canSave then
+		return "Cambios aplicados (guardado desactivado en este servidor)"
+	end
+	if d._savePending then
+		return "Guardado en cola..."
+	end
+	local wait = (d._lastSave or 0) + SAVE_GAP - os.clock()
+	if wait <= 0 then
+		task.spawn(save, p)
+		return "Cambios guardados!"
+	end
+	d._savePending = true
+	task.delay(wait, function()
+		if sessions[p] == d then
+			d._savePending = false
+			save(p)
+		end
+	end)
+	return "Cambios guardados (en unos segundos)"
 end
 
 local function load(p)
 	local d = defaultData()
 	local canSave = false
 	if store and storeOk then
-		local ok, saved = pcall(function()
-			return store:GetAsync("u_" .. p.UserId)
-		end)
+		local ok, saved
+		for attempt = 1, 3 do
+			ok, saved = pcall(function()
+				return store:GetAsync("u_" .. p.UserId)
+			end)
+			if ok then
+				break
+			end
+			warn("[CurroCats] Carga fallida (intento " .. attempt .. "): " .. tostring(saved))
+			task.wait(attempt * 2)
+		end
 		if ok then
 			canSave = true
 			if type(saved) == "table" then
@@ -174,6 +237,39 @@ local function load(p)
 	d._rivals = {}
 	if not Config.Cats[d.cat] or not has(d.unlocked, d.cat) then
 		d.cat = "Milica"
+	end
+	-- Migracion de partidas antiguas
+	if type(d.houses) ~= "table" then
+		d.houses = { "clasica" }
+	end
+	if type(d.houseColors) ~= "table" then
+		d.houseColors = {}
+	end
+	if type(d.furniture) ~= "table" then
+		d.furniture = {}
+	end
+	if type(d.layouts) ~= "table" then
+		d.layouts = {}
+	end
+	if type(d.carMods) ~= "table" then
+		d.carMods = {}
+	end
+	if type(d.homeHouse) ~= "string" then
+		d.homeHouse = "clasica"
+	end
+	if d.houseLock ~= "abierta" and d.houseLock ~= "amigos" and d.houseLock ~= "cerrada" then
+		d.houseLock = "amigos"
+	end
+	if d.activeCar and (d.carColor or d.turbo) then
+		local m = d.carMods[d.activeCar] or {}
+		if d.carColor and not m.paint then
+			m.paint = d.carColor
+		end
+		if d.turbo and not m.turbo then
+			m.turbo = "Si"
+		end
+		d.carMods[d.activeCar] = m
+		d.carColor, d.turbo = nil, false
 	end
 	return d
 end
@@ -232,10 +328,13 @@ local function groundCFrameOf(char)
 	return CFrame.lookAt(pos, pos + look)
 end
 
-spawnCat = function(p, groundCF)
+spawnCat = function(p, groundCF, keepHouse)
 	local d = sessions[p]
 	if not d then
 		return
+	end
+	if not keepHouse then
+		HouseService.clear(p)
 	end
 	local cat = Config.Cats[d.cat]
 	local model = CatBuilder.build(cat.look, { character = true, name = p.Name, accessories = d.equipped })
@@ -280,25 +379,16 @@ end
 
 local function respawnInPlace(p)
 	local cf = groundCFrameOf(p.Character) or L.spawn
-	spawnCat(p, cf + Vector3.new(0, 0.3, 0))
+	spawnCat(p, cf + Vector3.new(0, 0.3, 0), true)
 end
 
 ----------------------------------------------------------------------
 -- Coches
 ----------------------------------------------------------------------
-local function paintColor(id)
-	for _, c in ipairs(Config.PaintColors) do
-		if c.id == id then
-			return c.color
-		end
-	end
-	return nil
-end
-
 local function setupCar(car, spec, turbo)
 	local seat = car:WaitForChild("DriverSeat")
 	local chassis = car:WaitForChild("Chassis")
-	local mul = turbo and 1.25 or 1
+	local mul = (turbo or car:GetAttribute("Turbo")) and 1.25 or 1
 	car:SetAttribute("MaxSpeed", spec.maxSpeed * mul)
 	car:SetAttribute("Accel", spec.accel * mul)
 	car:SetAttribute("TurnRate", spec.turn)
@@ -375,9 +465,10 @@ local function spawnPlayerCar(p, cf)
 		playerCars[p]:Destroy()
 	end
 	local spec = Config.Cars[d.activeCar]
-	local car = CarBuilder.build(spec, cf, { name = spec.name .. " de " .. p.DisplayName, color = paintColor(d.carColor) })
+	local mods = d.carMods[d.activeCar] or {}
+	local car = CarBuilder.build(spec, cf, { name = spec.name .. " de " .. p.DisplayName, mods = mods })
 	car:SetAttribute("Owner", p.UserId)
-	setupCar(car, spec, d.turbo)
+	setupCar(car, spec, false)
 	playerCars[p] = car
 	toast(p, "Tu " .. spec.name .. " esta listo")
 end
@@ -424,7 +515,7 @@ local function completeMission(p)
 	addXP(p, m.xp)
 	sync(p)
 	missionWaypoint(p)
-	save(p)
+	requestSave(p)
 end
 
 local function progress(p, evt, arg)
@@ -770,42 +861,54 @@ local function buy(p, shopId, itemId)
 			spawnPlayerCar(p, CFrame.new(-360, 0, 262) * CFrame.Angles(0, math.pi / 2, 0))
 			toast(p, "Enhorabuena! Ya tienes tu " .. spec.name .. ". Te espera en la puerta.")
 			addXP(p, 50)
-			save(p)
+			requestSave(p)
 		end
 	elseif shopId == "taller" then
-		if not d.activeCar then
+		-- Tuneo: itemId = "Mod:<clave>:<opcion>"
+		if not d.activeCar or not has(d.cars, d.activeCar) then
 			toast(p, "Primero necesitas un coche propio")
 			return
 		end
-		if itemId == "Turbo" then
-			if d.turbo then
-				toast(p, "Tu coche ya tiene turbo")
-				return
-			end
-			if spend(p, 400) then
-				d.turbo = true
-				sync(p)
-				toast(p, "Turbo instalado! Saca tu coche de nuevo para notarlo.")
-				local car = playerCars[p]
-				if car and car.Parent then
-					local spec = Config.Cars[d.activeCar]
-					car:SetAttribute("MaxSpeed", spec.maxSpeed * 1.25)
-					car:SetAttribute("Accel", spec.accel * 1.25)
-				end
-			end
-		elseif string.sub(itemId, 1, 6) == "Paint:" then
-			local id = string.sub(itemId, 7)
-			local col = paintColor(id)
-			if col and spend(p, shop.paintPrice) then
-				d.carColor = id
-				sync(p)
-				local car = playerCars[p]
-				if car and car.Parent then
-					CarBuilder.paint(car, col)
-				end
-				toast(p, "Pintura " .. id .. " aplicada")
+		local key, value = string.match(itemId, "^Mod:(%a+):(%a+)$")
+		local mod
+		for _, m in ipairs(Config.CarMods) do
+			if m.key == key then
+				mod = m
 			end
 		end
+		if not mod or not has(mod.options, value) then
+			return
+		end
+		local mods = d.carMods[d.activeCar] or {}
+		local current = mods[key] or mod.options[1]
+		if current == value then
+			toast(p, "Tu coche ya tiene eso instalado")
+			return
+		end
+		local price = (value == mod.options[1]) and 0 or mod.price
+		if price > 0 and not spend(p, price) then
+			return
+		end
+		mods[key] = value
+		d.carMods[d.activeCar] = mods
+		sync(p)
+		addXP(p, 5)
+		toast(p, mod.name .. ": " .. value .. (price > 0 and ("  (-" .. price .. " MC)") or ""))
+		-- Reconstruye el coche con el tuneo nuevo en el mismo sitio
+		local car = playerCars[p]
+		if car and car.Parent and car.PrimaryPart then
+			local seat = car:FindFirstChild("DriverSeat")
+			if not (seat and seat.Occupant) then
+				local cf = car.PrimaryPart.CFrame
+				local pos = Vector3.new(cf.Position.X, findGround(cf.Position), cf.Position.Z)
+				local look = flat(cf.LookVector)
+				if look.Magnitude < 0.1 then
+					look = Vector3.new(0, 0, -1)
+				end
+				spawnPlayerCar(p, CFrame.lookAt(pos, pos + look))
+			end
+		end
+		requestSave(p)
 	else
 		for _, item in ipairs(shop.items or {}) do
 			if item.id == itemId then
@@ -819,6 +922,16 @@ local function buy(p, shopId, itemId)
 		end
 	end
 end
+
+----------------------------------------------------------------------
+-- Casas (HouseService)
+----------------------------------------------------------------------
+HouseService.init({
+	sessions = sessions, toast = toast, Notify = Notify, spend = spend, addXP = addXP, sync = sync,
+	requestSave = requestSave, setEmote = setEmote, consume = consume, progress = progress,
+	L = L, remotes = remotes,
+})
+L.deliveryTargets = HouseService.plotDoors()
 
 ----------------------------------------------------------------------
 -- ProximityPrompts
@@ -889,13 +1002,15 @@ ProximityPromptService.PromptTriggered:Connect(function(pr, p)
 		missionWaypoint(p)
 	elseif string.sub(act, 1, 5) == "Talk:" then
 		talk(p, string.sub(act, 6))
+	else
+		HouseService.handlePrompt(p, act, pr)
 	end
 end)
 
 ----------------------------------------------------------------------
 -- Acciones del cliente
 ----------------------------------------------------------------------
-local validEmotes = { Dance = true, Sit = true, Sleep = true, Wave = true }
+local validEmotes = { Dance = true, Sit = true, Sleep = true, Wave = true, Scratch = true, Play = true }
 local lastAction = {}
 
 Action.OnServerEvent:Connect(function(p, kind, a, b)
@@ -957,6 +1072,11 @@ Action.OnServerEvent:Connect(function(p, kind, a, b)
 		end
 	elseif kind == "Respawn" then
 		spawnCat(p, L.spawn)
+	elseif kind == "ToggleSiren" then
+		local car = playerCars[p]
+		if car and car.Parent and car:GetAttribute("Siren") ~= nil then
+			car:SetAttribute("Siren", not car:GetAttribute("Siren"))
+		end
 	end
 end)
 
@@ -975,6 +1095,8 @@ local function onPlayer(p)
 		end
 	end
 	spawnCat(p, cf)
+	HouseService.onPlayerAdded(p)
+	sync(p)
 	task.wait(1)
 	if not d._canSave then
 		toast(p, "Aviso: guardado desactivado. Publica el juego y activa 'Enable Studio Access to API Services'.")
@@ -988,6 +1110,9 @@ for _, p in ipairs(Players:GetPlayers()) do
 end
 
 Players.PlayerRemoving:Connect(function(p)
+	if sessions[p] then
+		HouseService.onPlayerRemoving(p)
+	end
 	save(p)
 	if playerCars[p] then
 		playerCars[p]:Destroy()

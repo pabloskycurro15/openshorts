@@ -13,6 +13,7 @@ local TweenService = game:GetService("TweenService")
 local Lighting = game:GetService("Lighting")
 local UserInputService = game:GetService("UserInputService")
 local SoundService = game:GetService("SoundService")
+local HttpService = game:GetService("HttpService")
 
 local player = Players.LocalPlayer
 local camera = workspace.CurrentCamera
@@ -145,6 +146,39 @@ local function catViewport(parent, look, opts)
 		cam.CFrame = CFrame.lookAt(Vector3.new(0, 3.6, 12), Vector3.new(0, 3.2, 0))
 	end
 	return vf, model
+end
+
+-- Vista 3D de un coche (concesionario y taller)
+local function carViewport(parent, spec, mods, props)
+	local vf = new("ViewportFrame", {
+		BackgroundColor3 = C(235, 245, 255),
+		Size = UDim2.fromScale(1, 1),
+		Ambient = C(200, 200, 210),
+		LightColor = C(255, 250, 240),
+		LightDirection = Vector3.new(-0.4, -1, 0.6),
+	}, parent)
+	for k, v in pairs(props or {}) do
+		vf[k] = v
+	end
+	corner(vf, 12)
+	local car = CarBuilder.build(spec, CFrame.new(), { drivable = false, mods = mods })
+	car.Parent = vf
+	local cam = new("Camera", { FieldOfView = 38 }, vf)
+	vf.CurrentCamera = cam
+	local L = math.max(spec.length, 8)
+	cam.CFrame = CFrame.lookAt(Vector3.new(L * 0.78, L * 0.38 + 2.5, -L * 0.82), Vector3.new(0, 1.8, 0))
+	return vf, car
+end
+
+local function decodeJSON(attr)
+	local raw = player:GetAttribute(attr)
+	if type(raw) ~= "string" or raw == "" then
+		return {}
+	end
+	local ok, t = pcall(function()
+		return HttpService:JSONDecode(raw)
+	end)
+	return (ok and type(t) == "table") and t or {}
 end
 
 ----------------------------------------------------------------------
@@ -424,6 +458,7 @@ local function makePanel(name, titleText)
 		BackgroundColor3 = C(25, 28, 45),
 		Visible = false,
 	}, gui)
+	f:SetAttribute("CurroPanel", true)
 	corner(f, 20)
 	stroke(f, C(255, 200, 80), 3)
 	label(f, { Text = titleText, Size = UDim2.new(1, -120, 0, 44), Position = UDim2.fromOffset(20, 10), TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = C(255, 220, 90) })
@@ -443,9 +478,12 @@ local function makePanel(name, titleText)
 	return f, body
 end
 
+-- Cierra TODOS los paneles (tambien los de CurroHouses) para que nunca se solapen
 local function closePanels()
-	for _, p in pairs(panels) do
-		p.Visible = false
+	for _, p in ipairs(gui:GetChildren()) do
+		if p:GetAttribute("CurroPanel") then
+			p.Visible = false
+		end
 	end
 end
 
@@ -514,7 +552,8 @@ local function mapRect(x0, z0, x1, z1, color)
 end
 mapRect(-560, 500, 560, 640, C(236, 216, 160))
 mapRect(-560, 640, 560, 760, C(40, 140, 190))
-mapRect(-480, -480, -12, -12, C(170, 170, 176))
+mapRect(-480, -480, -12, -12, C(215, 205, 225))
+mapRect(12, -480, 468, -12, C(150, 215, 130))
 mapRect(-480, 12, -12, 468, C(200, 190, 175))
 for _, c in ipairs({ -480, -240, 0, 240, 480 }) do
 	mapRect(-500, c - 8, 500, c + 8, C(60, 60, 66))
@@ -522,7 +561,8 @@ for _, c in ipairs({ -480, -240, 0, 240, 480 }) do
 end
 local pois = {
 	{ "Plaza", Vector3.new(-120, 0, -120) }, { "Centro", Vector3.new(-300, 0, -300) },
-	{ "🏠 Casa", Vector3.new(95, 0, -64) }, { "Residencial", Vector3.new(300, 0, -300) },
+	{ "🐾 Casa Curro", Vector3.new(95, 0, -64) }, { "🏘️ Casas", Vector3.new(360, 0, -120) },
+	{ "🏘️ Casas", Vector3.new(120, 0, -360) }, { "🏘️ Casas", Vector3.new(360, 0, -360) },
 	{ "🏦 Banco", Vector3.new(-120, 0, -192) }, { "🏥 Hospital", Vector3.new(-360, 0, -60) },
 	{ "🛒 Super", Vector3.new(-120, 0, 70) }, { "👗 Boutique", Vector3.new(-410, 0, 70) },
 	{ "🔧 Taller", Vector3.new(-120, 0, 300) }, { "🚗 Coches", Vector3.new(-360, 0, 300) },
@@ -597,7 +637,8 @@ local function buildInventory()
 		end
 	end
 	header(invBody, n(), "VIVIENDA")
-	row(invBody, n(), "🏠 Casa Curro (Barrio residencial): cama, nevera, sofa, tele y el rincon de cada gato.")
+	row(invBody, n(), "🏠 Tu casa: " .. tostring(player:GetAttribute("HomeHouse") or "clasica") .. "  (abre el boton CASAS para comprar, equipar y decorar)")
+	row(invBody, n(), "🐾 Casa Curro publica: visitala en el barrio residencial (mision 4).")
 	header(invBody, n(), "ESTADISTICAS")
 	row(invBody, n(), "Repartos completados: " .. (player:GetAttribute("Deliveries") or 0))
 	row(invBody, n(), "Gatos desbloqueados: " .. #csv("Unlocked") .. " / 6")
@@ -661,28 +702,126 @@ local function buildShop(id)
 			end
 		end
 	elseif id == "coches" then
+		-- Concesionario: tarjetas con vista 3D
 		local owned = csv("Cars")
-		for _, cid in ipairs(Config.CarOrder) do
-			local s = Config.Cars[cid]
-			local text = s.name .. " [" .. s.category .. "]  Vel " .. s.maxSpeed .. "  Acel " .. s.accel
-			if has(owned, cid) then
-				row(shopBody, n(), text .. " (tuyo)", "Seleccionar", C(60, 120, 220), buyBtn(cid))
+		local active = player:GetAttribute("ActiveCar")
+		row(shopBody, n(), "Todos los modelos del aparcamiento se pueden probar GRATIS.")
+		local grid = new("Frame", { LayoutOrder = n(), Size = UDim2.new(1, -12, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, BackgroundTransparency = 1 }, shopBody)
+		new("UIGridLayout", { CellSize = UDim2.fromOffset(214, 262), CellPadding = UDim2.fromOffset(10, 10), SortOrder = Enum.SortOrder.LayoutOrder }, grid)
+		for i, cid in ipairs(Config.CarOrder) do
+			local sp = Config.Cars[cid]
+			local card = new("Frame", { LayoutOrder = i, BackgroundColor3 = C(45, 50, 78) }, grid)
+			corner(card, 14)
+			stroke(card, has(owned, cid) and C(90, 220, 120) or C(255, 200, 80), 2)
+			local holder = new("Frame", { Size = UDim2.new(1, -12, 0, 120), Position = UDim2.fromOffset(6, 6), BackgroundTransparency = 1 }, card)
+			carViewport(holder, sp, nil)
+			label(card, { Text = sp.name, Size = UDim2.new(1, -12, 0, 26), Position = UDim2.fromOffset(6, 130), TextColor3 = C(255, 220, 90) })
+			label(card, { Text = sp.category .. "  |  Vel " .. sp.maxSpeed .. "  Acel " .. sp.accel, Size = UDim2.new(1, -12, 0, 18), Position = UDim2.fromOffset(6, 158), Font = Enum.Font.GothamMedium })
+			local spdBack = new("Frame", { Size = UDim2.new(1, -24, 0, 10), Position = UDim2.fromOffset(12, 182), BackgroundColor3 = C(30, 30, 45) }, card)
+			corner(spdBack, 5)
+			corner(new("Frame", { Size = UDim2.fromScale(math.clamp(sp.maxSpeed / 145, 0.1, 1), 1), BackgroundColor3 = C(120, 200, 255) }, spdBack), 5)
+			local txt, col = "COMPRAR  " .. sp.price .. " MC", C(255, 120, 60)
+			if cid == active then
+				txt, col = "EN USO", C(60, 120, 220)
+			elseif has(owned, cid) then
+				txt, col = "SELECCIONAR", C(60, 170, 90)
+			end
+			button(card, txt, { Size = UDim2.new(1, -16, 0, 50), Position = UDim2.new(0, 8, 1, -58), BackgroundColor3 = col }, buyBtn(cid))
+		end
+	elseif id == "taller" then
+		-- Taller de tuneo: vista previa + categorias. Nada se cobra hasta pulsar INSTALAR.
+		local active = player:GetAttribute("ActiveCar")
+		local sp = active and Config.Cars[active]
+		if not sp or not has(csv("Cars"), active) then
+			row(shopBody, n(), "Necesitas un coche propio. Compra uno en el concesionario Ruedas Felinas.")
+			return
+		end
+		local current = decodeJSON("CarMods")[active] or {}
+		local preview = table.clone(current)
+		local pending
+		local top = new("Frame", { LayoutOrder = n(), Size = UDim2.new(1, -12, 0, 190), BackgroundColor3 = C(40, 44, 66) }, shopBody)
+		corner(top, 14)
+		local holder = new("Frame", { Size = UDim2.fromOffset(330, 176), Position = UDim2.fromOffset(7, 7), BackgroundTransparency = 1 }, top)
+		local info = label(top, { Text = "", Size = UDim2.new(1, -356, 0, 90), Position = UDim2.fromOffset(346, 8), TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Top, Font = Enum.Font.GothamMedium })
+		local install = button(top, "Elige una mejora", { Size = UDim2.new(1, -356, 0, 64), Position = UDim2.new(0, 346, 1, -72), BackgroundColor3 = C(90, 90, 100) })
+		local optionButtons = {}
+		local defaults = {}
+		for _, m in ipairs(Config.CarMods) do
+			defaults[m.key] = m.options[1]
+		end
+		local function refreshPreview()
+			holder:ClearAllChildren()
+			carViewport(holder, sp, preview)
+			local parts = {}
+			for _, m in ipairs(Config.CarMods) do
+				local v = current[m.key] or m.options[1]
+				if v ~= m.options[1] then
+					table.insert(parts, m.icon .. " " .. v)
+				end
+			end
+			info.Text = sp.name .. "\nTuneo actual: " .. (#parts > 0 and table.concat(parts, "  ") or "de serie")
+			if pending then
+				local price = (pending.value == pending.mod.options[1]) and 0 or pending.mod.price
+				install.Text = "INSTALAR " .. pending.mod.name .. ": " .. pending.value .. (price > 0 and ("  (" .. price .. " MC)") or "  (gratis)")
+				install.BackgroundColor3 = C(255, 120, 60)
 			else
-				row(shopBody, n(), text .. "  - " .. s.price .. " MC", "Comprar", nil, buyBtn(cid))
+				install.Text = "Elige una mejora"
+				install.BackgroundColor3 = C(90, 90, 100)
+			end
+			for key, list in pairs(optionButtons) do
+				for value, b in pairs(list) do
+					local isCur = (current[key] or defaults[key]) == value
+					local sel = (preview[key] or defaults[key]) == value
+					b.BackgroundTransparency = sel and 0 or 0.35
+					local st = b:FindFirstChildOfClass("UIStroke")
+					if st then
+						st.Color = isCur and C(90, 220, 120) or (sel and C(255, 255, 255) or C(30, 30, 40))
+					end
+				end
 			end
 		end
-		row(shopBody, n(), "Los coches del aparcamiento se pueden probar GRATIS.")
-	elseif id == "taller" then
-		for _, item in ipairs(shop.items) do
-			row(shopBody, n(), item.label .. " - " .. item.price .. " MC", player:GetAttribute("Turbo") and "Instalado" or "Comprar", nil, buyBtn(item.id))
+		install.Activated:Connect(function()
+			if not pending then
+				return
+			end
+			Action:FireServer("Buy", "taller", "Mod:" .. pending.mod.key .. ":" .. pending.value)
+			pending = nil
+			task.wait(0.6)
+			if currentShop == id and shopPanel.Visible then
+				buildShop(id)
+			end
+		end)
+		for _, m in ipairs(Config.CarMods) do
+			header(shopBody, n(), m.icon .. " " .. string.upper(m.name) .. "   (" .. m.price .. " MC)")
+			local strip = new("ScrollingFrame", { LayoutOrder = n(), Size = UDim2.new(1, -12, 0, 62), BackgroundTransparency = 1, BorderSizePixel = 0, ScrollBarThickness = 6, ScrollingDirection = Enum.ScrollingDirection.X, AutomaticCanvasSize = Enum.AutomaticSize.X, CanvasSize = UDim2.new() }, shopBody)
+			new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, Padding = UDim.new(0, 8), SortOrder = Enum.SortOrder.LayoutOrder }, strip)
+			optionButtons[m.key] = {}
+			for oi, opt in ipairs(m.options) do
+				local bg = C(80, 90, 140)
+				if m.key == "paint" then
+					for _, pc in ipairs(Config.PaintColors) do
+						if pc.id == opt then
+							bg = pc.color
+						end
+					end
+				elseif m.key == "neon" and Config.NeonColors[opt] then
+					bg = Config.NeonColors[opt]
+				end
+				local b = button(strip, opt, { LayoutOrder = oi, Size = UDim2.fromOffset(118, 52), BackgroundColor3 = bg, TextStrokeTransparency = 0 }, function()
+					preview = table.clone(current)
+					preview[m.key] = opt
+					if (current[m.key] or m.options[1]) == opt then
+						pending = nil
+					else
+						pending = { mod = m, value = opt }
+					end
+					refreshPreview()
+				end)
+				stroke(b, C(30, 30, 40), 3)
+				optionButtons[m.key][opt] = b
+			end
 		end
-		header(shopBody, n(), "PINTURA (" .. shop.paintPrice .. " MC)")
-		local grid = new("Frame", { LayoutOrder = n(), Size = UDim2.new(1, -12, 0, 120), BackgroundTransparency = 1 }, shopBody)
-		new("UIGridLayout", { CellSize = UDim2.fromOffset(150, 52), CellPadding = UDim2.fromOffset(8, 8) }, grid)
-		for _, pc in ipairs(Config.PaintColors) do
-			local b = button(grid, pc.id, { BackgroundColor3 = pc.color }, buyBtn("Paint:" .. pc.id))
-			b.TextStrokeTransparency = 0
-		end
+		refreshPreview()
 	else
 		for _, item in ipairs(shop.items) do
 			row(shopBody, n(), item.label .. " (" .. item.desc .. ") - " .. item.price .. " MC", "Comprar", nil, buyBtn(item.id))
@@ -699,10 +838,12 @@ end)
 -- Botonera lateral (pensada para el pulgar en movil)
 ----------------------------------------------------------------------
 local firstPerson = false
-local side = new("Frame", { Size = UDim2.fromOffset(76, 420), Position = UDim2.new(1, -10, 0, 10), AnchorPoint = Vector2.new(1, 0), BackgroundTransparency = 1 }, gui)
-new("UIListLayout", { Padding = UDim.new(0, 8) }, side)
+local side = new("Frame", { Name = "SideButtons", Size = UDim2.fromOffset(76, 500), Position = UDim2.new(1, -10, 0, 10), AnchorPoint = Vector2.new(1, 0), BackgroundTransparency = 1 }, gui)
+new("UIListLayout", { Padding = UDim.new(0, 8), SortOrder = Enum.SortOrder.LayoutOrder }, side)
+local sideOrder = 0
 local function sideButton(icon, caption, color, onClick)
-	local b = button(side, "", { Size = UDim2.fromOffset(76, 74), BackgroundColor3 = color }, onClick)
+	sideOrder += 10
+	local b = button(side, "", { Size = UDim2.fromOffset(76, 74), BackgroundColor3 = color, LayoutOrder = sideOrder }, onClick)
 	stroke(b, C(255, 255, 255), 2)
 	label(b, { Text = icon, Size = UDim2.new(1, 0, 0, 40), Position = UDim2.fromOffset(0, 2) })
 	local cap = label(b, { Text = caption, Size = UDim2.new(1, 0, 0, 20), Position = UDim2.new(0, 0, 1, -24) })
@@ -851,6 +992,21 @@ local function animateCat(model, dt, t)
 	elseif emote == "Eat" then
 		neck = A(-0.35 + math.sin(t * 14) * 0.15, 0, 0)
 		shL, shR = A(1.3, 0, -0.3), A(1.3, 0, 0.3)
+	elseif emote == "Scratch" then
+		-- Rascar: de pie, estirado, alternando las zarpas
+		root = CFrame.new(0, 0.25 * S, 0) * A(0.25, 0, 0)
+		shL = A(2.7 + math.sin(t * 14) * 0.35, 0, 0.15)
+		shR = A(2.7 - math.sin(t * 14) * 0.35, 0, -0.15)
+		hipL, hipR = A(-0.2, 0, 0), A(-0.2, 0, 0)
+		neck = A(0.25, 0, 0)
+		tail = A(0.5, math.sin(t * 3) * 0.5, 0)
+	elseif emote == "Play" then
+		-- Jugar: saltitos y zarpazos a la pelota
+		root = CFrame.new(0, math.abs(math.sin(t * 7)) * 0.5 * S, 0) * A(-0.2, math.sin(t * 3) * 0.4, 0)
+		shR = A(1.4 + math.sin(t * 14) * 0.9, 0, -0.2)
+		shL = A(0.9 - math.sin(t * 14) * 0.5, 0, 0.2)
+		neck = A(-0.25, math.sin(t * 3) * 0.3, 0)
+		tail = A(0.4, math.sin(t * 16) * 0.9, 0)
 	end
 
 	local alpha = 1 - math.exp(-dt * 12)
@@ -885,7 +1041,70 @@ end)
 ----------------------------------------------------------------------
 -- Velocidad, correr, primera persona y conduccion
 ----------------------------------------------------------------------
-local drive = { car = nil, speed = 0 }
+local drive = { car = nil, speed = 0, nitroT = 0, nitroCD = 0, hopCD = 0 }
+
+local function nitroAction(_, state)
+	if state ~= Enum.UserInputState.Begin then
+		return Enum.ContextActionResult.Pass
+	end
+	local car = drive.car
+	if car and car:GetAttribute("Nitro") and drive.nitroCD <= 0 then
+		drive.nitroT = 2.5
+		drive.nitroCD = 7
+		local chassis = car:FindFirstChild("Chassis")
+		if chassis then
+			local fire = new("Fire", { Size = 4, Heat = 12, Color = C(80, 160, 255), SecondaryColor = C(255, 255, 255) }, chassis)
+			task.delay(2.5, function()
+				fire:Destroy()
+			end)
+		end
+	end
+	return Enum.ContextActionResult.Sink
+end
+
+local function hopAction(_, state)
+	if state ~= Enum.UserInputState.Begin then
+		return Enum.ContextActionResult.Pass
+	end
+	local car = drive.car
+	local chassis = car and car:FindFirstChild("Chassis")
+	if chassis and car:GetAttribute("Hydraulics") and drive.hopCD <= 0 and math.abs(chassis.AssemblyLinearVelocity.Y) < 3 then
+		drive.hopCD = 1.2
+		chassis:ApplyImpulse(Vector3.new(0, chassis.AssemblyMass * 38, 0))
+	end
+	return Enum.ContextActionResult.Sink
+end
+
+local function sirenAction(_, state)
+	if state == Enum.UserInputState.Begin then
+		Action:FireServer("ToggleSiren")
+	end
+	return Enum.ContextActionResult.Sink
+end
+
+local function bindCarActions(car)
+	if car:GetAttribute("Nitro") then
+		ContextActionService:BindAction("CurroNitro", nitroAction, true, Enum.KeyCode.Q, Enum.KeyCode.ButtonR1)
+		ContextActionService:SetTitle("CurroNitro", "NITRO")
+		ContextActionService:SetPosition("CurroNitro", UDim2.new(1, -300, 1, -110))
+	end
+	if car:GetAttribute("Hydraulics") then
+		ContextActionService:BindAction("CurroHop", hopAction, true, Enum.KeyCode.X, Enum.KeyCode.ButtonX)
+		ContextActionService:SetTitle("CurroHop", "SALTO")
+		ContextActionService:SetPosition("CurroHop", UDim2.new(1, -300, 1, -200))
+	end
+	if car:GetAttribute("Siren") ~= nil and car:GetAttribute("Owner") == player.UserId then
+		ContextActionService:BindAction("CurroSiren", sirenAction, true, Enum.KeyCode.H)
+		ContextActionService:SetTitle("CurroSiren", "SIRENA")
+		ContextActionService:SetPosition("CurroSiren", UDim2.new(1, -190, 1, -200))
+	end
+end
+
+local function unbindCarActions()
+	ContextActionService:UnbindAction("CurroNitro")
+	ContextActionService:UnbindAction("CurroHop")
+	ContextActionService:UnbindAction("CurroSiren")
+end
 
 RunService.Heartbeat:Connect(function(dt)
 	local char = player.Character
@@ -929,11 +1148,23 @@ RunService.Heartbeat:Connect(function(dt)
 			flatLook = flatLook.Unit
 			local actual = flatLook:Dot(chassis.AssemblyLinearVelocity)
 			if drive.car ~= car then
+				unbindCarActions()
 				drive.car = car
 				drive.speed = actual
+				bindCarActions(car)
+				if car:GetAttribute("Nitro") or car:GetAttribute("Hydraulics") then
+					showToast("Tuneo listo: " .. (car:GetAttribute("Nitro") and "NITRO (Q) " or "") .. (car:GetAttribute("Hydraulics") and "SALTO hidraulico (X)" or ""), 4)
+				end
 			end
+			drive.nitroCD = math.max(0, drive.nitroCD - dt)
+			drive.hopCD = math.max(0, drive.hopCD - dt)
 			local maxS = car:GetAttribute("MaxSpeed") or 80
 			local acc = car:GetAttribute("Accel") or 30
+			if drive.nitroT > 0 then
+				drive.nitroT -= dt
+				maxS *= 1.5
+				acc *= 3
+			end
 			local turnRate = car:GetAttribute("TurnRate") or 2.2
 			local thr = seat.ThrottleFloat
 			local steer = seat.SteerFloat
@@ -966,7 +1197,11 @@ RunService.Heartbeat:Connect(function(dt)
 			speedLabel.Text = math.floor(math.abs(drive.speed) * 1.2) .. " km/h"
 		end
 	else
+		if drive.car then
+			unbindCarActions()
+		end
 		drive.car = nil
+		drive.nitroT = 0
 		speedLabel.Visible = false
 	end
 end)
@@ -1289,6 +1524,20 @@ RunService.RenderStepped:Connect(function(dt)
 			end
 		end
 		cc.Brightness += (targetB - cc.Brightness) * math.min(1, dt * 4)
+	end
+	-- Sirenas (ficticias) que parpadean
+	local coches = workspace:FindFirstChild("Coches")
+	if coches then
+		local on = math.floor(t * 4) % 2 == 0
+		for _, car in ipairs(coches:GetChildren()) do
+			local active = car:GetAttribute("Siren") == true
+			local r = car:FindFirstChild("SirenRed")
+			local b = car:FindFirstChild("SirenBlue")
+			if r and b then
+				r.Transparency = (active and not on) and 0.7 or 0
+				b.Transparency = (active and on) and 0.7 or 0
+			end
+		end
 	end
 	-- Faros de los coches por la noche
 	lightTimer -= dt

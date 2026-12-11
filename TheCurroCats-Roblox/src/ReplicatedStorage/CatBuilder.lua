@@ -45,7 +45,8 @@ function CatBuilder.build(look, opts)
 	opts = opts or {}
 	local S = (look.size or 1) * (opts.scale or 1)
 	local bs = look.bodyScale or 1
-	local hs = look.headScale or 1
+	-- Estilo chibi cartoon: cabeza un 22% mas grande
+	local hs = (look.headScale or 1) * 1.22
 	local eo = look.eyeOpen or 1
 
 	local model = Instance.new("Model")
@@ -151,11 +152,16 @@ function CatBuilder.build(look, opts)
 
 	-- Ojos
 	for _, side in ipairs({ -1, 1 }) do
-		ellipsoid(V(0.44 * hs, 0.52 * eo * hs, 0.18 * hs), look.eyes, H(side * 0.42, 0.12, -0.8), head)
-		ellipsoid(V(0.15 * hs, 0.4 * eo * hs, 0.1 * hs), Color3.fromRGB(15, 15, 18), H(side * 0.42, 0.12, -0.86), head)
+		-- Ojos grandes y brillantes (cartoon)
+		ellipsoid(V(0.56 * hs, 0.64 * eo * hs, 0.2 * hs), look.eyes, H(side * 0.42, 0.12, -0.8), head)
+		ellipsoid(V(0.22 * hs, 0.5 * eo * hs, 0.1 * hs), Color3.fromRGB(15, 15, 18), H(side * 0.42, 0.12, -0.87), head)
 		if eo > 0.6 then
-			ellipsoid(V(0.1 * hs, 0.1 * hs, 0.06 * hs), Color3.new(1, 1, 1), H(side * 0.42 + 0.08, 0.24, -0.9), head)
+			ellipsoid(V(0.14 * hs, 0.14 * hs, 0.06 * hs), Color3.new(1, 1, 1), H(side * 0.42 + 0.1, 0.27, -0.91), head)
+			ellipsoid(V(0.07 * hs, 0.07 * hs, 0.05 * hs), Color3.new(1, 1, 1), H(side * 0.42 - 0.08, 0.0, -0.91), head)
 		end
+		-- Coloretes
+		local blush = ellipsoid(V(0.36 * hs, 0.2 * hs, 0.1 * hs), Color3.fromRGB(255, 150, 170), H(side * 0.66, -0.22, -0.7), head)
+		blush.Transparency = 0.35
 		if look.angry then
 			local brow = block(V(0.5 * hs, 0.1 * hs, 0.1 * hs), Color3.fromRGB(20, 18, 18),
 				H(side * 0.42, 0.45, -0.78) * CFrame.Angles(0, 0, side * 0.35), head)

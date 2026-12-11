@@ -2,7 +2,9 @@
 
 Juego 3D de mundo abierto en Roblox con seis gatos protagonistas. **Milica** (la atigrada de la foto 1) es la protagonista y sale en primer plano en la portada. **Nene** (el de la cara marrón chocolate de la foto 2) es el segundo personaje.
 
-Todo se construye por código al pulsar **Play**: la ciudad, los gatos, los coches y los animales. No hace falta importar modelos ni assets.
+Todo se construye por código al pulsar **Play**: la ciudad, los gatos, los coches, las casas, los muebles y los animales. No hace falta importar modelos ni assets.
+
+> **Gran actualización: ciudad cartoon, 15 casas, decoración y tuneo de coches.** Más abajo tienes [qué hay de nuevo](#novedades-de-la-gran-actualización) y [cómo probarlo](#cómo-probar-la-actualización).
 
 ## Cómo ejecutarlo (2 minutos)
 
@@ -22,11 +24,26 @@ En un lugar nuevo y vacío (Baseplate), crea estos objetos y pega dentro el cont
 | ReplicatedStorage | ModuleScript | `CatBuilder` | `src/ReplicatedStorage/CatBuilder.lua` |
 | ReplicatedStorage | ModuleScript | `CarBuilder` | `src/ReplicatedStorage/CarBuilder.lua` |
 | ReplicatedStorage | ModuleScript | `AnimalBuilder` | `src/ReplicatedStorage/AnimalBuilder.lua` |
+| ReplicatedStorage | ModuleScript | `HouseConfig` **(nuevo)** | `src/ReplicatedStorage/HouseConfig.lua` |
+| ReplicatedStorage | ModuleScript | `FurnitureBuilder` **(nuevo)** | `src/ReplicatedStorage/FurnitureBuilder.lua` |
+| ReplicatedStorage | ModuleScript | `HouseBuilder` **(nuevo)** | `src/ReplicatedStorage/HouseBuilder.lua` |
 | ServerScriptService | ModuleScript | `WorldBuilder` | `src/ServerScriptService/WorldBuilder.lua` |
+| ServerScriptService | ModuleScript | `HouseService` **(nuevo)** | `src/ServerScriptService/HouseService.lua` |
 | ServerScriptService | Script | `GameServer` | `src/ServerScriptService/GameServer.server.lua` |
 | StarterPlayer → StarterPlayerScripts | LocalScript | `CurroClient` | `src/StarterPlayerScripts/CurroClient.client.lua` |
+| StarterPlayer → StarterPlayerScripts | LocalScript | `CurroHouses` **(nuevo)** | `src/StarterPlayerScripts/CurroHouses.client.lua` |
 
 Borra la Baseplate y el SpawnLocation porque el juego crea su propio suelo.
+
+Ajustes recomendados (el `.rbxlx` ya los trae):
+- **Lighting → Technology = Future**: da luces más bonitas y brillo cartoon. Esta propiedad no se puede cambiar por script.
+- **Workspace → StreamingEnabled = desactivado**: los interiores de las casas están muy lejos, en el cielo, y con streaming no cargarían a tiempo.
+
+### Si ya tenías el juego en Studio (actualizar sin perder nada)
+1. **Sustituye** el contenido de los scripts que ya tenías: `CurroConfig`, `CatBuilder`, `CarBuilder`, `WorldBuilder`, `GameServer` y `CurroClient`. `AnimalBuilder` no cambia.
+2. **Crea** los 5 scripts nuevos de la tabla con su nombre exacto.
+3. Pon **Lighting → Technology** en **Future** y desactiva **Workspace → StreamingEnabled**.
+4. Las partidas guardadas se conservan. El DataStore sigue siendo `TheCurroCats_v1`, y el color y el turbo antiguos del coche pasan solos al nuevo sistema de tuneo.
 
 ### Opción C: Rojo
 Si usas Rojo, ejecuta `rojo serve` en esta carpeta (ya incluye `default.project.json`).
@@ -46,7 +63,15 @@ Para que se guarden el progreso, el dinero, los coches y los accesorios, publica
 | Salir del coche | Saltar | Espacio |
 | Conducir | Joystick | WASD |
 | Cámara en 1ª o 3ª persona | Botón 🎥 | Botón 🎥 o rueda del ratón |
-| Gatos, Mapa, Mochila y Bailes | Botones de la derecha | Botones de la derecha |
+| Gatos, Mapa, Mochila, **Casas** y Bailes | Botones de la derecha | Botones de la derecha |
+| Entrar o salir de una casa | Tocar el aviso de la puerta | E |
+| Decorar (solo dentro de tu casa) | Botón **🛋️ DECORAR** | Botón **🛋️ DECORAR** |
+| Colocar un mueble | Toca el suelo, ajusta con las flechas y pulsa ✔ | El mueble sigue al ratón: clic para colocar |
+| Girar un mueble | Botón ⟳ | R |
+| Cancelar | Botón ✖ | Esc |
+| Nitro (si lo tienes) | Botón **NITRO** | Q |
+| Salto hidráulico (si lo tienes) | Botón **SALTO** | X |
+| Sirena (Patrulla Bigotes) | Botón **SIRENA** | H |
 
 Hay una configuración alternativa de controles en el menú de Roblox: **Settings → Touch Movement Mode** (Thumbstick, DPad, Click to Move…).
 
@@ -94,8 +119,132 @@ Hay una configuración alternativa de controles en el menú de Roblox: **Setting
 - **Portada oficial** al entrar: "THE CURRO CATS" con los seis gatos, Milica delante, la ciudad de fondo y coches deportivos.
 - **Multijugador**: los servidores públicos de Roblox ya funcionan. Pon el máximo en **Game Settings → Places → Max Players = 20**. Los servidores privados para jugar con amigos se activan en **Game Settings → Monetization → Private Servers**.
 
+## Novedades de la gran actualización
+
+### Ciudad cartoon
+- Colores pastel y plástico liso.
+- Árboles esponjosos con flores, arbustos, parterres de flores y farolas redondas.
+- Pasos de cebra en todos los cruces y línea central discontinua.
+- Rascacielos de colores.
+- Fuentes nuevas en la plaza y en el parque (puedes beber en ellas).
+- Carteles de zona: Plaza de Milica, Centro, Zona de tiendas, Parque de los gatos, Barrio de los Bigotes y Casa Curro.
+- Gatos estilo chibi: cabeza más grande, ojos grandes con brillos y coloretes.
+
+### 15 casas
+Todas tienen exterior, interior con habitaciones, muebles iniciales, rincón para los gatos y colores a elegir.
+
+| Casa | Precio |
+|---|---|
+| Casa Pequeña Clásica | gratis, es la casa inicial |
+| Familiar Moderna | 1500 |
+| Dos Plantas (con escalera y segunda planta decorable) | 2500 |
+| Mediterránea | 3000 |
+| De Campo | 2000 |
+| Rosa | 1800 |
+| Minimalista | 3500 |
+| Con Jardín | 4000 |
+| De Lujo | 8000 |
+| Mansión | 15000 |
+| De Madera | 2200 |
+| Nórdica | 3000 |
+| Futurista | 12000 |
+| Con Piscina | 9000 |
+| Casa Curro | 20000 |
+
+Cómo funcionan:
+- Cada jugador recibe una **parcela propia** en el barrio residencial. Hay 20 parcelas por servidor, una por jugador.
+- Pulsa el botón **🏠 Casas** para:
+  - ver el catálogo con una vista 3D, el nombre, el precio y los indicadores **TUYA** y **TU HOGAR**;
+  - comprar (**COMPRAR**) y cambiar de hogar (**EQUIPAR**);
+  - elegir el color de tu casa;
+  - ir a tu casa.
+- **Acceso** a tu casa:
+  - 🔓 abierta;
+  - 👥 amigos (solo tus amigos de Roblox y las personas que invites);
+  - 🔒 cerrada (además echa a las visitas que haya dentro).
+- Puedes **invitar** a jugadores (les aparece una ventana para aceptar), **visitar** sus casas y **echar visitas**.
+- Las casas compradas, la casa equipada, los colores y los muebles se guardan.
+- El servidor comprueba siempre el precio, la propiedad y los permisos. No se puede comprar sin dinero ni comprar dos veces.
+
+### Decoración (botón 🛋️ DECORAR dentro de tu casa)
+- Hay 58 muebles en las 19 categorías: sofás, camas, mesas, sillas, televisores, alfombras, lámparas, cuadros, plantas, estanterías, armarios, cocinas, neveras, decoración gatuna, juguetes, camas de gato, rascadores, comederos y bebederos.
+- Para colocar un mueble, elige la categoría y pulsa **COMPRAR** o **COLOCAR**. Aparece un **fantasma** verde (cabe) o rojo (no cabe). Ajusta la posición, gíralo y confirma.
+- Para cambiar un mueble que ya está puesto, toca encima. Puedes **moverlo**, **girarlo** o **guardarlo en el inventario**.
+- Un mueble que ya has comprado se queda en tu inventario y se puede volver a colocar gratis.
+- El servidor no deja colocar muebles fuera de la casa, atravesando paredes o la escalera, tapando la puerta, encima de otro mueble ni flotando. Los cuadros se pegan solos a la pared.
+- **💾 GUARDAR CAMBIOS** guarda la decoración.
+  - El juego no escribe en DataStore cada vez que mueves un mueble.
+  - Como mucho hace una escritura cada 7 segundos por jugador. Si pides guardar antes, queda una sola escritura pendiente.
+  - También guarda solo cada 90 segundos y al salir del juego.
+  - Si DataStore falla, lo reintenta con espera creciente.
+
+### Los gatos usan los muebles
+Dentro de una casa aparecen los gatos desbloqueados del dueño (en la Casa Curro pública salen los 6). Van solos a:
+- dormir en camas y cojines;
+- comer en comederos y neveras;
+- beber en bebederos;
+- afilarse las uñas en los rascadores;
+- jugar con los juguetes;
+- sentarse en los sofás.
+
+Tu gato también puede usarlos: acércate y pulsa **Dormir**, **Comer**, **Beber**, **Rascar** o **Jugar**. Cada acción mejora tus estadísticas.
+
+### Casa Curro (la casa real de los gatos)
+- Hay una **Casa Curro pública** que siempre se puede visitar, en el sitio de la antigua: es el objetivo de la misión 4.
+- También se puede comprar como hogar propio por 20000.
+- Por fuera tiene orejas de gato, huellas y una terraza con suelo de barro (terracota), muro blanco, banco y maceta de rayas, como en la foto de Nene.
+- Por dentro tiene salón, cocina, dormitorio y el **cuarto de los gatos**, con los 6 rincones con su nombre: cama, comedero y bebedero para cada uno.
+- **Importante:** es una estructura **editable y provisional**. No he inventado cómo es la casa real. Para dejarla igual, mándame fotos de:
+  - la fachada y la entrada;
+  - el salón;
+  - la cocina;
+  - las habitaciones;
+  - los rincones donde duermen, comen y juegan los gatos.
+
+  La distribución está en `HouseConfig.CurroLayout` y el aspecto en `HouseBuilder.lua` (busca `curro`).
+
+### Coches de todo tipo y taller de tuneo
+- Ahora hay **21 vehículos originales**:
+  - compactos, urbanos y berlinas;
+  - familiar, taxi, furgoneta y pickup;
+  - SUV y todoterreno 4x4;
+  - clásico, lowrider y muscle car;
+  - patrulla ficticia con sirena;
+  - deportivos y superdeportivos;
+  - monster truck, moto y limusina.
+- Todos se pueden probar gratis en el aparcamiento del concesionario Ruedas Felinas.
+- En el concesionario hay tarjetas con vista 3D, velocidad, aceleración, precio y los botones COMPRAR y SELECCIONAR.
+- **Taller de tuneo El Tornillo**. Ves una vista previa del coche y solo pagas al pulsar **INSTALAR**. Puedes cambiar:
+
+| Mejora | Opciones o efecto |
+|---|---|
+| Pintura | 12 colores, oro y cromo incluidos |
+| Rayas de carreras | varios colores |
+| Llantas | cromo, oro, negras y neón |
+| Ruedas | normales, grandes y monster |
+| Alerón | pequeño, GT o gigante |
+| Neones bajos | 5 colores |
+| Suspensión | baja o alta |
+| Hidráulica | salta con el coche |
+| Nitro | acelerón de 2,5 segundos |
+| Turbo | +25 % de velocidad |
+
+- El tuneo se guarda **por coche**.
+
+## Cómo probar la actualización
+1. Abre `TheCurroCats.rbxlx` y pulsa **Play**. En la Salida debe aparecer `Servidor listo` y `Casas y decoracion listas`.
+2. **Casas:**
+   1. Pulsa **🏠 Casas → MI CASA → IR A MI CASA**. Entras en tu casa inicial, que ya trae muebles.
+   2. Pulsa **🛋️ DECORAR**, coloca un mueble, muévelo, gíralo, guárdalo en el inventario y pulsa **GUARDAR CAMBIOS**.
+   3. Sal por la puerta. Fuera verás tu casa con un cartel con tu nombre.
+3. **Comprar:** para probar compras rápido, sube temporalmente `Config.StartMoney` en `CurroConfig` (por ejemplo a 50000). En Studio sin guardado activado cada sesión empieza de cero, así que se aplica siempre. Compra una casa, pulsa **EQUIPAR** y entra. **Devuélvelo a 50 antes de publicar.**
+4. **Multijugador:** ve a **Test → Clients and Servers**, elige 2 jugadores y pulsa Start. Con uno, invita al otro desde **MI CASA**. Prueba los modos abierta, amigos y cerrada, la visita y echar visitas. Comprueba que el invitado no ve el botón DECORAR en una casa ajena.
+5. **Coches:** compra un coche en Ruedas Felinas y llévalo al Taller El Tornillo. Instala nitro e hidráulica y prueba Q y X conduciendo. En móvil salen los botones NITRO y SALTO.
+6. **Guardado:** publica el juego y activa **Enable Studio Access to API Services**. Sal, vuelve a entrar y comprueba que conservas las casas, los muebles en su sitio, los colores y el tuneo.
+
 ## Próximas fases
 - Fase 7: aeropuerto, puerto, zona industrial, museo, cine, bolera, recreativos y acuario.
-- Fase 8: llegar a unos 100 vehículos (motos y furgonetas), comprar más viviendas y negocios, y más trabajos (taxista, cocinero, mecánico…).
+- Fase 8: llegar a unos 100 vehículos, negocios propios y más trabajos (taxista, cocinero, mecánico…).
+- Casa Curro real: rehacerla con las fotos de la casa de verdad.
 - Fase 9: sistema propio de salas privadas con invitación (TeleportService) y amigos.
 - Fase 10: optimización (StreamingEnabled y LOD) y publicación en iOS y Android a través de Roblox.

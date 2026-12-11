@@ -17,9 +17,13 @@ LAYOUT = [
         ("ModuleScript", "CatBuilder", "ReplicatedStorage/CatBuilder.lua"),
         ("ModuleScript", "CarBuilder", "ReplicatedStorage/CarBuilder.lua"),
         ("ModuleScript", "AnimalBuilder", "ReplicatedStorage/AnimalBuilder.lua"),
+        ("ModuleScript", "HouseConfig", "ReplicatedStorage/HouseConfig.lua"),
+        ("ModuleScript", "FurnitureBuilder", "ReplicatedStorage/FurnitureBuilder.lua"),
+        ("ModuleScript", "HouseBuilder", "ReplicatedStorage/HouseBuilder.lua"),
     ]),
     ("ServerScriptService", [
         ("ModuleScript", "WorldBuilder", "ServerScriptService/WorldBuilder.lua"),
+        ("ModuleScript", "HouseService", "ServerScriptService/HouseService.lua"),
         ("Script", "GameServer", "ServerScriptService/GameServer.server.lua"),
     ]),
     ("StarterPlayer", "STARTER"),
@@ -52,12 +56,24 @@ def script_item(cls, name, path, indent):
     )
 
 
+# Propiedades extra por servicio:
+#  - Lighting en modo Future (luces y sombras mas bonitas, estilo cartoon brillante)
+#  - Workspace sin streaming (los interiores de las casas estan lejos, en el cielo)
+EXTRA_PROPS = {
+    "Lighting": '<token name="Technology">4</token>',
+    "Workspace": '<bool name="StreamingEnabled">false</bool>',
+}
+
+
 def container(cls, children_xml, indent=1, name=None):
     pad = "\t" * indent
+    extra = EXTRA_PROPS.get(cls)
+    extra_xml = f"{pad}\t\t{extra}\n" if extra else ""
     return (
         f'{pad}<Item class="{cls}" referent="{next_ref()}">\n'
         f"{pad}\t<Properties>\n"
         f'{pad}\t\t<string name="Name">{name or cls}</string>\n'
+        f"{extra_xml}"
         f"{pad}\t</Properties>\n"
         f"{children_xml}"
         f"{pad}</Item>\n"
@@ -74,6 +90,7 @@ def main():
     for cls, children in LAYOUT:
         if children == "STARTER":
             inner = script_item("LocalScript", "CurroClient", "StarterPlayerScripts/CurroClient.client.lua", 3)
+            inner += script_item("LocalScript", "CurroHouses", "StarterPlayerScripts/CurroHouses.client.lua", 3)
             sps = container("StarterPlayerScripts", inner, 2)
             out.append(container("StarterPlayer", sps, 1))
             continue

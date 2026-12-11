@@ -1,10 +1,10 @@
--- THE CURRO CATS - Generador de la ciudad (Fase 2: primer barrio y casa + ampliaciones)
+-- THE CURRO CATS - Generador de la ciudad cartoon (barrios, parcelas de casas, parques y zonas)
 -- ModuleScript en ServerScriptService. Construye todo con piezas (no necesita assets).
 --
 -- Mapa (vista aerea, +Z hacia el mar):
 --   Calles en x/z = -480, -240, 0, 240, 480
 --   (-x,-z) Centro con rascacielos + Plaza de Milica (spawn) + Banco + Hospital
---   (+x,-z) Barrio residencial con la Casa Curro
+--   (+x,-z) Barrios residenciales: 20 parcelas de casas + Casa Curro publica
 --   (-x,+z) Barrio comercial: Supermercado, Boutique, Taller, Concesionario
 --   (+x,+z) Parque, Callejon de los rivales, Zoo y Feria con noria
 --   z > 492 Paseo maritimo, playa con chiringuito y el mar (agua nadable)
@@ -109,13 +109,29 @@ end
 ----------------------------------------------------------------------
 local lampLights = {}
 
+local function ball(size, pos, color, parent)
+	local p = deco(P(size, pos, color, M.SmoothPlastic, parent))
+	p.Shape = Enum.PartType.Ball
+	return p
+end
+
+local function cyl(size, cf, color, parent, material)
+	local p = P(size, cf, color, material or M.SmoothPlastic, parent)
+	p.Shape = Enum.PartType.Cylinder
+	return p
+end
+
+-- Farola cartoon: poste redondo, brazo curvo y farol esferico
 local function lamp(pos, parent)
-	P(Vector3.new(0.7, 14, 0.7), pos + Vector3.new(0, 7, 0), C(40, 44, 50), M.Metal, parent)
-	P(Vector3.new(3, 0.6, 1.4), pos + Vector3.new(0, 14.2, 0), C(40, 44, 50), M.Metal, parent)
-	local bulb = deco(P(Vector3.new(2.2, 0.4, 1), pos + Vector3.new(0, 13.8, 0), C(255, 236, 180), M.Neon, parent))
+	local pole = C(70, 80, 130)
+	cyl(Vector3.new(14, 0.8, 0.8), CFrame.new(pos + Vector3.new(0, 7, 0)) * CFrame.Angles(0, 0, math.pi / 2), pole, parent)
+	cyl(Vector3.new(1, 1.8, 1.8), CFrame.new(pos + Vector3.new(0, 0.5, 0)) * CFrame.Angles(0, 0, math.pi / 2), pole, parent)
+	deco(P(Vector3.new(2.6, 0.5, 0.5), pos + Vector3.new(1, 14, 0), pole, M.SmoothPlastic, parent))
+	local bulb = ball(Vector3.new(2.4, 2.4, 2.4), pos + Vector3.new(2.2, 13.2, 0), C(255, 236, 180), parent)
+	ball(Vector3.new(1.2, 1.2, 1.2), pos + Vector3.new(0, 14.6, 0), C(255, 200, 80), parent)
 	local light = Instance.new("PointLight")
-	light.Range = 32
-	light.Brightness = 1.4
+	light.Range = 34
+	light.Brightness = 1.5
 	light.Color = C(255, 220, 160)
 	light.Shadows = false
 	light.Enabled = false
@@ -123,13 +139,80 @@ local function lamp(pos, parent)
 	table.insert(lampLights, { light = light, bulb = bulb })
 end
 
+local leafColors = { C(110, 200, 80), C(90, 190, 90), C(140, 215, 90), C(80, 175, 110) }
+local blossom = { C(255, 170, 200), C(255, 220, 120), C(255, 255, 255), C(200, 160, 255) }
+
+-- Arbol cartoon: tronco redondo y copa de nubes de hojas
 local function tree(x, z, s, parent)
 	s = s or 1
-	P(Vector3.new(1.4 * s, 9 * s, 1.4 * s), Vector3.new(x, 4.5 * s, z), C(110, 78, 50), M.Wood, parent)
-	local leaf = deco(P(Vector3.new(8 * s, 8 * s, 8 * s), Vector3.new(x, 10 * s, z), C(70, 150, 60), M.Grass, parent))
-	leaf.Shape = Enum.PartType.Ball
-	local leaf2 = deco(P(Vector3.new(6 * s, 6 * s, 6 * s), Vector3.new(x + 2 * s, 12.5 * s, z - 1 * s), C(90, 170, 70), M.Grass, parent))
-	leaf2.Shape = Enum.PartType.Ball
+	cyl(Vector3.new(9 * s, 1.8 * s, 1.8 * s), CFrame.new(x, 4.5 * s, z) * CFrame.Angles(0, 0, math.pi / 2), C(150, 100, 60), parent)
+	local col = leafColors[rng:NextInteger(1, #leafColors)]
+	ball(Vector3.new(9 * s, 8 * s, 9 * s), Vector3.new(x, 10.5 * s, z), col, parent)
+	ball(Vector3.new(6 * s, 6 * s, 6 * s), Vector3.new(x + 3 * s, 12.5 * s, z - 1 * s), col:Lerp(C(255, 255, 255), 0.12), parent)
+	ball(Vector3.new(6 * s, 5.5 * s, 6 * s), Vector3.new(x - 2.6 * s, 12 * s, z + 1.6 * s), col:Lerp(C(0, 60, 0), 0.1), parent)
+	ball(Vector3.new(5 * s, 5 * s, 5 * s), Vector3.new(x, 14.5 * s, z), col:Lerp(C(255, 255, 255), 0.2), parent)
+	if rng:NextNumber() < 0.4 then
+		local bc = blossom[rng:NextInteger(1, #blossom)]
+		for i = 1, 5 do
+			local a = i / 5 * math.pi * 2
+			ball(Vector3.new(1.2 * s, 1.2 * s, 1.2 * s), Vector3.new(x + math.cos(a) * 4.2 * s, 11 * s + (i % 2) * 2 * s, z + math.sin(a) * 4.2 * s), bc, parent)
+		end
+	end
+end
+
+local flowerColors = { C(255, 90, 120), C(255, 200, 40), C(255, 255, 255), C(170, 110, 255), C(255, 140, 60), C(80, 170, 255) }
+local function flowers(x, z, w, d, parent)
+	deco(P(Vector3.new(w, 0.5, d), Vector3.new(x, 0.25, z), C(120, 80, 55), M.SmoothPlastic, parent))
+	for _ = 1, math.floor(w * d / 6) do
+		local px = x + rng:NextNumber(-w / 2 + 0.5, w / 2 - 0.5)
+		local pz = z + rng:NextNumber(-d / 2 + 0.5, d / 2 - 0.5)
+		deco(P(Vector3.new(0.2, 1, 0.2), Vector3.new(px, 0.9, pz), C(70, 160, 60), M.SmoothPlastic, parent))
+		ball(Vector3.new(0.9, 0.9, 0.9), Vector3.new(px, 1.5, pz), flowerColors[rng:NextInteger(1, #flowerColors)], parent)
+	end
+end
+
+local function bush(x, z, s, parent)
+	s = s or 1
+	local col = leafColors[rng:NextInteger(1, #leafColors)]
+	ball(Vector3.new(4 * s, 3.2 * s, 4 * s), Vector3.new(x, 1.4 * s, z), col, parent)
+	ball(Vector3.new(3 * s, 2.6 * s, 3 * s), Vector3.new(x + 1.8 * s, 1.2 * s, z + 0.6 * s), col:Lerp(C(255, 255, 255), 0.15), parent)
+end
+
+-- Cartel de zona sobre dos postes (no bloquea calles: va en la acera)
+local function zoneSign(text, pos, faceTo, bg, parent)
+	local cf = CFrame.lookAt(pos, Vector3.new(faceTo.X, pos.Y, faceTo.Z))
+	for _, sx in ipairs({ -7, 7 }) do
+		cyl(Vector3.new(12, 1, 1), cf * CFrame.new(sx, 6, 0) * CFrame.Angles(0, 0, math.pi / 2), C(255, 255, 255), parent)
+		ball(Vector3.new(1.8, 1.8, 1.8), (cf * CFrame.new(sx, 12.4, 0)).Position, bg, parent)
+	end
+	local board = sign(text, cf * CFrame.new(0, 10, 0) * CFrame.Angles(0, math.pi, 0), Vector3.new(16, 4, 0.6), bg, C(255, 255, 255), parent)
+	board.CanCollide = false
+	local cr = deco(P(Vector3.new(17, 4.8, 0.4), cf * CFrame.new(0, 10, 0.1), C(255, 255, 255), M.SmoothPlastic, parent))
+	cr.Name = "Marco"
+	return board
+end
+
+-- Fuente cartoon redonda con chorro (se puede beber)
+local function fountain(pos, r, parent)
+	cyl(Vector3.new(1.6, r * 2, r * 2), CFrame.new(pos + Vector3.new(0, 0.8, 0)) * CFrame.Angles(0, 0, math.pi / 2), C(235, 230, 245), parent)
+	local water = cyl(Vector3.new(0.3, r * 2 - 1.4, r * 2 - 1.4), CFrame.new(pos + Vector3.new(0, 1.55, 0)) * CFrame.Angles(0, 0, math.pi / 2), C(90, 190, 255), parent, M.Glass)
+	water.Transparency = 0.2
+	deco(water)
+	local column = cyl(Vector3.new(4, 1.6, 1.6), CFrame.new(pos + Vector3.new(0, 3, 0)) * CFrame.Angles(0, 0, math.pi / 2), C(235, 230, 245), parent)
+	cyl(Vector3.new(0.6, r, r), CFrame.new(pos + Vector3.new(0, 5, 0)) * CFrame.Angles(0, 0, math.pi / 2), C(235, 230, 245), parent)
+	local jet = ball(Vector3.new(2, 3, 2), pos + Vector3.new(0, 6.6, 0), C(140, 215, 255), parent)
+	jet.Material = M.Glass
+	jet.Transparency = 0.3
+	local pe = Instance.new("ParticleEmitter")
+	pe.Rate = 30
+	pe.Lifetime = NumberRange.new(0.8, 1.2)
+	pe.Speed = NumberRange.new(8, 11)
+	pe.SpreadAngle = Vector2.new(25, 25)
+	pe.Acceleration = Vector3.new(0, -25, 0)
+	pe.Size = NumberSequence.new(0.5, 0.1)
+	pe.Color = ColorSequence.new(C(200, 240, 255))
+	pe.Parent = jet
+	return column
 end
 
 local function palm(x, z, parent)
@@ -247,8 +330,8 @@ function World.build()
 	Lighting.Brightness = 2.2
 	Lighting.ClockTime = 9
 	Lighting.GeographicLatitude = 36
-	Lighting.Ambient = C(110, 100, 110)
-	Lighting.OutdoorAmbient = C(150, 140, 150)
+	Lighting.Ambient = C(125, 115, 130)
+	Lighting.OutdoorAmbient = C(170, 160, 175)
 	Lighting.GlobalShadows = true
 	Lighting.EnvironmentDiffuseScale = 0.5
 	Lighting.EnvironmentSpecularScale = 0.5
@@ -267,8 +350,9 @@ function World.build()
 	bloom.Parent = Lighting
 	local cc = Instance.new("ColorCorrectionEffect")
 	cc.Name = "CurroColor"
-	cc.Saturation = 0.18
-	cc.Contrast = 0.06
+	cc.Saturation = 0.3
+	cc.Contrast = 0.08
+	cc.Brightness = 0.03
 	cc.Parent = Lighting
 	local rays = Instance.new("SunRaysEffect")
 	rays.Intensity = 0.06
@@ -276,7 +360,7 @@ function World.build()
 
 	------------------------------------------------ Suelo, mar y limites
 	local ground = folder("Suelo")
-	P(Vector3.new(1120, 4, 1060), CFrame.new(0, -2, -30), C(96, 168, 78), M.Grass, ground)
+	P(Vector3.new(1120, 4, 1060), CFrame.new(0, -2, -30), C(120, 205, 95), M.SmoothPlastic, ground)
 	P(Vector3.new(1120, 4, 140), CFrame.new(0, -2, 570), C(236, 216, 160), M.Sand, ground)
 	local terrain = workspace.Terrain
 	terrain:FillBlock(CFrame.new(0, -20, 800), Vector3.new(1120, 8, 320), M.Sand)
@@ -298,10 +382,28 @@ function World.build()
 	local streets = folder("Calles")
 	local roads = { -480, -240, 0, 240, 480 }
 	for _, c in ipairs(roads) do
-		deco(P(Vector3.new(1000, 0.1, 24), CFrame.new(0, 0, c), C(48, 48, 54), M.Asphalt, streets))
-		deco(P(Vector3.new(24, 0.1, 1000), CFrame.new(c, 0.002, 0), C(48, 48, 54), M.Asphalt, streets))
-		deco(P(Vector3.new(1000, 0.12, 0.5), CFrame.new(0, 0, c), C(250, 210, 60), M.SmoothPlastic, streets))
-		deco(P(Vector3.new(0.5, 0.12, 1000), CFrame.new(c, 0, 0), C(250, 210, 60), M.SmoothPlastic, streets))
+		deco(P(Vector3.new(1000, 0.1, 24), CFrame.new(0, 0, c), C(78, 80, 96), M.SmoothPlastic, streets))
+		deco(P(Vector3.new(24, 0.1, 1000), CFrame.new(c, 0.002, 0), C(78, 80, 96), M.SmoothPlastic, streets))
+		-- Linea central discontinua
+		for t = -495, 495, 12 do
+			if math.abs(((t + 480) % 240) - 120) < 108 then
+				deco(P(Vector3.new(6, 0.12, 0.6), CFrame.new(t, 0, c), C(255, 215, 70), M.SmoothPlastic, streets))
+				deco(P(Vector3.new(0.6, 0.12, 6), CFrame.new(c, 0, t), C(255, 215, 70), M.SmoothPlastic, streets))
+			end
+		end
+	end
+	-- Pasos de cebra en todos los cruces
+	for _, cx in ipairs(roads) do
+		for _, cz in ipairs(roads) do
+			for _, dir in ipairs({ { 1, 0 }, { -1, 0 }, { 0, 1 }, { 0, -1 } }) do
+				for k = -4, 4 do
+					local off = Vector3.new(dir[1] * 15, 0, dir[2] * 15)
+					local along = Vector3.new(dir[2] * k * 2.4, 0, dir[1] * k * 2.4)
+					local size = dir[1] ~= 0 and Vector3.new(4, 0.13, 1.2) or Vector3.new(1.2, 0.13, 4)
+					deco(P(size, CFrame.new(Vector3.new(cx, 0, cz) + off + along), C(255, 255, 255), M.SmoothPlastic, streets))
+				end
+			end
+		end
 	end
 	L.roads = roads
 
@@ -310,16 +412,16 @@ function World.build()
 	local lotColor = {}
 	for _, bx in ipairs(blocks) do
 		for _, bz in ipairs(blocks) do
-			deco(P(Vector3.new(216, 0.12, 216), CFrame.new(bx, 0, bz), C(196, 196, 200), M.Concrete, streets))
-			local lc = C(96, 168, 78)
-			local lm = M.Grass
+			deco(P(Vector3.new(216, 0.12, 216), CFrame.new(bx, 0, bz), C(240, 228, 212), M.SmoothPlastic, streets))
+			local lc = C(125, 210, 100)
+			local lm = M.SmoothPlastic
 			if bx < 0 and bz < 0 then
-				lc, lm = C(170, 170, 176), M.Concrete
+				lc = C(215, 205, 225)
 			elseif bx < 0 and bz > 0 then
-				lc, lm = C(186, 180, 170), M.Concrete
+				lc = C(235, 215, 195)
 			end
 			if bx == -120 and bz == -120 then
-				lc, lm = C(214, 196, 170), M.Slate
+				lc = C(250, 220, 190)
 			end
 			lotColor[bx .. "," .. bz] = lc
 			deco(P(Vector3.new(196, 0.16, 196), CFrame.new(bx, 0, bz), lc, lm, streets))
@@ -359,6 +461,16 @@ function World.build()
 		end
 	end
 	L.spawn = CFrame.lookAt(Vector3.new(-120, 0.2, -70), Vector3.new(-120, 0.2, -120))
+	local plazaFountain = fountain(Vector3.new(-120, 0, -150), 7, plaza)
+	prompt(plazaFountain, "Beber agua", "Fuente de la plaza", "Drink", 0, 11)
+	for _, fx in ipairs({ -142, -98 }) do
+		for _, fz in ipairs({ -142, -98 }) do
+			flowers(fx, fz, 8, 4, plaza)
+		end
+	end
+	zoneSign("PLAZA DE MILICA", Vector3.new(-80, 0, -16), Vector3.new(-80, 0, 20), C(255, 110, 90), plaza)
+	zoneSign("CENTRO", Vector3.new(-256, 0, -150), Vector3.new(-200, 0, -150), C(120, 130, 220), plaza)
+	zoneSign("ZONA DE TIENDAS", Vector3.new(-80, 0, 16), Vector3.new(-80, 0, -20), C(240, 150, 40), plaza)
 	L.pigeonCenter = Vector3.new(-120, 0, -95)
 
 	-- Banco MILICASH (interior visitable con cajero)
@@ -386,7 +498,7 @@ function World.build()
 
 	------------------------------------------------ CENTRO (rascacielos)
 	local centro = folder("Centro")
-	local palette = { C(90, 140, 190), C(120, 170, 200), C(70, 100, 140), C(160, 190, 210), C(110, 120, 150), C(200, 170, 120) }
+	local palette = { C(255, 190, 200), C(170, 215, 255), C(200, 235, 180), C(255, 225, 150), C(215, 190, 255), C(255, 200, 160) }
 	for _, b in ipairs({ { -360, -360 }, { -120, -360 }, { -360, -120 } }) do
 		for _, o in ipairs({ { -50, -50 }, { 50, -50 }, { -50, 50 }, { 50, 50 } }) do
 			local x, z = b[1] + o[1], b[2] + o[2]
@@ -395,12 +507,12 @@ function World.build()
 				local d = rng:NextInteger(50, 70)
 				local h = rng:NextInteger(70, 210)
 				local col = palette[rng:NextInteger(1, #palette)]
-				local tw = P(Vector3.new(w, h, d), Vector3.new(x, h / 2, z), col, M.Glass, centro)
-				tw.Reflectance = 0.12
+				P(Vector3.new(w, h, d), Vector3.new(x, h / 2, z), col, M.SmoothPlastic, centro)
 				for y = 12, h - 6, 14 do
-					deco(P(Vector3.new(w + 0.6, 1.4, d + 0.6), Vector3.new(x, y, z), C(225, 225, 230), M.Concrete, centro))
+					deco(P(Vector3.new(w + 0.6, 1.4, d + 0.6), Vector3.new(x, y, z), C(255, 255, 255), M.SmoothPlastic, centro))
+					deco(P(Vector3.new(w + 0.3, 5, d + 0.3), Vector3.new(x, y + 5, z), C(150, 205, 245), M.Glass, centro)).Transparency = 0.15
 				end
-				P(Vector3.new(w - 6, 4, d - 6), Vector3.new(x, h + 2, z), C(80, 80, 88), M.Concrete, centro)
+				P(Vector3.new(w - 6, 4, d - 6), Vector3.new(x, h + 2, z), col:Lerp(C(255, 255, 255), 0.4), M.SmoothPlastic, centro)
 				if h > 150 then
 					P(Vector3.new(1, 30, 1), Vector3.new(x, h + 19, z), C(200, 200, 210), M.Metal, centro)
 					deco(P(Vector3.new(1.6, 1.6, 1.6), Vector3.new(x, h + 34, z), C(255, 40, 40), M.Neon, centro))
@@ -414,53 +526,31 @@ function World.build()
 
 	------------------------------------------------ RESIDENCIAL + CASA CURRO
 	local resi = folder("Residencial")
-	local house = room(resi, CFrame.new(95, 0, -64) * yaw(math.pi), 44, 32, 13, {
-		name = "CasaCurro", wall = C(250, 225, 190), roof = "gable", roofColor = C(190, 80, 60),
-		floor = C(190, 150, 110), doorW = 8,
-	})
-	sign("CASA CURRO", house.local_(0, 15.2, -16.6), Vector3.new(14, 2.4, 0.4), C(190, 80, 60), C(255, 250, 230), house.folder)
-	-- Cama (dormir)
-	local bedC = house.local_(-14, 0, 10)
-	P(Vector3.new(10, 1.6, 13), bedC * CFrame.new(0, 0.8, 0), C(120, 80, 60), M.Wood, house.folder)
-	local mattress = P(Vector3.new(9.4, 1, 12.4), bedC * CFrame.new(0, 2.1, 0), C(240, 240, 250), M.Fabric, house.folder)
-	P(Vector3.new(9.4, 0.4, 7), bedC * CFrame.new(0, 2.7, -2.5), C(120, 160, 230), M.Fabric, house.folder)
-	P(Vector3.new(6, 1, 2.5), bedC * CFrame.new(0, 3, 4.5), C(255, 255, 255), M.Fabric, house.folder)
-	P(Vector3.new(10, 5, 1), bedC * CFrame.new(0, 2.5, 6.6), C(120, 80, 60), M.Wood, house.folder)
-	prompt(mattress, "Dormir", "Cama", "Sleep", 0.5)
-	L.bed = bedC.Position
-	-- Nevera
-	local fridge = P(Vector3.new(4, 8, 3.5), house.local_(18, 4, 13), C(235, 240, 245), M.Metal, house.folder)
-	prompt(fridge, "Picar algo", "Nevera", "Fridge")
-	P(Vector3.new(4, 3.5, 12), house.local_(18.5, 1.75, 3), C(230, 220, 200), M.Marble, house.folder)
-	-- Sofa, tele y alfombra
-	P(Vector3.new(12, 2, 4), house.local_(4, 1, -4), C(200, 60, 70), M.Fabric, house.folder)
-	P(Vector3.new(12, 3, 1.2), house.local_(4, 2.5, -5.6), C(200, 60, 70), M.Fabric, house.folder)
-	P(Vector3.new(10, 1.6, 2), house.local_(4, 0.8, 13.5), C(60, 50, 45), M.Wood, house.folder)
-	local tv = P(Vector3.new(9, 5, 0.4), house.local_(4, 4.4, 14.3), C(20, 20, 25), M.SmoothPlastic, house.folder)
-	local tvScreen = deco(P(Vector3.new(8.4, 4.4, 0.1), house.local_(4, 4.4, 14.05), C(90, 180, 255), M.Neon, house.folder))
-	tvScreen.Name = "TV"
-	deco(P(Vector3.new(14, 0.1, 10), house.local_(4, 0.18, 4), C(240, 200, 90), M.Fabric, house.folder)).Shape = Enum.PartType.Block
-	tv.Name = "TVFrame"
-	-- Camitas de los seis gatos (cada uno su rincon)
-	for i, id in ipairs(Config.CatOrder) do
-		local cushion = deco(P(Vector3.new(0.8, 4, 4), house.local_(-21 + i * 2.6, 0.4, -12) * CFrame.Angles(0, 0, math.rad(90)), C(150 + i * 15, 100, 200 - i * 20), M.Fabric, house.folder))
-		cushion.Shape = Enum.PartType.Cylinder
-		local tag = Instance.new("BillboardGui")
-		tag.Size = UDim2.fromOffset(90, 22)
-		tag.StudsOffset = Vector3.new(0, 1.5, 0)
-		tag.MaxDistance = 40
-		tag.Parent = cushion
-		local tl = Instance.new("TextLabel")
-		tl.Size = UDim2.fromScale(1, 1)
-		tl.BackgroundTransparency = 1
-		tl.Text = Config.Cats[id].display
-		tl.TextScaled = true
-		tl.Font = Enum.Font.FredokaOne
-		tl.TextColor3 = Color3.new(1, 1, 1)
-		tl.TextStrokeTransparency = 0.4
-		tl.Parent = tag
+	-- La Casa Curro (publica) y las casas de los jugadores las construye HouseService.
+	-- Aqui solo se definen las parcelas: cf mira hacia la calle (su -Z local).
+	L.curroCF = CFrame.new(95, 0, -64) * yaw(math.pi)
+	L.plots = {}
+	for _, b in ipairs({ { 360, -120 }, { 120, -360 }, { 360, -360 } }) do
+		for _, row in ipairs({ -48, 48 }) do
+			for _, col in ipairs({ -64, 0, 64 }) do
+				local face = row < 0 and 0 or math.pi
+				table.insert(L.plots, { cf = CFrame.new(b[1] + col, 0, b[2] + row) * yaw(face) })
+			end
+		end
 	end
-	L.home = house.doorOutside
+	table.insert(L.plots, { cf = CFrame.new(50, 0, -168) })
+	table.insert(L.plots, { cf = CFrame.new(190, 0, -168) })
+	-- Setos y arbolitos entre parcelas
+	for _, b in ipairs({ { 360, -120 }, { 120, -360 }, { 360, -360 } }) do
+		for _, col in ipairs({ -32, 32 }) do
+			for _, row in ipairs({ -48, 48 }) do
+				bush(b[1] + col, b[2] + row - 20, 1, resi)
+				bush(b[1] + col, b[2] + row + 20, 1, resi)
+			end
+		end
+		zoneSign("BARRIO DE LOS BIGOTES", Vector3.new(b[1] - 96, 0, b[2] - 104), Vector3.new(b[1] - 96, 0, b[2] - 140), C(255, 130, 170), resi)
+	end
+	zoneSign("CASA CURRO", Vector3.new(60, 0, -16), Vector3.new(60, 0, 20), C(255, 150, 60), resi)
 	-- Garaje
 	local gcf = CFrame.new(145, 0, -64) * yaw(math.pi)
 	P(Vector3.new(1, 12, 22), gcf * CFrame.new(-9, 6, 0), C(220, 210, 190), M.Brick, resi)
@@ -471,25 +561,6 @@ function World.build()
 	local garagePanel = P(Vector3.new(2, 4, 1), gcf * CFrame.new(-7.5, 2, -10), C(60, 60, 70), M.Metal, resi)
 	prompt(garagePanel, "Sacar mi coche", "Garaje", "Garage")
 	L.garageSpot = CFrame.new(145, 0, -30) * yaw(math.pi)
-
-	local houseColors = { C(250, 200, 200), C(200, 230, 250), C(210, 240, 200), C(250, 240, 190), C(230, 210, 250), C(250, 220, 180) }
-	local roofColors = { C(170, 70, 50), C(80, 90, 120), C(90, 120, 80), C(140, 90, 60) }
-	local function genericHouse(x, z, facePlusZ)
-		local cf = CFrame.new(x, 0, z) * yaw(facePlusZ and math.pi or 0)
-		local hh = room(resi, cf, 32, 26, 12, {
-			name = "Casa", wall = houseColors[rng:NextInteger(1, #houseColors)], roof = "gable",
-			roofColor = roofColors[rng:NextInteger(1, #roofColors)], closedDoor = true, doorW = 6,
-		})
-		table.insert(L.deliveryTargets, hh.doorOutside)
-		tree(x + 22, z, 0.8, resi)
-	end
-	genericHouse(80, -180, false)
-	genericHouse(160, -180, false)
-	for _, b in ipairs({ { 360, -120 }, { 120, -360 }, { 360, -360 } }) do
-		for _, o in ipairs({ { -48, -50 }, { 48, -50 }, { -48, 50 }, { 48, 50 } }) do
-			genericHouse(b[1] + o[1], b[2] + o[2], o[2] > 0)
-		end
-	end
 
 	------------------------------------------------ COMERCIAL
 	local com = folder("Comercial")
@@ -558,9 +629,11 @@ function World.build()
 	})
 	local cdesk = P(Vector3.new(10, 4, 3), con.local_(0, 2, 10), C(30, 30, 40), M.Marble, con.folder)
 	prompt(cdesk, "Comprar coche", "Concesionario", "Shop:coches")
-	sign("PRUEBA GRATIS", CFrame.new(-360, 6, 352) * yaw(math.pi), Vector3.new(20, 3, 0.5), C(20, 40, 90), C(255, 255, 255), com)
+	sign("PRUEBA GRATIS - TODOS LOS MODELOS", CFrame.new(-360, 7, 330) * yaw(math.pi), Vector3.new(30, 3, 0.5), C(20, 40, 90), C(255, 255, 255), com)
 	for i, id in ipairs(Config.CarOrder) do
-		table.insert(L.publicCars, { spec = id, cf = CFrame.new(-430 + (i - 1) * 34, 0, 400) * yaw(math.pi) })
+		local col = (i - 1) % 7
+		local row = math.floor((i - 1) / 7)
+		table.insert(L.publicCars, { spec = id, cf = CFrame.new(-450 + col * 30, 0, 346 + row * 38) * yaw(math.pi) })
 	end
 	L.shops.coches = con.local_(0, 0, 0).Position
 
@@ -584,6 +657,15 @@ function World.build()
 	deco(P(Vector3.new(1, 0.6, 1), CFrame.new(150, 4.3, 90), C(80, 170, 255), M.Neon, park))
 	prompt(fountain, "Beber agua", "Fuente", "Drink")
 	L.parkCenter = Vector3.new(120, 0, 120)
+	local bigFountain = fountain(Vector3.new(60, 0, 60), 9, park)
+	prompt(bigFountain, "Beber agua", "Fuente del parque", "Drink", 0, 12)
+	flowers(40, 140, 14, 6, park)
+	flowers(180, 60, 14, 6, park)
+	flowers(70, 190, 10, 5, park)
+	for i = 1, 10 do
+		bush(30 + i * 16, 30, 0.9, park)
+	end
+	zoneSign("PARQUE DE LOS GATOS", Vector3.new(30, 0, 16), Vector3.new(30, 0, -20), C(90, 190, 90), park)
 
 	-- Callejon de los rivales de Nene
 	local alley = folder("Callejon")
