@@ -15,6 +15,12 @@ local HttpService = game:GetService("HttpService")
 local player = Players.LocalPlayer
 local camera = workspace.CurrentCamera
 
+if shared.CurroHousesRunning then
+	warn("[THE CURRO CATS] Hay DOS scripts CurroHouses en StarterPlayerScripts. Borra el antiguo.")
+	return
+end
+shared.CurroHousesRunning = true
+
 local Config = require(ReplicatedStorage:WaitForChild("CurroConfig"))
 local HouseConfig = require(ReplicatedStorage:WaitForChild("HouseConfig"))
 local HouseBuilder = require(ReplicatedStorage:WaitForChild("HouseBuilder"))

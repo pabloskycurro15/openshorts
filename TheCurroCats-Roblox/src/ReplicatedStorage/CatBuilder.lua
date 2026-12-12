@@ -310,7 +310,19 @@ function CatBuilder.build(look, opts)
 		hum.RequiresNeck = false
 		hum.BreakJointsOnDeath = false
 		hum.UseJumpPower = true
+		-- Sin escalado automatico R15: el gato es un modelo propio y el escalado
+		-- cambiaria HipHeight y lo dejaria flotando o arrastrandose.
+		hum.AutomaticScalingEnabled = false
 		hum.Parent = model
+		-- Solo el HumanoidRootPart toca cosas: las piezas decorativas no activan
+		-- asientos ni otros Touched (si no, el gato se puede quedar sentado solo).
+		for _, d in ipairs(model:GetDescendants()) do
+			if d:IsA("BasePart") and d ~= hrp then
+				d.CanCollide = false
+				d.CanTouch = false
+				d.Massless = true
+			end
+		end
 	end
 
 	model:SetAttribute("HrpHeight", hrpY * S)

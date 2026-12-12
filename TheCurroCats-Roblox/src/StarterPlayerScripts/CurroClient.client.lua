@@ -18,6 +18,13 @@ local HttpService = game:GetService("HttpService")
 local player = Players.LocalPlayer
 local camera = workspace.CurrentCamera
 
+-- Proteccion: si quedo una copia antigua de este LocalScript, solo corre una
+if shared.CurroClientRunning then
+	warn("[THE CURRO CATS] Hay DOS scripts CurroClient en StarterPlayerScripts. Borra el antiguo.")
+	return
+end
+shared.CurroClientRunning = true
+
 local Config = require(ReplicatedStorage:WaitForChild("CurroConfig"))
 local CatBuilder = require(ReplicatedStorage:WaitForChild("CatBuilder"))
 local CarBuilder = require(ReplicatedStorage:WaitForChild("CarBuilder"))
@@ -1560,4 +1567,66 @@ end)
 -- Inicio
 ----------------------------------------------------------------------
 showToast("Bienvenido/a a Curro City! Sigue la mision de la izquierda.", 6)
+----------------------------------------------------------------------
+-- Vigilante de movimiento: si intentas andar y el gato no avanza, intenta
+-- desatascarlo, escribe un diagnostico en Output y ofrece volver a la plaza.
+----------------------------------------------------------------------
+local unstuckBtn = button(gui, "¿Atascado? Volver a la plaza", { Size = UDim2.fromOffset(300, 54), Position = UDim2.new(0.5, 0, 0, 120), AnchorPoint = Vector2.new(0.5, 0), BackgroundColor3 = C(255, 90, 140), Visible = false, ZIndex = 20 }, function()
+	Action:FireServer("Respawn")
+end)
+unstuckBtn.Activated:Connect(function()
+	unstuckBtn.Visible = false
+end)
+local stuckTime, lastPos, diagPrinted = 0, nil, false
+task.spawn(function()
+	while true do
+		task.wait(0.5)
+		local char = player.Character
+		local hum = char and char:FindFirstChildOfClass("Humanoid")
+		local hrp = char and char:FindFirstChild("HumanoidRootPart")
+		if not (hum and hrp) or hum.Health <= 0 or hum.SeatPart or char:GetAttribute("Emote") then
+			stuckTime, lastPos = 0, nil
+			unstuckBtn.Visible = false
+		else
+			local pos = hrp.Position
+			local moved = lastPos and Vector3.new(pos.X - lastPos.X, 0, pos.Z - lastPos.Z).Magnitude or 99
+			lastPos = pos
+			if hum.MoveDirection.Magnitude > 0.1 and moved < 1.2 then
+				stuckTime += 0.5
+			else
+				stuckTime = 0
+				unstuckBtn.Visible = false
+			end
+			if stuckTime >= 1.5 and (stuckTime - 1.5) % 3 == 0 then
+				-- Arreglos locales (el cliente es dueno de la fisica de su gato)
+				hum.PlatformStand = false
+				hum.Sit = false
+				for _, d in ipairs(char:GetDescendants()) do
+					if d:IsA("BasePart") then
+						if d.Anchored then
+							d.Anchored = false
+						end
+						if d ~= hrp and d.CanCollide then
+							d.CanCollide = false
+						end
+					end
+				end
+				if hum.WalkSpeed < 8 then
+					hum.WalkSpeed = 16
+				end
+				hum:ChangeState(Enum.HumanoidStateType.GettingUp)
+				if not diagPrinted then
+					diagPrinted = true
+					warn(string.format("[THE CURRO CATS] Diagnostico: el gato no avanza. Estado=%s Velocidad=%.1f WalkSpeed=%.1f HipHeight=%.2f Suelo=%s Pos=(%.0f, %.1f, %.0f) Anclado=%s",
+						tostring(hum:GetState()), Vector3.new(hrp.AssemblyLinearVelocity.X, 0, hrp.AssemblyLinearVelocity.Z).Magnitude,
+						hum.WalkSpeed, hum.HipHeight, tostring(hum.FloorMaterial), pos.X, pos.Y, pos.Z, tostring(hrp.Anchored)))
+				end
+			end
+			if stuckTime >= 4 then
+				unstuckBtn.Visible = true
+			end
+		end
+	end
+end)
+
 print("[THE CURRO CATS] Cliente listo")

@@ -18,6 +18,18 @@ local CarBuilder = require(ReplicatedStorage:WaitForChild("CarBuilder"))
 local World = require(script.Parent:WaitForChild("WorldBuilder"))
 local HouseService = require(script.Parent:WaitForChild("HouseService"))
 
+-- Proteccion: si quedo una copia antigua de este script en ServerScriptService,
+-- las dos copias se pelearian por el personaje (no te podrias mover). Solo corre una.
+if workspace:GetAttribute("CurroServerRunning") then
+	warn("[THE CURRO CATS] Hay DOS scripts GameServer en ServerScriptService. Borra el antiguo. Esta copia se detiene.")
+	return
+end
+workspace:SetAttribute("CurroServerRunning", true)
+
+-- Version del mapa: si cambia, no se reutiliza la posicion guardada (el mapa es distinto
+-- y podrias aparecer dentro de una casa o un arbol nuevo).
+local WORLD_VERSION = 3
+
 Players.CharacterAutoLoads = false
 
 ----------------------------------------------------------------------
@@ -168,6 +180,7 @@ local function save(p)
 	if hrp and not p:GetAttribute("InHouse") then
 		local h = char:GetAttribute("HrpHeight") or 2.7
 		d.pos = { hrp.Position.X, hrp.Position.Y - h, hrp.Position.Z }
+		d.worldVer = WORLD_VERSION
 	end
 	local copy = {}
 	for k, v in pairs(d) do
@@ -453,6 +466,31 @@ local function findGround(pos)
 		return r.Position.Y
 	end
 	return 0
+end
+
+-- Suelo seguro cerca de una posicion guardada: el suelo debe estar a la altura
+-- guardada (no un tejado ni la copa de un arbol) y no puede haber nada solido
+-- donde iria el gato. Devuelve nil si no es seguro (entonces se usa la plaza).
+local function safeGroundAt(pos)
+	local params = RaycastParams.new()
+	params.FilterType = Enum.RaycastFilterType.Exclude
+	params.FilterDescendantsInstances = { carsFolder, npcFolder, coinFolder }
+	local r = workspace:Raycast(pos + Vector3.new(0, 3, 0), Vector3.new(0, -10, 0), params)
+	if not r or math.abs(r.Position.Y - pos.Y) > 3 then
+		return nil
+	end
+	local ok, blocked = pcall(function()
+		local op = OverlapParams.new()
+		op.FilterType = Enum.RaycastFilterType.Exclude
+		op.FilterDescendantsInstances = { carsFolder, npcFolder, coinFolder }
+		op.RespectCanCollide = true
+		local hits = workspace:GetPartBoundsInBox(CFrame.new(r.Position + Vector3.new(0, 3.2, 0)), Vector3.new(3, 5, 3), op)
+		return #hits > 0
+	end)
+	if ok and blocked then
+		return nil
+	end
+	return r.Position
 end
 
 local function spawnPlayerCar(p, cf)
@@ -1088,10 +1126,14 @@ local function onPlayer(p)
 	sessions[p] = d
 	sync(p)
 	local cf = L.spawn
-	if type(d.pos) == "table" and #d.pos == 3 then
+	if d.worldVer == WORLD_VERSION and type(d.pos) == "table" and #d.pos == 3 then
 		local x, y, z = d.pos[1], d.pos[2], d.pos[3]
-		if math.abs(x) < 540 and z > -540 and z < 630 and y > -3 and y < 300 then
-			cf = CFrame.new(x, findGround(Vector3.new(x, y, z)) + 0.2, z)
+		if type(x) == "number" and type(y) == "number" and type(z) == "number"
+			and math.abs(x) < 540 and z > -540 and z < 630 and y > -3 and y < 300 then
+			local safe = safeGroundAt(Vector3.new(x, y, z))
+			if safe then
+				cf = CFrame.new(safe + Vector3.new(0, 0.2, 0))
+			end
 		end
 	end
 	spawnCat(p, cf)
