@@ -286,6 +286,50 @@ function HouseBuilder.exterior(styleId, cf, wallColor, parent)
 		end
 	end
 
+	------------------------------------------------ Detalles cartoon (todas las casas)
+	-- Molduras en las esquinas y canalon bajo el tejado
+	for _, sx in ipairs({ -1, 1 }) do
+		for _, sz in ipairs({ -1, 1 }) do
+			P(Vector3.new(1.1, h, 1.1), at(sx * (w / 2), h / 2, sz * (d / 2)), trim, M.SmoothPlastic, false)
+		end
+	end
+	P(Vector3.new(w + 1.4, 0.5, 0.7), at(0, h - 0.1, -d / 2 - 0.35), trim, M.SmoothPlastic, false)
+	-- Farolillos encendidos a los lados de la puerta
+	for _, sx in ipairs({ -1, 1 }) do
+		local x = sx * (doorW / 2 + 1.6)
+		P(Vector3.new(0.5, 0.5, 0.8), at(x, doorH - 0.6, -d / 2 - 0.6), C(40, 40, 45), M.Metal, false)
+		local lampGlass = P(Vector3.new(0.9, 1.3, 0.9), at(x, doorH - 1.5, -d / 2 - 1), C(255, 225, 140), M.Neon, false)
+		lampGlass.Transparency = 0.15
+		local l = Instance.new("PointLight")
+		l.Color = C(255, 210, 140)
+		l.Range = 14
+		l.Brightness = 1.3
+		l.Parent = lampGlass
+	end
+	-- Escalones de entrada
+	P(Vector3.new(doorW + 2, 0.45, 1.6), at(0, 0.22, -d / 2 - 3.4), C(215, 210, 200), M.SmoothPlastic)
+	-- Numero de la casa
+	local plate = P(Vector3.new(1.8, 1.2, 0.2), at(doorW / 2 + 1.6, doorH + 0.6, -d / 2 - 0.55), C(255, 255, 255), M.SmoothPlastic, false)
+	emojiSign(plate, Enum.NormalId.Front, "🐾", nil, C(80, 60, 50))
+	-- Jardineras con flores bajo las ventanas de planta baja (si no tiene ya)
+	if not e.plants then
+		local flowerC = { C(255, 90, 130), C(255, 210, 60), C(200, 120, 255), C(255, 255, 255) }
+		for _, sx in ipairs({ -1, 1 }) do
+			local x = sx * math.max(doorW / 2 + (big and 7 or 4.5) / 2 + 2.5, w * 0.3)
+			local wy = floorH * 0.55 - (big and floorH * 0.55 or 4.5) / 2
+			P(Vector3.new(5.2, 0.9, 1.1), at(x, wy - 0.6, -d / 2 - 0.75), C(160, 105, 70), M.WoodPlanks, false)
+			for i = -2, 2 do
+				ball(Vector3.new(0.9, 0.9, 0.9), at(x + i * 0.95, wy, -d / 2 - 0.8), flowerC[(i + 3) % 4 + 1], M.SmoothPlastic)
+			end
+		end
+	end
+	-- Arbustos redondos en la fachada
+	for _, sx in ipairs({ -1, 1 }) do
+		for i = 0, 1 do
+			ball(Vector3.new(3, 2.6, 2.4), at(sx * (w / 2 - 2 - i * 3.4), 1.3, -d / 2 - 1.6), C(90, 180, 80):Lerp(C(60, 140, 60), i * 0.4), M.Grass)
+		end
+	end
+
 	model.PrimaryPart = door
 	if parent then
 		model.Parent = parent

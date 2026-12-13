@@ -124,6 +124,11 @@ HouseConfig.Categories = {
 	{ id = "juguetes", name = "Juguetes", icon = "🧶" }, { id = "camasgato", name = "Camas de gato", icon = "😺" },
 	{ id = "rascadores", name = "Rascadores", icon = "🐾" }, { id = "comederos", name = "Comederos", icon = "🐟" },
 	{ id = "bebederos", name = "Bebederos", icon = "💧" },
+	{ id = "bano", name = "Bano", icon = "🛁" }, { id = "despacho", name = "Despacho", icon = "💻" },
+	{ id = "gaming", name = "Gaming", icon = "🎮" }, { id = "musica", name = "Musica", icon = "🎸" },
+	{ id = "jardin", name = "Jardin", icon = "🌳" }, { id = "piscina", name = "Piscina", icon = "🏊" },
+	{ id = "fiesta", name = "Fiesta", icon = "🎉" }, { id = "navidad", name = "Navidad", icon = "🎄" },
+	{ id = "deporte", name = "Deporte", icon = "⚽" }, { id = "infantil", name = "Infantil", icon = "🧸" },
 }
 
 local F = {}
@@ -193,6 +198,318 @@ add("feeder_deluxe", "comederos", "Comedero deluxe", 110, "bowl", { 3, 3, 2.4 },
 add("water_bowl", "bebederos", "Cuenco de agua", 20, "bowl", { 1.8, 1.8, 0.8 }, C(80, 160, 240), { act = "Drink" })
 add("water_fountain", "bebederos", "Fuente de agua", 90, "bowl", { 2.4, 2.4, 2 }, C(240, 240, 250), { act = "Drink", fountain = true })
 add("water_deluxe", "bebederos", "Bebedero deluxe", 130, "bowl", { 3, 3, 2.6 }, C(150, 230, 255), { act = "Drink", deluxe = true })
+
+-- Mas variedad de los muebles de siempre
+add("sofa_l", "sofas", "Sofa rinconera", 320, "sofa", { 12, 3.8, 3.4 }, C(90, 90, 100), { seats = 4 })
+add("sofa_velvet", "sofas", "Sofa terciopelo", 260, "sofa", { 9, 3.6, 3.4 }, C(150, 40, 90), { seats = 3 })
+add("sofa_mint", "sofas", "Sofa menta", 180, "sofa", { 8, 3.6, 3.4 }, C(150, 230, 200), { seats = 2 })
+add("puff_heart", "sofas", "Puf corazon", 90, "puff", { 3.6, 3.6, 2.4 }, C(255, 110, 150))
+add("bed_bunk_kids", "camas", "Cama infantil", 200, "bed", { 5.5, 9, 3 }, C(120, 220, 150), { act = "Sleep" })
+add("bed_royal", "camas", "Cama real", 900, "bed", { 10, 11, 9 }, C(250, 200, 60), { act = "Sleep", double = true, canopy = true })
+add("table_glass", "mesas", "Mesa de cristal", 220, "table", { 8, 4.5, 3 }, C(190, 230, 250))
+add("table_picnic", "mesas", "Mesa de picnic", 120, "table", { 8, 5, 3 }, C(170, 120, 70))
+add("chair_bar", "sillas", "Taburete alto", 50, "chair", { 2.2, 2.2, 5 }, C(240, 240, 245))
+add("chair_egg", "sillas", "Sillon huevo", 240, "chair", { 3.8, 3.8, 4.5 }, C(250, 250, 250), { arm = true })
+add("tv_cinema", "teles", "Tele de cine", 600, "tv", { 12, 2.4, 8 }, C(20, 20, 24), { big = true })
+add("rug_rainbow", "alfombras", "Alfombra arcoiris", 140, "rug", { 10, 7, 0.2 }, C(255, 160, 80), { flat = true })
+add("rug_star", "alfombras", "Alfombra redonda azul", 90, "rug", { 9, 9, 0.2 }, C(80, 120, 220), { flat = true, round = true })
+add("lamp_lava", "lamparas", "Lampara de lava", 120, "lamp", { 1.8, 1.8, 3.6 }, C(255, 90, 200), { neon = true })
+add("lamp_tall_gold", "lamparas", "Lampara dorada", 180, "lamp", { 2.2, 2.2, 8 }, C(250, 200, 80))
+add("paint_sunset", "cuadros", "Cuadro atardecer", 120, "painting", { 6, 0.4, 4 }, C(255, 150, 90), { wall = true, art = "🌅" })
+add("paint_city", "cuadros", "Cuadro Curro City", 140, "painting", { 7, 0.4, 4 }, C(120, 160, 220), { wall = true, art = "🏙️", label = "CURRO CITY" })
+add("paint_nene", "cuadros", "Retrato de Nene", 150, "painting", { 5, 0.4, 4 }, C(196, 176, 150), { wall = true, art = "😺", label = "NENE" })
+add("paint_fish", "cuadros", "Cuadro del pez", 70, "painting", { 4, 0.4, 3 }, C(120, 210, 255), { wall = true, art = "🐟" })
+add("plant_palm", "plantas", "Palmera de interior", 110, "plant", { 3.5, 3.5, 9 }, C(80, 180, 90), { tree = true })
+add("plant_flowers", "plantas", "Jarron de flores", 45, "plant", { 2, 2, 3.5 }, C(255, 120, 170))
+add("shelf_tall", "estanterias", "Estanteria alta", 160, "shelf", { 5, 2, 10 }, C(240, 240, 240), { books = true })
+add("wardrobe_white", "armarios", "Armario blanco", 180, "wardrobe", { 6, 2.6, 8 }, C(250, 250, 250), { doors = 2 })
+add("kitchen_pink", "cocinas", "Cocina rosa", 260, "kitchen", { 6, 3, 3.6 }, C(255, 170, 200), { stove = true })
+add("kitchen_bar", "cocinas", "Barra de desayuno", 200, "kitchen", { 9, 3.5, 3.6 }, C(60, 60, 70), { island = true })
+add("fridge_pink", "neveras", "Nevera rosa", 220, "fridge", { 3.6, 3, 6.5 }, C(255, 170, 200), { act = "Eat", retro = true })
+add("catbed_cloud", "camasgato", "Nube para gatos", 160, "catbed", { 4, 4, 1.6 }, C(240, 245, 255), { act = "Sleep" })
+add("scratch_castle", "rascadores", "Castillo rascador", 320, "scratcher", { 5, 5, 12 }, C(200, 160, 230), { act = "Scratch", tower = true })
+
+----------------------------------------------------------------------
+-- Muebles NUEVOS pieza a pieza (kind = "parts")
+-- { tipo, ancho, alto, fondo, x, y(centro), z, color, material, opciones }
+----------------------------------------------------------------------
+local function part(id, cat, name, price, size, color, parts, extra)
+	extra = extra or {}
+	extra.parts = parts
+	add(id, cat, name, price, "parts", size, color, extra)
+end
+local W, B, G = C(250, 250, 250), C(30, 30, 36), C(190, 190, 200)
+local WOOD = C(170, 120, 80)
+
+-- BANO
+part("bath_tub", "bano", "Banera", 260, { 8, 4, 2.6 }, W, {
+	{ "b", 8, 2.2, 4, 0, 1.1, 0, "main", "SmoothPlastic", { c = true } },
+	{ "b", 7, 0.4, 3, 0, 2.05, 0, C(140, 210, 255), "Glass", { transp = 0.3 } },
+	{ "c", 0.4, 1.2, 0, -3.4, 2.6, 0, G, "Metal" },
+}, { act = "Sleep" })
+part("bath_toilet", "bano", "Vater", 120, { 2.6, 3.4, 3.6 }, W, {
+	{ "b", 2, 1.6, 2.4, 0, 0.8, -0.3, "main", nil, { c = true } },
+	{ "b", 2.4, 0.3, 2.8, 0, 1.75, -0.4, "main" },
+	{ "b", 2.4, 2, 1, 0, 2.6, 1.2, "main" },
+	{ "seat", 1.6, 0, 1.6, 0, 1.9, -0.4 },
+})
+part("bath_sink", "bano", "Lavabo con espejo", 150, { 4, 2.4, 7 }, W, {
+	{ "b", 1, 3, 1, 0, 1.5, 0.3, "main" },
+	{ "b", 4, 0.8, 2.4, 0, 3.4, 0, "main" },
+	{ "b", 3.4, 3, 0.2, 0, 5.4, 1.1, C(200, 230, 255), "Glass", { transp = 0.15 } },
+	{ "c", 0.3, 0.8, 0, 0, 4, 0.6, G, "Metal" },
+}, { act = "Drink" })
+part("bath_shower", "bano", "Ducha de cristal", 280, { 4.5, 4.5, 8 }, W, {
+	{ "b", 4.5, 0.4, 4.5, 0, 0.2, 0, "main" },
+	{ "b", 0.2, 7.6, 4.5, -2.15, 4, 0, C(200, 230, 255), "Glass", { transp = 0.55 } },
+	{ "b", 4.5, 7.6, 0.2, 0, 4, 2.15, C(200, 230, 255), "Glass", { transp = 0.55 } },
+	{ "c", 1.2, 0.2, 0, 1, 7.4, 1, G, "Metal" },
+})
+part("bath_towels", "bano", "Toallero", 50, { 3, 1, 5 }, C(120, 200, 255), {
+	{ "b", 0.2, 5, 0.2, -1.4, 2.5, 0, G, "Metal" }, { "b", 0.2, 5, 0.2, 1.4, 2.5, 0, G, "Metal" },
+	{ "b", 2.6, 2, 0.3, 0, 3.4, 0, "main", "Fabric" }, { "b", 2.6, 1.4, 0.3, 0, 1.6, 0, C(255, 170, 200), "Fabric" },
+})
+part("bath_duck", "bano", "Pato de goma gigante", 40, { 2, 2, 2 }, C(255, 220, 40), {
+	{ "s", 2, 1.6, 2, 0, 0.8, 0, "main" }, { "s", 1.1, 1.1, 1.1, 0, 1.9, -0.4, "main" },
+	{ "b", 0.6, 0.3, 0.5, 0, 1.8, -1, C(255, 140, 30) },
+})
+
+-- DESPACHO
+part("office_desk", "despacho", "Escritorio con ordenador", 260, { 7, 3.6, 6 }, WOOD, {
+	{ "b", 7, 0.4, 3.6, 0, 3, 0, "main", "Wood", { c = true } },
+	{ "b", 0.4, 3, 3.4, -3.2, 1.5, 0, "dark", "Wood" }, { "b", 0.4, 3, 3.4, 3.2, 1.5, 0, "dark", "Wood" },
+	{ "screen", 3.2, 2, 0.2, 0, 4.6, 0.8, nil, nil, { art = "💻", bg = C(60, 140, 230) } },
+	{ "b", 2.4, 0.15, 1, 0, 3.27, -0.6, B },
+})
+part("office_chair", "despacho", "Silla de oficina", 110, { 2.8, 2.8, 4.6 }, B, {
+	{ "c", 2.6, 0.3, 0, 0, 0.3, 0, G, "Metal" }, { "c", 0.4, 1.6, 0, 0, 1.2, 0, G, "Metal" },
+	{ "b", 2.6, 0.5, 2.6, 0, 2.2, 0, "main", "Fabric" }, { "b", 2.6, 2.4, 0.4, 0, 3.6, 1.1, "main", "Fabric" },
+	{ "seat", 2, 0, 2, 0, 2.5, 0 },
+})
+part("office_lamp", "despacho", "Flexo", 40, { 1.6, 1.6, 2.6 }, C(255, 90, 90), {
+	{ "c", 1.4, 0.2, 0, 0, 0.1, 0, "main" }, { "b", 0.2, 2, 0.2, 0, 1.2, 0, G, "Metal", { rx = 15 } },
+	{ "s", 1, 0.8, 1, 0, 2.3, -0.4, "main" }, { "light", 12, 0, 0, 0, 2, -0.6, C(255, 240, 200) },
+})
+part("office_globe", "despacho", "Bola del mundo", 80, { 2, 2, 3.6 }, C(80, 160, 230), {
+	{ "c", 1.6, 0.3, 0, 0, 0.15, 0, WOOD, "Wood" }, { "b", 0.2, 1.4, 0.2, 0, 1, 0, WOOD, "Wood" },
+	{ "s", 2, 2, 2, 0, 2.6, 0, "main" }, { "s", 1.2, 1.1, 1.4, 0.4, 2.8, -0.2, C(110, 200, 90) },
+})
+part("office_board", "despacho", "Pizarra", 70, { 6, 0.4, 4 }, W, {
+	{ "b", 6, 4, 0.3, 0, 2, 0, WOOD, "Wood" }, { "screen", 5.4, 3.4, 0.1, 0, 2, -0.2, nil, nil, { art = "🐟+🐟=🐱", bg = C(245, 245, 245) } },
+}, { wall = true })
+
+-- GAMING
+part("game_setup", "gaming", "Puesto gamer RGB", 450, { 8, 4, 6 }, B, {
+	{ "b", 8, 0.4, 4, 0, 3, 0, "main", nil, { c = true } },
+	{ "b", 0.4, 3, 3.6, -3.7, 1.5, 0, "main" }, { "b", 0.4, 3, 3.6, 3.7, 1.5, 0, "main" },
+	{ "b", 8.1, 0.15, 4.1, 0, 2.75, 0, C(255, 60, 200), "Neon" },
+	{ "screen", 3, 1.9, 0.2, -1.6, 4.4, 0.8, nil, nil, { art = "🎮", bg = C(120, 60, 230) } },
+	{ "screen", 3, 1.9, 0.2, 1.6, 4.4, 0.8, nil, nil, { art = "🏆", bg = C(30, 200, 160) } },
+	{ "light", 14, 0, 0, 0, 4, 0, C(200, 80, 255) },
+})
+part("game_console", "gaming", "Consola con mandos", 160, { 4, 2, 1.4 }, W, {
+	{ "b", 3, 0.8, 2, 0, 0.4, 0, "main" }, { "b", 3.1, 0.1, 2.1, 0, 0.85, 0, C(60, 160, 255), "Neon" },
+	{ "s", 0.9, 0.4, 0.6, -1.6, 0.25, -1.2, B }, { "s", 0.9, 0.4, 0.6, 1.6, 0.25, -1.2, C(230, 40, 60) },
+}, { act = "Play" })
+part("game_arcade", "gaming", "Maquina recreativa", 380, { 3.6, 3.4, 7.6 }, C(230, 50, 70), {
+	{ "b", 3.6, 7.6, 3.4, 0, 3.8, 0, "main", nil, { c = true } },
+	{ "screen", 2.8, 2.2, 0.2, 0, 5.2, -1.75, nil, nil, { art = "👾", bg = C(20, 20, 60) } },
+	{ "b", 3.6, 0.4, 1.4, 0, 3.6, -2.2, "dark" }, { "s", 0.4, 0.4, 0.4, -0.6, 4, -2.3, C(255, 220, 40) },
+	{ "b", 3.7, 0.8, 3.5, 0, 7.2, 0, C(255, 240, 80), "Neon" },
+}, { act = "Play" })
+part("game_beanbag", "gaming", "Puf gamer", 90, { 3.6, 3.6, 2.6 }, C(60, 200, 160), {
+	{ "s", 3.6, 2.2, 3.6, 0, 1.1, 0, "main", "Fabric" }, { "s", 3, 2.4, 1.4, 0, 2, 1.1, "main", "Fabric" },
+	{ "seat", 2, 0, 2, 0, 1.6, -0.2 },
+})
+part("game_neon_sign", "gaming", "Cartel neon GAMER", 120, { 6, 0.4, 2.4 }, C(255, 60, 200), {
+	{ "screen", 6, 2.4, 0.2, 0, 1.2, 0, nil, nil, { art = "GAMER", bg = C(20, 0, 40) } },
+	{ "b", 6.2, 0.15, 0.25, 0, 2.45, 0, "main", "Neon" }, { "b", 6.2, 0.15, 0.25, 0, -0.05, 0, "main", "Neon" },
+}, { wall = true })
+
+-- MUSICA
+part("music_piano", "musica", "Piano de cola", 700, { 7, 8, 4.6 }, B, {
+	{ "b", 7, 1.6, 6, 0, 3.4, 0.6, "main", nil, { c = true } },
+	{ "b", 6.6, 0.3, 1.2, 0, 3.3, -2.6, W }, { "b", 0.5, 2.6, 0.5, -3, 1.3, -2, "main" }, { "b", 0.5, 2.6, 0.5, 3, 1.3, -2, "main" },
+	{ "b", 0.5, 2.6, 0.5, 0, 1.3, 3.2, "main" }, { "w", 7, 2.6, 6, 0, 5.4, 0.6, "main", nil, { ry = 180 } },
+}, { act = "Play" })
+part("music_guitar", "musica", "Guitarra electrica", 180, { 2, 1, 5 }, C(230, 40, 60), {
+	{ "b", 1.8, 2.4, 0.4, 0, 1.4, 0, "main" }, { "b", 0.4, 2.6, 0.3, 0, 3.8, 0, WOOD, "Wood" },
+	{ "b", 2, 0.3, 1, 0, 0.15, 0.2, B },
+}, { act = "Play" })
+part("music_drums", "musica", "Bateria", 420, { 6, 5, 4.6 }, C(60, 110, 230), {
+	{ "c", 2.6, 2.6, 0, 0, 1.3, 0.6, "main" }, { "c", 1.6, 1, 0, -1.8, 2.6, -0.4, "main" }, { "c", 1.6, 1, 0, 1.8, 2.6, -0.4, "main" },
+	{ "c", 2, 0.15, 0, -2.6, 4.2, 0.8, C(250, 200, 60), "Metal" }, { "c", 2, 0.15, 0, 2.6, 4.2, 0.8, C(250, 200, 60), "Metal" },
+	{ "b", 0.2, 4, 0.2, -2.6, 2.1, 0.8, G, "Metal" }, { "b", 0.2, 4, 0.2, 2.6, 2.1, 0.8, G, "Metal" },
+}, { act = "Play" })
+part("music_speaker", "musica", "Altavoz gigante", 150, { 3, 3, 6 }, B, {
+	{ "b", 3, 6, 3, 0, 3, 0, "main", nil, { c = true } },
+	{ "c", 2.2, 0.2, 0, 0, 4.2, -1.55, G, "Metal", { rx = 90 } }, { "c", 1.4, 0.2, 0, 0, 1.8, -1.55, G, "Metal", { rx = 90 } },
+	{ "light", 10, 0, 0, 0, 5, -2, C(120, 200, 255) },
+})
+part("music_jukebox", "musica", "Maquina de discos", 340, { 4, 2.6, 6.4 }, C(250, 120, 40), {
+	{ "b", 4, 5, 2.6, 0, 2.5, 0, "main", nil, { c = true } }, { "s", 4, 3, 2.6, 0, 5, 0, "main" },
+	{ "screen", 3, 1.6, 0.2, 0, 3.4, -1.35, nil, nil, { art = "🎵", bg = C(255, 230, 120) } },
+	{ "b", 4.1, 0.3, 2.7, 0, 1.2, 0, C(255, 80, 200), "Neon" },
+})
+
+-- JARDIN
+part("garden_swing", "jardin", "Columpio de jardin", 260, { 8, 5, 8 }, WOOD, {
+	{ "b", 0.6, 8, 0.6, -3.6, 4, -2, "main", "Wood" }, { "b", 0.6, 8, 0.6, 3.6, 4, -2, "main", "Wood" },
+	{ "b", 0.6, 8, 0.6, -3.6, 4, 2, "main", "Wood" }, { "b", 0.6, 8, 0.6, 3.6, 4, 2, "main", "Wood" },
+	{ "b", 8, 0.6, 0.6, 0, 7.9, 0, "main", "Wood" }, { "b", 3.4, 0.4, 1.6, 0, 2.6, 0, C(255, 140, 120) },
+	{ "b", 0.1, 5, 0.1, -1.5, 5.2, 0, G }, { "b", 0.1, 5, 0.1, 1.5, 5.2, 0, G },
+	{ "seat", 2.6, 0, 1.4, 0, 2.9, 0 },
+})
+part("garden_bbq", "jardin", "Barbacoa", 200, { 4, 3, 4.6 }, B, {
+	{ "s", 3.4, 2, 3, 0, 3.2, 0, "main", "Metal" }, { "b", 0.3, 3, 0.3, -1.2, 1.5, -1, G, "Metal" }, { "b", 0.3, 3, 0.3, 1.2, 1.5, -1, G, "Metal" },
+	{ "b", 0.3, 3, 0.3, 0, 1.5, 1.2, G, "Metal" }, { "b", 3, 0.2, 2.6, 0, 3.6, 0, C(255, 110, 30), "Neon" },
+	{ "light", 10, 0, 0, 0, 4.2, 0, C(255, 140, 60) },
+}, { act = "Eat" })
+part("garden_hammock", "jardin", "Hamaca", 180, { 9, 3, 4 }, C(255, 200, 80), {
+	{ "b", 0.5, 4, 0.5, -4.2, 2, 0, WOOD, "Wood" }, { "b", 0.5, 4, 0.5, 4.2, 2, 0, WOOD, "Wood" },
+	{ "s", 7.4, 0.6, 2.6, 0, 2.4, 0, "main", "Fabric" },
+}, { act = "Sleep" })
+part("garden_gnome", "jardin", "Gnomo de jardin", 35, { 1.6, 1.6, 3 }, C(220, 40, 50), {
+	{ "s", 1.4, 1.6, 1.4, 0, 0.8, 0, C(60, 110, 220) }, { "s", 1, 1, 1, 0, 1.9, 0, C(255, 210, 180) },
+	{ "w", 1, 1.4, 1, 0, 3, 0, "main" }, { "s", 0.9, 0.8, 0.5, 0, 1.6, -0.4, W },
+})
+part("garden_fountain", "jardin", "Fuente de piedra", 320, { 6, 6, 5 }, C(210, 210, 215), {
+	{ "c", 6, 1.2, 0, 0, 0.6, 0, "main", "Marble", { c = true } }, { "c", 5.2, 0.3, 0, 0, 1.15, 0, C(90, 170, 230), "Glass", { transp = 0.2 } },
+	{ "c", 1, 2.6, 0, 0, 2.3, 0, "main", "Marble" }, { "c", 2.6, 0.5, 0, 0, 3.6, 0, "main", "Marble" },
+	{ "s", 0.8, 1.2, 0.8, 0, 4.4, 0, C(140, 210, 255), "Glass", { transp = 0.3 } },
+}, { act = "Drink" })
+part("garden_flowerbed", "jardin", "Parterre de flores", 60, { 6, 3, 1.4 }, C(130, 90, 60), {
+	{ "b", 6, 0.8, 3, 0, 0.4, 0, "main", "Wood" }, { "s", 1, 1, 1, -2, 1.1, -0.6, C(255, 90, 120) },
+	{ "s", 1, 1, 1, 0, 1.1, 0.4, C(255, 220, 60) }, { "s", 1, 1, 1, 2, 1.1, -0.4, C(200, 120, 255) },
+	{ "s", 0.9, 0.9, 0.9, -1, 1.1, 0.6, C(255, 160, 200) }, { "s", 0.9, 0.9, 0.9, 1, 1.1, -0.8, C(255, 255, 255) },
+})
+part("garden_tree", "jardin", "Arbol de flores", 150, { 5, 5, 10 }, C(255, 170, 210), {
+	{ "c", 1, 5, 0, 0, 2.5, 0, WOOD, "Wood", { c = true } }, { "s", 5, 4.4, 5, 0, 6.4, 0, "main" },
+	{ "s", 3, 3, 3, 1.4, 8.2, 0.6, "light" },
+})
+part("garden_lamp", "jardin", "Farolillo de jardin", 70, { 1.4, 1.4, 5 }, B, {
+	{ "b", 0.3, 4.4, 0.3, 0, 2.2, 0, "main", "Metal" }, { "b", 1.2, 1.2, 1.2, 0, 4.6, 0, C(255, 230, 150), "Neon", { transp = 0.2 } },
+	{ "light", 14, 0, 0, 0, 4.6, 0, C(255, 220, 150) },
+})
+
+-- PISCINA
+part("pool_small", "piscina", "Piscina", 900, { 14, 9, 1.4 }, C(80, 190, 240), {
+	{ "b", 14, 1, 9, 0, 0.5, 0, W, "SmoothPlastic" }, { "b", 12.6, 0.3, 7.6, 0, 1.02, 0, "main", "Glass", { transp = 0.25 } },
+	{ "b", 0.3, 3, 0.3, 6.5, 2, -4, G, "Metal" },
+}, { flat = true })
+part("pool_float", "piscina", "Flotador donut", 60, { 3.4, 3.4, 1 }, C(255, 140, 190), {
+	{ "c", 3.4, 0.8, 0, 0, 0.4, 0, "main" }, { "c", 1.4, 0.9, 0, 0, 0.42, 0, C(140, 210, 255), "Glass", { transp = 0.6 } },
+	{ "s", 0.4, 0.2, 0.4, 0.6, 0.85, 0.6, C(255, 240, 80) }, { "s", 0.4, 0.2, 0.4, -0.8, 0.85, 0.3, C(120, 220, 255) },
+}, { act = "Play" })
+part("pool_lounger", "piscina", "Tumbona", 110, { 3, 7, 2.6 }, W, {
+	{ "b", 3, 0.5, 6, 0, 1.4, 0.4, "main" }, { "b", 3, 0.4, 2.4, 0, 2.2, -2.6, "main", nil, { rx = -35 } },
+	{ "b", 2.8, 0.15, 5.8, 0, 1.7, 0.4, C(90, 180, 240), "Fabric" },
+	{ "b", 0.3, 1.2, 0.3, -1.2, 0.6, 2.8, G }, { "b", 0.3, 1.2, 0.3, 1.2, 0.6, 2.8, G }, { "b", 0.3, 1.2, 0.3, -1.2, 0.6, -2, G }, { "b", 0.3, 1.2, 0.3, 1.2, 0.6, -2, G },
+}, { act = "Sleep" })
+part("pool_umbrella", "piscina", "Sombrilla", 80, { 6, 6, 7 }, C(255, 90, 90), {
+	{ "b", 0.3, 7, 0.3, 0, 3.5, 0, W }, { "s", 6, 1.4, 6, 0, 7, 0, "main" },
+	{ "c", 1.2, 0.3, 0, 0, 0.15, 0, G },
+})
+part("pool_slide", "piscina", "Tobogan de agua", 500, { 4, 10, 7 }, C(255, 200, 40), {
+	{ "b", 3.6, 0.6, 3.6, 0, 6.5, 3, "main" }, { "w", 3, 6.4, 8, 0, 3.2, -1.5, C(80, 190, 240), nil, { ry = 0 } },
+	{ "b", 0.4, 6.5, 0.4, -1.5, 3.25, 4.6, G, "Metal" }, { "b", 0.4, 6.5, 0.4, 1.5, 3.25, 4.6, G, "Metal" },
+}, { act = "Play" })
+
+-- FIESTA
+part("party_balloons", "fiesta", "Globos de colores", 40, { 2.6, 2.6, 7 }, C(255, 90, 140), {
+	{ "s", 1.6, 2, 1.6, 0, 6, 0, "main" }, { "s", 1.6, 2, 1.6, 0.9, 5.4, 0.5, C(90, 170, 255) }, { "s", 1.6, 2, 1.6, -0.9, 5.2, -0.4, C(255, 220, 60) },
+	{ "b", 0.05, 4.6, 0.05, 0, 2.6, 0, W }, { "b", 1, 0.4, 1, 0, 0.2, 0, G },
+})
+part("party_cake", "fiesta", "Tarta gigante", 120, { 4, 4, 4 }, C(255, 200, 220), {
+	{ "c", 4, 1.6, 0, 0, 0.8, 0, "main" }, { "c", 3, 1.4, 0, 0, 2.3, 0, W }, { "c", 2, 1.2, 0, 0, 3.6, 0, C(255, 120, 160) },
+	{ "b", 0.2, 0.8, 0.2, 0, 4.6, 0, C(255, 240, 120) }, { "s", 0.3, 0.4, 0.3, 0, 5.1, 0, C(255, 160, 40), "Neon" },
+}, { act = "Eat" })
+part("party_disco", "fiesta", "Bola de discoteca", 200, { 3, 3, 9 }, G, {
+	{ "b", 0.1, 3, 0.1, 0, 7.5, 0, B }, { "s", 2.6, 2.6, 2.6, 0, 5.2, 0, "main", "Metal" },
+	{ "light", 18, 0, 0, 0, 5.2, 0, C(255, 80, 220) }, { "b", 3, 0.2, 3, 0, 0.1, 0, B },
+})
+part("party_dj", "fiesta", "Mesa de DJ", 380, { 6, 3, 4 }, B, {
+	{ "b", 6, 3.4, 3, 0, 1.7, 0, "main", nil, { c = true } }, { "b", 6.1, 0.2, 3.1, 0, 2.5, 0, C(80, 255, 200), "Neon" },
+	{ "c", 1.6, 0.2, 0, -1.6, 3.5, 0, G, "Metal" }, { "c", 1.6, 0.2, 0, 1.6, 3.5, 0, G, "Metal" },
+	{ "light", 16, 0, 0, 0, 4, -1, C(80, 255, 200) },
+}, { act = "Play" })
+part("party_confetti", "fiesta", "Canon de confeti", 90, { 2, 2, 3 }, C(255, 200, 40), {
+	{ "c", 1.4, 2.4, 0, 0, 1.4, 0, "main", nil, { rx = 20 } }, { "c", 2, 0.4, 0, 0, 0.2, 0, B },
+	{ "s", 0.4, 0.4, 0.4, 0.3, 3, -0.6, C(255, 90, 140), "Neon" }, { "s", 0.3, 0.3, 0.3, -0.3, 3.3, -0.8, C(90, 170, 255), "Neon" },
+})
+
+-- NAVIDAD
+part("xmas_tree", "navidad", "Arbol de Navidad", 250, { 5, 5, 10 }, C(40, 150, 70), {
+	{ "c", 1, 1.4, 0, 0, 0.7, 0, WOOD, "Wood" }, { "w", 5, 3.4, 2.5, 0, 3, -1.25, "main", nil, { ry = 0 } },
+	{ "w", 5, 3.4, 2.5, 0, 3, 1.25, "main", nil, { ry = 180 } }, { "w", 3.8, 3, 1.9, 0, 5.6, -0.95, "main" },
+	{ "w", 3.8, 3, 1.9, 0, 5.6, 0.95, "main", nil, { ry = 180 } }, { "w", 2.4, 2.6, 1.2, 0, 7.9, -0.6, "main" },
+	{ "w", 2.4, 2.6, 1.2, 0, 7.9, 0.6, "main", nil, { ry = 180 } }, { "s", 1, 1, 1, 0, 9.5, 0, C(255, 220, 40), "Neon" },
+	{ "s", 0.5, 0.5, 0.5, -1.4, 2.4, -1.4, C(230, 40, 60), "Neon" }, { "s", 0.5, 0.5, 0.5, 1.2, 4.6, -1.1, C(60, 140, 255), "Neon" },
+	{ "s", 0.5, 0.5, 0.5, 0.6, 6.8, -0.8, C(255, 200, 40), "Neon" }, { "light", 12, 0, 0, 0, 5, 0, C(255, 220, 160) },
+})
+part("xmas_gifts", "navidad", "Montana de regalos", 90, { 4, 4, 2.4 }, C(230, 40, 60), {
+	{ "b", 2, 2, 2, -0.8, 1, 0, "main" }, { "b", 1.6, 1.4, 1.6, 1, 0.7, 0.4, C(60, 160, 80) }, { "b", 1.2, 1.2, 1.2, 0.2, 2.6, 0.2, C(60, 120, 230) },
+	{ "b", 2.05, 0.3, 2.05, -0.8, 1, 0, C(255, 220, 60) }, { "b", 1.25, 0.25, 1.25, 0.2, 2.6, 0.2, C(255, 220, 60) },
+}, { act = "Play" })
+part("xmas_snowman", "navidad", "Muneco de nieve", 70, { 3, 3, 6 }, W, {
+	{ "s", 3, 3, 3, 0, 1.5, 0, "main" }, { "s", 2.2, 2.2, 2.2, 0, 3.6, 0, "main" }, { "s", 1.6, 1.6, 1.6, 0, 5.2, 0, "main" },
+	{ "b", 0.3, 0.3, 0.8, 0, 5.2, -1, C(255, 140, 30), nil, { rx = 0 } }, { "c", 1.4, 1, 0, 0, 6.2, 0, B },
+	{ "b", 2, 0.4, 2, 0, 4.4, 0, C(230, 40, 60), "Fabric" },
+})
+part("xmas_fireplace", "navidad", "Chimenea navidena", 300, { 7, 2.6, 6 }, C(170, 80, 60), {
+	{ "b", 7, 6, 2.6, 0, 3, 0.2, "main", "Brick", { c = true } }, { "b", 3.6, 2.8, 0.4, 0, 1.6, -1.1, B },
+	{ "b", 2.6, 0.8, 0.8, 0, 0.8, -0.9, C(255, 120, 30), "Neon" }, { "b", 7.6, 0.5, 3, 0, 6.2, 0.2, W, "Marble" },
+	{ "light", 14, 0, 0, 0, 1.4, -2, C(255, 150, 60) },
+	{ "b", 0.8, 1.2, 0.3, -2.2, 5.2, -1.15, C(230, 40, 60), "Fabric" }, { "b", 0.8, 1.2, 0.3, 2.2, 5.2, -1.15, C(60, 160, 80), "Fabric" },
+}, { act = "Sleep" })
+part("xmas_lights", "navidad", "Guirnalda de luces", 50, { 8, 0.4, 1 }, C(255, 220, 120), {
+	{ "b", 8, 0.1, 0.1, 0, 0.5, 0, C(40, 120, 50) },
+	{ "s", 0.4, 0.5, 0.4, -3, 0.3, 0, C(230, 40, 60), "Neon" }, { "s", 0.4, 0.5, 0.4, -1.5, 0.3, 0, C(60, 140, 255), "Neon" },
+	{ "s", 0.4, 0.5, 0.4, 0, 0.3, 0, C(255, 220, 40), "Neon" }, { "s", 0.4, 0.5, 0.4, 1.5, 0.3, 0, C(60, 200, 90), "Neon" },
+	{ "s", 0.4, 0.5, 0.4, 3, 0.3, 0, C(255, 120, 200), "Neon" },
+}, { wall = true })
+
+-- DEPORTE
+part("sport_treadmill", "deporte", "Cinta de correr", 300, { 3.6, 7, 4.6 }, B, {
+	{ "b", 3.2, 0.8, 6.4, 0, 0.4, 0.2, "main", nil, { c = true } }, { "b", 2.8, 0.1, 5.6, 0, 0.85, 0.2, C(60, 60, 70) },
+	{ "b", 0.3, 4, 0.3, -1.5, 2.6, -2.8, G, "Metal" }, { "b", 0.3, 4, 0.3, 1.5, 2.6, -2.8, G, "Metal" },
+	{ "screen", 3.2, 1, 0.2, 0, 4.6, -2.9, nil, nil, { art = "🏃", bg = C(40, 200, 120) } },
+}, { act = "Play" })
+part("sport_weights", "deporte", "Pesas", 120, { 5, 2, 1.6 }, G, {
+	{ "b", 4, 0.3, 0.3, 0, 0.8, 0, "main", "Metal" }, { "c", 1.6, 0.4, 0, -1.9, 0.8, 0, B, nil, { rz = 90 } },
+	{ "c", 1.6, 0.4, 0, 1.9, 0.8, 0, B, nil, { rz = 90 } },
+}, { act = "Play" })
+part("sport_basket", "deporte", "Canasta de baloncesto", 220, { 4, 3, 10 }, C(255, 120, 30), {
+	{ "b", 0.4, 9, 0.4, 0, 4.5, 1, G, "Metal" }, { "b", 4, 2.8, 0.2, 0, 8.6, 0.6, W },
+	{ "c", 1.8, 0.15, 0, 0, 7.8, -0.4, "main", "Metal" }, { "s", 1.2, 1.2, 1.2, 1, 0.6, -0.6, "main" },
+}, { act = "Play" })
+part("sport_football", "deporte", "Porteria con balon", 180, { 8, 4, 5 }, W, {
+	{ "b", 0.3, 4.6, 0.3, -3.8, 2.3, 0, "main" }, { "b", 0.3, 4.6, 0.3, 3.8, 2.3, 0, "main" }, { "b", 8, 0.3, 0.3, 0, 4.6, 0, "main" },
+	{ "b", 7.6, 4.4, 0.1, 0, 2.3, 1.6, G, "Fabric", { transp = 0.5 } }, { "s", 1.2, 1.2, 1.2, 0, 0.6, -1.4, "main" },
+}, { act = "Play" })
+
+-- INFANTIL
+part("kids_teddy", "infantil", "Osito de peluche gigante", 100, { 3, 3, 4.6 }, C(200, 140, 90), {
+	{ "s", 2.6, 2.8, 2.4, 0, 1.4, 0, "main", "Fabric" }, { "s", 2, 2, 2, 0, 3.4, 0, "main", "Fabric" },
+	{ "s", 0.8, 0.8, 0.5, -0.8, 4.3, 0, "main", "Fabric" }, { "s", 0.8, 0.8, 0.5, 0.8, 4.3, 0, "main", "Fabric" },
+	{ "s", 0.9, 0.6, 0.5, 0, 3.2, -0.9, C(240, 210, 180), "Fabric" }, { "b", 1.6, 0.4, 0.3, 0, 2.5, -1, C(230, 60, 90), "Fabric" },
+}, { act = "Play" })
+part("kids_rocking", "infantil", "Caballito balancin", 130, { 2, 5, 3.6 }, C(255, 220, 80), {
+	{ "b", 1.4, 1.4, 3.6, 0, 1.8, 0, "main" }, { "b", 1, 1.4, 1.6, 0, 3, -1.6, "main" }, { "b", 0.4, 0.8, 1.4, 0, 3.4, -1, C(230, 90, 60) },
+	{ "b", 0.4, 0.4, 5, -0.6, 0.3, 0, C(200, 80, 60) }, { "b", 0.4, 0.4, 5, 0.6, 0.3, 0, C(200, 80, 60) },
+	{ "seat", 1, 0, 1.4, 0, 2.6, 0.4 },
+})
+part("kids_blocks", "infantil", "Bloques de juguete", 45, { 3, 3, 2 }, C(255, 90, 90), {
+	{ "b", 1, 1, 1, -0.7, 0.5, 0, "main" }, { "b", 1, 1, 1, 0.5, 0.5, 0.4, C(90, 170, 255) }, { "b", 1, 1, 1, 0, 1.5, 0.2, C(255, 220, 60) },
+	{ "b", 1, 1, 1, 0.8, 0.5, -0.8, C(90, 220, 120) },
+}, { act = "Play" })
+part("kids_tent", "infantil", "Tienda india de juegos", 150, { 5, 5, 6 }, C(255, 200, 220), {
+	{ "w", 5, 5.6, 2.5, 0, 2.8, -1.25, "main", "Fabric" }, { "w", 5, 5.6, 2.5, 0, 2.8, 1.25, "main", "Fabric", { ry = 180 } },
+	{ "b", 4.6, 0.2, 4.6, 0, 0.1, 0, C(130, 200, 255), "Fabric" },
+}, { act = "Sleep" })
+part("kids_slide", "infantil", "Tobogan infantil", 160, { 3, 7, 4.4 }, C(120, 200, 255), {
+	{ "b", 3, 4, 2.4, 0, 2, 2.2, C(255, 220, 60) }, { "w", 2.4, 3.8, 4.8, 0, 1.9, -1.4, "main", nil, { ry = 0 } },
+}, { act = "Play" })
 
 HouseConfig.Furniture = F
 

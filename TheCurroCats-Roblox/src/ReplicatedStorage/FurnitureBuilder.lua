@@ -398,6 +398,64 @@ function FurnitureBuilder.build(itemId, colorOverride)
 			cyl(1.4, 0.4, Vector3.new(0, 1.1, 0), C(200, 200, 210), M.Metal)
 			ball(Vector3.new(0.6, 0.6, 0.6), Vector3.new(0, 1.9, 0), C(140, 210, 255), M.Neon)
 		end
+	elseif k == "parts" then
+		-- Mueble descrito pieza a pieza en HouseConfig:
+		-- { tipo, ancho, alto, fondo, x, y(centro), z, color, material, opciones }
+		-- tipo: b caja, s esfera, c cilindro vertical, w cuna, seat asiento, light luz, screen pantalla
+		for _, d in ipairs(item.parts) do
+			local t, w, hh, dd, x, y, z = d[1], d[2], d[3], d[4], d[5], d[6], d[7]
+			local color = d[8]
+			if color == nil or color == "main" then
+				color = col
+			elseif color == "dark" then
+				color = darken(col, 0.25)
+			elseif color == "light" then
+				color = lighten(col, 0.3)
+			end
+			local mat = d[9] and M[d[9]] or M.SmoothPlastic
+			local o = d[10] or {}
+			local rot = CFrame.Angles(math.rad(o.rx or 0), math.rad(o.ry or 0), math.rad(o.rz or 0))
+			local part
+			if t == "b" then
+				part = P(Vector3.new(w, hh, dd), CFrame.new(x, y, z) * rot, color, mat, nil, o.c)
+			elseif t == "s" then
+				part = ball(Vector3.new(w, hh, dd), Vector3.new(x, y, z), color, mat)
+			elseif t == "c" then
+				part = cyl(hh, w, Vector3.new(x, y, z), color, mat, o.c)
+			elseif t == "w" then
+				part = Instance.new("WedgePart")
+				part.Anchored = true
+				part.Size = Vector3.new(w, hh, dd)
+				part.CFrame = CFrame.new(x, y, z) * rot
+				part.Color = color
+				part.Material = mat
+				part.CanCollide = o.c == true
+				part.CanQuery = false
+				part.CanTouch = false
+				part.Parent = model
+			elseif t == "seat" then
+				seat(Vector3.new(x, y, z), Vector3.new(w, 0.3, dd))
+			elseif t == "light" then
+				local holder = P(Vector3.new(0.2, 0.2, 0.2), CFrame.new(x, y, z), color, M.Neon)
+				holder.Transparency = 1
+				local l = Instance.new("PointLight")
+				l.Color = color
+				l.Range = w
+				l.Brightness = 1.4
+				l.Parent = holder
+			elseif t == "screen" then
+				part = P(Vector3.new(w, hh, dd), CFrame.new(x, y, z) * rot, C(20, 20, 26), M.SmoothPlastic)
+				screen(part, Enum.NormalId.Front, o.art or "", o.label, o.bg or C(40, 120, 220))
+			end
+			if part then
+				if o.transp then
+					part.Transparency = o.transp
+				end
+				if o.neon then
+					part.Material = M.Neon
+				end
+			end
+		end
 	end
 
 	for _, d in ipairs(model:GetDescendants()) do

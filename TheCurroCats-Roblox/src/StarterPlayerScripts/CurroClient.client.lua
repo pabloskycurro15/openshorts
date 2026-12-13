@@ -29,6 +29,7 @@ local Config = require(ReplicatedStorage:WaitForChild("CurroConfig"))
 local CatBuilder = require(ReplicatedStorage:WaitForChild("CatBuilder"))
 local CarBuilder = require(ReplicatedStorage:WaitForChild("CarBuilder"))
 local AnimalBuilder = require(ReplicatedStorage:WaitForChild("AnimalBuilder"))
+local StoryConfig = require(ReplicatedStorage:WaitForChild("StoryConfig"))
 local remotes = ReplicatedStorage:WaitForChild("CurroRemotes")
 local Action = remotes:WaitForChild("Action")
 local Notify = remotes:WaitForChild("Notify")
@@ -249,15 +250,25 @@ do
 	car1.Parent = coverVF
 	local car2 = CarBuilder.build(Config.Cars.Pantera, CFrame.new(14, 0, -16) * CFrame.Angles(0, math.rad(-110), 0), { drivable = false, color = C(200, 30, 60) })
 	car2.Parent = coverVF
-	-- Los seis protagonistas, Milica en primer plano
+	-- TODOS los gatos del juego posando; Milica y Nene en primer plano
 	local spots = {
-		Milica = { CFrame.new(0, 0, 5), 1.45 },
-		Nene = { CFrame.new(-7, 0, 1) * CFrame.Angles(0, math.rad(-15), 0), 1.05 },
-		Langosta = { CFrame.new(7, 0, 1) * CFrame.Angles(0, math.rad(15), 0), 1.0 },
-		Cebolleta = { CFrame.new(-12.5, 0, -3) * CFrame.Angles(0, math.rad(-20), 0), 1.0 },
-		Zanahoria = { CFrame.new(-3.8, 0, -4) , 1.0 },
-		Lechuga = { CFrame.new(12.5, 0, -3) * CFrame.Angles(0, math.rad(20), 0), 1.0 },
+		Milica = { CFrame.new(-2.6, 0, 6), 1.4 },
+		Nene = { CFrame.new(2.6, 0, 6), 1.3 },
 	}
+	local back = {}
+	for _, id in ipairs(Config.CatOrder) do
+		if id ~= "Milica" and id ~= "Nene" then
+			table.insert(back, id)
+		end
+	end
+	for i, id in ipairs(back) do
+		local row = i <= 6 and 0 or 1
+		local n = row == 0 and 6 or (#back - 6)
+		local k = row == 0 and i or (i - 6)
+		local x = (k - (n + 1) / 2) * (row == 0 and 5.2 or 5.6)
+		local z = row == 0 and 0.5 or -5
+		spots[id] = { CFrame.new(x, 0, z) * CFrame.Angles(0, math.rad(-x * 2.2), 0), row == 0 and 0.95 or 0.9 }
+	end
 	for id, sp in pairs(spots) do
 		local m = CatBuilder.build(Config.Cats[id].look, { scale = sp[2], name = id, accessories = id == "Milica" and { "Gafas" } or nil })
 		CatBuilder.place(m, sp[1] * CFrame.Angles(0, math.pi, 0))
@@ -278,20 +289,49 @@ new("UIGradient", {
 	Color = ColorSequence.new(C(255, 240, 120), C(255, 140, 40)),
 }, title)
 label(cover, {
-	Text = "Milica  ·  Nene  ·  Cebolleta  ·  Lechuga  ·  El Zanahoria  ·  Langosta",
+	Text = "Milica  ·  Nene  ·  y " .. (#Config.CatOrder - 2) .. " gatos mas por descubrir",
 	Size = UDim2.fromScale(0.8, 0.05),
 	Position = UDim2.fromScale(0.5, 0.22),
 	AnchorPoint = Vector2.new(0.5, 0),
 	TextStrokeTransparency = 0.3,
 })
-local playBtn = button(cover, "JUGAR", {
-	Size = UDim2.fromScale(0.26, 0.11),
-	Position = UDim2.fromScale(0.5, 0.86),
+-- Barra de carga
+local loadBack = new("Frame", { Size = UDim2.fromScale(0.42, 0.035), Position = UDim2.fromScale(0.5, 0.86), AnchorPoint = Vector2.new(0.5, 0.5), BackgroundColor3 = C(40, 30, 60) }, cover)
+corner(loadBack, 12)
+stroke(loadBack, C(255, 255, 255), 3)
+local loadFill = new("Frame", { Size = UDim2.fromScale(0, 1), BackgroundColor3 = C(255, 200, 60) }, loadBack)
+corner(loadFill, 12)
+local loadText = label(cover, { Text = "Cargando Curro City...", Size = UDim2.fromScale(0.5, 0.04), Position = UDim2.fromScale(0.5, 0.80), AnchorPoint = Vector2.new(0.5, 0.5), TextStrokeTransparency = 0.2 })
+-- Botones EMPEZAR y TIENDA (aparecen al terminar de cargar)
+local playBtn = button(cover, "EMPEZAR", {
+	Size = UDim2.fromScale(0.24, 0.11),
+	Position = UDim2.fromScale(0.36, 0.86),
 	AnchorPoint = Vector2.new(0.5, 0.5),
 	BackgroundColor3 = C(255, 90, 60),
+	Visible = false,
 })
 stroke(playBtn, C(255, 255, 255), 4)
 new("UISizeConstraint", { MinSize = Vector2.new(160, 50) }, playBtn)
+local shopBtn = button(cover, "🛒 TIENDA", {
+	Size = UDim2.fromScale(0.2, 0.11),
+	Position = UDim2.fromScale(0.64, 0.86),
+	AnchorPoint = Vector2.new(0.5, 0.5),
+	BackgroundColor3 = C(80, 170, 255),
+	Visible = false,
+})
+stroke(shopBtn, C(255, 255, 255), 4)
+new("UISizeConstraint", { MinSize = Vector2.new(140, 50) }, shopBtn)
+-- Elegir modo
+local modeFrame = new("Frame", { Size = UDim2.fromScale(0.7, 0.34), Position = UDim2.fromScale(0.5, 0.7), AnchorPoint = Vector2.new(0.5, 0.5), BackgroundTransparency = 1, Visible = false }, cover)
+local function modeCard(xs, title, desc, color)
+	local b = button(modeFrame, "", { Size = UDim2.fromScale(0.47, 1), Position = UDim2.fromScale(xs, 0), BackgroundColor3 = color })
+	stroke(b, C(255, 255, 255), 4)
+	label(b, { Text = title, Size = UDim2.fromScale(0.92, 0.42), Position = UDim2.fromScale(0.04, 0.06), TextStrokeTransparency = 0 })
+	label(b, { Text = desc, Size = UDim2.fromScale(0.92, 0.44), Position = UDim2.fromScale(0.04, 0.5), TextWrapped = true, Font = Enum.Font.GothamBold })
+	return b
+end
+local storyCard = modeCard(0, "🎬 HISTORIA", "8 misiones de accion contra las Ratas Bandidas. Corta y emocionante!", C(255, 110, 70))
+local onlineCard = modeCard(0.53, "🌍 ONLINE", "Compra gatos, mascotas, coches, motos, casas y garajes. Conquista territorios!", C(70, 150, 255))
 local coverOpen = true
 local coverT = 0
 local coverConn = RunService.RenderStepped:Connect(function(dt)
@@ -299,12 +339,58 @@ local coverConn = RunService.RenderStepped:Connect(function(dt)
 	coverCam.CFrame = CFrame.lookAt(Vector3.new(math.sin(coverT * 0.3) * 3, 5.5 + math.sin(coverT * 0.5) * 0.4, 27), Vector3.new(0, 5.2, 0))
 	playBtn.Rotation = math.sin(coverT * 3) * 2
 end)
-playBtn.Activated:Connect(function()
+local openBus -- BindableEvent para abrir paneles (lo crea la botonera mas abajo)
+local function closeCover(mode, panel)
+	if not coverOpen then
+		return
+	end
 	coverOpen = false
 	coverConn:Disconnect()
+	if mode then
+		Action:FireServer("SetMode", mode)
+	end
 	TweenService:Create(sky, TweenInfo.new(0.5), { BackgroundTransparency = 1 }):Play()
 	task.wait(0.15)
 	cover:Destroy()
+	if panel and openBus then
+		task.wait(0.6)
+		openBus:Fire(panel)
+	end
+end
+playBtn.Activated:Connect(function()
+	playBtn.Visible = false
+	shopBtn.Visible = false
+	modeFrame.Visible = true
+end)
+shopBtn.Activated:Connect(function()
+	closeCover("Online", "Tienda")
+end)
+storyCard.Activated:Connect(function()
+	closeCover("Historia", "Historia")
+end)
+onlineCard.Activated:Connect(function()
+	closeCover("Online", nil)
+end)
+-- Carga: espera al mundo y al personaje mientras la barra avanza
+task.spawn(function()
+	local t0 = os.clock()
+	local tips = { "Cargando Curro City...", "Despertando a los gatos...", "Llenando los cuencos...", "Abrillantando el MILICASH...", "Casi listo!" }
+	while coverOpen do
+		local ready = player.Character ~= nil and ReplicatedStorage:FindFirstChild("CurroRemotes") ~= nil
+		local k = math.clamp((os.clock() - t0) / 2.5, 0, ready and 1 or 0.9)
+		loadFill.Size = UDim2.fromScale(k, 1)
+		loadText.Text = tips[math.clamp(math.floor(k * #tips) + 1, 1, #tips)]
+		if k >= 1 then
+			break
+		end
+		task.wait(0.05)
+	end
+	if coverOpen then
+		loadBack.Visible = false
+		loadText.Visible = false
+		playBtn.Visible = true
+		shopBtn.Visible = true
+	end
 end)
 
 ----------------------------------------------------------------------
@@ -319,14 +405,14 @@ local statsPanel = new("Frame", {
 corner(statsPanel, 16)
 stroke(statsPanel, C(255, 200, 80), 2)
 
--- Billete MILICASH con el retrato de Milica
-local bill = new("Frame", { Size = UDim2.fromOffset(84, 44), Position = UDim2.fromOffset(10, 10), BackgroundColor3 = C(90, 170, 100) }, statsPanel)
-corner(bill, 6)
-stroke(bill, C(30, 90, 40), 2)
-local portrait = new("Frame", { Size = UDim2.fromOffset(36, 36), Position = UDim2.fromOffset(4, 4), BackgroundColor3 = C(220, 240, 200) }, bill)
-corner(portrait, 18)
-catViewport(portrait, Config.Cats.Milica.look, { headshot = true, fov = 50 })
-label(bill, { Text = "MC", Size = UDim2.fromOffset(38, 30), Position = UDim2.fromOffset(42, 7), TextColor3 = C(255, 255, 220) })
+-- Moneda MILICASH (dorada con una huella)
+local bill = new("Frame", { Size = UDim2.fromOffset(84, 44), Position = UDim2.fromOffset(10, 10), BackgroundTransparency = 1 }, statsPanel)
+local coinIcon = new("Frame", { Size = UDim2.fromOffset(42, 42), Position = UDim2.fromOffset(0, 1), BackgroundColor3 = C(255, 200, 50) }, bill)
+corner(coinIcon, 21)
+stroke(coinIcon, C(200, 130, 20), 3)
+new("UIGradient", { Rotation = 45, Color = ColorSequence.new(C(255, 240, 150), C(240, 170, 30)) }, coinIcon)
+label(coinIcon, { Text = "🐾", Size = UDim2.fromScale(0.8, 0.8), Position = UDim2.fromScale(0.1, 0.1) })
+label(bill, { Text = "MC", Size = UDim2.fromOffset(38, 30), Position = UDim2.fromOffset(46, 7), TextColor3 = C(255, 220, 90) })
 local moneyLabel = label(statsPanel, { Text = "0", Size = UDim2.fromOffset(190, 40), Position = UDim2.fromOffset(102, 12), TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = C(255, 220, 90) })
 
 local levelLabel = label(statsPanel, { Text = "Nivel 1", Size = UDim2.fromOffset(90, 22), Position = UDim2.fromOffset(10, 62), TextXAlignment = Enum.TextXAlignment.Left })
@@ -437,7 +523,21 @@ local function refreshHUD()
 	end
 	local mi = player:GetAttribute("Mission") or 1
 	local m = Config.Missions[mi]
-	if m then
+	if player:GetAttribute("Mode") == "Historia" then
+		local step = player:GetAttribute("StoryStep") or 1
+		local sm = StoryConfig.Missions[math.min(step, #StoryConfig.Missions)]
+		if player:GetAttribute("StoryActive") then
+			local cur = StoryConfig.Missions[player:GetAttribute("StoryMission") or step]
+			missionTitle.Text = "🎬 " .. (cur and cur.title or "")
+			missionDesc.Text = player:GetAttribute("StoryObjective") or ""
+		elseif step > #StoryConfig.Missions then
+			missionTitle.Text = "🎬 HISTORIA COMPLETADA!"
+			missionDesc.Text = "Eres el heroe de Curro City. Pasate al modo ONLINE (menu MODO)."
+		else
+			missionTitle.Text = "🎬 MISION " .. step .. ": " .. sm.title
+			missionDesc.Text = "Abre MODO > Historia y pulsa JUGAR para empezar."
+		end
+	elseif m then
 		missionTitle.Text = "MISION " .. mi .. ": " .. m.title
 		local prog = ""
 		if m.goal > 1 then
@@ -522,10 +622,13 @@ local function buildCats()
 		local open = has(unlocked, id)
 		local card = new("Frame", { LayoutOrder = i, BackgroundColor3 = id == current and C(70, 60, 30) or C(40, 44, 66) }, catsBody)
 		corner(card, 14)
+		local rar = Config.Rarity[cat.rarity or "Comun"]
+		stroke(card, rar.color, 3)
 		local vf = catViewport(card, cat.look, { size = UDim2.new(1, 0, 0, 150) })
+		local _ = vf
+		label(card, { Text = rar.name, Size = UDim2.fromOffset(110, 20), Position = UDim2.fromOffset(6, 4), TextColor3 = rar.color, TextXAlignment = Enum.TextXAlignment.Left, TextStrokeTransparency = 0.2 })
 		if not open then
-			vf.ImageColor3 = C(20, 20, 20)
-			label(card, { Text = "🔒", Size = UDim2.fromOffset(60, 60), Position = UDim2.new(0.5, -30, 0, 45) })
+			label(card, { Text = "🔒", Size = UDim2.fromOffset(34, 34), Position = UDim2.new(1, -40, 0, 4) })
 		end
 		label(card, { Text = cat.display, Size = UDim2.new(1, -10, 0, 30), Position = UDim2.fromOffset(5, 150), TextColor3 = C(255, 220, 90) })
 		label(card, { Text = cat.personality, Size = UDim2.new(1, -14, 0, 44), Position = UDim2.fromOffset(7, 182), TextWrapped = true, Font = Enum.Font.GothamMedium, TextColor3 = C(220, 220, 235) })
@@ -537,8 +640,20 @@ local function buildCats()
 				Action:FireServer("SwitchCat", id)
 				catsPanel.Visible = false
 			end)
+		elseif cat.price and not cat.storyReward and player:GetAttribute("Mode") == "Online" then
+			button(card, "COMPRAR " .. cat.price .. " MC", { Size = UDim2.new(1, -20, 0, 40), Position = UDim2.new(0, 10, 1, -48), BackgroundColor3 = C(255, 120, 60) }, function()
+				Action:FireServer("BuyCat", id)
+				task.wait(0.6)
+				if catsPanel.Visible then
+					buildCats()
+				end
+			end)
 		else
-			label(card, { Text = cat.unlockText, Size = UDim2.new(1, -20, 0, 40), Position = UDim2.new(0, 10, 1, -48), TextColor3 = C(255, 150, 120), TextWrapped = true })
+			local txt = cat.unlockText
+			if cat.price and not cat.storyReward then
+				txt = txt .. " o " .. cat.price .. " MC en modo Online"
+			end
+			label(card, { Text = txt, Size = UDim2.new(1, -20, 0, 40), Position = UDim2.new(0, 10, 1, -48), TextColor3 = C(255, 150, 120), TextWrapped = true })
 		end
 	end
 end
@@ -546,8 +661,8 @@ end
 ------------------------------------------------ Mapa
 local mapPanel, mapBody = makePanel("Mapa", "MAPA DE CURRO CITY")
 mapBody.ScrollingEnabled = false
-local MAP = { x0 = -560, x1 = 560, z0 = -560, z1 = 760 }
-local mapArea = new("Frame", { Size = UDim2.fromOffset(330, 380), Position = UDim2.new(0.5, -165, 0, 0), BackgroundColor3 = C(96, 168, 78), ClipsDescendants = true }, mapBody)
+local MAP = { x0 = -1120, x1 = 560, z0 = -560, z1 = 760 }
+local mapArea = new("Frame", { Size = UDim2.fromOffset(420, 330), Position = UDim2.new(0.5, -210, 0, 0), BackgroundColor3 = C(96, 168, 78), ClipsDescendants = true }, mapBody)
 corner(mapArea, 10)
 local function mapPos(v)
 	return UDim2.fromScale((v.X - MAP.x0) / (MAP.x1 - MAP.x0), (v.Z - MAP.z0) / (MAP.z1 - MAP.z0))
@@ -557,13 +672,17 @@ local function mapRect(x0, z0, x1, z1, color)
 	local b = mapPos(Vector3.new(x1, 0, z1))
 	return new("Frame", { Position = a, Size = UDim2.fromScale(b.X.Scale - a.X.Scale, b.Y.Scale - a.Y.Scale), BackgroundColor3 = color, BorderSizePixel = 0 }, mapArea)
 end
-mapRect(-560, 500, 560, 640, C(236, 216, 160))
-mapRect(-560, 640, 560, 760, C(40, 140, 190))
+mapRect(-1120, 500, 560, 640, C(236, 216, 160))
+mapRect(-1120, 640, 560, 760, C(40, 140, 190))
 mapRect(-480, -480, -12, -12, C(215, 205, 225))
 mapRect(12, -480, 468, -12, C(150, 215, 130))
 mapRect(-480, 12, -12, 468, C(200, 190, 175))
+mapRect(-1080, -480, -580, 468, C(190, 196, 210))
 for _, c in ipairs({ -480, -240, 0, 240, 480 }) do
-	mapRect(-500, c - 8, 500, c + 8, C(60, 60, 66))
+	mapRect(-1100, c - 8, 500, c + 8, C(60, 60, 66))
+	mapRect(c - 8, -500, c + 8, 500, C(60, 60, 66))
+end
+for _, c in ipairs({ -720, -960 }) do
 	mapRect(c - 8, -500, c + 8, 500, C(60, 60, 66))
 end
 local pois = {
@@ -576,6 +695,13 @@ local pois = {
 	{ "🌳 Parque", Vector3.new(120, 0, 120) }, { "Callejon", Vector3.new(360, 0, 120) },
 	{ "🦁 Zoo", Vector3.new(120, 0, 360) }, { "🎡 Feria", Vector3.new(360, 0, 360) },
 	{ "🍤 Chiringuito", Vector3.new(150, 0, 560) }, { "🏖️ Playa", Vector3.new(-250, 0, 570) },
+	{ "🏙️ Torre Bigote", Vector3.new(-650, 0, -420) }, { "🏦 Gran Banco", Vector3.new(-580, 0, -290) },
+	{ "🍕 Restaurantes", Vector3.new(-640, 0, -60) }, { "💇 Peluqueria", Vector3.new(-650, 0, 70) },
+	{ "🏍️ Motos", Vector3.new(-600, 0, 190) }, { "🅿️ Garajes", Vector3.new(-600, 0, 290) },
+	{ "🚔 Comisaria", Vector3.new(-820, 0, -300) }, { "♻️ Desguace", Vector3.new(-880, 0, -420) },
+	{ "🎠 Carrusel", Vector3.new(-900, 0, 80) }, { "📦 Almacen", Vector3.new(-860, 0, 380) },
+	{ "⚓ Puerto", Vector3.new(-1000, 0, 600) },
+
 }
 for _, poi in ipairs(pois) do
 	local l = label(mapArea, { Text = poi[1], Size = UDim2.fromOffset(84, 16), AnchorPoint = Vector2.new(0.5, 0.5), Position = mapPos(poi[2]), TextStrokeTransparency = 0.2, ZIndex = 3 })
@@ -689,6 +815,9 @@ local function buildShop(id)
 			end
 		end
 	end
+	if shop.kind and player:GetAttribute("Mode") ~= "Online" then
+		row(shopBody, n(), "🔒 Esta tienda abre en el MODO ONLINE. Cambialo en el menu MODO (arriba).")
+	end
 	if id == "accesorios" then
 		local owned = csv("Accessories")
 		local eq = csv("Equipped")
@@ -708,14 +837,14 @@ local function buildShop(id)
 				row(shopBody, n(), a.name .. " - " .. a.price .. " MC", "Comprar", nil, buyBtn(aid))
 			end
 		end
-	elseif id == "coches" then
-		-- Concesionario: tarjetas con vista 3D
+	elseif shop.kind == "car" then
+		-- Concesionario (coches o motos): tarjetas con vista 3D
 		local owned = csv("Cars")
 		local active = player:GetAttribute("ActiveCar")
 		row(shopBody, n(), "Todos los modelos del aparcamiento se pueden probar GRATIS.")
 		local grid = new("Frame", { LayoutOrder = n(), Size = UDim2.new(1, -12, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, BackgroundTransparency = 1 }, shopBody)
 		new("UIGridLayout", { CellSize = UDim2.fromOffset(214, 262), CellPadding = UDim2.fromOffset(10, 10), SortOrder = Enum.SortOrder.LayoutOrder }, grid)
-		for i, cid in ipairs(Config.CarOrder) do
+		for i, cid in ipairs(Config[shop.list or "CarOrder"]) do
 			local sp = Config.Cars[cid]
 			local card = new("Frame", { LayoutOrder = i, BackgroundColor3 = C(45, 50, 78) }, grid)
 			corner(card, 14)
@@ -735,7 +864,72 @@ local function buildShop(id)
 			end
 			button(card, txt, { Size = UDim2.new(1, -16, 0, 50), Position = UDim2.new(0, 8, 1, -58), BackgroundColor3 = col }, buyBtn(cid))
 		end
-	elseif id == "taller" then
+	elseif shop.kind == "salon" then
+		-- Peluqueria: tintes y brillos con vista previa del gato
+		local catId = player:GetAttribute("Cat") or "Milica"
+		local cat = Config.Cats[catId]
+		local dyes = decodeJSON("Dyes")
+		local current = dyes[catId] or "Natural"
+		local sparkles = has(csv("Sparkles"), catId)
+		local top = new("Frame", { LayoutOrder = n(), Size = UDim2.new(1, -12, 0, 200), BackgroundColor3 = C(60, 40, 70) }, shopBody)
+		corner(top, 14)
+		local holder = new("Frame", { Size = UDim2.fromOffset(240, 190), Position = UDim2.fromOffset(6, 5), BackgroundTransparency = 1 }, top)
+		local info = label(top, { Text = "", Size = UDim2.new(1, -262, 0, 110), Position = UDim2.fromOffset(256, 10), TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Top, Font = Enum.Font.GothamBold })
+		local install = button(top, "Elige un color", { Size = UDim2.new(1, -268, 0, 60), Position = UDim2.new(0, 256, 1, -68), BackgroundColor3 = C(90, 90, 100) })
+		local pick
+		local function preview(dyeId)
+			holder:ClearAllChildren()
+			local color
+			for _, dy in ipairs(Config.Dyes) do
+				if dy.id == dyeId then
+					color = dy.color
+				end
+			end
+			catViewport(holder, CatBuilder.styled(cat.look, color, false), {})
+			info.Text = cat.display .. "\nLook actual: " .. current .. (sparkles and " + brillos" or "")
+			if pick and pick ~= current then
+				local price = 0
+				for _, dy in ipairs(Config.Dyes) do
+					if dy.id == pick then
+						price = dy.price
+					end
+				end
+				install.Text = "TENIR: " .. pick .. (price > 0 and ("  (" .. price .. " MC)") or "  (gratis)")
+				install.BackgroundColor3 = C(255, 90, 170)
+			else
+				install.Text = "Elige un color"
+				install.BackgroundColor3 = C(90, 90, 100)
+			end
+		end
+		install.Activated:Connect(function()
+			if pick and pick ~= current then
+				Action:FireServer("Buy", id, "Dye:" .. pick)
+				task.wait(0.8)
+				if currentShop == id and shopPanel.Visible then
+					buildShop(id)
+				end
+			end
+		end)
+		header(shopBody, n(), "🎨 TINTES DE PELO (para el gato que llevas)")
+		local strip = new("Frame", { LayoutOrder = n(), Size = UDim2.new(1, -12, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, BackgroundTransparency = 1 }, shopBody)
+		new("UIGridLayout", { CellSize = UDim2.fromOffset(120, 54), CellPadding = UDim2.fromOffset(8, 8), SortOrder = Enum.SortOrder.LayoutOrder }, strip)
+		for oi, dy in ipairs(Config.Dyes) do
+			local b = button(strip, dy.id .. (dy.price > 0 and ("\n" .. dy.price .. " MC") or ""), { LayoutOrder = oi, BackgroundColor3 = dy.color or C(150, 130, 110), TextStrokeTransparency = 0 }, function()
+				pick = dy.id
+				preview(dy.id)
+			end)
+			stroke(b, dy.id == current and C(90, 220, 120) or C(30, 30, 40), 3)
+		end
+		header(shopBody, n(), "✨ BRILLOS MAGICOS")
+		row(shopBody, n(), sparkles and "Tu gato ya brilla" or ("Brillos para " .. cat.display .. " - " .. Config.SparklePrice .. " MC"), sparkles and "Quitar" or "Comprar", sparkles and C(200, 80, 80) or nil, function()
+			Action:FireServer("Buy", id, "Sparkle")
+			task.wait(0.8)
+			if currentShop == id and shopPanel.Visible then
+				buildShop(id)
+			end
+		end)
+		preview(current)
+	elseif shop.kind == "tuning" then
 		-- Taller de tuneo: vista previa + categorias. Nada se cobra hasta pulsar INSTALAR.
 		local active = player:GetAttribute("ActiveCar")
 		local sp = active and Config.Cars[active]
@@ -848,9 +1042,10 @@ local firstPerson = false
 local side = new("Frame", { Name = "SideButtons", Size = UDim2.fromOffset(76, 500), Position = UDim2.new(1, -10, 0, 10), AnchorPoint = Vector2.new(1, 0), BackgroundTransparency = 1 }, gui)
 new("UIListLayout", { Padding = UDim.new(0, 8), SortOrder = Enum.SortOrder.LayoutOrder }, side)
 local sideOrder = 0
-local function sideButton(icon, caption, color, onClick)
+local function sideButton(icon, caption, color, onClick, menu)
 	sideOrder += 10
 	local b = button(side, "", { Size = UDim2.fromOffset(76, 74), BackgroundColor3 = color, LayoutOrder = sideOrder }, onClick)
+	b:SetAttribute("Menu", menu or "MAS")
 	stroke(b, C(255, 255, 255), 2)
 	label(b, { Text = icon, Size = UDim2.new(1, 0, 0, 40), Position = UDim2.fromOffset(0, 2) })
 	local cap = label(b, { Text = caption, Size = UDim2.new(1, 0, 0, 20), Position = UDim2.new(0, 0, 1, -24) })
@@ -859,17 +1054,42 @@ end
 sideButton("🐱", "Gatos", C(255, 120, 60), function()
 	buildCats()
 	openPanel("Gatos")
-end)
+end, "MIGATO")
 sideButton("🗺️", "Mapa", C(60, 150, 220), function()
 	openPanel("Mapa")
-end)
+end, "CIUDAD")
 sideButton("🎒", "Mochila", C(70, 170, 100), function()
 	buildInventory()
 	openPanel("Mochila")
-end)
+end, "MIGATO")
 sideButton("💃", "Bailes", C(150, 90, 220), function()
 	openPanel("Bailes")
+end, "MIGATO")
+
+-- Bus para que otros scripts (menu, tienda, historia) abran paneles de este
+openBus = new("BindableEvent", { Name = "CurroOpen" }, gui)
+openBus.Event:Connect(function(name)
+	if name == "Gatos" then
+		buildCats()
+		closePanels()
+		panels.Gatos.Visible = true
+	elseif name == "Mapa" or name == "Bailes" then
+		closePanels()
+		panels[name].Visible = true
+	elseif name == "Mochila" then
+		buildInventory()
+		closePanels()
+		panels.Mochila.Visible = true
+	elseif type(name) == "string" and string.sub(name, 1, 5) == "Shop:" then
+		local sid = string.sub(name, 6)
+		if Config.Shops[sid] then
+			buildShop(sid)
+			closePanels()
+			shopPanel.Visible = true
+		end
+	end
 end)
+local waypointBus = new("BindableEvent", { Name = "CurroWaypoint" }, gui)
 local camCaption
 _, camCaption = sideButton("🎥", "3a pers.", C(80, 80, 110), function()
 	firstPerson = not firstPerson
@@ -883,7 +1103,7 @@ _, camCaption = sideButton("🎥", "3a pers.", C(80, 80, 110), function()
 		end)
 	end
 	camCaption.Text = firstPerson and "1a pers." or "3a pers."
-end)
+end, "AJUSTES")
 player.CameraMaxZoomDistance = 60
 
 ----------------------------------------------------------------------
@@ -1244,6 +1464,7 @@ local function setWaypoint(pos, name)
 		wpDot.Visible = false
 	end
 end
+waypointBus.Event:Connect(setWaypoint)
 
 RunService.RenderStepped:Connect(function()
 	local char = player.Character

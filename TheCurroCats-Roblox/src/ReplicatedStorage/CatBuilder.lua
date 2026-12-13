@@ -303,6 +303,20 @@ function CatBuilder.build(look, opts)
 		ellipsoid(V(0.22, 0.22, 0.2), Color3.fromRGB(150, 20, 40), at(0, neckY - 0.25, -0.66 * bs), body)
 	end
 
+	-- Brillos (gatos legendarios o peluqueria) y luz propia
+	if look.sparkle and not opts.noEffects then
+		local sp = Instance.new("Sparkles")
+		sp.SparkleColor = look.sparkle
+		sp.Parent = body
+	end
+	if look.glow and not opts.noEffects then
+		local gl = Instance.new("PointLight")
+		gl.Color = look.glow
+		gl.Range = 10 * S
+		gl.Brightness = 1.2
+		gl.Parent = body
+	end
+
 	if opts.character then
 		local hum = Instance.new("Humanoid")
 		hum.RigType = Enum.HumanoidRigType.R15
@@ -328,6 +342,26 @@ function CatBuilder.build(look, opts)
 	model:SetAttribute("HrpHeight", hrpY * S)
 	model:SetAttribute("CatScale", S)
 	return model
+end
+
+-- Aspecto con tinte de la peluqueria (dye: Color3 o nil) y brillos
+function CatBuilder.styled(look, dye, sparkle)
+	local l = table.clone(look)
+	if dye then
+		local black = Color3.new(0, 0, 0)
+		l.fur = dye
+		l.tail = dye
+		l.ears = dye:Lerp(black, 0.08)
+		l.belly = (look.belly or dye):Lerp(dye, 0.35)
+		l.paws = (look.paws or dye):Lerp(dye, 0.3)
+		if look.stripes then
+			l.stripes = dye:Lerp(black, 0.45)
+		end
+	end
+	if sparkle then
+		l.sparkle = l.sparkle or Color3.fromRGB(255, 250, 200)
+	end
+	return l
 end
 
 -- Coloca un gato con las patas sobre groundCF

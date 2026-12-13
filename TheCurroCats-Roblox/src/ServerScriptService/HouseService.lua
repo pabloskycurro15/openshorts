@@ -594,6 +594,9 @@ end
 local handlers = {}
 
 handlers.BuyHouse = function(p, d, id)
+	if d.mode ~= "Online" then
+		return result(false, "Las compras abren en el MODO ONLINE (menu MODO)")
+	end
 	local def = HouseConfig.Houses[id]
 	if not def then
 		return result(false, "Esa casa no existe")
@@ -722,6 +725,9 @@ handlers.KickGuests = function(p, d)
 end
 
 handlers.BuyFurniture = function(p, d, itemId)
+	if d.mode ~= "Online" then
+		return result(false, "Las compras abren en el MODO ONLINE (menu MODO)")
+	end
 	local item = F[itemId]
 	if not item then
 		return result(false, "Ese mueble no existe")

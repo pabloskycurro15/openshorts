@@ -17,6 +17,8 @@ local CatBuilder = require(ReplicatedStorage:WaitForChild("CatBuilder"))
 local CarBuilder = require(ReplicatedStorage:WaitForChild("CarBuilder"))
 local World = require(script.Parent:WaitForChild("WorldBuilder"))
 local HouseService = require(script.Parent:WaitForChild("HouseService"))
+local StoryService = require(script.Parent:WaitForChild("StoryService"))
+local PetService = require(script.Parent:WaitForChild("PetService"))
 
 -- Proteccion: si quedo una copia antigua de este script en ServerScriptService,
 -- las dos copias se pelearian por el personaje (no te podrias mover). Solo corre una.
@@ -28,7 +30,7 @@ workspace:SetAttribute("CurroServerRunning", true)
 
 -- Version del mapa: si cambia, no se reutiliza la posicion guardada (el mapa es distinto
 -- y podrias aparecer dentro de una casa o un arbol nuevo).
-local WORLD_VERSION = 3
+local WORLD_VERSION = 4
 
 Players.CharacterAutoLoads = false
 
@@ -117,6 +119,9 @@ local function defaultData()
 		deliveries = 0,
 		hunger = 100, thirst = 100, energy = 100, sleep = 100,
 		pos = nil,
+		mode = "Historia", story = { step = 1, stars = {} },
+		pets = {}, petOut = nil, petSeq = 0,
+		dyes = {}, sparkles = {}, garages = {}, passive = false,
 	}
 end
 
@@ -151,6 +156,16 @@ local function sync(p)
 	p:SetAttribute("Thirst", math.floor(d.thirst + 0.5))
 	p:SetAttribute("Energy", math.floor(d.energy + 0.5))
 	p:SetAttribute("Sleep", math.floor(d.sleep + 0.5))
+	p:SetAttribute("Mode", d.mode)
+	p:SetAttribute("StoryStep", d.story.step)
+	p:SetAttribute("Sparkles", table.concat(d.sparkles, ","))
+	p:SetAttribute("Garages", table.concat(d.garages, ","))
+	p:SetAttribute("Passive", d.passive == true)
+	pcall(function()
+		p:SetAttribute("StoryStars", HttpService:JSONEncode(d.story.stars))
+		p:SetAttribute("Dyes", HttpService:JSONEncode(d.dyes))
+	end)
+	PetService.sync(p)
 end
 
 local function writeStore(p, copy)
@@ -270,6 +285,24 @@ local function load(p)
 	if type(d.homeHouse) ~= "string" then
 		d.homeHouse = "clasica"
 	end
+	if d.mode ~= "Historia" and d.mode ~= "Online" then
+		d.mode = "Historia"
+	end
+	if type(d.story) ~= "table" or type(d.story.step) ~= "number" then
+		d.story = { step = 1, stars = {} }
+	end
+	if type(d.story.stars) ~= "table" then
+		d.story.stars = {}
+	end
+	for _, key in ipairs({ "pets", "sparkles", "garages" }) do
+		if type(d[key]) ~= "table" then
+			d[key] = {}
+		end
+	end
+	if type(d.dyes) ~= "table" then
+		d.dyes = {}
+	end
+	d.petSeq = tonumber(d.petSeq) or #d.pets
 	if d.houseLock ~= "abierta" and d.houseLock ~= "amigos" and d.houseLock ~= "cerrada" then
 		d.houseLock = "amigos"
 	end
@@ -350,7 +383,14 @@ spawnCat = function(p, groundCF, keepHouse)
 		HouseService.clear(p)
 	end
 	local cat = Config.Cats[d.cat]
-	local model = CatBuilder.build(cat.look, { character = true, name = p.Name, accessories = d.equipped })
+	local dyeColor
+	for _, dy in ipairs(Config.Dyes) do
+		if dy.id == d.dyes[d.cat] then
+			dyeColor = dy.color
+		end
+	end
+	local look = CatBuilder.styled(cat.look, dyeColor, has(d.sparkles, d.cat))
+	local model = CatBuilder.build(look, { character = true, name = p.Name, accessories = d.equipped })
 	local hum = model:FindFirstChildOfClass("Humanoid")
 	hum.WalkSpeed = cat.stats.walk
 	hum.JumpPower = cat.stats.jump
@@ -507,8 +547,139 @@ local function spawnPlayerCar(p, cf)
 	local car = CarBuilder.build(spec, cf, { name = spec.name .. " de " .. p.DisplayName, mods = mods })
 	car:SetAttribute("Owner", p.UserId)
 	setupCar(car, spec, false)
+	-- Se puede robar en el modo Online (el cliente del dueno oculta este aviso)
+	local chassis = car:FindFirstChild("Chassis")
+	if chassis then
+		local pr = Instance.new("ProximityPrompt")
+		pr.ActionText = "Robar " .. (spec.style == "moto" and "moto" or "coche")
+		pr.ObjectText = spec.name
+		pr.HoldDuration = Config.Theft.hold
+		pr.MaxActivationDistance = 12
+		pr.RequiresLineOfSight = false
+		pr.KeyboardKeyCode = Enum.KeyCode.F
+		pr:SetAttribute("Act", "Steal")
+		pr:SetAttribute("Owner", p.UserId)
+		pr.Parent = chassis
+	end
 	playerCars[p] = car
 	toast(p, "Tu " .. spec.name .. " esta listo")
+end
+
+local function isOnline(p)
+	local d = sessions[p]
+	return d ~= nil and d.mode == "Online"
+end
+
+----------------------------------------------------------------------
+-- Robar coches (modo Online, con reglas justas)
+----------------------------------------------------------------------
+local stolenCars = {}
+local function inSafeZone(pos)
+	if (flat(pos) - flat(L.spawn.Position)).Magnitude < 70 then
+		return true
+	end
+	for _, plot in ipairs(L.plots) do
+		if (flat(pos) - flat(plot.cf.Position)).Magnitude < 48 then
+			return true
+		end
+	end
+	return false
+end
+
+local function canSteal(thief, car)
+	local dt = sessions[thief]
+	local ownerId = car:GetAttribute("Owner")
+	local owner = ownerId and Players:GetPlayerByUserId(ownerId)
+	local od = owner and sessions[owner]
+	if not dt or not owner or not od or owner == thief then
+		return false
+	end
+	if car:GetAttribute("Mission") or car:GetAttribute("StolenBy") then
+		return false, "Ese vehiculo no se puede robar"
+	end
+	if dt.mode ~= "Online" or od.mode ~= "Online" then
+		return false, "Solo se roban coches en el modo ONLINE"
+	end
+	if dt.passive or od.passive then
+		return false, "Modo pasivo activado: no se puede robar"
+	end
+	if StoryService.isActive(owner) then
+		return false, "Ese gato esta en una mision de historia"
+	end
+	local chassis = car:FindFirstChild("Chassis")
+	if not chassis then
+		return false
+	end
+	if inSafeZone(chassis.Position) then
+		return false, "Zona segura: aqui no se puede robar"
+	end
+	if flat(chassis.AssemblyLinearVelocity).Magnitude > Config.Theft.maxSpeed then
+		return false, "Va demasiado rapido para robarlo!"
+	end
+	local now = os.clock()
+	if (dt._cooldowns.steal or 0) > now then
+		return false, "Espera " .. math.ceil(dt._cooldowns.steal - now) .. " s para volver a robar"
+	end
+	return true, nil, owner
+end
+
+local function stealCar(thief, car)
+	local ok, why, owner = canSteal(thief, car)
+	if not ok then
+		if why then
+			toast(thief, why)
+		end
+		return
+	end
+	local char = thief.Character
+	local hrp = char and char:FindFirstChild("HumanoidRootPart")
+	local hum = char and char:FindFirstChildOfClass("Humanoid")
+	local seat = car:FindFirstChild("DriverSeat")
+	if not (hrp and hum and seat) or (hrp.Position - seat.Position).Magnitude > 16 then
+		return
+	end
+	sessions[thief]._cooldowns.steal = os.clock() + Config.Theft.cooldown
+	-- Saca al conductor con un saltito y sienta al ladron
+	local occ = seat.Occupant
+	if occ then
+		occ.Sit = false
+		occ.Jump = true
+	end
+	if playerCars[owner] == car then
+		playerCars[owner] = nil
+	end
+	car:SetAttribute("StolenBy", thief.UserId)
+	car:SetAttribute("Owner", thief.UserId)
+	local pr = car:FindFirstChild("Chassis") and car.Chassis:FindFirstChildOfClass("ProximityPrompt")
+	if pr and pr:GetAttribute("Act") == "Steal" then
+		pr:Destroy()
+	end
+	local specName = car.Name
+	stolenCars[car] = { thief = thief, since = os.clock(), lastDriven = os.clock(), price = 0 }
+	for _, id in ipairs(sessions[owner].cars) do
+		if car.Name:sub(1, #Config.Cars[id].name) == Config.Cars[id].name then
+			stolenCars[car].price = Config.Cars[id].price
+		end
+	end
+	task.delay(0.35, function()
+		if seat.Parent and not seat.Occupant and hum.Health > 0 then
+			seat:Sit(hum)
+		end
+	end)
+	toast(owner, "Te han robado el " .. specName .. "! Pide otro con 'Llamar coche' (no lo pierdes)")
+	toast(thief, "Coche robado! Llevalo al DESGUACE del Barrio Nuevo para ganar MILICASH")
+	Notify:FireClient(thief, "waypoint", L.scrapyard, "Desguace")
+end
+
+-- Ascensor de la Torre Bigote
+local function useLift(p, up)
+	local char = p.Character
+	if not char then
+		return
+	end
+	local dest = up and (L.towerRoof + Vector3.new(0, 3.5, 6)) or (L.towerBase + Vector3.new(0, 3, 4))
+	char:PivotTo(CFrame.new(dest))
+	toast(p, up and "Ding! Tejado de la Torre Bigote. Que vistas!" or "Ding! Planta baja")
 end
 
 ----------------------------------------------------------------------
@@ -862,6 +1033,11 @@ local function buy(p, shopId, itemId)
 		toast(p, "Tienes que estar en la tienda para comprar")
 		return
 	end
+	-- En el modo Historia solo se compra comida: todo lo demas es del modo Online
+	if shop.kind and d.mode ~= "Online" then
+		toast(p, "Esta tienda abre en el MODO ONLINE. Cambialo en el menu MODO.")
+		return
+	end
 	if shopId == "accesorios" then
 		local acc = Config.Accessories[itemId]
 		if not acc then
@@ -881,9 +1057,9 @@ local function buy(p, shopId, itemId)
 			sync(p)
 			respawnInPlace(p)
 		end
-	elseif shopId == "coches" then
+	elseif shop.kind == "car" then
 		local spec = Config.Cars[itemId]
-		if not spec then
+		if not spec or not has(Config[shop.list or "CarOrder"], itemId) then
 			return
 		end
 		if has(d.cars, itemId) then
@@ -896,12 +1072,51 @@ local function buy(p, shopId, itemId)
 			table.insert(d.cars, itemId)
 			d.activeCar = itemId
 			sync(p)
-			spawnPlayerCar(p, CFrame.new(-360, 0, 262) * CFrame.Angles(0, math.pi / 2, 0))
-			toast(p, "Enhorabuena! Ya tienes tu " .. spec.name .. ". Te espera en la puerta.")
+			local hrp = p.Character and p.Character:FindFirstChild("HumanoidRootPart")
+			local base = hrp and hrp.Position or L.shops[shopId]
+			local spot = base + Vector3.new(0, 0, 14)
+			spot = Vector3.new(spot.X, findGround(spot), spot.Z)
+			spawnPlayerCar(p, CFrame.lookAt(spot, spot + Vector3.new(1, 0, 0)))
+			toast(p, "Enhorabuena! Ya tienes tu " .. spec.name .. ". Te espera al lado.")
 			addXP(p, 50)
 			requestSave(p)
 		end
-	elseif shopId == "taller" then
+	elseif shop.kind == "salon" then
+		-- Peluqueria: itemId = "Dye:<color>" o "Sparkle"
+		local cat = d.cat
+		if itemId == "Sparkle" then
+			if has(d.sparkles, cat) then
+				removeFrom(d.sparkles, cat)
+				toast(p, "Brillos quitados")
+			elseif spend(p, Config.SparklePrice) then
+				table.insert(d.sparkles, cat)
+				toast(p, "Que brillo! " .. Config.Cats[cat].display .. " ahora reluce")
+				addXP(p, 10)
+			else
+				return
+			end
+		else
+			local id = string.match(itemId, "^Dye:(%a+)$")
+			local dye
+			for _, dy in ipairs(Config.Dyes) do
+				if dy.id == id then
+					dye = dy
+				end
+			end
+			if not dye or (d.dyes[cat] or "Natural") == dye.id then
+				return
+			end
+			if dye.price > 0 and not spend(p, dye.price) then
+				return
+			end
+			d.dyes[cat] = dye.id ~= "Natural" and dye.id or nil
+			toast(p, "Nuevo look: " .. dye.id .. " para " .. Config.Cats[cat].display)
+			addXP(p, 10)
+		end
+		sync(p)
+		respawnInPlace(p)
+		requestSave(p)
+	elseif shop.kind == "tuning" then
 		-- Tuneo: itemId = "Mod:<clave>:<opcion>"
 		if not d.activeCar or not has(d.cars, d.activeCar) then
 			toast(p, "Primero necesitas un coche propio")
@@ -972,6 +1187,19 @@ HouseService.init({
 L.deliveryTargets = HouseService.plotDoors()
 
 ----------------------------------------------------------------------
+-- Modo Historia y Mascotas
+----------------------------------------------------------------------
+StoryService.init({
+	sessions = sessions, Notify = Notify, toast = toast, addMoney = addMoney, addXP = addXP, sync = sync,
+	requestSave = requestSave, L = L, CarBuilder = CarBuilder, CatBuilder = CatBuilder, Config = Config,
+	setupCar = setupCar, findGround = findGround, has = has,
+})
+PetService.init({
+	sessions = sessions, Notify = Notify, toast = toast, spend = spend, addXP = addXP, sync = sync,
+	requestSave = requestSave, Config = Config, isOnline = isOnline,
+})
+
+----------------------------------------------------------------------
 -- ProximityPrompts
 ----------------------------------------------------------------------
 ProximityPromptService.PromptTriggered:Connect(function(pr, p)
@@ -1040,6 +1268,39 @@ ProximityPromptService.PromptTriggered:Connect(function(pr, p)
 		missionWaypoint(p)
 	elseif string.sub(act, 1, 5) == "Talk:" then
 		talk(p, string.sub(act, 6))
+	elseif act == "Steal" then
+		local car = pr:FindFirstAncestorWhichIsA("Model")
+		if car and car:GetAttribute("Owner") then
+			stealCar(p, car)
+		end
+	elseif act == "Lift:up" or act == "Lift:down" then
+		if hum.SeatPart then
+			hum.Sit = false
+		end
+		useLift(p, act == "Lift:up")
+	elseif string.sub(act, 1, 7) == "Garage:" then
+		local gid = string.sub(act, 8)
+		local gdef
+		for _, g in ipairs(Config.Garages) do
+			if g.id == gid then
+				gdef = g
+			end
+		end
+		if not gdef then
+			return
+		end
+		if has(d.garages, gid) then
+			Notify:FireClient(p, "garage", gid)
+		elseif d.mode ~= "Online" then
+			toast(p, "Los garajes se compran en el MODO ONLINE")
+		elseif spend(p, gdef.price) then
+			table.insert(d.garages, gid)
+			sync(p)
+			toast(p, "Has comprado el " .. gdef.name .. "! Saca aqui cualquiera de tus vehiculos.")
+			addXP(p, 60)
+			requestSave(p)
+			Notify:FireClient(p, "garage", gid)
+		end
 	else
 		HouseService.handlePrompt(p, act, pr)
 	end
@@ -1048,6 +1309,21 @@ end)
 ----------------------------------------------------------------------
 -- Acciones del cliente
 ----------------------------------------------------------------------
+-- Aviso al dueno cuando empiezan a robarle el coche
+ProximityPromptService.PromptButtonHoldBegan:Connect(function(pr, p)
+	if pr:GetAttribute("Act") ~= "Steal" then
+		return
+	end
+	local car = pr:FindFirstAncestorWhichIsA("Model")
+	local ok, _, owner = false, nil, nil
+	if car then
+		ok, _, owner = canSteal(p, car)
+	end
+	if ok and owner then
+		Notify:FireClient(owner, "steal_alert", p.DisplayName)
+	end
+end)
+
 local validEmotes = { Dance = true, Sit = true, Sleep = true, Wave = true, Scratch = true, Play = true }
 local lastAction = {}
 
@@ -1109,7 +1385,76 @@ Action.OnServerEvent:Connect(function(p, kind, a, b)
 			spawnPlayerCar(p, CFrame.lookAt(pos, pos + look))
 		end
 	elseif kind == "Respawn" then
+		StoryService.abort(p)
 		spawnCat(p, L.spawn)
+	elseif kind == "SetMode" then
+		if (a == "Historia" or a == "Online") and a ~= d.mode then
+			if StoryService.isActive(p) then
+				StoryService.abort(p)
+			end
+			d.mode = a
+			sync(p)
+			requestSave(p)
+			toast(p, a == "Online" and "MODO ONLINE: compra gatos, coches, casas, mascotas... y cuidado con tu coche!" or "MODO HISTORIA: " .. "abre MODO > Historia para jugar la siguiente mision")
+		end
+	elseif kind == "StoryStart" then
+		if d.mode ~= "Historia" then
+			toast(p, "Cambia al MODO HISTORIA para jugar las misiones")
+			return
+		end
+		StoryService.start(p, a)
+	elseif kind == "StoryAbort" then
+		StoryService.abort(p)
+	elseif kind == "Passive" then
+		if (d._cooldowns.passive or 0) > now then
+			toast(p, "Espera un poco antes de cambiar el modo pasivo")
+			return
+		end
+		d._cooldowns.passive = now + 20
+		d.passive = a == true
+		sync(p)
+		toast(p, d.passive and "Modo pasivo ON: nadie puede robarte (ni tu robar)" or "Modo pasivo OFF")
+	elseif kind == "BuyCat" then
+		local cat = type(a) == "string" and Config.Cats[a]
+		if not cat or has(d.unlocked, a) then
+			return
+		end
+		if d.mode ~= "Online" then
+			toast(p, "Los gatos se compran en el MODO ONLINE")
+			return
+		end
+		if not cat.price or cat.storyReward then
+			toast(p, cat.unlockText)
+			return
+		end
+		if spend(p, cat.price) then
+			table.insert(d.unlocked, a)
+			sync(p)
+			addXP(p, 50)
+			requestSave(p)
+			Notify:FireClient(p, "newcat", a)
+		end
+	elseif kind == "GarageSpawn" then
+		local gid, carId = a, b
+		local g = type(gid) == "string" and L.garages and L.garages[gid]
+		if not g or not has(d.garages, gid) or type(carId) ~= "string" or not has(d.cars, carId) then
+			return
+		end
+		local hrp = p.Character and p.Character:FindFirstChild("HumanoidRootPart")
+		if not hrp or (flat(hrp.Position) - flat(g.door)).Magnitude > 45 then
+			toast(p, "Tienes que estar en tu garaje")
+			return
+		end
+		if (d._cooldowns.call or 0) > now then
+			toast(p, "Espera un momento")
+			return
+		end
+		d._cooldowns.call = now + 4
+		d.activeCar = carId
+		sync(p)
+		spawnPlayerCar(p, g.spot)
+	elseif kind == "BuyEgg" or kind == "PetEquip" or kind == "PetHold" or kind == "PetFeed" or kind == "PetPet" then
+		PetService.handle(p, kind, a)
 	elseif kind == "ToggleSiren" then
 		local car = playerCars[p]
 		if car and car.Parent and car:GetAttribute("Siren") ~= nil then
@@ -1129,7 +1474,7 @@ local function onPlayer(p)
 	if d.worldVer == WORLD_VERSION and type(d.pos) == "table" and #d.pos == 3 then
 		local x, y, z = d.pos[1], d.pos[2], d.pos[3]
 		if type(x) == "number" and type(y) == "number" and type(z) == "number"
-			and math.abs(x) < 540 and z > -540 and z < 630 and y > -3 and y < 300 then
+			and x > -1100 and x < 540 and z > -540 and z < 630 and y > -3 and y < 300 then
 			local safe = safeGroundAt(Vector3.new(x, y, z))
 			if safe then
 				cf = CFrame.new(safe + Vector3.new(0, 0.2, 0))
@@ -1179,6 +1524,7 @@ local weatherTimer = 120
 local eventTimer = 300
 local carCheckTimer = 0
 
+local territoryTick = 0
 task.spawn(function()
 	while true do
 		task.wait(1)
@@ -1261,6 +1607,76 @@ task.spawn(function()
 					missionWaypoint(p)
 				end
 				sync(p)
+			end
+		end
+
+		-- Territorios: quedate dentro sin rivales para conquistarlo; da MILICASH cada minuto
+		if L.territories then
+			territoryTick += 1
+			for _, tdef in ipairs(Config.Territories) do
+				local t = L.territories[tdef.id]
+				local inside = {}
+				for pl, dd in pairs(sessions) do
+					local ch = pl.Character
+					local hr = ch and ch:FindFirstChild("HumanoidRootPart")
+					if hr and dd.mode == "Online" and not dd.passive and (flat(hr.Position) - flat(t.pos)).Magnitude < t.radius then
+						table.insert(inside, pl)
+					end
+				end
+				if t.owner and not t.owner.Parent then
+					t.owner = nil
+				end
+				if #inside == 1 and inside[1] ~= t.owner then
+					local pl = inside[1]
+					if t.capturer ~= pl then
+						t.capturer, t.progress = pl, 0
+					end
+					t.progress += 1
+					toast(pl, "Conquistando " .. tdef.name .. "... " .. t.progress .. "/" .. Config.TerritoryCapture)
+					if t.progress >= Config.TerritoryCapture then
+						local prev = t.owner
+						t.owner, t.capturer, t.progress = pl, nil, 0
+						if prev then
+							toast(prev, pl.DisplayName .. " te ha quitado el territorio " .. tdef.name .. "!")
+						end
+						Notify:FireAllClients("toast", pl.DisplayName .. " ha conquistado " .. tdef.name .. "!")
+						addXP(pl, 40)
+					end
+				elseif #inside ~= 1 then
+					t.capturer, t.progress = nil, 0
+				end
+				t.label.Text = tdef.name .. "\n" .. (t.owner and ("de " .. t.owner.DisplayName) or "Libre")
+				if t.owner and territoryTick % 60 == 0 then
+					addMoney(t.owner, Config.TerritoryIncome)
+					toast(t.owner, "Tu territorio " .. tdef.name .. " te da +" .. Config.TerritoryIncome .. " MILICASH")
+				end
+			end
+		end
+
+		-- Coches robados: al desguace dan MILICASH; abandonados desaparecen
+		for car, info in pairs(stolenCars) do
+			local seat = car.Parent and car:FindFirstChild("DriverSeat")
+			if not seat then
+				stolenCars[car] = nil
+			else
+				local occ = seat.Occupant
+				local driver = occ and Players:GetPlayerFromCharacter(occ.Parent)
+				if driver then
+					info.lastDriven = os.clock()
+				end
+				if driver == info.thief and (flat(seat.Position) - flat(L.scrapyard)).Magnitude < 14 then
+					local pay = math.clamp(math.floor(info.price * Config.Theft.reward), 60, 1500)
+					occ.Sit = false
+					stolenCars[car] = nil
+					car:Destroy()
+					addMoney(info.thief, pay)
+					addXP(info.thief, 40)
+					toast(info.thief, "Desguace: +" .. pay .. " MILICASH por el vehiculo")
+					Notify:FireClient(info.thief, "waypoint", nil)
+				elseif os.clock() - info.lastDriven > 40 or os.clock() - info.since > 300 then
+					stolenCars[car] = nil
+					car:Destroy()
+				end
 			end
 		end
 

@@ -238,6 +238,80 @@ local function furnitureViewport(parent, itemId)
 end
 
 ----------------------------------------------------------------------
+-- VER POR DENTRO: visor 3D del interior (arrastra para girar)
+----------------------------------------------------------------------
+local insideFrame = new("Frame", { Name = "VerPorDentro", Size = UDim2.fromOffset(700, 470), Position = UDim2.fromScale(0.5, 0.5), AnchorPoint = Vector2.new(0.5, 0.5), BackgroundColor3 = C(25, 28, 45), Visible = false, ZIndex = 20 }, gui)
+corner(insideFrame, 20)
+stroke(insideFrame, C(255, 200, 80), 3)
+local insideTitle = label(insideFrame, { Text = "", Size = UDim2.new(1, -120, 0, 40), Position = UDim2.fromOffset(20, 10), TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = C(255, 220, 90), ZIndex = 21 })
+local insideVF = new("ViewportFrame", { Size = UDim2.new(1, -30, 1, -110), Position = UDim2.fromOffset(15, 58), BackgroundColor3 = C(200, 225, 250), Ambient = C(215, 210, 205), LightColor = C(255, 250, 240), LightDirection = Vector3.new(-0.3, -1, 0.2), ZIndex = 21 }, insideFrame)
+corner(insideVF, 12)
+label(insideFrame, { Text = "Arrastra para girar · rueda para acercar", Size = UDim2.new(1, -30, 0, 26), Position = UDim2.new(0, 15, 1, -44), TextColor3 = C(200, 200, 215), ZIndex = 21 })
+local insideCam = new("Camera", { FieldOfView = 60 }, insideVF)
+insideVF.CurrentCamera = insideCam
+local inside = { yaw = 0.6, pitch = 0.5, dist = 30, center = Vector3.new(), drag = false }
+local function updateInsideCam()
+	local cf = CFrame.new(inside.center) * CFrame.Angles(0, inside.yaw, 0) * CFrame.Angles(-inside.pitch, 0, 0)
+	insideCam.CFrame = CFrame.lookAt((cf * CFrame.new(0, 0, inside.dist)).Position, inside.center)
+end
+button(insideFrame, "X", { Size = UDim2.fromOffset(48, 48), Position = UDim2.new(1, -60, 0, 8), BackgroundColor3 = C(220, 60, 60), ZIndex = 22 }, function()
+	insideFrame.Visible = false
+end)
+insideVF.InputBegan:Connect(function(input)
+	if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+		inside.drag = true
+		inside.last = input.Position
+	end
+end)
+insideVF.InputEnded:Connect(function(input)
+	if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+		inside.drag = false
+	end
+end)
+insideVF.InputChanged:Connect(function(input)
+	if input.UserInputType == Enum.UserInputType.MouseWheel then
+		inside.dist = math.clamp(inside.dist - input.Position.Z * 3, 8, 70)
+		updateInsideCam()
+	elseif inside.drag and (input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch) then
+		local delta = input.Position - inside.last
+		inside.last = input.Position
+		inside.yaw -= delta.X * 0.01
+		inside.pitch = math.clamp(inside.pitch + delta.Y * 0.008, 0.15, 1.35)
+		updateInsideCam()
+	end
+end)
+local function showInside(styleId)
+	local def = HouseConfig.Houses[styleId]
+	if not def then
+		return
+	end
+	for _, c in ipairs(insideVF:GetChildren()) do
+		if not c:IsA("Camera") and not c:IsA("UICorner") then
+			c:Destroy()
+		end
+	end
+	insideTitle.Text = "🔍 POR DENTRO: " .. def.name
+	local holder = new("Model", { Name = "Interior" }, insideVF)
+	local ok, info = pcall(HouseBuilder.interior, styleId, Vector3.new(), def.colors[1], holder)
+	if ok and type(info) == "table" then
+		-- Quita techos y paredes del lado de la camara para ver bien (solo en la vista previa)
+		local cf, size = holder:GetBoundingBox()
+		for _, b in ipairs(holder:GetDescendants()) do
+			if b:IsA("BasePart") and b.Position.Y > cf.Position.Y + size.Y / 2 - 1.5 and b.Size.X * b.Size.Z > 60 then
+				b.Transparency = 1
+			end
+		end
+		inside.center = cf.Position - Vector3.new(0, size.Y * 0.25, 0)
+		inside.dist = math.max(size.X, size.Z) * 0.9
+	else
+		label(insideVF, { Text = "No se pudo cargar la vista", Size = UDim2.fromScale(1, 1), ZIndex = 22 })
+	end
+	inside.yaw, inside.pitch = 0.6, 0.75
+	updateInsideCam()
+	insideFrame.Visible = true
+end
+
+----------------------------------------------------------------------
 -- PANEL CASAS
 ----------------------------------------------------------------------
 local housePanel, houseBody, houseTitle = makePanel("Casas", "🏠 CASAS DE CURRO CITY")
@@ -272,6 +346,9 @@ local function catalog()
 		stroke(card, isHome and C(120, 240, 140) or (isOwned and C(120, 200, 255) or C(255, 200, 80)), 3)
 		local holder = new("Frame", { Size = UDim2.new(1, -12, 0, 130), Position = UDim2.fromOffset(6, 6), BackgroundTransparency = 1 }, card)
 		houseViewport(holder, id)
+		button(card, "🔍 VER POR DENTRO", { Size = UDim2.fromOffset(150, 28), Position = UDim2.new(1, -160, 0, 104), BackgroundColor3 = C(60, 120, 220), ZIndex = 3 }, function()
+			showInside(id)
+		end)
 		if isHome then
 			local tag = label(card, { Text = "🏠 TU HOGAR", Size = UDim2.fromOffset(120, 26), Position = UDim2.fromOffset(10, 10), BackgroundTransparency = 0, BackgroundColor3 = C(60, 180, 90) })
 			corner(tag, 8)
@@ -410,6 +487,7 @@ local casasBtn = button(side, "", { Size = UDim2.fromOffset(76, 74), BackgroundC
 	end
 end)
 stroke(casasBtn, C(255, 255, 255), 2)
+casasBtn:SetAttribute("Menu", "CASA")
 label(casasBtn, { Text = "🏠", Size = UDim2.new(1, 0, 0, 40), Position = UDim2.fromOffset(0, 2) })
 label(casasBtn, { Text = "Casas", Size = UDim2.new(1, 0, 0, 20), Position = UDim2.new(0, 0, 1, -24) })
 

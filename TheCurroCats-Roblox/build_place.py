@@ -18,12 +18,15 @@ LAYOUT = [
         ("ModuleScript", "CarBuilder", "ReplicatedStorage/CarBuilder.lua"),
         ("ModuleScript", "AnimalBuilder", "ReplicatedStorage/AnimalBuilder.lua"),
         ("ModuleScript", "HouseConfig", "ReplicatedStorage/HouseConfig.lua"),
+        ("ModuleScript", "StoryConfig", "ReplicatedStorage/StoryConfig.lua"),
         ("ModuleScript", "FurnitureBuilder", "ReplicatedStorage/FurnitureBuilder.lua"),
         ("ModuleScript", "HouseBuilder", "ReplicatedStorage/HouseBuilder.lua"),
     ]),
     ("ServerScriptService", [
         ("ModuleScript", "WorldBuilder", "ServerScriptService/WorldBuilder.lua"),
         ("ModuleScript", "HouseService", "ServerScriptService/HouseService.lua"),
+        ("ModuleScript", "StoryService", "ServerScriptService/StoryService.lua"),
+        ("ModuleScript", "PetService", "ServerScriptService/PetService.lua"),
         ("Script", "GameServer", "ServerScriptService/GameServer.server.lua"),
     ]),
     ("StarterPlayer", "STARTER"),
@@ -91,6 +94,7 @@ def main():
         if children == "STARTER":
             inner = script_item("LocalScript", "CurroClient", "StarterPlayerScripts/CurroClient.client.lua", 3)
             inner += script_item("LocalScript", "CurroHouses", "StarterPlayerScripts/CurroHouses.client.lua", 3)
+            inner += script_item("LocalScript", "CurroExtra", "StarterPlayerScripts/CurroExtra.client.lua", 3)
             sps = container("StarterPlayerScripts", inner, 2)
             out.append(container("StarterPlayer", sps, 1))
             continue

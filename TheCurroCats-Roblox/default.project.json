@@ -23,6 +23,9 @@
       },
       "HouseBuilder": {
         "$path": "src/ReplicatedStorage/HouseBuilder.lua"
+      },
+      "StoryConfig": {
+        "$path": "src/ReplicatedStorage/StoryConfig.lua"
       }
     },
     "ServerScriptService": {
@@ -34,6 +37,12 @@
       },
       "GameServer": {
         "$path": "src/ServerScriptService/GameServer.server.lua"
+      },
+      "StoryService": {
+        "$path": "src/ServerScriptService/StoryService.lua"
+      },
+      "PetService": {
+        "$path": "src/ServerScriptService/PetService.lua"
       }
     },
     "StarterPlayer": {
@@ -43,6 +52,9 @@
         },
         "CurroHouses": {
           "$path": "src/StarterPlayerScripts/CurroHouses.client.lua"
+        },
+        "CurroExtra": {
+          "$path": "src/StarterPlayerScripts/CurroExtra.client.lua"
         }
       }
     },

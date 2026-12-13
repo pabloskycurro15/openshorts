@@ -24,14 +24,18 @@ En un lugar nuevo y vacío (Baseplate), crea estos objetos y pega dentro el cont
 | ReplicatedStorage | ModuleScript | `CatBuilder` | `src/ReplicatedStorage/CatBuilder.lua` |
 | ReplicatedStorage | ModuleScript | `CarBuilder` | `src/ReplicatedStorage/CarBuilder.lua` |
 | ReplicatedStorage | ModuleScript | `AnimalBuilder` | `src/ReplicatedStorage/AnimalBuilder.lua` |
-| ReplicatedStorage | ModuleScript | `HouseConfig` **(nuevo)** | `src/ReplicatedStorage/HouseConfig.lua` |
-| ReplicatedStorage | ModuleScript | `FurnitureBuilder` **(nuevo)** | `src/ReplicatedStorage/FurnitureBuilder.lua` |
-| ReplicatedStorage | ModuleScript | `HouseBuilder` **(nuevo)** | `src/ReplicatedStorage/HouseBuilder.lua` |
+| ReplicatedStorage | ModuleScript | `HouseConfig` | `src/ReplicatedStorage/HouseConfig.lua` |
+| ReplicatedStorage | ModuleScript | `FurnitureBuilder` | `src/ReplicatedStorage/FurnitureBuilder.lua` |
+| ReplicatedStorage | ModuleScript | `HouseBuilder` | `src/ReplicatedStorage/HouseBuilder.lua` |
+| ReplicatedStorage | ModuleScript | `StoryConfig` **(nuevo)** | `src/ReplicatedStorage/StoryConfig.lua` |
 | ServerScriptService | ModuleScript | `WorldBuilder` | `src/ServerScriptService/WorldBuilder.lua` |
-| ServerScriptService | ModuleScript | `HouseService` **(nuevo)** | `src/ServerScriptService/HouseService.lua` |
+| ServerScriptService | ModuleScript | `HouseService` | `src/ServerScriptService/HouseService.lua` |
+| ServerScriptService | ModuleScript | `StoryService` **(nuevo)** | `src/ServerScriptService/StoryService.lua` |
+| ServerScriptService | ModuleScript | `PetService` **(nuevo)** | `src/ServerScriptService/PetService.lua` |
 | ServerScriptService | Script | `GameServer` | `src/ServerScriptService/GameServer.server.lua` |
 | StarterPlayer → StarterPlayerScripts | LocalScript | `CurroClient` | `src/StarterPlayerScripts/CurroClient.client.lua` |
-| StarterPlayer → StarterPlayerScripts | LocalScript | `CurroHouses` **(nuevo)** | `src/StarterPlayerScripts/CurroHouses.client.lua` |
+| StarterPlayer → StarterPlayerScripts | LocalScript | `CurroHouses` | `src/StarterPlayerScripts/CurroHouses.client.lua` |
+| StarterPlayer → StarterPlayerScripts | LocalScript | `CurroExtra` **(nuevo)** | `src/StarterPlayerScripts/CurroExtra.client.lua` |
 
 Borra la Baseplate y el SpawnLocation porque el juego crea su propio suelo.
 
@@ -40,8 +44,8 @@ Ajustes recomendados (el `.rbxlx` ya los trae):
 - **Workspace → StreamingEnabled = desactivado**: los interiores de las casas están muy lejos, en el cielo, y con streaming no cargarían a tiempo.
 
 ### Si ya tenías el juego en Studio (actualizar sin perder nada)
-1. **Sustituye** el contenido de los scripts que ya tenías: `CurroConfig`, `CatBuilder`, `CarBuilder`, `WorldBuilder`, `GameServer` y `CurroClient`. `AnimalBuilder` no cambia.
-2. **Crea** los 5 scripts nuevos de la tabla con su nombre exacto.
+1. **Sustituye** el contenido de todos los scripts que ya tenías.
+2. **Crea** los 4 scripts nuevos de la tabla (marcados como nuevo) con su nombre exacto.
 3. Pon **Lighting → Technology** en **Future** y desactiva **Workspace → StreamingEnabled**.
 4. Las partidas guardadas se conservan. El DataStore sigue siendo `TheCurroCats_v1`, y el color y el turbo antiguos del coche pasan solos al nuevo sistema de tuneo.
 
@@ -231,6 +235,54 @@ Tu gato también puede usarlos: acércate y pulsa **Dormir**, **Comer**, **Beber
 
 - El tuneo se guarda **por coche**.
 
+## Novedades: Historia, Online, mascotas y Barrio Nuevo
+
+### Portada y modos
+- Al entrar sale una **pantalla de carga** con todos los gatos, el título y los botones **EMPEZAR** y **TIENDA**.
+- **EMPEZAR** deja elegir:
+  - **MODO HISTORIA**: «La gran estafa de las Ratas Bandidas», 8 misiones cortas con cinemáticas, tiempo y estrellas.
+  - **MODO ONLINE**: aquí se compra todo (gatos, huevos, coches, motos, tuneo, peluquería, casas, muebles y garajes) y se pueden robar coches.
+- Se cambia de modo cuando quieras en **MODO → Online / Historia**. La comida se puede comprar en los dos modos.
+
+### Menú por categorías (arriba a la izquierda)
+**MI GATO · CASA · VEHÍCULOS · CIUDAD · TIENDA · MODO · AJUSTES**. Cada botón abre una fila con sus opciones. CIUDAD trae un **GPS** con todos los sitios.
+
+### Modo Historia (8 misiones)
+1. Bienvenidos a Curro City.
+2. Ruedas prestadas: contrarreloj en coche.
+3. Persecución de la furgoneta de las ratas.
+4. Infiltración en el almacén del puerto sin que te vean los guardias.
+5. Carrera de motos contra La Rayas.
+6. Huida hasta el puerto con 3 perseguidores.
+7. Caza de ratas en la plaza.
+8. Duelo final con el Rey Rata en la azotea de la Torre Bigote.
+
+El premio final es el gato **Curro Dorado** y el coche **Tigre Hyper dorado**. Cada misión da 1 a 3 estrellas y se puede repetir.
+
+### Gatos y mascotas
+- **15 gatos**, cada uno con su rareza. Al comprar uno sale una **presentación 3D** del gato girando.
+- **Huevos** Común, Raro y Legendario, con animación de eclosión. Mascotas: gatitos, perrito, conejo, zorro, panda, unicornio y dragón.
+- Las mascotas te siguen y crecen de Bebé a Joven y a Adulto.
+- Botones a la derecha: **COGER** (tecla **G**) para llevarla en brazos, **Comer** y **Mimos**.
+
+### Robar coches (solo Online)
+- Acércate al coche de otro jugador fuera de las zonas seguras y mantén **F** 2,5 s. Al dueño le sale una alerta.
+- Lleva el coche robado al **Desguace** y cobrarás MILICASH. El dueño no pierde su coche: lo vuelve a llamar.
+- Con el **modo pasivo** (en AJUSTES) nadie te roba, pero tú tampoco puedes robar.
+
+### Barrio Nuevo (la ciudad casi el doble de grande)
+- **Torre Bigote**, con ascensor a la azotea, y el Gran Banco.
+- **Calle de restaurantes**: pizzería, sushi, hamburguesas y heladería.
+- **Peluquería** con 8 tintes y brillo, **concesionario de motos** con 6 motos y **taller de motos**.
+- **3 garajes en venta**, desde los que puedes sacar cualquiera de tus vehículos.
+- **Comisaría**, desguace, carrusel, almacén y puerto.
+- **4 territorios conquistables**: quédate 10 s dentro y te dan MILICASH cada minuto.
+
+### Casas
+- Todas las casas tienen ahora farolillos, jardineras, molduras, número y escalón.
+- El catálogo tiene un botón **VER POR DENTRO**, con vista 3D girable del interior.
+- **139 muebles** en 29 categorías: baño, despacho, gaming, música, jardín, piscina, fiesta, Navidad, deporte, infantil…
+
 ## Cómo probar la actualización
 1. Abre `TheCurroCats.rbxlx` y pulsa **Play**. En la Salida debe aparecer `Servidor listo` y `Casas y decoracion listas`.
 2. **Casas:**
@@ -240,10 +292,12 @@ Tu gato también puede usarlos: acércate y pulsa **Dormir**, **Comer**, **Beber
 3. **Comprar:** para probar compras rápido, sube temporalmente `Config.StartMoney` en `CurroConfig` (por ejemplo a 50000). En Studio sin guardado activado cada sesión empieza de cero, así que se aplica siempre. Compra una casa, pulsa **EQUIPAR** y entra. **Devuélvelo a 50 antes de publicar.**
 4. **Multijugador:** ve a **Test → Clients and Servers**, elige 2 jugadores y pulsa Start. Con uno, invita al otro desde **MI CASA**. Prueba los modos abierta, amigos y cerrada, la visita y echar visitas. Comprueba que el invitado no ve el botón DECORAR en una casa ajena.
 5. **Coches:** compra un coche en Ruedas Felinas y llévalo al Taller El Tornillo. Instala nitro e hidráulica y prueba Q y X conduciendo. En móvil salen los botones NITRO y SALTO.
-6. **Guardado:** publica el juego y activa **Enable Studio Access to API Services**. Sal, vuelve a entrar y comprueba que conservas las casas, los muebles en su sitio, los colores y el tuneo.
+6. **Historia:** EMPEZAR → MODO HISTORIA → MODO → Historia → JUGAR. Sigue los anillos amarillos.
+7. **Online:** MODO → Online, compra un huevo en TIENDA → Huevos y pulsa G para coger a tu mascota. Con 2 jugadores, roba el coche del otro en una carretera del Barrio Nuevo.
+8. **Guardado:** publica el juego y activa **Enable Studio Access to API Services**. Sal, vuelve a entrar y comprueba que conservas las casas, los muebles en su sitio, los colores y el tuneo.
 
 ## Próximas fases
-- Fase 7: aeropuerto, puerto, zona industrial, museo, cine, bolera, recreativos y acuario.
+- Fase 7: aeropuerto, persecuciones de policía, zona industrial, museo, cine, bolera, recreativos y acuario.
 - Fase 8: llegar a unos 100 vehículos, negocios propios y más trabajos (taxista, cocinero, mecánico…).
 - Casa Curro real: rehacerla con las fotos de la casa de verdad.
 - Fase 9: sistema propio de salas privadas con invitación (TeleportService) y amigos.

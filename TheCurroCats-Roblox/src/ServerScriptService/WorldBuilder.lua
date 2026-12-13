@@ -368,11 +368,16 @@ function World.build()
 	terrain.WaterColor = C(40, 140, 170)
 	terrain.WaterTransparency = 0.6
 	terrain.WaterWaveSize = 0.2
+	-- Barrio Nuevo (ampliacion hacia el oeste: x de -560 a -1120)
+	P(Vector3.new(560, 4, 1060), CFrame.new(-840, -2, -30), C(120, 205, 95), M.SmoothPlastic, ground)
+	P(Vector3.new(560, 4, 140), CFrame.new(-840, -2, 570), C(236, 216, 160), M.Sand, ground)
+	terrain:FillBlock(CFrame.new(-840, -20, 800), Vector3.new(560, 8, 320), M.Sand)
+	terrain:FillBlock(CFrame.new(-840, -8, 800), Vector3.new(560, 16, 320), M.Water)
 	for _, b in ipairs({
-		{ Vector3.new(4, 300, 1600), Vector3.new(-562, 150, 200) },
+		{ Vector3.new(4, 300, 1600), Vector3.new(-1122, 150, 200) },
 		{ Vector3.new(4, 300, 1600), Vector3.new(562, 150, 200) },
-		{ Vector3.new(1130, 300, 4), Vector3.new(0, 150, -562) },
-		{ Vector3.new(1130, 300, 4), Vector3.new(0, 150, 962) },
+		{ Vector3.new(1690, 300, 4), Vector3.new(-280, 150, -562) },
+		{ Vector3.new(1690, 300, 4), Vector3.new(-280, 150, 962) },
 	}) do
 		local wall = P(b[1], b[2], C(255, 255, 255), M.ForceField, ground)
 		wall.Transparency = 1
@@ -829,6 +834,274 @@ function World.build()
 	end
 	L.shops.chiringuito = ch.Position
 	L.seagullCenter = Vector3.new(0, 30, 640)
+
+	------------------------------------------------ BARRIO NUEVO (oeste)
+	-- Calles nuevas: se unen a las cinco calles horizontales de siempre
+	local nb = folder("BarrioNuevo")
+	for _, c in ipairs(roads) do
+		deco(P(Vector3.new(620, 0.1, 24), CFrame.new(-800, 0, c), C(78, 80, 96), M.SmoothPlastic, nb))
+		for t = -1090, -500, 12 do
+			deco(P(Vector3.new(6, 0.12, 0.6), CFrame.new(t, 0, c), C(255, 215, 70), M.SmoothPlastic, nb))
+		end
+	end
+	for _, cx in ipairs({ -720, -960 }) do
+		deco(P(Vector3.new(24, 0.1, 1000), CFrame.new(cx, 0.002, 0), C(78, 80, 96), M.SmoothPlastic, nb))
+		for t = -495, 495, 12 do
+			deco(P(Vector3.new(0.6, 0.12, 6), CFrame.new(cx, 0, t), C(255, 215, 70), M.SmoothPlastic, nb))
+		end
+	end
+	for _, bx in ipairs({ -600, -840 }) do
+		for _, bz in ipairs({ -360, -120, 120, 360 }) do
+			deco(P(Vector3.new(216, 0.12, 216), CFrame.new(bx, 0, bz), C(240, 228, 212), M.SmoothPlastic, nb))
+			for _, k in ipairs({ -1, 1 }) do
+				lamp(Vector3.new(bx + k * 100, 0, bz - 104), nb)
+				lamp(Vector3.new(bx + k * 100, 0, bz + 104), nb)
+			end
+		end
+	end
+	zoneSign("BARRIO NUEVO", Vector3.new(-492, 0, -20), Vector3.new(-440, 0, -20), C(255, 120, 200), nb)
+
+	-- Tienda con mostrador: devuelve la sala
+	local function shopRoom(cf, w, d, h, opt, shopId, action)
+		local r = room(nb, cf, w, d, h, opt)
+		local desk = P(Vector3.new(10, 4, 3), r.local_(0, 2, d / 2 - 8), opt.desk or C(250, 250, 250), M.SmoothPlastic, r.folder)
+		prompt(desk, action, opt.sign, "Shop:" .. shopId)
+		L.shops[shopId] = r.local_(0, 0, 0).Position
+		return r
+	end
+
+	-- DISTRITO FINANCIERO: rascacielos, la Torre Bigote y el Banco
+	local fin = folder("DistritoFinanciero", nb)
+	local glass = { C(120, 170, 230), C(150, 130, 220), C(110, 200, 210), C(230, 150, 190) }
+	for i, t in ipairs({ { -530, -440, 26, 90 }, { -560, -400, 22, 120 }, { -680, -300, 24, 100 }, { -530, -330, 20, 70 } }) do
+		local col = glass[i]
+		P(Vector3.new(t[3], t[4], t[3]), CFrame.new(t[1], t[4] / 2, t[2]), col, M.Glass, fin)
+		for y = 8, t[4] - 6, 9 do
+			deco(P(Vector3.new(t[3] + 0.4, 0.8, t[3] + 0.4), CFrame.new(t[1], y, t[2]), C(255, 240, 180), M.Neon, fin))
+		end
+		P(Vector3.new(t[3] + 2, 2, t[3] + 2), CFrame.new(t[1], t[4] + 1, t[2]), C(250, 250, 255), M.SmoothPlastic, fin)
+	end
+	-- Torre Bigote (la mas alta: ascensor al tejado)
+	local towerPos = Vector3.new(-650, 0, -420)
+	P(Vector3.new(40, 160, 40), CFrame.new(towerPos + Vector3.new(0, 80, 0)), C(60, 70, 100), M.Glass, fin)
+	for y = 10, 150, 10 do
+		deco(P(Vector3.new(40.4, 1, 40.4), CFrame.new(towerPos + Vector3.new(0, y, 0)), C(255, 200, 90), M.Neon, fin))
+	end
+	P(Vector3.new(44, 2, 44), CFrame.new(towerPos + Vector3.new(0, 161, 0)), C(240, 240, 250), M.SmoothPlastic, fin)
+	for _, k in ipairs({ { 1, 0 }, { -1, 0 }, { 0, 1 }, { 0, -1 } }) do
+		local wall = P(Vector3.new(k[1] ~= 0 and 1 or 44, 4, k[2] ~= 0 and 1 or 44), CFrame.new(towerPos + Vector3.new(k[1] * 21.5, 164, k[2] * 21.5)), C(255, 255, 255), M.SmoothPlastic, fin)
+		wall.Transparency = 0.6
+	end
+	deco(P(Vector3.new(16, 0.2, 16), CFrame.new(towerPos + Vector3.new(0, 162.1, 0)), C(255, 210, 60), M.SmoothPlastic, fin))
+	sign("TORRE BIGOTE", CFrame.new(towerPos + Vector3.new(0, 14, 20.6)), Vector3.new(24, 4, 0.5), C(30, 30, 60), C(255, 220, 90), fin)
+	local liftDown = P(Vector3.new(6, 0.4, 6), CFrame.new(towerPos + Vector3.new(0, 0.2, 24)), C(255, 200, 60), M.Neon, fin)
+	prompt(liftDown, "Subir al tejado", "Ascensor", "Lift:up")
+	local liftUp = P(Vector3.new(6, 0.4, 6), CFrame.new(towerPos + Vector3.new(-14, 162.2, -14)), C(255, 200, 60), M.Neon, fin)
+	prompt(liftUp, "Bajar a la calle", "Ascensor", "Lift:down")
+	L.towerBase = towerPos + Vector3.new(0, 0.2, 30)
+	L.towerRoof = towerPos + Vector3.new(0, 162.2, 0)
+	-- Banco MILICASH
+	local bank = room(fin, CFrame.new(-580, 0, -290) * yaw(math.pi), 44, 30, 18, {
+		name = "Banco", wall = C(245, 240, 225), material = M.Marble, sign = "BANCO MILICASH", signBg = C(40, 120, 70),
+		floor = C(240, 236, 228), floorMat = M.Marble, doorW = 10, roof = "flat", roofColor = C(220, 200, 140),
+	})
+	for _, x in ipairs({ -16, -8, 8, 16 }) do
+		cyl(Vector3.new(18, 2, 2), bank.local_(x, 9, -16.5) * CFrame.Angles(0, 0, math.pi / 2), C(250, 248, 240), fin)
+	end
+	local vault = P(Vector3.new(10, 10, 1), bank.local_(0, 5, 13.5), C(150, 150, 160), M.DiamondPlate, bank.folder)
+	local _ = vault
+	local bankAtm = P(Vector3.new(3, 5, 2), bank.local_(12, 2.5, 10), C(60, 140, 90), M.Metal, bank.folder)
+	prompt(bankAtm, "Consultar saldo", "Cajero", "ATM")
+	L.bank = bank.doorOutside
+
+	-- CALLE DE LA COMIDA
+	local food = folder("CalleComida", nb)
+	local foodDefs = {
+		{ "pizzeria", "PIZZERIA BIGOTONI", C(220, 60, 50), C(255, 240, 220), "Pedir pizza", "🍕" },
+		{ "sushi", "SUSHI NEKO", C(40, 40, 50), C(255, 245, 235), "Pedir sushi", "🍣" },
+		{ "burger", "MIAUBURGER", C(250, 170, 30), C(255, 250, 230), "Pedir hamburguesa", "🍔" },
+		{ "heladeria", "COPO DE NATA", C(255, 130, 190), C(240, 250, 255), "Pedir helado", "🍦" },
+	}
+	for i, fd in ipairs(foodDefs) do
+		local x = -700 + (i - 1) * 44
+		local r = shopRoom(CFrame.new(x, 0, -60) * yaw(math.pi), 38, 26, 13, {
+			name = fd[2], wall = fd[4], sign = fd[2], signBg = fd[3], floor = C(240, 230, 220), floorMat = M.SmoothPlastic, doorW = 9, desk = fd[3],
+		}, fd[1], fd[5])
+		-- Toldo de rayas y mesitas en la terraza
+		for k = -3, 3 do
+			deco(P(Vector3.new(4.8, 0.4, 4), r.local_(k * 5, 10.5, -15), (k % 2 == 0) and fd[3] or C(255, 255, 255), M.SmoothPlastic, food))
+		end
+		for _, tx in ipairs({ -10, 10 }) do
+			cyl(Vector3.new(3, 4, 4), r.local_(tx, 1.5, -22) * CFrame.Angles(0, 0, math.pi / 2), C(255, 255, 255), food)
+			ball(Vector3.new(4.5, 0.8, 4.5), (r.local_(tx, 3.2, -22)).Position, fd[3], food)
+		end
+		local icon = P(Vector3.new(6, 6, 0.5), r.local_(0, 16, -13.5), C(255, 255, 255), M.SmoothPlastic, food)
+		deco(icon)
+		local g = Instance.new("SurfaceGui")
+		g.Face = Enum.NormalId.Back
+		g.CanvasSize = Vector2.new(100, 100)
+		g.Parent = icon
+		local t = Instance.new("TextLabel")
+		t.Size = UDim2.fromScale(1, 1)
+		t.BackgroundTransparency = 1
+		t.Text = fd[6]
+		t.TextScaled = true
+		t.Parent = g
+	end
+	zoneSign("CALLE DE LA COMIDA", Vector3.new(-600, 0, -16), Vector3.new(-600, 0, 20), C(250, 150, 40), food)
+
+	-- BARRIO GLAMOUR: peluqueria, taller de motos y concesionario de motos
+	local glam = folder("BarrioGlamour", nb)
+	local pelu = shopRoom(CFrame.new(-650, 0, 70), 40, 28, 14, {
+		name = "Peluqueria", wall = C(255, 220, 240), sign = "PELUQUERIA GLAMOUR", signBg = C(230, 80, 170), floor = C(250, 240, 245), floorMat = M.Marble, desk = C(255, 150, 210),
+	}, "peluqueria", "Cambiar de look")
+	for _, x in ipairs({ -12, 0, 12 }) do
+		P(Vector3.new(4, 6, 0.4), pelu.local_(x, 6, 13), C(200, 230, 255), M.Glass, pelu.folder)
+		P(Vector3.new(3, 3, 3), pelu.local_(x, 1.5, 9), C(240, 90, 150), M.Fabric, pelu.folder)
+	end
+	local tm = shopRoom(CFrame.new(-545, 0, 70), 40, 30, 15, {
+		name = "TallerMotos", wall = C(150, 150, 160), material = M.CorrodedMetal, sign = "TALLER LA BUJIA", signBg = C(40, 40, 50), signFg = C(255, 200, 40),
+		floor = C(110, 110, 115), floorMat = M.Concrete, doorW = 18, doorH = 12, windows = false, desk = C(60, 60, 70),
+	}, "tallermotos", "Tunear moto")
+	local _ = tm
+	local md = shopRoom(CFrame.new(-600, 0, 190) * yaw(math.pi), 56, 30, 14, {
+		name = "MotosZarpa", wall = C(230, 240, 250), sign = "MOTOS ZARPA", signBg = C(230, 60, 40), floor = C(235, 235, 240), floorMat = M.Marble, doorW = 18, desk = C(30, 30, 40),
+	}, "motos", "Comprar moto")
+	local _ = md
+	for i, id in ipairs(Config.MotoOrder) do
+		table.insert(L.publicCars, { spec = id, cf = CFrame.new(-690 + (i - 1) * 22, 0, 132) * yaw(math.pi) })
+	end
+	sign("MOTOS - PRUEBA GRATIS", CFrame.new(-580, 4, 120), Vector3.new(20, 3, 0.5), C(230, 60, 40), C(255, 255, 255), glam)
+	for i = 0, 5 do
+		tree(-700 + i * 30, 105, 0.8, glam)
+	end
+	zoneSign("BARRIO GLAMOUR", Vector3.new(-700, 0, 16), Vector3.new(-700, 0, -20), C(230, 80, 170), glam)
+
+	-- GARAJES EN VENTA
+	local gar = folder("Garajes", nb)
+	L.garages = {}
+	for i, gdef in ipairs(Config.Garages) do
+		local x = -680 + (i - 1) * 75
+		local r = room(gar, CFrame.new(x, 0, 290), 50, 30, 14, {
+			name = gdef.name, wall = ({ C(250, 230, 200), C(200, 220, 250), C(240, 220, 160) })[i], sign = string.upper(gdef.name) .. " - " .. gdef.price .. " MC",
+			signBg = C(60, 60, 80), floor = C(120, 120, 125), floorMat = M.Concrete, doorW = 22, doorH = 11, windows = false,
+		})
+		local post = P(Vector3.new(2, 4, 2), r.local_(-18, 2, -12), C(255, 200, 40), M.Metal, r.folder)
+		prompt(post, "Garaje", gdef.name, "Garage:" .. gdef.id)
+		L.garages[gdef.id] = { door = r.doorOutside, spot = CFrame.lookAt(r.local_(0, 0, 2).Position, r.doorOutside) }
+	end
+	zoneSign("GARAJES", Vector3.new(-760, 0, 248), Vector3.new(-760, 0, 200), C(60, 60, 80), gar)
+
+	-- COMISARIA y DESGUACE
+	local pol = folder("Comisaria", nb)
+	local comi = room(pol, CFrame.new(-800, 0, -290) * yaw(math.pi), 50, 30, 15, {
+		name = "Comisaria", wall = C(220, 230, 250), sign = "COMISARIA BIGOTES", signBg = C(40, 80, 200), floor = C(230, 230, 235), floorMat = M.SmoothPlastic,
+	})
+	local _ = comi
+	for i = 0, 1 do
+		table.insert(L.publicCars, { spec = "Patrulla", cf = CFrame.new(-830 + i * 26, 0, -252 + 6) * yaw(math.pi / 2) })
+	end
+	local scrap = folder("Desguace", nb)
+	L.scrapyard = Vector3.new(-880, 0, -420)
+	deco(P(Vector3.new(80, 0.15, 60), CFrame.new(L.scrapyard), C(120, 105, 90), M.Concrete, scrap))
+	for i = 1, 14 do
+		local px = L.scrapyard.X + rng:NextNumber(-34, 34)
+		local pz = L.scrapyard.Z + rng:NextNumber(-26, 26)
+		if math.abs(px - L.scrapyard.X) > 10 or math.abs(pz - L.scrapyard.Z) > 10 then
+			P(Vector3.new(8, rng:NextNumber(2, 5), 5), CFrame.new(px, 2, pz) * yaw(rng:NextNumber(0, 3)), glass[(i % 4) + 1]:Lerp(C(80, 70, 60), 0.5), M.CorrodedMetal, scrap)
+		end
+	end
+	sign("DESGUACE: TRAE COCHES ROBADOS", CFrame.new(L.scrapyard + Vector3.new(0, 8, 31)), Vector3.new(30, 3, 0.5), C(80, 60, 40), C(255, 220, 90), scrap)
+	local scrapPad = deco(P(Vector3.new(18, 0.3, 18), CFrame.new(L.scrapyard + Vector3.new(0, 0.2, 0)), C(255, 200, 40), M.Neon, scrap))
+	scrapPad.Transparency = 0.4
+
+	-- TERRITORIOS (se conquistan quedandose dentro)
+	local terr = folder("Territorios", nb)
+	L.territories = {}
+	local tPos = { t1 = Vector3.new(-860, 0, -140), t2 = Vector3.new(-820, 0, 60), t3 = Vector3.new(-860, 0, 190), t4 = Vector3.new(-760, 0, 560) }
+	for _, tdef in ipairs(Config.Territories) do
+		local pos = tPos[tdef.id]
+		local circle = cyl(Vector3.new(0.3, 44, 44), CFrame.new(pos + Vector3.new(0, 0.15, 0)) * CFrame.Angles(0, 0, math.pi / 2), tdef.color, terr)
+		deco(circle)
+		circle.Transparency = 0.45
+		circle.Name = "Zona_" .. tdef.id
+		cyl(Vector3.new(16, 0.6, 0.6), CFrame.new(pos + Vector3.new(0, 8, 0)) * CFrame.Angles(0, 0, math.pi / 2), C(240, 240, 240), terr)
+		local flag = P(Vector3.new(6, 4, 0.3), CFrame.new(pos + Vector3.new(3.2, 13.6, 0)), tdef.color, M.Fabric, terr)
+		deco(flag)
+		flag.Name = "Bandera_" .. tdef.id
+		local bb = Instance.new("BillboardGui")
+		bb.Name = "Dueno"
+		bb.Size = UDim2.fromOffset(260, 70)
+		bb.StudsOffset = Vector3.new(0, 6, 0)
+		bb.MaxDistance = 160
+		bb.Parent = flag
+		local t = Instance.new("TextLabel")
+		t.Name = "Texto"
+		t.Size = UDim2.fromScale(1, 1)
+		t.BackgroundTransparency = 1
+		t.TextScaled = true
+		t.Font = Enum.Font.FredokaOne
+		t.TextColor3 = C(255, 255, 255)
+		t.TextStrokeTransparency = 0.2
+		t.Text = tdef.name .. "\nLibre"
+		t.Parent = bb
+		L.territories[tdef.id] = { pos = pos, radius = 22, flag = flag, label = t }
+	end
+
+	-- PARQUE DE ATRACCIONES MINI
+	local fun = folder("Atracciones", nb)
+	local carCenter = Vector3.new(-900, 0, 80)
+	cyl(Vector3.new(1, 26, 26), CFrame.new(carCenter + Vector3.new(0, 0.5, 0)) * CFrame.Angles(0, 0, math.pi / 2), C(255, 200, 220), fun)
+	cyl(Vector3.new(12, 2, 2), CFrame.new(carCenter + Vector3.new(0, 6, 0)) * CFrame.Angles(0, 0, math.pi / 2), C(255, 220, 80), fun)
+	local cone = cyl(Vector3.new(2, 30, 30), CFrame.new(carCenter + Vector3.new(0, 13, 0)) * CFrame.Angles(0, 0, math.pi / 2), C(255, 90, 140), fun)
+	deco(cone)
+	for i = 1, 8 do
+		local a = i / 8 * math.pi * 2
+		local hp = carCenter + Vector3.new(math.cos(a) * 9, 0, math.sin(a) * 9)
+		deco(P(Vector3.new(0.4, 11, 0.4), CFrame.new(hp + Vector3.new(0, 6.5, 0)), C(250, 250, 250), M.Metal, fun))
+		ball(Vector3.new(2.6, 2.6, 2.6), hp + Vector3.new(0, 3.4, 0), glass[(i % 4) + 1], fun)
+	end
+	zoneSign("ATRACCIONES", Vector3.new(-930, 0, 120), Vector3.new(-930, 0, 160), C(255, 90, 140), fun)
+
+	-- PUERTO y ALMACEN DE PESCADO
+	local port = folder("Puerto", nb)
+	local wh = room(port, CFrame.new(-860, 0, 380) * yaw(math.pi), 64, 44, 18, {
+		name = "Almacen", wall = C(140, 120, 110), material = M.CorrodedMetal, sign = "ALMACEN DE PESCADO", signBg = C(60, 80, 100),
+		floor = C(110, 110, 115), floorMat = M.Concrete, doorW = 14, doorH = 12, windows = false,
+	})
+	for i = 0, 5 do
+		P(Vector3.new(6, 4, 6), wh.local_(-22 + i * 9, 2, 10), C(170, 130, 80), M.WoodPlanks, wh.folder)
+		P(Vector3.new(6, 4, 6), wh.local_(-22 + i * 9, 6, 10), C(180, 140, 90), M.WoodPlanks, wh.folder)
+	end
+	L.warehouse = wh.local_(0, 0, 0).Position
+	L.warehouseDoor = wh.doorOutside
+	for i = 0, 3 do
+		P(Vector3.new(14, 1, 50), CFrame.new(-1060 + i * 40, 0.8, 640), C(160, 120, 80), M.WoodPlanks, port)
+		for _, z in ipairs({ 620, 660 }) do
+			cyl(Vector3.new(8, 1.6, 1.6), CFrame.new(-1060 + i * 40 + 6, -2, z) * CFrame.Angles(0, 0, math.pi / 2), C(110, 80, 50), port)
+		end
+	end
+	for i = 0, 2 do
+		local bx = -1040 + i * 40
+		P(Vector3.new(8, 3, 20), CFrame.new(bx + 14, 0.2, 690), ({ C(240, 240, 250), C(255, 120, 80), C(90, 170, 255) })[i + 1], M.SmoothPlastic, port)
+		P(Vector3.new(6, 4, 7), CFrame.new(bx + 14, 3.6, 694), C(250, 250, 250), M.SmoothPlastic, port)
+	end
+	L.port = Vector3.new(-1000, 0, 600)
+	L.ferry = Vector3.new(-1026, 1.4, 655)
+	zoneSign("PUERTO RASPA", Vector3.new(-700, 0, 500), Vector3.new(-700, 0, 460), C(60, 120, 200), port)
+
+	-- MONTE BIGOTE (colinas y rampas para motos)
+	local hill = folder("MonteBigote", nb)
+	for i, hdef in ipairs({ { -1050, -380, 30 }, { -1060, -150, 44 }, { -1040, 80, 36 }, { -1060, 300, 50 } }) do
+		local hx, hz, hh = hdef[1], hdef[2], hdef[3]
+		P(Vector3.new(70, hh, 60), CFrame.new(hx - 10, hh / 2, hz), C(100, 180, 80):Lerp(C(80, 140, 70), i * 0.1), M.Grass, hill)
+		wedge(Vector3.new(30, hh, 60), CFrame.new(hx + 40, hh / 2, hz) * yaw(-math.pi / 2), C(110, 190, 85), M.Grass, hill)
+		tree(hx - 20, hz - 15, 1, hill)
+		tree(hx - 5, hz + 18, 0.9, hill)
+		ball(Vector3.new(20, 14, 20), Vector3.new(hx - 30, hh + 4, hz), C(250, 250, 255), hill)
+	end
+	zoneSign("MONTE BIGOTE", Vector3.new(-980, 0, -260), Vector3.new(-940, 0, -260), C(90, 160, 80), hill)
+	L.newDistrict = Vector3.new(-840, 0, 0)
 
 	------------------------------------------------ Coches publicos en la calle
 	table.insert(L.publicCars, { spec = "Gatito", cf = CFrame.new(-70, 0, -6) * yaw(-math.pi / 2) })
