@@ -203,6 +203,12 @@ export const AiSettings = z.object({
   effort: Effort,
   /** Límite de gasto mensual en USD. JARVIS se detiene al alcanzarlo. */
   monthlyLimitUsd: z.number().min(0).max(10_000),
+  /** IA local (Ollama): nombre del modelo descargado (vacío = desactivada). */
+  localModel: z.string().max(100).regex(/^[A-Za-z0-9._:/-]*$/, 'Nombre de modelo no válido').default(''),
+  /** Dirección de Ollama (normalmente este equipo). */
+  localUrl: z.string().max(200).regex(/^https?:\/\/[^\s]+$/, 'Dirección no válida').default('http://127.0.0.1:11434'),
+  /** Usar la IA local primero en las tareas sencillas (más privado; suele ser más lento). */
+  preferLocal: z.boolean().default(false),
 });
 export type AiSettings = z.infer<typeof AiSettings>;
 
@@ -215,7 +221,7 @@ export interface AiModelView {
 }
 
 export interface AiProviderStatus {
-  id: 'anthropic' | 'openai' | 'google';
+  id: 'anthropic' | 'openai' | 'google' | 'ollama';
   name: string;
   configured: boolean;
   keyUpdatedAt: string | null;

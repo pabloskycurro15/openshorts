@@ -134,6 +134,7 @@ export class CoreClient {
   deleteApiKey = () => this.req<{ deleted: boolean }>('/api/ai/key', { method: 'DELETE' });
   setProviderKey = (provider: string, apiKey: string) => this.req<{ configured: boolean }>(`/api/ai/keys/${provider}`, { method: 'PUT', body: JSON.stringify({ apiKey }) });
   deleteProviderKey = (provider: string) => this.req<{ deleted: boolean }>(`/api/ai/keys/${provider}`, { method: 'DELETE' });
+  localModels = (url?: string) => this.req<{ models: { name: string; sizeGb: number }[] }>(`/api/ai/local/models${url ? `?url=${encodeURIComponent(url)}` : ''}`);
   testProvider = (provider: string) => this.req<{ ok: boolean; detail: string }>(`/api/ai/test/${provider}`, { method: 'POST', body: '{}' });
   testAi = () => this.req<{ ok: boolean; detail: string }>('/api/ai/test', { method: 'POST', body: '{}' });
   conversations = () => this.req<ConversationSummary[]>('/api/conversations');

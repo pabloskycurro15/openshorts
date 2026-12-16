@@ -6,7 +6,7 @@ import type { Usage } from './provider';
 
 /** Valores por defecto decididos con el usuario: Opus 5.5 y 5 USD al mes (su recarga inicial). */
 /** Por defecto: repartidor automático (decisión del usuario), esfuerzo medio y 5 USD al mes. */
-export const DEFAULT_AI_SETTINGS: AiSettings = { model: 'auto', allowFreeGoogle: true, webSearch: false, webSearchMaxUses: 5, effort: 'medium', monthlyLimitUsd: 5 };
+export const DEFAULT_AI_SETTINGS: AiSettings = { model: 'auto', allowFreeGoogle: true, webSearch: false, webSearchMaxUses: 5, effort: 'medium', monthlyLimitUsd: 5, localModel: '', localUrl: 'http://127.0.0.1:11434', preferLocal: false };
 export const WARN_RATIO = 0.8;
 const KEY = 'ai.settings';
 

@@ -9,15 +9,19 @@ import type { AIProvider, ModelInfo } from './provider';
 import { AnthropicProvider } from './anthropic';
 import { OpenAIProvider } from './openai';
 import { GeminiProvider } from './gemini';
+import { OllamaProvider } from './ollama';
 import { ALL_MODELS, GOOGLE_MODELS } from './pricing';
 import { chainForTier, route, type RouteCandidate, type RouteDecision, type Tier } from './router';
 
-export type ProviderId = 'anthropic' | 'openai' | 'google';
+/** Proveedores con clave de API. */
+export type KeyProviderId = 'anthropic' | 'openai' | 'google';
+/** Todos, incluida la IA local (sin clave). */
+export type ProviderId = KeyProviderId | 'ollama';
 export type ProviderFactory = (apiKey: string) => AIProvider;
 
 interface ProviderDef { name: string; secret: string; pattern: RegExp; hint: string; keyUrl: string; factory: ProviderFactory }
 
-const DEFS: Record<ProviderId, Omit<ProviderDef, 'factory'> & { factory: ProviderFactory }> = {
+const DEFS: Record<KeyProviderId, Omit<ProviderDef, 'factory'> & { factory: ProviderFactory }> = {
   anthropic: { name: 'Anthropic (Claude)', secret: 'ai.anthropic.apiKey', pattern: /^sk-ant-[A-Za-z0-9_-]{20,}$/, hint: 'empieza por «sk-ant-»', keyUrl: 'https://platform.claude.com/settings/keys', factory: (k) => new AnthropicProvider(k) },
   openai: { name: 'OpenAI (GPT)', secret: 'ai.openai.apiKey', pattern: /^sk-[A-Za-z0-9_-]{20,}$/, hint: 'empieza por «sk-»', keyUrl: 'https://platform.openai.com/api-keys', factory: (k) => new OpenAIProvider(k) },
   google: { name: 'Google (Gemini, gratis)', secret: 'ai.google.apiKey', pattern: /^(AIza[A-Za-z0-9_-]{30,40}|AQ\.[A-Za-z0-9_.-]{30,200})$/, hint: 'empieza por «AIza…» o «AQ.…»', keyUrl: 'https://aistudio.google.com/apikey', factory: (k) => new GeminiProvider(k) },
@@ -34,16 +38,28 @@ export class AIService {
   readonly store: ConversationStore;
   engine!: ChatEngine;
   private cache = new Map<ProviderId, { stamp: string; provider: AIProvider }>();
+  /** Para pruebas: cómo hablar con Ollama. */
+  localFetch: typeof fetch | undefined;
   private cooldown = new Map<string, number>();
-  private factories: Record<ProviderId, ProviderFactory>;
+  private factories: Record<KeyProviderId, ProviderFactory>;
 
-  constructor(db: Database, private vault: SecretVault, private audit: AuditLog, factories: Partial<Record<ProviderId, ProviderFactory>> = {}) {
+  constructor(db: Database, private vault: SecretVault, private audit: AuditLog, factories: Partial<Record<KeyProviderId, ProviderFactory>> = {}) {
     this.budget = new Budget(db);
     this.store = new ConversationStore(db);
     this.factories = { anthropic: factories.anthropic ?? DEFS.anthropic.factory, openai: factories.openai ?? DEFS.openai.factory, google: factories.google ?? DEFS.google.factory };
   }
 
   getProvider(id: ProviderId = 'anthropic'): AIProvider | null {
+    if (id === 'ollama') {
+      const s = this.budget.getSettings();
+      if (!s.localModel) return null;
+      const stamp = `${s.localUrl}|${s.localModel}`;
+      const c = this.cache.get(id);
+      if (c?.stamp === stamp) return c.provider;
+      const provider = new OllamaProvider(s.localModel, s.localUrl, this.localFetch);
+      this.cache.set(id, { stamp, provider });
+      return provider;
+    }
     const stamp = this.vault.updatedAt(DEFS[id].secret);
     if (!stamp) return null;
     const c = this.cache.get(id);
@@ -56,7 +72,14 @@ export class AIService {
   }
 
   configured(): Set<string> {
-    return new Set((Object.keys(DEFS) as ProviderId[]).filter((id) => this.vault.has(DEFS[id].secret)));
+    const set = new Set<string>((Object.keys(DEFS) as KeyProviderId[]).filter((id) => this.vault.has(DEFS[id].secret)));
+    if (this.budget.getSettings().localModel) set.add('ollama');
+    return set;
+  }
+
+  /** Modelos descargados en Ollama (para elegir en Configuración). */
+  async localModels(url?: string): Promise<{ name: string; sizeGb: number }[]> {
+    return new OllamaProvider('', url ?? this.budget.getSettings().localUrl, this.localFetch).installed();
   }
 
   /** Un modelo falló por cupo, saldo o caída: se aparta un rato y el repartidor usa el siguiente. */
@@ -96,7 +119,7 @@ export class AIService {
     return { decision: { tier, reason: 'asignado por el coordinador', sensitive: false, action: !!o.action, web: !!o.web, chain }, candidates, auto: true };
   }
 
-  setApiKey(by: Principal, apiKey: string, provider: ProviderId = 'anthropic'): void {
+  setApiKey(by: Principal, apiKey: string, provider: KeyProviderId = 'anthropic'): void {
     if (by.kind !== 'user') throw new Error('Solo el usuario puede configurar credenciales');
     const d = DEFS[provider];
     const key = apiKey.trim();
@@ -106,7 +129,7 @@ export class AIService {
     this.audit.append({ principal: by, action: 'ai.key.set', target: provider, outcome: 'success', details: { suffix: key.slice(-4) } });
   }
 
-  deleteApiKey(by: Principal, provider: ProviderId = 'anthropic'): boolean {
+  deleteApiKey(by: Principal, provider: KeyProviderId = 'anthropic'): boolean {
     if (by.kind !== 'user') throw new Error('Solo el usuario puede borrar credenciales');
     const ok = this.vault.delete(DEFS[provider].secret);
     this.cache.delete(provider);
@@ -116,15 +139,17 @@ export class AIService {
 
   async test(provider: ProviderId): Promise<{ ok: boolean; detail: string }> {
     const p = this.getProvider(provider);
-    if (!p) return { ok: false, detail: 'No hay clave configurada.' };
+    if (!p) return { ok: false, detail: provider === 'ollama' ? 'Elige primero qué modelo local usar.' : 'No hay clave configurada.' };
     return p.healthCheck(p.models[0]!.id);
   }
 
   status(): AiStatus {
     const b = this.budget.state();
-    const providers: AiProviderStatus[] = (Object.keys(DEFS) as ProviderId[]).map((id) => ({
+    const providers: AiProviderStatus[] = (Object.keys(DEFS) as KeyProviderId[]).map((id) => ({
       id, name: DEFS[id].name, configured: this.vault.has(DEFS[id].secret), keyUpdatedAt: this.vault.updatedAt(DEFS[id].secret), keyUrl: DEFS[id].keyUrl,
     }));
+    const local = this.budget.getSettings().localModel;
+    providers.push({ id: 'ollama', name: local ? `IA local (${local})` : 'IA local (Ollama)', configured: !!local, keyUpdatedAt: null, keyUrl: 'https://ollama.com/download' });
     return {
       provider: 'multi',
       configured: providers.some((p) => p.configured),

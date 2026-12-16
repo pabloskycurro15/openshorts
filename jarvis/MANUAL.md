@@ -27,6 +27,7 @@
 | «Recuerda que mi cliente X prefiere llamadas» | Memoria |
 | Llamar al número de JARVIS y hablarle | Conectores → Llamadas (con dirección pública y PIN) → «Recibir mis llamadas» |
 | «Llámame a las 7:15 con los buenos días» | Automatizaciones → «Buenos días por teléfono» (conector Llamadas, Twilio) |
+| Usar IA sin Internet y sin que tus datos salgan del equipo | Configuración → Cerebro → IA local (Ollama) |
 | «¿Qué tiempo hace en Nerja?» | El tiempo (Open-Meteo, gratis) |
 
 ## 4. Seguridad: lo que conviene saber

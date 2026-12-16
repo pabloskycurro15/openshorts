@@ -61,8 +61,19 @@ export const GOOGLE_MODELS: ModelInfo[] = [
   },
 ];
 
+/** IA local (Ollama): se ejecuta en tu equipo, coste 0. El modelo concreto se elige en Configuración. */
+export const LOCAL_MODELS: ModelInfo[] = [
+  {
+    id: 'local',
+    label: 'IA local (Ollama)',
+    description: 'En tu propio equipo: gratis, sin Internet y privada. Menos capaz que los grandes de pago.',
+    price: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 },
+  },
+];
+
 export const ALL_MODELS: (ModelInfo & { provider: string })[] = [
   ...ANTHROPIC_MODELS.map((m) => ({ ...m, provider: 'anthropic' })),
   ...OPENAI_MODELS.map((m) => ({ ...m, provider: 'openai' })),
   ...GOOGLE_MODELS.map((m) => ({ ...m, provider: 'google' })),
+  ...LOCAL_MODELS.map((m) => ({ ...m, provider: 'ollama' })),
 ];

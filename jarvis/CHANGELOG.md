@@ -2,6 +2,19 @@
 
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/); versionado semántico.
 
+## [1.4.0] — 2026-12-16
+### Añadido
+- IA local con Ollama: modelos libres en tu propio equipo (gratis, sin Internet, datos privados), con
+  herramientas. En el repartidor: primera para los mensajes con datos sensibles (no salen del equipo), primera en
+  lo sencillo si el usuario lo elige, y último respaldo gratis cuando no hay Internet o se agotan los demás.
+- Configuración → Cerebro → «IA local»: dirección de Ollama, modelos descargados, prueba, sugerencias.
+- Ollama en el catálogo de programas instalables (winget / Homebrew).
+- Verificado con Ollama real (0.40.22, qwen3:1.7b): respuestas, herramientas y datos sensibles en local. 3 pruebas
+  nuevas (256 en total).
+
+### Sin cambios
+- Claude (Opus, Sonnet, Haiku), GPT-6.1 Terra y Gemini siguen igual (en la nube; no existen versiones locales).
+
 ## [1.3.0] — 2026-11-27
 ### Añadido
 - Versión para Mac (Apple Silicon): `.dmg` y `.zip` arm64 con firma ad-hoc, icono `.icns`, permisos de micrófono,

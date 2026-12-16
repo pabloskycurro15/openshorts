@@ -53,7 +53,12 @@ En el **Mac**:
 | Instalar FFmpeg, VLC, OBS… | winget | Homebrew (brew.sh, gratis) |
 | Llamadas (Twilio + Tailscale) | igual | igual (`tailscale funnel` desde Terminal) |
 
-## 6. Bonus: la app nativa de iPhone
+## 6. IA local en el M5
+Con Apple Silicon, los modelos locales van rápidos. Instala Ollama (ollama.com/download o
+`brew install ollama`), descarga uno (`ollama pull qwen3:14b` si tienes 24 GB de RAM o más; `qwen3:8b` si
+tienes 16 GB) y elígelo en Configuración → Cerebro → IA local. Lo sensible irá a él y no saldrá del Mac.
+
+## 7. Bonus: la app nativa de iPhone
 Con el Mac ya puedes compilarla (necesitas Xcode, gratis en la App Store):
 ```bash
 cd jarvis && npm install && npm run ios:sync && npm run open -w @jarvis/mobile

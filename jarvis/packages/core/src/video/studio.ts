@@ -15,6 +15,7 @@ export const PROGRAMS = {
   vlc: { name: 'VLC', winget: 'VideoLAN.VLC', brew: '--cask vlc', macApp: 'VLC.app', purpose: 'Reproducir y revisar vídeos y audio', exe: 'vlc', url: 'https://www.videolan.org/vlc/' },
   obs: { name: 'OBS Studio', winget: 'OBSProject.OBSStudio', brew: '--cask obs', macApp: 'OBS.app', purpose: 'Grabar la pantalla o la cámara para tus vídeos', exe: 'obs64', url: 'https://obsproject.com/' },
   handbrake: { name: 'HandBrake', winget: 'HandBrake.HandBrake', brew: '--cask handbrake-app', macApp: 'HandBrake.app', purpose: 'Comprimir vídeos grandes antes de subirlos', exe: 'HandBrakeCLI', url: 'https://handbrake.fr/' },
+  ollama: { name: 'Ollama (IA local)', winget: 'Ollama.Ollama', brew: 'ollama', macApp: 'Ollama.app', purpose: 'Modelos de IA en tu propio equipo: gratis, sin Internet y privados', exe: 'ollama', url: 'https://ollama.com/download' },
 } as const;
 
 /** Homebrew en Mac (Apple Silicon: /opt/homebrew; Intel: /usr/local). Las apps abiertas desde el Finder no heredan su PATH. */

@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import { Brain, ExternalLink, KeyRound, Route, ShieldAlert } from 'lucide-react';
+import { Brain, Cpu, ExternalLink, KeyRound, Route, ShieldAlert } from 'lucide-react';
 import type { AiProviderStatus, AiStatus, Effort } from '@jarvis/shared';
 import { Badge, Button, ErrorNote, Meter, Panel } from '../components/ui';
 import { core, formatUsd } from '../lib/api';
@@ -88,7 +88,8 @@ export function AiSettingsPanel() {
       <div className="space-y-5">
         <div className="space-y-2">
           <div className="text-xs tracking-wider text-dim uppercase">Proveedores</div>
-          {s.providers.map((p) => <ProviderCard key={p.id} p={p} onChange={(m) => { setMsg(m); void load(); }} />)}
+          {s.providers.filter((p) => p.id !== 'ollama').map((p) => <ProviderCard key={p.id} p={p} onChange={(m) => { setMsg(m); void load(); }} />)}
+          <LocalAiCard s={s} onChange={(m) => { setMsg(m); void load(); }} />
           <p className="text-xs text-dim">Las claves se guardan cifradas (AES-256-GCM) en tu equipo y nunca se vuelven a mostrar.</p>
         </div>
 
@@ -108,7 +109,8 @@ export function AiSettingsPanel() {
                 ['Media (explicaciones, redacción)', 'GPT-6.1 Terra → Sonnet → Opus'],
                 ['Compleja (planificar, programar, crear webs, investigar)', 'Opus → Sonnet → Terra'],
                 ['Acciones en el equipo (archivos, apps, comandos)', 'Sonnet / Opus (usan mejor las herramientas)'],
-                ['Datos sensibles (contraseñas, banco, salud…)', 'Nunca el nivel gratuito de Google'],
+                ['Datos sensibles (contraseñas, banco, salud…)', s.settings.localModel ? 'IA local primero (no sale del equipo); nunca Gemini gratis' : 'Nunca el nivel gratuito de Google'],
+                ...(s.settings.localModel ? [['Sin Internet o sin cupo', 'IA local (último respaldo, gratis)']] : []),
               ].map(([k, v]) => (
                 <div key={k} className="grid grid-cols-[1fr_1.2fr] gap-2 border-b border-navy-700 px-3 py-1.5 last:border-0"><span className="text-muted">{k}</span><span className="text-ink">{v}</span></div>
               ))}
@@ -176,5 +178,75 @@ export function AiSettingsPanel() {
         {msg && (msg.ok ? <p role="status" className="text-sm text-ok">{msg.text}</p> : <ErrorNote>{msg.text}</ErrorNote>)}
       </div>
     </Panel>
+  );
+}
+
+/** Modelos recomendados para empezar (se descargan con «ollama pull»). Orientativos: el catálogo cambia en ollama.com/library. */
+const LOCAL_SUGGESTIONS = [
+  { name: 'qwen3:8b', note: 'Buen equilibrio; usa herramientas. ~5 GB, 16 GB de RAM.' },
+  { name: 'llama3.2:3b', note: 'Ligero y rápido para lo sencillo. ~2 GB, 8 GB de RAM.' },
+  { name: 'qwen3:14b', note: 'Más capaz (p. ej. Mac M5 con 24 GB o más). ~9 GB.' },
+];
+
+/** IA local con Ollama: gratis, sin Internet y privada. */
+function LocalAiCard({ s, onChange }: { s: AiStatus; onChange: (msg: { ok: boolean; text: string }) => void }) {
+  const [url, setUrl] = useState(s.settings.localUrl ?? 'http://127.0.0.1:11434');
+  const [models, setModels] = useState<{ name: string; sizeGb: number }[] | null>(null);
+  const [err, setErr] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const current = s.settings.localModel ?? '';
+  const scan = async () => {
+    setBusy(true);
+    setErr(null);
+    try { setModels((await core.localModels(url)).models); } catch (e) { setModels(null); setErr((e as Error).message); }
+    setBusy(false);
+  };
+  useEffect(() => { void scan(); /* comprobar Ollama al abrir */ }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  const choose = async (name: string) => {
+    try {
+      await core.aiSettings({ localModel: name, localUrl: url });
+      const t = name ? await core.testProvider('ollama') : { ok: true, detail: 'IA local desactivada.' };
+      onChange({ ok: t.ok, text: t.detail });
+    } catch (e) { onChange({ ok: false, text: (e as Error).message }); }
+  };
+  return (
+    <div className="rounded-lg border border-navy-600 bg-navy-900/50 p-3">
+      <div className="flex items-center gap-2 text-sm text-ink"><Cpu size={14} className="text-accent" aria-hidden /> IA local (Ollama) {current ? <Badge tone="ok">{current}</Badge> : <Badge>Desactivada</Badge>}</div>
+      <p className="mt-1 text-xs text-muted">Modelos libres que funcionan en tu propio equipo: gratis, sin Internet y sin que tus datos salgan. Menos capaces que Opus o Sonnet, que solo existen en la nube.</p>
+      <div className="mt-2 flex gap-2">
+        <label htmlFor="local-url" className="sr-only">Dirección de Ollama</label>
+        <input id="local-url" value={url} onChange={(e) => setUrl(e.target.value)} className="min-w-0 flex-1 rounded-lg border border-navy-600 bg-navy-950/60 px-2 py-1.5 font-mono text-xs outline-none focus:border-accent" />
+        <Button tone="ghost" disabled={busy} onClick={() => void scan()}>{busy ? 'Buscando…' : 'Buscar modelos'}</Button>
+      </div>
+      {err && (
+        <div className="mt-2 space-y-1 text-xs">
+          <p className="text-warn">{err}</p>
+          <p className="text-muted">1. Instala Ollama desde <a className="text-accent underline" href="https://ollama.com/download" target="_blank" rel="noreferrer">ollama.com/download</a> (o en Archivos y proyectos → Programas). 2. En una terminal: <code className="font-mono text-amber-200">ollama pull qwen3:8b</code> 3. Pulsa «Buscar modelos».</p>
+        </div>
+      )}
+      {models && (
+        <div className="mt-2 space-y-1.5">
+          {models.length === 0 && <p className="text-xs text-muted">Ollama está abierto pero no tienes modelos. En una terminal: <code className="font-mono text-amber-200">ollama pull qwen3:8b</code></p>}
+          {models.map((m) => (
+            <label key={m.name} className={`flex cursor-pointer items-center gap-2 rounded border p-1.5 text-xs ${current === m.name ? 'border-accent bg-accent/8' : 'border-navy-700'}`}>
+              <input type="radio" name="localModel" className="accent-[var(--accent)]" checked={current === m.name} onChange={() => void choose(m.name)} />
+              <span className="font-mono text-ink">{m.name}</span><span className="text-dim">{m.sizeGb} GB</span>
+            </label>
+          ))}
+          {current && <Button tone="ghost" onClick={() => void choose('')}>Desactivar IA local</Button>}
+        </div>
+      )}
+      {current && (
+        <label className="mt-2 flex cursor-pointer items-start gap-2 text-xs text-muted">
+          <input type="checkbox" className="mt-0.5 accent-[var(--accent)]" checked={!!s.settings.preferLocal} onChange={(e) => void core.aiSettings({ preferLocal: e.target.checked }).then(() => onChange({ ok: true, text: e.target.checked ? 'Las tareas sencillas irán primero a la IA local.' : 'La IA local queda como respaldo y para lo sensible.' }))} />
+          Usarla primero para las tareas sencillas (más privado; suele ser más lento que Gemini)
+        </label>
+      )}
+      <details className="mt-2 text-xs text-dim">
+        <summary className="cursor-pointer">¿Qué modelo descargo?</summary>
+        <ul className="mt-1 space-y-0.5">{LOCAL_SUGGESTIONS.map((x) => <li key={x.name}><code className="font-mono text-amber-200">{x.name}</code> — {x.note}</li>)}</ul>
+        <p className="mt-1">Lo sensible (contraseñas, banco, salud) irá a la IA local en lugar de a Gemini gratis.</p>
+      </details>
+    </div>
   );
 }

@@ -2,7 +2,7 @@ import type { FastifyInstance } from 'fastify';
 import { AiSettings, ChatRequest, SetApiKeyRequest, type ChatEvent, type Principal } from '@jarvis/shared';
 import type { Jarvis } from '../app';
 import { ConversationBusyError } from '../ai/engine';
-import type { ProviderId } from '../ai/service';
+import type { KeyProviderId } from '../ai/service';
 
 const USER: Principal = { kind: 'user', id: 'owner' };
 
@@ -18,7 +18,7 @@ export function registerAiRoutes(app: FastifyInstance, j: Jarvis) {
     return s;
   });
 
-  const providerOf = (req: { params: unknown }): ProviderId | null => {
+  const providerOf = (req: { params: unknown }): KeyProviderId | null => {
     const p = (req.params as { provider?: string }).provider ?? 'anthropic';
     return p === 'anthropic' || p === 'openai' || p === 'google' ? p : null;
   };
@@ -45,8 +45,15 @@ export function registerAiRoutes(app: FastifyInstance, j: Jarvis) {
 
   app.post('/api/ai/test', async () => j.ai.test('anthropic'));
   app.post('/api/ai/test/:provider', async (req, reply) => {
+    if ((req.params as { provider?: string }).provider === 'ollama') return j.ai.test('ollama');
     const provider = providerOf(req);
     return provider ? j.ai.test(provider) : reply.code(404).send({ error: 'Proveedor desconocido' });
+  });
+  // IA local: modelos descargados en Ollama (en la dirección guardada o en la indicada).
+  app.get('/api/ai/local/models', async (req, reply) => {
+    const url = (req.query as { url?: string }).url;
+    if (url && !/^https?:\/\/[^\s]+$/.test(url)) return reply.code(400).send({ error: 'Dirección no válida' });
+    try { return { models: await j.ai.localModels(url) }; } catch (err) { return reply.code(502).send({ error: (err as Error).message }); }
   });
 
   app.get('/api/conversations', async () => j.ai.store.list());

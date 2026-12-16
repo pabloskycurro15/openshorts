@@ -108,6 +108,10 @@ El logger censura campos `token`, `apiKey`, `password`, `secret` y la cabecera `
   memoria; «Desconectar» lo revoca en Google. Enviar correo = crítico (siempre confirma, 20/h); por defecto JARVIS
   prepara borradores.
 
+### IA local (1.4)
+- Con Ollama configurado, los mensajes con datos sensibles van primero al modelo local y nunca a Gemini gratis.
+- Ollama escucha por defecto solo en 127.0.0.1; la dirección y el nombre del modelo se validan.
+
 ### Conversación por teléfono (1.2)
 - Los webhooks (/phone/*) son las únicas rutas públicas a través del túnel; cada petición se verifica con la firma
   HMAC de Twilio (Auth Token) y el Account SID. Se rechazan las llamadas de cualquier número que no sea el tuyo.

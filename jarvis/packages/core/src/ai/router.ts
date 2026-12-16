@@ -45,7 +45,18 @@ export const M = {
   sonnet: { provider: 'anthropic', model: 'claude-sonnet-5-5' },
   haiku: { provider: 'anthropic', model: 'claude-haiku-5-5' },
   terra: { provider: 'openai', model: 'gpt-6.1-terra' },
+  local: { provider: 'ollama', model: 'local' },
 } as const;
+
+/**
+ * Coloca la IA local (si está configurada): primera en lo sensible (los datos no salen del
+ * equipo) y en lo sencillo si el usuario lo prefiere; si no, último respaldo gratis (sin Internet).
+ */
+function withLocal(chain: RouteCandidate[], o: { settings: AiSettings; sensitive?: boolean; simple?: boolean }): RouteCandidate[] {
+  if (!o.settings.localModel) return chain;
+  if (o.sensitive || (o.simple && o.settings.preferLocal)) return [M.local, ...chain];
+  return [...chain, M.local];
+}
 
 /** Cadena por nivel (la usan los agentes, que ya saben qué dificultad tiene su trabajo). */
 export function chainForTier(tier: Tier, o: { settings: AiSettings; configured: Set<string>; freeModels: string[]; coolingDown: (c: RouteCandidate) => boolean; web?: boolean; action?: boolean }): RouteCandidate[] {
@@ -59,6 +70,7 @@ export function chainForTier(tier: Tier, o: { settings: AiSettings; configured: 
   else if (tier === 'simple') chain = [...free, M.haiku, M.terra, M.sonnet];
   else if (tier === 'medium') chain = [M.terra, M.sonnet, M.opus, ...freeStrong];
   else chain = [M.opus, M.sonnet, M.terra, ...freeStrong];
+  chain = withLocal(chain, { settings: o.settings, simple: tier === 'simple' });
   const usable = chain.filter((x) => o.configured.has(x.provider) && !o.coolingDown(x));
   return usable.length ? usable : chain.filter((x) => o.configured.has(x.provider));
 }
@@ -84,6 +96,7 @@ export function route(
   } else if (c.tier === 'simple') chain = [...free, M.haiku, M.terra, M.sonnet];
   else if (c.tier === 'medium') chain = [M.terra, M.sonnet, M.opus, ...freeStrong];
   else chain = [M.opus, M.sonnet, M.terra, ...freeStrong];
+  chain = withLocal(chain, { settings: opts.settings, sensitive: c.sensitive, simple: c.tier === 'simple' });
   const usable = chain.filter((x) => opts.configured.has(x.provider) && !opts.coolingDown(x));
   // Si todo está en pausa, mejor intentarlo igualmente que no responder.
   const fallback = chain.filter((x) => opts.configured.has(x.provider));
