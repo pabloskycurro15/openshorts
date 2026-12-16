@@ -36,7 +36,9 @@
       "!**/node_modules/@huggingface/transformers/dist/ort-*",
       "!**/node_modules/onnxruntime-node/bin/napi-v*/linux/*/libonnxruntime_providers_cuda*",
       "!**/node_modules/onnxruntime-node/bin/napi-v*/linux/*/libonnxruntime_providers_tensorrt*",
-      "!**/*.map"
+      "!**/*.map",
+      "!release/**",
+      "!release-*/**"
     ],
     "extraResources": [
       {
