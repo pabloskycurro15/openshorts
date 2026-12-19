@@ -1,0 +1,40 @@
+export type ModuleStatus = 'pending' | 'in_progress' | 'done'
+
+export interface ModuleDef {
+  id: string
+  path: string
+  label: string
+  /** Etiqueta corta para la barra inferior en móvil. */
+  short: string
+  icon: string
+  phase: number
+  status: ModuleStatus
+  summary: string
+  /** Aparece en la barra inferior móvil (máx. 5). */
+  primary: boolean
+}
+
+/**
+ * Registro único de módulos. El estado refleja la realidad del código:
+ * un módulo sólo pasa a `done` cuando está conectado a datos reales y probado.
+ */
+export const MODULES: readonly ModuleDef[] = [
+  { id: 'dashboard', path: '/', label: 'Centro de control', short: 'Inicio', icon: '◉', phase: 2, status: 'pending', primary: true,
+    summary: 'Resumen de Nerja y Torrox, indicadores con procedencia, actividad y estado de datos.' },
+  { id: 'map', path: '/mapa', label: 'City Map', short: 'Mapa', icon: '⌖', phase: 4, status: 'pending', primary: true,
+    summary: 'Mapa MapLibre/OSM con capas, filtros por sector y ciudad, fichas y mapas de calor.' },
+  { id: 'radar', path: '/radar', label: 'Opportunity Radar', short: 'Radar', icon: '◎', phase: 5, status: 'pending', primary: true,
+    summary: 'Detección y fichas de oportunidades con puntuaciones explicadas.' },
+  { id: 'compare', path: '/comparar', label: 'City Comparator', short: 'Comparar', icon: '⇄', phase: 6, status: 'pending', primary: false,
+    summary: 'Comparación Nerja–Torrox con gráficos, tablas y mapas con fuente.' },
+  { id: 'assistant', path: '/asistente', label: 'Asistente IA', short: 'IA', icon: '✦', phase: 7, status: 'pending', primary: true,
+    summary: 'Asistente con herramientas sobre los datos almacenados y seis agentes.' },
+  { id: 'data', path: '/datos', label: 'Data Center', short: 'Datos', icon: '▤', phase: 4, status: 'pending', primary: false,
+    summary: 'Conectores, ejecuciones de ingesta, procedencia e histórico.' },
+  { id: 'reports', path: '/informes', label: 'Informes', short: 'Informes', icon: '▧', phase: 8, status: 'pending', primary: false,
+    summary: 'Informes PDF con gráficos, conclusiones, fuentes y fechas.' },
+  { id: 'notifications', path: '/avisos', label: 'Notificaciones', short: 'Avisos', icon: '◔', phase: 8, status: 'pending', primary: false,
+    summary: 'Avisos deduplicados de actualizaciones, cambios y errores.' },
+  { id: 'settings', path: '/ajustes', label: 'Configuración', short: 'Ajustes', icon: '⚙', phase: 1, status: 'in_progress', primary: true,
+    summary: 'Estado de conexiones, base de datos, IA y preferencias.' },
+] as const

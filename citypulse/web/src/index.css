@@ -1,0 +1,25 @@
+@import "tailwindcss";
+
+/* Tokens base del sistema visual (se amplían en Fase 2). */
+@theme {
+  --color-ink-950: #07080a;
+  --color-ink-900: #0d0f12;
+  --color-ink-800: #15181d;
+  --color-ink-700: #1f242b;
+  --color-ink-500: #4a525e;
+  --color-ink-300: #9aa3af;
+  --color-ink-100: #e6e9ee;
+  --color-pulse-500: #ff7a1a;
+  --color-pulse-400: #ff9445;
+  --color-pulse-600: #e5600a;
+  --font-sans: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --shadow-glow: 0 0 0 1px rgb(255 122 26 / 0.25), 0 0 24px -4px rgb(255 122 26 / 0.35);
+}
+
+:root { color-scheme: dark; }
+html, body, #root { height: 100%; }
+body { @apply bg-ink-950 text-ink-100 font-sans antialiased; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
+}

@@ -1,0 +1,37 @@
+# CITYPULSE
+
+Plataforma privada de inteligencia territorial para estudiar Nerja y Torrox (Málaga) y formular
+hipótesis de oportunidad respaldadas por datos verificables.
+
+> Estado: **Fase 1 completada** (arquitectura y estructura). Ver [`docs/fase-01-informe.md`](docs/fase-01-informe.md).
+
+## Principios
+
+1. Ninguna cifra sin fuente, fecha y naturaleza (hecho / estimación / hipótesis).
+2. Ausencia de datos ≠ ausencia de negocios.
+3. Las puntuaciones las calcula código versionado, no la IA; no son probabilidades.
+4. El histórico nunca se sobrescribe.
+5. Nada aparenta funcionar sin estar conectado.
+
+## Documentación
+
+1. [Análisis de requisitos](docs/01-analisis.md)
+2. [Arquitectura y estructura](docs/02-arquitectura.md)
+3. [Modelo de datos](docs/03-modelo-datos.md)
+4. [Integraciones y API JARVIS](docs/04-integraciones.md)
+5. [Dependencias, riesgos y limitaciones](docs/05-riesgos-limitaciones.md)
+6. [Plan de entregas](docs/06-plan-entregas.md)
+
+## Desarrollo
+
+```bash
+npm install          # desde citypulse/
+npm run dev          # frontend en http://localhost:5173
+npm run check        # tipos + lint + pruebas + build
+npm run db:test      # esquema SQL sobre PostgreSQL 16 + PostGIS efímero (requiere binarios locales)
+```
+
+Copia `.env.example` a `web/.env.local` con la URL y la clave pública de Supabase. Los secretos
+(Claude, service role) se configuran sólo en Supabase (`supabase secrets set`).
+
+Atribución de datos geográficos: © OpenStreetMap contributors (ODbL).
