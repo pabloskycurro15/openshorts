@@ -113,4 +113,4 @@ do $$ begin
   raise notice 'OK 7c: admin lee; escrituras de datos y credenciales de integración vetadas al cliente';
 end $$;
 reset role;
-\echo 'TODAS LAS PRUEBAS DE ESQUEMA SUPERADAS'
+\echo 'OK: pruebas de esquema superadas'

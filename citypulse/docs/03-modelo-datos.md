@@ -62,3 +62,7 @@ integration_clients ──< integration_audit_log   (API JARVIS)
 | Calidad de la evidencia | Fiabilidad del conjunto | nº de fuentes independientes, antigüedad, cobertura, naturaleza de las afirmaciones | — |
 
 La **categoría** (`high` / `medium` / `low`) sólo se asigna si la calidad de evidencia ≥ 40; si no, `insufficient_evidence`. Son **índices ordinales**, no probabilidades; la UI lo indicará junto a cada valor con su desglose.
+
+## 3.6 Lecturas agregadas
+
+- `public.dashboard_snapshot(p_series_codes text[])` — instantánea del centro de control (Fase 2). `SECURITY INVOKER`: respeta RLS; ejecutable sólo por `authenticated`. Los recuentos de establecimientos se devuelven **por fuente** (registros de una muestra, no censo).

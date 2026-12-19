@@ -19,7 +19,7 @@ export interface ModuleDef {
  * un módulo sólo pasa a `done` cuando está conectado a datos reales y probado.
  */
 export const MODULES: readonly ModuleDef[] = [
-  { id: 'dashboard', path: '/', label: 'Centro de control', short: 'Inicio', icon: '◉', phase: 2, status: 'pending', primary: true,
+  { id: 'dashboard', path: '/', label: 'Centro de control', short: 'Inicio', icon: '◉', phase: 2, status: 'in_progress', primary: true,
     summary: 'Resumen de Nerja y Torrox, indicadores con procedencia, actividad y estado de datos.' },
   { id: 'map', path: '/mapa', label: 'City Map', short: 'Mapa', icon: '⌖', phase: 4, status: 'pending', primary: true,
     summary: 'Mapa MapLibre/OSM con capas, filtros por sector y ciudad, fichas y mapas de calor.' },

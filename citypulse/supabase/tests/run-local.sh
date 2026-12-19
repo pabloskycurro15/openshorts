@@ -2,6 +2,7 @@
 # Aplica migraciones + seed en un PostgreSQL 16 + PostGIS efímero y ejecuta las pruebas.
 # Requisitos: binarios de PostgreSQL 16 y la extensión PostGIS instalados localmente.
 set -euo pipefail
+shopt -s nullglob
 HERE="$(cd "$(dirname "$0")" && pwd)"
 ROOT="$(cd "$HERE/.." && pwd)"
 PGBIN="${PGBIN:-/usr/lib/postgresql/16/bin}"
@@ -17,4 +18,4 @@ PSQL=(psql -h "$WORK" -p "$PORT" -U postgres -d postgres -v ON_ERROR_STOP=1 -q)
 "${PSQL[@]}" -f "$HERE/supabase_stub.sql"
 for m in "$ROOT"/migrations/*.sql; do echo "→ migración $(basename "$m")"; "${PSQL[@]}" -f "$m"; done
 "${PSQL[@]}" -f "$ROOT/seed.sql"
-"${PSQL[@]}" -f "$HERE/schema_test.sql" 2>&1 | sed 's/^psql:[^:]*:[0-9]*: //'
+for t in "$HERE"/[0-9][0-9]_*_test.sql; do echo "→ prueba $(basename "$t")"; "${PSQL[@]}" -f "$t" 2>&1 | sed 's/^psql:[^:]*:[0-9]*: //'; done

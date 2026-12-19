@@ -3,7 +3,7 @@
 Plataforma privada de inteligencia territorial para estudiar Nerja y Torrox (Málaga) y formular
 hipótesis de oportunidad respaldadas por datos verificables.
 
-> Estado: **Fase 1 completada** (arquitectura y estructura). Ver [`docs/fase-01-informe.md`](docs/fase-01-informe.md).
+> Estado: **Fase 2 completada** (sistema visual y dashboard conectado a la RPC `dashboard_snapshot`). Informes: [Fase 1](docs/fase-01-informe.md) · [Fase 2](docs/fase-02-informe.md).
 
 ## Principios
 
