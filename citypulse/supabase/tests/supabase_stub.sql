@@ -9,3 +9,11 @@ create function auth.uid() returns uuid language sql stable as
 grant usage on schema auth to anon, authenticated, service_role;
 grant execute on function auth.uid() to anon, authenticated;
 grant usage on schema public to anon, authenticated, service_role;
+-- Privilegios por defecto que Supabase concede en `public` (las migraciones deben revocarlos).
+alter default privileges in schema public grant all on tables to anon, authenticated, service_role;
+alter default privileges in schema public grant all on functions to anon, authenticated, service_role;
+alter default privileges in schema public grant all on sequences to anon, authenticated, service_role;
+
+-- Supabase crea el esquema `extensions` y concede USAGE a los roles de la API.
+create schema if not exists extensions;
+grant usage on schema extensions to anon, authenticated, service_role;

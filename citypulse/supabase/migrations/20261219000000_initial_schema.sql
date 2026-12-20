@@ -184,7 +184,8 @@ create table public.establishment_versions (
 create index establishment_versions_idx on public.establishment_versions (establishment_id, valid_to desc);
 
 create or replace function citypulse.version_establishment()
-returns trigger language plpgsql set search_path = '' as $$
+-- SECURITY DEFINER: el histórico se escribe aunque el usuario no tenga permiso sobre *_versions.
+returns trigger language plpgsql security definer set search_path = '' as $$
 begin
   -- Sólo versionar cambios de contenido, no el simple "visto de nuevo".
   if (to_jsonb(old) - array['last_seen_at','updated_at','retrieved_at','ingestion_run_id'])
@@ -297,7 +298,8 @@ create table public.opportunity_versions (
   valid_to       timestamptz not null default now()
 );
 create or replace function citypulse.version_opportunity()
-returns trigger language plpgsql set search_path = '' as $$
+-- SECURITY DEFINER: el histórico se escribe aunque el usuario no tenga permiso sobre *_versions.
+returns trigger language plpgsql security definer set search_path = '' as $$
 begin
   insert into public.opportunity_versions (opportunity_id, snapshot, valid_from)
   values (old.id, to_jsonb(old), old.updated_at);
@@ -464,6 +466,14 @@ begin
     execute format('revoke all on public.%I from anon', t);
   end loop;
 end $$;
+
+-- Supabase concede por defecto ALL sobre tablas/funciones/secuencias de `public`
+-- a anon y authenticated. Se revoca todo y se concede sólo lo necesario abajo.
+revoke all on all tables in schema public from anon, authenticated;
+revoke all on all sequences in schema public from anon, authenticated;
+revoke all on all functions in schema public from anon, authenticated;
+revoke all on all functions in schema citypulse from public, anon, authenticated;
+grant execute on function citypulse.is_admin() to authenticated;
 
 -- Lectura de todo para el administrador
 do $$

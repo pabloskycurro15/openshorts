@@ -1,49 +1,82 @@
-# Informe — Fase 3: Supabase, autenticación y base de datos (EN CURSO)
+# Informe — Fase 3: Supabase, autenticación y base de datos
 
-Fecha: 2026-12-21
+Fecha: 2026-12-20 · Estado: **infraestructura completada; pendiente de 3 pasos manuales del administrador**
 
-## Bloqueo
+## Proyecto Supabase
 
-La creación del proyecto Supabase `citypulse` (organización conectada, región eu-west-3) fue
-rechazada por Supabase: *"You do not have permission to perform this action"*. La organización está
-en el plan gratuito y ya tiene 2 proyectos activos (límite del plan), y/o la conexión no tiene permiso
-para crear proyectos. **No se ha modificado nada en Supabase.**
+| Dato | Valor |
+|---|---|
+| Proyecto | `citypulse` (ref `cbuslbiijaxitcvgevla`) |
+| Organización | la tercera organización conectada (plan gratuito, sin otros proyectos) |
+| Región | eu-west-3 (París) |
+| PostgreSQL / PostGIS | 17 / 3.3.7 |
+| URL de la API | `https://cbuslbiijaxitcvgevla.supabase.co` |
 
-Sin proyecto no se puede cumplir aún el criterio de aceptación de la fase (login real, prueba de RLS
-contra Supabase, asesores de seguridad).
+El primer intento, en otra organización, fue rechazado por Supabase (límite de 2 proyectos activos
+del plan gratuito). No se tocó ningún proyecto existente.
 
-## Hecho (verificable sin el proyecto)
+Migraciones aplicadas, en orden: `initial_schema`, `dashboard_snapshot`, `system_status`,
+`policies_and_fk_indexes`, más `seed.sql` (2 ciudades, 9 fuentes **todas desactivadas y sin términos
+revisados**, 8 definiciones de indicador). **Ninguna cifra estadística cargada**: el dashboard
+mostrará estados vacíos honestos hasta la Fase 4.
 
-- **Esquema adaptado a Supabase:** extensiones (PostGIS, pgcrypto, pg_trgm) en el esquema
-  `extensions`, no en `public` (lo que marcan los asesores de seguridad de Supabase).
-- **`public.system_status()`** (migración `20261221000000`): estado real para Configuración. Un no
-  administrador sólo sabe que no lo es; el administrador ve versión de PostgreSQL/PostGIS, versión
-  de esquema, recuentos y última ingesta.
-- **`supabase/config.toml`:** registro público desactivado (`enable_signup = false`).
-- **`supabase/scripts/grant-admin.sql`:** única vía para conceder acceso (alta manual en `app_admins`).
-- **Frontend:**
-  - Login con email/contraseña, mensaje genérico ante credenciales incorrectas, sin enlace de registro.
-  - `AuthProvider` + `RequireAdmin`: sin sesión → `/login`; con sesión pero sin fila en `app_admins`
-    → "Acceso restringido" con cierre de sesión; administrador → aplicación. (La protección real es
-    RLS; esto es la experiencia de usuario.)
-  - Configuración: comprobación real de la base de datos (latencia, versiones, **detección de
-    migraciones pendientes** comparando la versión de esquema), recuentos de datos.
-  - Cierre de sesión en la barra lateral.
+## Hallazgo importante: privilegios por defecto de Supabase
 
-## Comprobado
+Supabase concede por defecto `ALL` sobre tablas, secuencias y funciones de `public` a `anon` y
+`authenticated`. Con eso, las concesiones por columna (p. ej. el admin sólo puede cambiar
+`opportunities.status`, no las evidencias) y la protección de `integration_clients` **no servían**:
+RLS filtra filas, no columnas. Se reprodujo el fallo en el entorno local (el stub imita ahora esos
+privilegios) y se corrigió:
+
+- la migración inicial revoca los privilegios por defecto y concede sólo lo necesario;
+- los disparadores de versionado pasan a `SECURITY DEFINER` (el cliente no escribe en `*_versions`);
+- prueba 7c: el admin no puede reescribir evidencias, sí cambiar el estado, y el cambio se versiona.
+
+## Endurecimiento tras los asesores de Supabase (migración `20261222000000`)
+
+- Políticas `for all` divididas por acción. Efecto real: **el administrador ya no puede modificar ni
+  borrar zonas oficiales** (sólo las `custom`), y los ajustes no se borran desde el cliente.
+- 15 índices en claves foráneas.
+- Prueba nueva `04_policies_test.sql` (zonas oficiales protegidas, ajustes sin borrado).
+
+Asesores tras los cambios:
+- **Seguridad:** sólo *"RLS enabled, no policy"* en `integration_clients` e
+  `integration_audit_log` — **intencionado**: ningún cliente debe leerlas (sólo Edge Functions).
+- **Rendimiento:** sólo *"unused index"*, esperable con la base vacía.
+
+## Comprobado contra el proyecto real
 
 | Comprobación | Resultado |
 |---|---|
-| `npm run check` | ✅ |
-| Pruebas web | ✅ 37 (+8): sin configuración no bloquea; sin sesión → login sin registro; login admin; credenciales incorrectas; no admin bloqueado y puede salir; estado de BD, migraciones pendientes y error de conexión |
-| `npm run db:test` | ✅ esquema + dashboard + `system_status` (admin ve todo, no admin nada) |
-| Revisión visual del login | ✅ |
+| `anon` sin privilegios en tablas ni funciones (SQL) | ✅ 0 concesiones |
+| API REST con la clave publicable: `cities`, `integration_clients` | ✅ `permission denied` |
+| RPC `dashboard_snapshot` como anónimo | ✅ `permission denied` |
+| RLS forzada en todas las tablas | ✅ |
+| `npm run check` (12 + 37 pruebas, lint, build) | ✅ |
+| `npm run db:test` (pruebas 1–10) | ✅ |
+| Login real del administrador | ⏳ requiere los pasos manuales |
 
-## Pasos para completar la fase (cuando haya proyecto)
+## Pasos manuales pendientes (sólo el administrador puede hacerlos)
 
-1. Crear el proyecto (o liberar un hueco: pausar un proyecto activo / plan Pro).
-2. Aplicar las 3 migraciones y `seed.sql`.
-3. Crear el usuario administrador en *Authentication → Users* y ejecutar `grant-admin.sql`.
-4. En *Authentication → Providers/Settings*, desactivar el registro público (como en `config.toml`).
-5. Configurar `web/.env.local` con la URL y la clave publicable del proyecto.
-6. Verificar: login, RLS con un segundo usuario no admin, `get_advisors` (seguridad y rendimiento).
+1. **Desactivar el registro público:** *Authentication → Sign In / Providers → "Allow new users to
+   sign up"* → desactivado. Hoy el registro está activo (comprobado: la API de alta responde). Aunque
+   alguien se registrara no vería nada (RLS + `app_admins`), pero no debe poder crear cuentas.
+2. **Crear el usuario administrador:** *Authentication → Users → Add user* (email + contraseña
+   robusta, "Auto confirm").
+3. **Concederle acceso:** en *SQL Editor*, ejecutar `supabase/scripts/grant-admin.sql` sustituyendo
+   `TU_EMAIL_AQUI` por ese email.
+
+Después: `npm run dev`, entrar en `/login` y comprobar *Configuración* (debe mostrar base de datos
+conectada y esquema `20261222000000`).
+
+## Configuración local
+
+`web/.env.local` (ignorado por git) contiene sólo la URL y la **clave publicable**
+(`sb_publishable_…`), que está diseñada para el navegador. Ninguna clave secreta ni `service_role`
+está en el repositorio ni en el frontend.
+
+## Hecho en código (sin cambios desde el avance anterior)
+
+- Login email/contraseña con mensaje genérico, sin registro; `AuthProvider` + `RequireAdmin`.
+- Configuración con estado real de la BD, latencia, versiones y detección de migraciones pendientes.
+- `config.toml` con `enable_signup = false` (para entornos locales con la CLI).
