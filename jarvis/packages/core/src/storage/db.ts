@@ -281,6 +281,54 @@ const MIGRATIONS: string[] = [
     updated_at TEXT NOT NULL
   );
   `,
+  // 11 — Órbita (API v1 de la app de recordatorios): tokens por dispositivo, dispositivos, eventos, espejo y cola de órdenes
+  `
+  CREATE TABLE orbita_tokens (
+    id TEXT PRIMARY KEY,
+    hash TEXT NOT NULL UNIQUE,
+    label TEXT NOT NULL,
+    created_at TEXT NOT NULL,
+    revoked_at TEXT,
+    last_used TEXT
+  );
+  CREATE TABLE orbita_devices (
+    device_id TEXT PRIMARY KEY,
+    token_id TEXT NOT NULL,
+    app TEXT NOT NULL,
+    app_version TEXT NOT NULL,
+    api_version TEXT NOT NULL,
+    capabilities TEXT NOT NULL,
+    registered_at TEXT NOT NULL,
+    last_seen TEXT NOT NULL
+  );
+  CREATE TABLE orbita_events (
+    id TEXT PRIMARY KEY,
+    device_id TEXT NOT NULL,
+    type TEXT NOT NULL,
+    occurred_at TEXT NOT NULL,
+    received_at TEXT NOT NULL
+  );
+  CREATE TABLE orbita_reminders (
+    id TEXT PRIMARY KEY,
+    device_id TEXT NOT NULL,
+    data TEXT NOT NULL,
+    deleted INTEGER NOT NULL DEFAULT 0,
+    updated_at TEXT NOT NULL
+  );
+  CREATE TABLE orbita_commands (
+    id TEXT PRIMARY KEY,
+    device_id TEXT NOT NULL,
+    op TEXT NOT NULL,
+    params TEXT,
+    status TEXT NOT NULL CHECK (status IN ('queued','delivered','done','failed','expired')),
+    created_at TEXT NOT NULL,
+    delivered_at TEXT,
+    finished_at TEXT,
+    result TEXT,
+    error TEXT
+  );
+  CREATE INDEX orbita_commands_device ON orbita_commands (device_id, status);
+  `,
 ];
 
 export function openDatabase(file: string): Database {

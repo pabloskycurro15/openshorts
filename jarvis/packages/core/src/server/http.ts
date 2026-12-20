@@ -55,6 +55,8 @@ export async function buildServer(j: Jarvis, token: string): Promise<FastifyInst
     if (!req.url.startsWith('/api/') || req.url === '/api/ping') return;
     if (throttle.blocked(req.ip)) return reply.code(429).send({ error: 'Demasiados intentos fallidos. Espera unos minutos.' });
     if (req.url === '/api/pair/complete') return;
+    // API v1 para la app Órbita: la protege su propio token por dispositivo (lo comprueba OrbitaBridge).
+    if (req.url.startsWith('/api/v1/')) return;
     const header = req.headers.authorization;
     const fromHeader = header?.startsWith('Bearer ') ? header.slice(7) : undefined;
     const fromQuery = req.url.startsWith('/api/events') ? (req.query as { token?: string }).token : undefined;
@@ -154,6 +156,20 @@ export async function buildServer(j: Jarvis, token: string): Promise<FastifyInst
   registerVoiceRoutes(app, j);
   registerMemoryRoutes(app, j);
   registerAgentRoutes(app, j);
+  // Webhooks firmados de apps propias (fuera de /api: los protege su firma HMAC). Cuerpo en bruto para verificarla.
+  await app.register(async (sub) => {
+    sub.addContentTypeParser('application/json', { parseAs: 'string', bodyLimit: 256 * 1024 }, (_req, body, done) => done(null, body));
+    sub.post('/hooks/apps/:id', async (req, reply) => {
+      const r = j.capabilities.receiveWebhook((req.params as { id: string }).id, typeof req.body === 'string' ? req.body : '', req.headers['x-jarvis-signature'] as string | undefined);
+      return reply.code(r.status).send(r.body);
+    });
+  });
+  app.route({ method: ['GET', 'POST'], url: '/api/v1/*', handler: async (req, reply) => {
+    const path = req.url.split('?')[0]!.slice('/api/v1'.length);
+    const r = j.orbita.handle(req.method, path, req.headers.authorization, req.query as Record<string, string>, req.body);
+    if (r.status === 401) (req as typeof req & { authFailed?: boolean }).authFailed = true;
+    return reply.code(r.status).header('x-api-version', '1.0').send(r.body);
+  } });
   registerConnectorRoutes(app, j);
   registerAutomationRoutes(app, j);
   registerDeviceRoutes(app, j);

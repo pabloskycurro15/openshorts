@@ -30,6 +30,13 @@ export function registerAgentRoutes(app: FastifyInstance, j: Jarvis) {
     const { enabled } = z.object({ enabled: z.boolean() }).parse(req.body);
     return j.capabilities.setAppEnabled(USER, (req.params as { id: string }).id, enabled) ? { enabled } : reply.code(404).send({ error: 'No encontrada' });
   });
+  app.put('/api/apps/:id/token', async (req, reply) => {
+    const { token } = z.object({ token: z.string().max(500).nullable() }).parse(req.body);
+    try { j.capabilities.setAppToken(USER, (req.params as { id: string }).id, token); return { ok: true }; } catch (err) { return reply.code(400).send({ error: (err as Error).message }); }
+  });
+  app.post('/api/apps/:id/webhook-secret', async (req, reply) => {
+    try { return j.capabilities.newWebhookSecret(USER, (req.params as { id: string }).id); } catch (err) { return reply.code(400).send({ error: (err as Error).message }); }
+  });
   app.delete('/api/apps/:id', async (req, reply) =>
     j.capabilities.removeApp(USER, (req.params as { id: string }).id) ? { deleted: true } : reply.code(404).send({ error: 'No encontrada o incluida de serie' }));
   app.get('/api/tasks', async () => j.tasks.list());

@@ -70,6 +70,7 @@ export function describeTrigger(t: AutomationTrigger): string {
     case 'daily': return t.days.length === 7 ? `Cada día a las ${t.time}` : `${t.days.map((d) => DAYS[d]).join(' ')} a las ${t.time}`;
     case 'interval': return t.minutes % 60 === 0 ? `Cada ${t.minutes / 60} h` : `Cada ${t.minutes} min`;
     case 'once': return `Una vez: ${t.at.replace('T', ' ')}`;
+    case 'webhook': return `Webhook de la app «${t.app}»${t.event ? ` (evento ${t.event})` : ''}`;
     case 'whatsapp': return `WhatsApp recibido${t.from ? ` de «${t.from}»` : ''}${t.contains ? ` que contenga «${t.contains}»` : ''}`;
     case 'gmail': return `Correo nuevo: ${t.query}`;
     case 'condition': return `${t.metric === 'cpu' ? 'CPU' : 'Memoria'} > ${t.above} % durante ${t.forMinutes} min`;
@@ -305,7 +306,16 @@ export class AutomationManager {
   }
 
   private async onConnectorEvent(connector: string, event: string, data: Record<string, unknown>) {
-    if (connector !== 'whatsapp' || event !== 'message' || this.permissions.isLockdown()) return;
+    if (this.permissions.isLockdown()) return;
+    if (connector === 'apps' && event === 'webhook') {
+      for (const r of this.rows().filter((x) => x.enabled)) {
+        const t = this.parse(r).trigger;
+        if (t.type !== 'webhook' || t.app !== data.app || (t.event && t.event !== data.event)) continue;
+        void this.trigger(r.id, `Webhook de ${String(data.app)}${data.event ? ` (${String(data.event)})` : ''}`, data);
+      }
+      return;
+    }
+    if (connector !== 'whatsapp' || event !== 'message') return;
     for (const r of this.rows().filter((x) => x.enabled)) {
       const t = this.parse(r).trigger;
       if (t.type !== 'whatsapp') continue;

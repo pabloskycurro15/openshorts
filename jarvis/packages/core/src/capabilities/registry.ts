@@ -1,9 +1,12 @@
+import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
 import { z } from 'zod';
 import { AppInput, type Capability, type CapabilityStatus, type Principal } from '@jarvis/shared';
 import type { Database } from '../storage/db';
 import type { AuditLog } from '../security/audit';
 import { defineTool, type ToolDefinition, type ToolRegistry } from '../tools/registry';
 import type { ConnectorManager } from '../connectors/framework';
+import type { SecretVault } from '../security/vault';
+import type { EventBus } from '../kernel/events';
 
 type AppRow = { id: string; name: string; description: string; integration: Capability['integration']; base_url: string; capabilities: string; connector: string | null; builtin: number; enabled: number; notes: string; created_at: string; updated_at: string };
 
@@ -53,7 +56,9 @@ const BUILTIN_APPS: Omit<AppRow, 'created_at' | 'updated_at' | 'builtin' | 'enab
  * conector y aplicación del ecosistema, y en qué estado está. Lo consultan la interfaz y los agentes.
  */
 export class CapabilityRegistry {
-  constructor(private db: Database, private tools: ToolRegistry, private connectors: ConnectorManager, private audit: AuditLog) {
+  fetchImpl: typeof fetch = (...a) => fetch(...a);
+
+  constructor(private db: Database, private tools: ToolRegistry, private connectors: ConnectorManager, private audit: AuditLog, private vault: SecretVault, private bus: EventBus) {
     const now = new Date().toISOString();
     const ins = this.db.prepare(`INSERT INTO apps (id, name, description, integration, base_url, capabilities, connector, builtin, enabled, notes, created_at, updated_at)
       VALUES (?, ?, ?, ?, ?, ?, ?, 1, 1, ?, ?, ?) ON CONFLICT(id) DO UPDATE SET description = excluded.description, integration = excluded.integration,
@@ -119,6 +124,83 @@ export class CapabilityRegistry {
     const r = this.db.prepare('DELETE FROM apps WHERE id = ? AND builtin = 0').run(id).changes > 0;
     if (r) this.audit.append({ principal: by, action: 'app.remove', target: id, outcome: 'success' });
     return r;
+  }
+
+  // ───────────── apps propias por REST y webhooks ─────────────
+  private row(id: string): AppRow | undefined {
+    return this.db.prepare('SELECT * FROM apps WHERE id = ?').get(id) as AppRow | undefined;
+  }
+
+  /** Token Bearer con el que JARVIS llama a la API de una app propia (cifrado en la bóveda). */
+  setAppToken(by: Principal, id: string, token: string | null) {
+    if (by.kind !== 'user') throw new Error('Solo el usuario guarda credenciales');
+    const a = this.row(id);
+    if (!a || a.builtin) throw new Error('App desconocida (las incluidas se configuran en su conector)');
+    if (token) this.vault.set(`app.${id}.token`, token.trim()); else this.vault.delete(`app.${id}.token`);
+    this.audit.append({ principal: by, action: token ? 'app.token.set' : 'app.token.delete', target: id, outcome: 'success' });
+  }
+
+  /** Crea (o renueva) el secreto para firmar los webhooks que la app envía a JARVIS. Se muestra una vez. */
+  newWebhookSecret(by: Principal, id: string): { url: string; secret: string } {
+    if (by.kind !== 'user') throw new Error('Solo el usuario crea secretos');
+    if (!this.row(id)) throw new Error('App desconocida');
+    const secret = randomBytes(32).toString('base64url');
+    this.vault.set(`app.${id}.webhook`, secret);
+    this.audit.append({ principal: by, action: 'app.webhook.secret', target: id, outcome: 'success' });
+    return { url: `/hooks/apps/${id}`, secret };
+  }
+
+  /**
+   * Webhook entrante: cuerpo JSON firmado con HMAC-SHA256 (cabecera x-jarvis-signature: sha256=<hex>).
+   * No llega a la IA como orden: solo dispara las automatizaciones que el usuario creó para esa app.
+   */
+  receiveWebhook(id: string, rawBody: string, signature: string | undefined): { status: number; body: unknown } {
+    const a = this.row(id);
+    const secret = a?.enabled ? this.vault.get(`app.${id}.webhook`) : null;
+    if (!a || !secret) return { status: 404, body: { error: 'not_found' } };
+    const expected = `sha256=${createHmac('sha256', secret).update(rawBody).digest('hex')}`;
+    if (!signature || signature.length !== expected.length || !timingSafeEqual(Buffer.from(signature), Buffer.from(expected))) return { status: 401, body: { error: 'bad_signature' } };
+    let data: Record<string, unknown>;
+    try { data = JSON.parse(rawBody) as Record<string, unknown>; } catch { return { status: 400, body: { error: 'bad_json' } }; }
+    const event = typeof data.event === 'string' ? data.event.slice(0, 80) : undefined;
+    this.audit.append({ principal: { kind: 'connector', id: `app:${id}` }, action: 'app.webhook', target: id, outcome: 'success', details: { event: event ?? null } });
+    this.bus.emit('connector.event', { connector: 'apps', event: 'webhook', data: { app: id, event, payload: data } });
+    return { status: 200, body: { ok: true } };
+  }
+
+  private requestTool(): ToolDefinition {
+    return defineTool({
+      name: 'apps.request',
+      description: 'Llama a la API REST de una app propia registrada en el registro central (solo a su dirección https). GET para consultar; POST para enviar.',
+      parameters: z.object({
+        app: z.string().min(2).max(40),
+        method: z.enum(['GET', 'POST']),
+        path: z.string().min(1).max(300).regex(/^\/[A-Za-z0-9._~\-/%?=&]*$/, 'Ruta relativa que empiece por /'),
+        body: z.record(z.string(), z.unknown()).optional(),
+      }).strict(),
+      permissions: ['apps.request'], risk: 'medium', sideEffects: true,
+      risks: ['Envía o consulta datos en una de tus apps'], returns: 'Código HTTP y respuesta (recortada).',
+      execute: async ({ app, method, path, body }) => {
+        const a = this.row(app);
+        if (!a || !a.enabled) throw new Error('App desconocida o desactivada');
+        if (a.builtin) throw new Error('Esta app tiene su propio conector; usa sus herramientas');
+        if (a.integration !== 'rest' || !a.base_url) throw new Error('La app no tiene API REST registrada');
+        if (path.includes('..') || path.includes('//')) throw new Error('Ruta no válida');
+        const token = this.vault.get(`app.${app}.token`);
+        const r = await this.fetchImpl(`${a.base_url.replace(/\/+$/, '')}${path}`, {
+          method, headers: { 'content-type': 'application/json', ...(token ? { authorization: `Bearer ${token}` } : {}) },
+          ...(method === 'POST' ? { body: JSON.stringify(body ?? {}) } : {}), signal: AbortSignal.timeout(20_000), redirect: 'error',
+        });
+        const text = await r.text();
+        let parsed: unknown = text.slice(0, 20_000);
+        try { parsed = JSON.parse(text); } catch { /* texto */ }
+        return { status: r.status, ok: r.ok, data: parsed };
+      },
+    }) as ToolDefinition;
+  }
+
+  toolsAll(): ToolDefinition[] {
+    return [this.tool(), this.requestTool()];
   }
 
   tool(): ToolDefinition {

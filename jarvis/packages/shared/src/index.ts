@@ -542,6 +542,8 @@ export const AutomationTrigger = z.discriminatedUnion('type', [
   z.object({ type: z.literal('once'), at: z.string().regex(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/, 'Fecha AAAA-MM-DDTHH:MM') }),
   /** Al recibir un WhatsApp (opcionalmente de alguien o con cierto texto). */
   z.object({ type: z.literal('whatsapp'), from: z.string().max(120).optional(), contains: z.string().max(200).optional() }),
+  /** Al recibir un webhook firmado de una app registrada (JARVIS 2.0). */
+  z.object({ type: z.literal('webhook'), app: z.string().min(2).max(40).regex(/^[a-z0-9_-]+$/), event: z.string().max(80).optional() }),
   /** Al llegar un correo que cumpla una búsqueda de Gmail (se comprueba cada 5 min). */
   z.object({ type: z.literal('gmail'), query: z.string().min(1).max(300) }),
   /** Condición del equipo: CPU o memoria por encima de un % durante X minutos. */

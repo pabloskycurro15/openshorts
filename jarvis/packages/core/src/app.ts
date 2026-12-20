@@ -21,6 +21,9 @@ import { LocalEmbedder, type Embedder } from './memory/embedder';
 import { createMemoryTools } from './memory/tools';
 import { TaskManager } from './agents/tasks';
 import { CapabilityRegistry } from './capabilities/registry';
+import { OrbitaBridge } from './connectors/orbita';
+import { bovedaConnector } from './connectors/boveda';
+import { citypulseConnector } from './connectors/citypulse';
 import { createAgentTools } from './agents/tools';
 import { ConnectorManager, type ConnectorDef } from './connectors/framework';
 import { telegramConnector } from './connectors/telegram';
@@ -66,6 +69,7 @@ export interface Jarvis {
   memory: MemoryStore;
   tasks: TaskManager;
   capabilities: CapabilityRegistry;
+  orbita: OrbitaBridge;
   connectors: ConnectorManager;
   automations: AutomationManager;
   devices: DeviceRegistry;
@@ -167,8 +171,9 @@ export function createJarvis(config: JarvisConfig, opts: { dbFile?: string; extr
     fetch: opts.fetch ?? ((...a) => fetch(...a)),
   });
   tasks.connectorEnabled = (id) => connectors.has(id) && connectors.isEnabled(id);
-  const capabilities = new CapabilityRegistry(db, tools, connectors, audit);
-  tools.register(capabilities.tool());
+  const capabilities = new CapabilityRegistry(db, tools, connectors, audit, vault, bus);
+  if (opts.fetch) capabilities.fetchImpl = opts.fetch;
+  for (const t of capabilities.toolsAll()) tools.register(t);
   const automations = new AutomationManager(db, tools, permissions, audit, bus, ai, { budget: ai.budget, tools, audit, bus, markUnavailable: (c) => ai.markUnavailable(c) }, logger);
   for (const t of createAutomationTools(automations, bus)) tools.register(t);
   bus.on('emergency.changed', ({ lockdown }) => { if (lockdown) automations.cancelAll(); });
@@ -183,13 +188,14 @@ export function createJarvis(config: JarvisConfig, opts: { dbFile?: string; extr
   for (const t of [...video.tools(), ...createProgramTools(video, opts.platform ?? nodePlatform)]) tools.register(t);
   const adobe = new AdobeBridge();
   const phone = new PhoneBridge();
+  const orbita = new OrbitaBridge(db, () => ai.budget.getSettings().timezone, () => connectors.isEnabled('orbita'));
   tools.register(createWeatherTool(opts.fetch));
   bus.on('security.alert', (a) => connectors.notifyAlert(a));
-  for (const c of opts.connectors ?? [googleConnector(), spotifyConnector(), phone.def(), whatsappConnector(), telegramConnector(), githubConnector(), netlifyConnector(), openshortsConnector(), vintedConnector(), adobe.def()]) connectors.register(c);
+  for (const c of opts.connectors ?? [googleConnector(), spotifyConnector(), phone.def(), whatsappConnector(), telegramConnector(), githubConnector(), netlifyConnector(), openshortsConnector(), vintedConnector(), adobe.def(), orbita.def(), bovedaConnector(), citypulseConnector()]) connectors.register(c);
 
   const core = { kind: 'core', id: 'kernel' } as const;
   return {
-    version: VERSION, config, logger, bus, db, audit, permissions, tools, modules, vault, ai, voice, control, memory, tasks, capabilities, connectors, automations, devices, push, backups, monitor, video, adobe, phone, restored, converse,
+    version: VERSION, config, logger, bus, db, audit, permissions, tools, modules, vault, ai, voice, control, memory, tasks, capabilities, connectors, automations, devices, push, backups, monitor, video, adobe, phone, orbita, restored, converse,
     async start() {
       audit.append({ principal: core, action: 'core.start', outcome: 'success', details: { version: VERSION } });
       await modules.startAll({ config, logger, bus, db, tools, permissions, audit });

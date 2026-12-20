@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
-import { CalendarClock, Clock, Cpu, History, Mail, MessageCircle, Pencil, Play, Plus, Sparkles, Trash2, Workflow, Zap } from 'lucide-react';
+import { CalendarClock, Clock, Cpu, History, Mail, MessageCircle, Pencil, Play, Plus, Sparkles, Trash2, Webhook, Workflow, Zap } from 'lucide-react';
 import type { AutomationRunStatus, AutomationRunView, AutomationView, ToolDescriptor } from '@jarvis/shared';
 import { Badge, Button, Empty, ErrorNote, Panel } from '../components/ui';
 import { core, formatUsd } from '../lib/api';
@@ -26,9 +26,10 @@ export function describeTrigger(t: Trigger): string {
     case 'gmail': return `Correo nuevo: ${t.query}`;
     case 'condition': return `${t.metric === 'cpu' ? 'CPU' : 'Memoria'} > ${t.above} % durante ${t.forMinutes} min`;
     case 'manual': return 'Solo manual';
+    case 'webhook': return `Webhook de «${t.app}»${t.event ? ` (${t.event})` : ''}`;
   }
 }
-const TRIGGER_ICON: Record<Trigger['type'], typeof Clock> = { daily: CalendarClock, interval: Clock, once: CalendarClock, whatsapp: MessageCircle, gmail: Mail, condition: Cpu, manual: Play };
+const TRIGGER_ICON: Record<Trigger['type'], typeof Clock> = { daily: CalendarClock, interval: Clock, once: CalendarClock, whatsapp: MessageCircle, gmail: Mail, condition: Cpu, manual: Play, webhook: Webhook };
 
 const TEMPLATES: { title: string; hint: string; draft: Draft }[] = [
   { title: 'Buenos días por teléfono', hint: 'IA · 7:15 · te llama con el día', draft: { name: 'Buenos días por teléfono', description: 'Cambia TU_CIUDAD por tu ciudad o pueblo antes de guardar.', retries: 1, maxRunsPerDay: 1,
@@ -213,7 +214,7 @@ function Editor({ initial, id, tools, onClose }: { initial: Draft; id: string | 
   const setTrigger = (type: Trigger['type']) => {
     const defs: Record<Trigger['type'], Trigger> = {
       daily: { type: 'daily', time: '09:00', days: ALL_DAYS }, interval: { type: 'interval', minutes: 60 }, once: { type: 'once', at: new Date(Date.now() + 3600_000 - new Date().getTimezoneOffset() * 60_000).toISOString().slice(0, 16) },
-      whatsapp: { type: 'whatsapp' }, gmail: { type: 'gmail', query: 'is:unread' }, condition: { type: 'condition', metric: 'cpu', above: 90, forMinutes: 5 }, manual: { type: 'manual' },
+      whatsapp: { type: 'whatsapp' }, gmail: { type: 'gmail', query: 'is:unread' }, condition: { type: 'condition', metric: 'cpu', above: 90, forMinutes: 5 }, manual: { type: 'manual' }, webhook: { type: 'webhook', app: 'mi-app' },
     };
     set({ trigger: defs[type] });
   };
@@ -247,9 +248,9 @@ function Editor({ initial, id, tools, onClose }: { initial: Draft; id: string | 
         <fieldset className="space-y-2">
           <legend className="mb-1 text-xs font-medium tracking-wider text-accent-soft uppercase">Cuándo</legend>
           <div className="flex flex-wrap gap-1.5">
-            {(['daily', 'interval', 'once', 'gmail', 'whatsapp', 'condition', 'manual'] as const).map((k) => (
+            {(['daily', 'interval', 'once', 'gmail', 'whatsapp', 'condition', 'webhook', 'manual'] as const).map((k) => (
               <button key={k} type="button" onClick={() => setTrigger(k)} className={`rounded-full border px-2.5 py-1 text-xs ${t.type === k ? 'border-accent bg-accent/15 text-ink' : 'border-navy-600 text-muted hover:text-ink'}`}>
-                {{ daily: 'A una hora', interval: 'Cada cierto tiempo', once: 'Una vez', gmail: 'Correo nuevo', whatsapp: 'WhatsApp recibido', condition: 'Estado del equipo', manual: 'Manual' }[k]}
+                {{ daily: 'A una hora', interval: 'Cada cierto tiempo', once: 'Una vez', gmail: 'Correo nuevo', whatsapp: 'WhatsApp recibido', condition: 'Estado del equipo', webhook: 'Webhook de una app', manual: 'Manual' }[k]}
               </button>
             ))}
           </div>
@@ -266,6 +267,12 @@ function Editor({ initial, id, tools, onClose }: { initial: Draft; id: string | 
           {t.type === 'interval' && <label className="flex items-center gap-2 text-xs text-muted">Cada <input type="number" min={5} className={`${input} w-24`} value={t.minutes} onChange={(e) => set({ trigger: { ...t, minutes: Number(e.target.value) } })} /> minutos {d.action.mode === 'ai' && <span className="text-dim">(mín. 30 con IA)</span>}</label>}
           {t.type === 'once' && <input aria-label="Fecha y hora" type="datetime-local" className={input} value={t.at} onChange={(e) => set({ trigger: { ...t, at: e.target.value } })} />}
           {t.type === 'gmail' && <label className="flex flex-col gap-1 text-xs text-muted">Búsqueda de Gmail (se comprueba cada 5 min)<input className={`${input} font-mono`} value={t.query} onChange={(e) => set({ trigger: { ...t, query: e.target.value } })} placeholder="from:jefe@empresa.com is:unread" /></label>}
+          {t.type === 'webhook' && (
+            <div className="grid gap-2 sm:grid-cols-2">
+              <label className="flex flex-col gap-1 text-xs text-muted">App registrada (id)<input className={`${input} font-mono`} value={t.app} onChange={(e) => set({ trigger: { ...t, app: e.target.value } })} /></label>
+              <label className="flex flex-col gap-1 text-xs text-muted">Evento (opcional)<input className={input} value={t.event ?? ''} onChange={(e) => set({ trigger: { ...t, event: e.target.value || undefined } })} /></label>
+            </div>
+          )}
           {t.type === 'whatsapp' && (
             <div className="grid gap-2 sm:grid-cols-2">
               <label className="flex flex-col gap-1 text-xs text-muted">De (nombre o número, opcional)<input className={input} value={t.from ?? ''} onChange={(e) => set({ trigger: { ...t, from: e.target.value || undefined } })} /></label>

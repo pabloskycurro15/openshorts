@@ -68,7 +68,8 @@ describe('Registro central de capacidades', () => {
     const caps = j.capabilities.list();
     const orbita = caps.find((c) => c.id === 'orbita')!;
     expect(orbita).toMatchObject({ kind: 'app', integration: 'pull' });
-    expect(orbita.actions.map((x) => x.name)).toContain('createReminder');
+    expect(orbita.actions.map((x) => x.name)).toContain('orbita.create');
+    expect(orbita.status).toBe('needs_setup');
     expect(caps.find((c) => c.id === 'pf_business')!.status).toBe('unavailable');
     expect(caps.find((c) => c.id === 'citypulse')!.notes).toMatch(/Fase 10/);
     expect(caps.find((c) => c.id === 'telegram')).toMatchObject({ kind: 'connector' });
