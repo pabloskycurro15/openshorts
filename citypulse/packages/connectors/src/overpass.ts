@@ -11,7 +11,13 @@ import type { BoundaryRecord, ConnectorCity, EstablishmentRecord, ParseStats, Pl
 export const OVERPASS_ENDPOINT = 'https://overpass-api.de/api/interpreter';
 
 /** Etiquetas de contacto que no se almacenan (minimización de datos). */
-const DROPPED_TAG = /^(?:contact:)?(?:phone|mobile|fax|email|whatsapp|telegram)(?::.*)?$/;
+/**
+ * Etiquetas que no se guardan (minimización): medios de contacto en cualquier posición
+ * (`phone`, `contact:phone`, `emergency:phone`, `phone:mobile`…), perfiles en redes
+ * sociales y `operator`/`owner`, que en negocios de autónomos suelen ser nombres de
+ * personas. Se conserva la web (`website`, `contact:website`): sirve para la cobertura.
+ */
+export const DROPPED_TAG = /(?:^|:)(?:phone|mobile|fax|email|whatsapp|telegram|facebook|instagram|twitter|tiktok|youtube|linkedin|vk|pinterest)(?::|$)|^(?:operator|owner)$/;
 const SAFE_VALUE = /^[a-z0-9_]+$/;
 
 export function overpassAreaId(osmRelationId: number): number {

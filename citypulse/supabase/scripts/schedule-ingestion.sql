@@ -17,6 +17,12 @@ begin
     perform vault.create_secret(encode(extensions.gen_random_bytes(32), 'hex'), 'citypulse_cron_secret',
                                 'Autenticación pg_cron → Edge Function ingest');
   end if;
+  -- Secreto del envío desde GitHub Actions (fuente osm.geofabrik). Copiarlo al secreto
+  -- CITYPULSE_PUSH_SECRET del repositorio (ver docs/fase-04-informe.md).
+  if not exists (select 1 from vault.secrets where name = 'citypulse_push_secret') then
+    perform vault.create_secret(encode(extensions.gen_random_bytes(32), 'hex'), 'citypulse_push_secret',
+                                'Autenticación GitHub Actions → Edge Function ingest (osm.geofabrik)');
+  end if;
   if not exists (select 1 from vault.secrets where name = 'citypulse_project_url') then
     perform vault.create_secret('https://TU_REF.supabase.co', 'citypulse_project_url', 'URL base del proyecto');
   end if;
@@ -40,16 +46,17 @@ begin
 end $$;
 revoke all on function citypulse.invoke_ingest(text, text) from public, anon, authenticated;
 
--- Sincroniza los trabajos de pg_cron con public.ingestion_schedules.
+-- Sincroniza los trabajos de pg_cron con public.ingestion_schedules (sólo runner = 'pg_cron';
+-- las de 'github_actions' se lanzan desde el repositorio).
 do $$
 declare s record; j record;
 begin
-  for s in select * from public.ingestion_schedules loop
+  for s in select * from public.ingestion_schedules where runner = 'pg_cron' loop
     perform cron.schedule('citypulse:' || s.source_id || ':' || s.city_id, s.cron,
                           format('select citypulse.invoke_ingest(%L, %L)', s.source_id, s.city_id));
   end loop;
   for j in select jobname from cron.job where jobname like 'citypulse:%'
-            and jobname not in (select 'citypulse:' || source_id || ':' || city_id from public.ingestion_schedules) loop
+            and jobname not in (select 'citypulse:' || source_id || ':' || city_id from public.ingestion_schedules where runner = 'pg_cron') loop
     perform cron.unschedule(j.jobname);
   end loop;
 end $$;

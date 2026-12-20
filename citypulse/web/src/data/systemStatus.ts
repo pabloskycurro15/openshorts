@@ -20,7 +20,7 @@ export const SystemStatusData = z.discriminatedUnion('isAdmin', [
 export type SystemStatusData = z.infer<typeof SystemStatusData>
 
 /** Versión de esquema que espera ESTE frontend; si difiere, faltan migraciones. */
-export const EXPECTED_SCHEMA_VERSION = '20261223000000'
+export const EXPECTED_SCHEMA_VERSION = '20261224000000'
 
 export type SystemStatusResult =
   | { state: 'unconfigured' }

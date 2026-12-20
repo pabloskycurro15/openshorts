@@ -1,3 +1,4 @@
+import { assertOsmExtract, parseOsmExtractBoundary, parseOsmExtractPois } from './geofabrik.ts';
 import { findProvinceTable, parsePadron, planPadronData, planPadronTables } from './ine.ts';
 import { parseBoundary, parsePois, planOverpass } from './overpass.ts';
 import { parseRta, parseRtaUpdated, planRta } from './rta.ts';
@@ -5,7 +6,7 @@ import type { ConnectorCity, EstablishmentRecord, ObservationRecord, PlannedRequ
 import { chunk, isoDate } from './util.ts';
 
 /** Versión del código de conectores (se guarda en cada ejecución para trazabilidad). */
-export const CONNECTORS_VERSION = '1.0.0';
+export const CONNECTORS_VERSION = '1.1.0';
 const BATCH = 400;
 
 export interface FetchedJson { json: unknown; bytes: Uint8Array<ArrayBuffer> }
@@ -27,6 +28,8 @@ interface RunContext {
   stats: Record<string, unknown>;
   /** Avisos no fatales: la ejecución termina como `partial`. */
   warnings: string[];
+  /** Datos ENVIADOS por el cliente (fuentes «push»); `undefined` en las que descargan. */
+  payload: unknown;
   snapshot(key: string, data: Uint8Array<ArrayBuffer>): Promise<void>;
   upsertEstablishments(records: EstablishmentRecord[]): Promise<void>;
   markMissing(): Promise<void>;
@@ -34,6 +37,15 @@ interface RunContext {
 }
 
 type Connector = (ctx: RunContext) => Promise<void>;
+
+/** Recuento de elementos OSM clasificados: hecho sobre el CONTENIDO de OSM, no sobre el tejido empresarial. */
+async function osmPoisObservation(ctx: RunContext, count: number, sourceUpdatedAt: string | null) {
+  const day = isoDate(ctx.deps.now());
+  await ctx.observations([{
+    indicatorCode: 'business.osm_pois_total', periodStart: day, periodEnd: day, value: count, nature: 'fact',
+    originalId: `osm:pois:${ctx.city.osmRelationId}:${day}`, sourceUpdatedAt,
+  }]);
+}
 
 const encoder = new TextEncoder();
 
@@ -52,13 +64,29 @@ const osm: Connector = async (ctx) => {
   ctx.stats.parse = parsed.stats;
   await ctx.upsertEstablishments(parsed.records.map((r) => ({ ...r, sourceUpdatedAt: parsed.sourceUpdatedAt })));
   await ctx.markMissing();
-  // Hecho sobre el CONTENIDO de OSM (no sobre el tejido empresarial): nº de elementos clasificados.
-  const day = isoDate(ctx.deps.now());
-  await ctx.observations([{
-    indicatorCode: 'business.osm_pois_total', periodStart: day, periodEnd: day,
-    value: parsed.records.filter((r) => r.sector !== 'unclassified').length, nature: 'fact',
-    originalId: `osm:pois:${ctx.city.osmRelationId}:${day}`, sourceUpdatedAt: parsed.sourceUpdatedAt,
-  }]);
+  await osmPoisObservation(ctx, parsed.records.filter((r) => r.sector !== 'unclassified').length, parsed.sourceUpdatedAt);
+};
+
+/** Extracto de Geofabrik recortado y enviado por GitHub Actions (ver geofabrik.ts). */
+const osmGeofabrik: Connector = async (ctx) => {
+  const payload = assertOsmExtract(ctx.payload, ctx.city);
+  const parsed = parseOsmExtractPois(payload);
+  ctx.stats.parse = parsed.stats;
+  ctx.stats.osmTimestamp = parsed.sourceUpdatedAt;
+  ctx.stats.extractedAt = payload.extractedAt;
+  // Instantánea de lo que se ha usado (sin etiquetas de contacto); el extracto original
+  // es público y reproducible por su marca temporal.
+  await ctx.snapshot('records', encoder.encode(JSON.stringify({ osmTimestamp: parsed.sourceUpdatedAt, records: parsed.records })));
+  try {
+    ctx.stats.boundary = await ctx.deps.rpc('ingest_city_boundary', { p_run_id: ctx.runId, p_geojson: parseOsmExtractBoundary(payload) });
+  } catch (e) {
+    ctx.warnings.push(`Límite municipal no actualizado: ${errorMessage(e)}`);
+  }
+  // Un extracto vacío o casi vacío indica un recorte fallido: no se marca todo como desaparecido.
+  if (parsed.records.length === 0) throw new Error('El extracto no contiene ningún elemento reconocido: no se modifica nada');
+  await ctx.upsertEstablishments(parsed.records.map((r) => ({ ...r, sourceUpdatedAt: parsed.sourceUpdatedAt })));
+  await ctx.markMissing();
+  await osmPoisObservation(ctx, parsed.records.length, parsed.sourceUpdatedAt);
 };
 
 const inePadron: Connector = async (ctx) => {
@@ -88,7 +116,11 @@ export const CONNECTORS: Readonly<Record<string, Connector>> = {
   'osm.overpass': osm,
   'ine.padron': inePadron,
   'junta.rta': rta,
+  'osm.geofabrik': osmGeofabrik,
 };
+
+/** Fuentes cuyos datos llegan en la petición (no se pueden lanzar desde la app ni desde pg_cron). */
+export const PUSH_SOURCES: ReadonlySet<string> = new Set(['osm.geofabrik']);
 
 export function hasConnector(sourceId: string): boolean {
   return Object.hasOwn(CONNECTORS, sourceId);
@@ -110,16 +142,21 @@ export interface RunSummary {
  * Ejecuta un conector para una ciudad. `ingest_begin` falla (y no se crea ejecución)
  * si la fuente no está activada o ya hay otra ejecución en curso: ese error se propaga.
  */
-export async function runIngestion(sourceId: string, city: ConnectorCity, deps: IngestDeps, trigger: 'cron' | 'manual'): Promise<RunSummary> {
+export async function runIngestion(
+  sourceId: string, city: ConnectorCity, deps: IngestDeps, trigger: 'cron' | 'manual' | 'push', payload?: unknown,
+): Promise<RunSummary> {
   const connector = CONNECTORS[sourceId];
   if (!connector) throw new Error(`No hay conector implementado para ${sourceId}`);
+  if (PUSH_SOURCES.has(sourceId) !== (payload !== undefined)) {
+    throw new Error(PUSH_SOURCES.has(sourceId) ? `${sourceId} necesita los datos en la petición` : `${sourceId} no admite datos en la petición`);
+  }
   const runId = await deps.rpc<string>('ingest_begin', {
     p_source_id: sourceId, p_city_id: city.id, p_params: { trigger, connectorsVersion: CONNECTORS_VERSION },
   });
   const day = isoDate(deps.now());
   const totals = { establishments: { received: 0, inserted: 0, changed: 0, outOfBounds: 0 }, missing: 0, observations: { inserted: 0, revised: 0, unchanged: 0 } };
   const ctx: RunContext = {
-    city, runId, deps, stats: { totals }, warnings: [],
+    city, runId, deps, payload, stats: { totals }, warnings: [],
     async snapshot(key, data) {
       const path = `${sourceId}/${city.id}/${day}/${runId}-${key}.json.gz`;
       try {

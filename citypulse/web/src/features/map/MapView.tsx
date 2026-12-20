@@ -64,7 +64,7 @@ export default function MapView({ data, points, attribution, selectedId, onSelec
         paint: {
           'circle-radius': ['interpolate', ['linear'], ['zoom'], 11, 3, 16, 7],
           'circle-color': ['match', ['get', 'sourceId'], 'junta.rta', SOURCE_COLOR['junta.rta'] ?? '#f08a3c',
-            'osm.overpass', SOURCE_COLOR['osm.overpass'] ?? '#4aa3ff', '#b8c0cc'],
+            ['osm.overpass', 'osm.geofabrik'], SOURCE_COLOR['osm.geofabrik'] ?? '#4aa3ff', '#b8c0cc'],
           'circle-opacity': ['case', ['get', 'missing'], 0.35, 0.9],
           'circle-stroke-color': ['case', ['boolean', ['feature-state', 'selected'], false], '#ffffff', '#0b0d12'],
           'circle-stroke-width': ['case', ['boolean', ['feature-state', 'selected'], false], 2.5, 1],

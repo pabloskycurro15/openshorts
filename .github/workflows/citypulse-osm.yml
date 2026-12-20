@@ -1,0 +1,48 @@
+# CITYPULSE · OpenStreetMap semanal (extracto de Geofabrik recortado con osmium).
+# La instancia pública de Overpass no admite uso automatizado; este trabajo descarga el
+# extracto regional una vez por semana y envía a Supabase sólo lo de cada municipio.
+#
+# Requiere el secreto del repositorio CITYPULSE_PUSH_SECRET (Vault `citypulse_push_secret`).
+# Para activar o pausar un municipio: Data Center → OpenStreetMap (Geofabrik) → «Programada».
+name: CityPulse · OSM semanal
+
+on:
+  schedule:
+    - cron: '37 2 * * 1' # lunes 02:37 UTC; Geofabrik regenera el extracto a diario
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: citypulse-osm
+  cancel-in-progress: false
+
+jobs:
+  osm:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: citypulse
+    env:
+      CITYPULSE_FUNCTION_URL: https://cbuslbiijaxitcvgevla.supabase.co/functions/v1/ingest
+      CITYPULSE_OSM_CITIES: 'nerja:345092 torrox:347400'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: citypulse/scripts
+      - name: Comprobar configuración
+        env:
+          CITYPULSE_PUSH_SECRET: ${{ secrets.CITYPULSE_PUSH_SECRET }}
+        run: |
+          if [ -z "$CITYPULSE_PUSH_SECRET" ]; then
+            echo "::error::Falta el secreto CITYPULSE_PUSH_SECRET (Settings → Secrets and variables → Actions)"
+            exit 1
+          fi
+      - name: Instalar osmium
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq osmium-tool
+      - name: Descargar, recortar y enviar
+        env:
+          CITYPULSE_PUSH_SECRET: ${{ secrets.CITYPULSE_PUSH_SECRET }}
+        run: scripts/osm-weekly.sh

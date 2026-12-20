@@ -23,6 +23,12 @@ const center = (rtaEnabled = true) => DataCenter.parse({
       ],
     },
     {
+      id: 'osm.geofabrik', name: 'OSM extracto de prueba', publisher: 'OSM', kind: 'open_data', homepage: null, license: 'ODbL 1.0',
+      attribution: '© prueba', updateFrequency: 'weekly', termsReviewed: true, termsNotes: null, enabled: true,
+      schedules: [{ cityId: 'torrox', cron: '37 2 * * 1', description: 'Semanal', enabled: true, runner: 'github_actions' }],
+      establishments: 0, missing: 0, observations: 0, runs: [],
+    },
+    {
       id: 'sepe.paro', name: 'Paro de prueba', publisher: 'SEPE', kind: 'official_statistics', homepage: null, license: null,
       attribution: 'Fuente: SEPE', updateFrequency: 'monthly', termsReviewed: false, termsNotes: null, enabled: false,
       schedules: [], establishments: 0, missing: 0, observations: 0, runs: [],
@@ -85,6 +91,18 @@ describe('DataCenterPage', () => {
     expect(a.runNow).toHaveBeenCalledWith('junta.rta', 'nerja')
     await waitFor(() => expect(a.load).toHaveBeenCalledTimes(2)) // recarga sin perder el mensaje
     expect(screen.getByText('Nerja: Ya hay una ejecución en curso')).toBeInTheDocument()
+  })
+
+  it('fuente enviada desde GitHub Actions: sin «Ejecutar ahora», con programación pausable', async () => {
+    const a = api()
+    render(<DataCenterPage api={a} />)
+    await screen.findByText('OSM extracto de prueba')
+    const osm = card('OSM extracto de prueba')
+    expect(within(osm).queryByRole('button', { name: 'Ejecutar ahora' })).not.toBeInTheDocument()
+    expect(within(osm).getByText('Se ejecuta desde GitHub Actions')).toBeInTheDocument()
+    expect(within(card('Registro de prueba')).getByText('Semanal')).toBeInTheDocument() // runner por defecto: pg_cron
+    fireEvent.click(within(osm).getByRole('switch', { name: 'Programada' }))
+    await waitFor(() => expect(a.setSchedule).toHaveBeenCalledWith('osm.geofabrik', 'torrox', false))
   })
 
   it('no permite ejecutar una fuente inactiva; los interruptores guardan el cambio', async () => {

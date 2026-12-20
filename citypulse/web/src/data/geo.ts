@@ -125,7 +125,11 @@ export const DataCenterSource = z.object({
   termsReviewed: z.boolean(),
   termsNotes: z.string().nullable(),
   enabled: z.boolean(),
-  schedules: z.array(z.object({ cityId: z.string(), cron: z.string(), description: z.string().nullable(), enabled: z.boolean() })),
+  schedules: z.array(z.object({
+    cityId: z.string(), cron: z.string(), description: z.string().nullable(), enabled: z.boolean(),
+    /** Quién lanza la carga: pg_cron (Supabase) o un trabajo de GitHub Actions que envía los datos. */
+    runner: z.enum(['pg_cron', 'github_actions']).default('pg_cron'),
+  })),
   establishments: count,
   missing: count,
   observations: count,
@@ -140,8 +144,13 @@ export const DataCenter = z.object({
 })
 export type DataCenter = z.infer<typeof DataCenter>
 
-/** Fuentes con conector implementado (las únicas que se pueden ejecutar desde la app). */
-export const IMPLEMENTED_CONNECTORS = ['osm.overpass', 'ine.padron', 'junta.rta'] as const
+/** Fuentes con conector implementado. */
+export const IMPLEMENTED_CONNECTORS = ['osm.overpass', 'osm.geofabrik', 'ine.padron', 'junta.rta'] as const
+/**
+ * Fuentes cuyos datos llegan ENVIADOS desde fuera (GitHub Actions): la app no puede
+ * lanzarlas, sólo activar o pausar su programación.
+ */
+export const PUSH_SOURCES = ['osm.geofabrik'] as const
 
 export type Loaded<T> = { state: 'ready'; data: T } | { state: 'error'; message: string } | { state: 'unconfigured' }
 

@@ -224,7 +224,13 @@ function sectorFromOsmTags(tags) {
 */
 const OVERPASS_ENDPOINT = "https://overpass-api.de/api/interpreter";
 /** Etiquetas de contacto que no se almacenan (minimización de datos). */
-const DROPPED_TAG = /^(?:contact:)?(?:phone|mobile|fax|email|whatsapp|telegram)(?::.*)?$/;
+/**
+* Etiquetas que no se guardan (minimización): medios de contacto en cualquier posición
+* (`phone`, `contact:phone`, `emergency:phone`, `phone:mobile`…), perfiles en redes
+* sociales y `operator`/`owner`, que en negocios de autónomos suelen ser nombres de
+* personas. Se conserva la web (`website`, `contact:website`): sirve para la cobertura.
+*/
+const DROPPED_TAG = /(?:^|:)(?:phone|mobile|fax|email|whatsapp|telegram|facebook|instagram|twitter|tiktok|youtube|linkedin|vk|pinterest)(?::|$)|^(?:operator|owner)$/;
 const SAFE_VALUE = /^[a-z0-9_]+$/;
 function overpassAreaId(osmRelationId) {
 	return 36e8 + osmRelationId;
@@ -622,10 +628,181 @@ function parseRta(json, city, snapshotDate, sourceUpdatedAt) {
 	};
 }
 
+// packages/connectors/src/geofabrik.ts
+/**
+* OpenStreetMap a partir del extracto regional de Geofabrik (ODbL 1.0).
+*
+* Por qué así: la instancia pública de Overpass no admite uso automatizado. El extracto
+* de Andalucía lo descarga un trabajo semanal de GitHub Actions, que lo recorta al
+* límite municipal con `osmium` y ENVÍA el resultado (`OsmExtractPayload`) a la Edge
+* Function `ingest`. Aquí sólo se valida y normaliza: no hay E/S.
+*
+* Generado con `osmium export --add-unique-id=type_id`: cada objeto lleva `id` "n123",
+* "w123" o, si es un área, "a<2·id>" (vía cerrada) / "a<2·id+1>" (relación), y sus
+* etiquetas como `properties`. Se traducen a los identificadores de Overpass (`way/123`…).
+*/
+const OSM_EXTRACT_FORMAT = "citypulse-osm-extract/1";
+/** Tope defensivo: un municipio de este tamaño tiene del orden de miles de elementos. */
+const OSM_EXTRACT_MAX_FEATURES = 5e4;
+const OSM_TYPE = {
+	n: "node",
+	w: "way",
+	r: "relation"
+};
+function isPosition(p) {
+	return Array.isArray(p) && p.length >= 2 && Number.isFinite(p[0]) && Number.isFinite(p[1]);
+}
+/** Centroide de un anillo (fórmula del área); si es degenerado, media de vértices. */
+function ringCentroid(ring) {
+	if (ring.length === 0) return null;
+	let a = 0, cx = 0, cy = 0;
+	for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+		const [x0, y0] = ring[j], [x1, y1] = ring[i];
+		const f = x0 * y1 - x1 * y0;
+		a += f;
+		cx += (x0 + x1) * f;
+		cy += (y0 + y1) * f;
+	}
+	if (Math.abs(a) < 1e-14) {
+		const n = ring.length;
+		return [ring.reduce((s, p) => s + p[0], 0) / n, ring.reduce((s, p) => s + p[1], 0) / n];
+	}
+	return [cx / (3 * a), cy / (3 * a)];
+}
+function ringArea(ring) {
+	let a = 0;
+	for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) a += ring[j][0] * ring[i][1] - ring[i][0] * ring[j][1];
+	return Math.abs(a / 2);
+}
+/** Punto representativo: el propio punto, el centroide del anillo exterior o el vértice central de una línea. */
+function representativePoint(geometry) {
+	if (!geometry) return null;
+	const c = geometry.coordinates;
+	const ok = (r) => Array.isArray(r) && r.length > 0 && r.every(isPosition);
+	switch (geometry.type) {
+		case "Point": return isPosition(c) ? [c[0], c[1]] : null;
+		case "LineString": return ok(c) ? c[Math.floor(c.length / 2)] : null;
+		case "Polygon": return Array.isArray(c) && ok(c[0]) ? ringCentroid(c[0]) : null;
+		case "MultiPolygon": {
+			if (!Array.isArray(c)) return null;
+			const outers = c.map((poly) => Array.isArray(poly) && ok(poly[0]) ? poly[0] : null).filter((r) => r !== null);
+			if (outers.length === 0) return null;
+			return ringCentroid(outers.reduce((big, r) => ringArea(r) > ringArea(big) ? r : big));
+		}
+		default: return null;
+	}
+}
+const round7 = (v) => Math.round(v * 1e7) / 1e7;
+/** "n1" → node/1, "w2" → way/2, "a4" → way/2, "a5" → relation/2. */
+function osmOriginalId(id) {
+	const m = /^([nwra])(\d{1,15})$/.exec(String(id ?? ""));
+	if (!m) return null;
+	if (m[1] !== "a") return `${OSM_TYPE[m[1]]}/${m[2]}`;
+	const n = Number(m[2]);
+	return n % 2 === 0 ? `way/${n / 2}` : `relation/${(n - 1) / 2}`;
+}
+/** Valida la forma general del envío (no confía en el cliente aunque esté autenticado). */
+function assertOsmExtract(json, city) {
+	const p = json;
+	if (!p || p.format !== "citypulse-osm-extract/1") throw new Error(`Formato de extracto no reconocido (se esperaba ${OSM_EXTRACT_FORMAT})`);
+	if (p.relationId !== city.osmRelationId) throw new Error(`El extracto es de la relación ${String(p.relationId)} y la ciudad ${city.id} usa ${city.osmRelationId}`);
+	if (!Array.isArray(p.pois)) throw new Error("El extracto no trae \"pois\"");
+	if (p.pois.length > 5e4) throw new Error(`El extracto trae ${p.pois.length} elementos (máximo ${OSM_EXTRACT_MAX_FEATURES})`);
+	if (typeof p.extractedAt !== "string" || Number.isNaN(Date.parse(p.extractedAt))) throw new Error("El extracto no trae \"extractedAt\" válido");
+	return p;
+}
+function parseOsmExtractPois(payload) {
+	const rank = (f) => f.geometry?.type === "LineString" ? 1 : 0;
+	const best = /* @__PURE__ */ new Map();
+	let badId = 0;
+	for (const f of payload.pois) {
+		const id = osmOriginalId(f.id);
+		if (!id) {
+			badId++;
+			continue;
+		}
+		const cur = best.get(id);
+		if (!cur || rank(f) < rank(cur)) best.set(id, f);
+	}
+	const records = [];
+	let withoutCoords = 0, notMatched = 0;
+	for (const [originalId, f] of best) {
+		const tags = {};
+		for (const [k, v] of Object.entries(f.properties ?? {})) {
+			if (k.startsWith("@") || typeof v !== "string") continue;
+			tags[k] = v;
+		}
+		const sector = sectorFromOsmTags(tags);
+		if (sector === "unclassified") {
+			notMatched++;
+			continue;
+		}
+		const pt = representativePoint(f.geometry);
+		if (!pt) {
+			withoutCoords++;
+			continue;
+		}
+		const attributes = {};
+		for (const [k, v] of Object.entries(tags)) if (!DROPPED_TAG.test(k)) attributes[k] = v;
+		records.push({
+			originalId,
+			name: tags.name?.trim() || null,
+			sector,
+			status: "unknown",
+			lon: round7(pt[0]),
+			lat: round7(pt[1]),
+			attributes
+		});
+	}
+	const ts = payload.osmTimestamp && !Number.isNaN(Date.parse(payload.osmTimestamp)) ? new Date(payload.osmTimestamp).toISOString() : null;
+	return {
+		records,
+		stats: {
+			features: payload.pois.length,
+			records: records.length,
+			notMatched,
+			withoutCoords,
+			badId
+		},
+		sourceUpdatedAt: ts
+	};
+}
+/** Anillos del polígono del límite como líneas (mismo camino que con Overpass: PostGIS reconstruye el área). */
+function parseOsmExtractBoundary(payload) {
+	const g = payload.boundary?.geometry;
+	if (!g) throw new Error("El extracto no trae el límite municipal");
+	if (osmOriginalId(payload.boundary?.id) !== `relation/${payload.relationId}`) throw new Error(`El límite no es la relación ${payload.relationId}`);
+	const polys = g.type === "Polygon" ? [g.coordinates] : g.type === "MultiPolygon" ? g.coordinates : null;
+	if (!Array.isArray(polys)) throw new Error(`Geometría de límite no admitida: ${g.type}`);
+	const lines = [];
+	for (const poly of polys) {
+		if (!Array.isArray(poly)) continue;
+		for (const ring of poly) if (Array.isArray(ring) && ring.length >= 4 && ring.every(isPosition)) lines.push(ring.map((p) => [p[0], p[1]]));
+	}
+	if (lines.length === 0) throw new Error("El límite municipal no tiene anillos válidos");
+	return {
+		type: "MultiLineString",
+		coordinates: lines
+	};
+}
+
 // packages/connectors/src/runner.ts
 /** Versión del código de conectores (se guarda en cada ejecución para trazabilidad). */
-const CONNECTORS_VERSION = "1.0.0";
+const CONNECTORS_VERSION = "1.1.0";
 const BATCH = 400;
+/** Recuento de elementos OSM clasificados: hecho sobre el CONTENIDO de OSM, no sobre el tejido empresarial. */
+async function osmPoisObservation(ctx, count, sourceUpdatedAt) {
+	const day = isoDate(ctx.deps.now());
+	await ctx.observations([{
+		indicatorCode: "business.osm_pois_total",
+		periodStart: day,
+		periodEnd: day,
+		value: count,
+		nature: "fact",
+		originalId: `osm:pois:${ctx.city.osmRelationId}:${day}`,
+		sourceUpdatedAt
+	}]);
+}
 const encoder = new TextEncoder();
 const osm = async (ctx) => {
 	const [boundaryReq, poisReq] = planOverpass(ctx.city, ctx.deps.userAgent);
@@ -648,16 +825,34 @@ const osm = async (ctx) => {
 		sourceUpdatedAt: parsed.sourceUpdatedAt
 	})));
 	await ctx.markMissing();
-	const day = isoDate(ctx.deps.now());
-	await ctx.observations([{
-		indicatorCode: "business.osm_pois_total",
-		periodStart: day,
-		periodEnd: day,
-		value: parsed.records.filter((r) => r.sector !== "unclassified").length,
-		nature: "fact",
-		originalId: `osm:pois:${ctx.city.osmRelationId}:${day}`,
+	await osmPoisObservation(ctx, parsed.records.filter((r) => r.sector !== "unclassified").length, parsed.sourceUpdatedAt);
+};
+/** Extracto de Geofabrik recortado y enviado por GitHub Actions (ver geofabrik.ts). */
+const osmGeofabrik = async (ctx) => {
+	const payload = assertOsmExtract(ctx.payload, ctx.city);
+	const parsed = parseOsmExtractPois(payload);
+	ctx.stats.parse = parsed.stats;
+	ctx.stats.osmTimestamp = parsed.sourceUpdatedAt;
+	ctx.stats.extractedAt = payload.extractedAt;
+	await ctx.snapshot("records", encoder.encode(JSON.stringify({
+		osmTimestamp: parsed.sourceUpdatedAt,
+		records: parsed.records
+	})));
+	try {
+		ctx.stats.boundary = await ctx.deps.rpc("ingest_city_boundary", {
+			p_run_id: ctx.runId,
+			p_geojson: parseOsmExtractBoundary(payload)
+		});
+	} catch (e) {
+		ctx.warnings.push(`Límite municipal no actualizado: ${errorMessage(e)}`);
+	}
+	if (parsed.records.length === 0) throw new Error("El extracto no contiene ningún elemento reconocido: no se modifica nada");
+	await ctx.upsertEstablishments(parsed.records.map((r) => ({
+		...r,
 		sourceUpdatedAt: parsed.sourceUpdatedAt
-	}]);
+	})));
+	await ctx.markMissing();
+	await osmPoisObservation(ctx, parsed.records.length, parsed.sourceUpdatedAt);
 };
 const inePadron = async (ctx) => {
 	const tables = await ctx.deps.fetchJson(planPadronTables());
@@ -682,8 +877,11 @@ const rta = async (ctx) => {
 const CONNECTORS = {
 	"osm.overpass": osm,
 	"ine.padron": inePadron,
-	"junta.rta": rta
+	"junta.rta": rta,
+	"osm.geofabrik": osmGeofabrik
 };
+/** Fuentes cuyos datos llegan en la petición (no se pueden lanzar desde la app ni desde pg_cron). */
+const PUSH_SOURCES = /* @__PURE__ */ new Set(["osm.geofabrik"]);
 function hasConnector(sourceId) {
 	return Object.hasOwn(CONNECTORS, sourceId);
 }
@@ -694,9 +892,10 @@ function errorMessage(e) {
 * Ejecuta un conector para una ciudad. `ingest_begin` falla (y no se crea ejecución)
 * si la fuente no está activada o ya hay otra ejecución en curso: ese error se propaga.
 */
-async function runIngestion(sourceId, city, deps, trigger) {
+async function runIngestion(sourceId, city, deps, trigger, payload) {
 	const connector = CONNECTORS[sourceId];
 	if (!connector) throw new Error(`No hay conector implementado para ${sourceId}`);
+	if (PUSH_SOURCES.has(sourceId) !== (payload !== void 0)) throw new Error(PUSH_SOURCES.has(sourceId) ? `${sourceId} necesita los datos en la petición` : `${sourceId} no admite datos en la petición`);
 	const runId = await deps.rpc("ingest_begin", {
 		p_source_id: sourceId,
 		p_city_id: city.id,
@@ -724,6 +923,7 @@ async function runIngestion(sourceId, city, deps, trigger) {
 		city,
 		runId,
 		deps,
+		payload,
 		stats: { totals },
 		warnings: [],
 		async snapshot(key, data) {
@@ -816,10 +1016,14 @@ async function runIngestion(sourceId, city, deps, trigger) {
 * con `npm run build:functions` (incluye @citypulse/connectors y el dominio) para no
 * depender de imports fuera de `supabase/functions` al desplegar.
 *
-* POST { source: string, city: string }
-* Autorización (una de dos):
-*   · `x-citypulse-cron: <secreto>` → comparado con Vault (`citypulse_cron_secret`) en la BD.
-*   · `Authorization: Bearer <JWT>` de un usuario presente en `app_admins`.
+* Dos modos:
+*   · Descarga: POST { source, city } con
+*       `x-citypulse-cron: <secreto>` (Vault `citypulse_cron_secret`, desde pg_cron) o
+*       `Authorization: Bearer <JWT>` de un usuario presente en `app_admins`.
+*   · Envío (fuentes «push», p. ej. osm.geofabrik desde GitHub Actions):
+*       POST ?source=…&city=… con cuerpo JSON comprimido (gzip) y
+*       `x-citypulse-push: <secreto>` (Vault `citypulse_push_secret`). Ese secreto SÓLO
+*       sirve para fuentes push, y éstas no se pueden lanzar en modo descarga.
 * Escribe SÓLO mediante las funciones `ingest_*` (service_role). Nunca expone la clave.
 */
 const BUCKET = "raw-snapshots";
@@ -881,7 +1085,15 @@ async function select(path) {
 	if (!res.ok) throw new Error(`Consulta ${path.split("?")[0]}: HTTP ${res.status}`);
 	return await res.json();
 }
+/** Límites del envío: comprimido (cabecera) y descomprimido (lectura en flujo). */
+const MAX_PUSH_GZIP_BYTES = 26214400;
+const MAX_PUSH_JSON_BYTES = 0x9600000;
 async function authorize(req) {
+	const push = req.headers.get("x-citypulse-push");
+	if (push) {
+		if (await rpc("verify_push_secret", { p_secret: push })) return "push";
+		throw new HttpError(401, "Secreto de envío no válido");
+	}
 	const cron = req.headers.get("x-citypulse-cron");
 	if (cron) {
 		if (await rpc("verify_cron_secret", { p_secret: cron })) return "cron";
@@ -957,18 +1169,59 @@ async function saveSnapshot(path, data) {
 		bytes: data.length
 	};
 }
+/** Lee un cuerpo gzip con tope de tamaño (no se confía en el cliente aunque esté autenticado). */
+async function readGzipJson(req) {
+	if (Number(req.headers.get("content-length") ?? "0") > MAX_PUSH_GZIP_BYTES) throw new HttpError(413, "Envío demasiado grande");
+	if (!req.body) throw new HttpError(400, "Envío vacío");
+	const reader = req.body.pipeThrough(new DecompressionStream("gzip")).getReader();
+	const parts = [];
+	let total = 0;
+	try {
+		for (;;) {
+			const { done, value } = await reader.read();
+			if (done) break;
+			total += value.length;
+			if (total > MAX_PUSH_JSON_BYTES) throw new HttpError(413, "Envío demasiado grande una vez descomprimido");
+			parts.push(value);
+		}
+	} catch (e) {
+		if (e instanceof HttpError) throw e;
+		throw new HttpError(400, "El cuerpo no es gzip válido");
+	}
+	const buf = new Uint8Array(total);
+	let off = 0;
+	for (const p of parts) {
+		buf.set(p, off);
+		off += p.length;
+	}
+	try {
+		return JSON.parse(new TextDecoder().decode(buf));
+	} catch {
+		throw new HttpError(400, "El cuerpo no es JSON válido");
+	}
+}
 async function handle(req) {
 	if (req.method === "OPTIONS") return new Response(null, { headers: CORS });
 	if (req.method !== "POST") throw new HttpError(405, "Método no permitido");
 	const trigger = await authorize(req);
-	const body = await req.json().catch(() => ({}));
-	const source = typeof body.source === "string" && ID.test(body.source) ? body.source : null;
-	const cityId = typeof body.city === "string" && ID.test(body.city) ? body.city : null;
+	let rawSource, rawCity;
+	if (trigger === "push") {
+		const q = new URL(req.url).searchParams;
+		rawSource = q.get("source");
+		rawCity = q.get("city");
+	} else {
+		const body = await req.json().catch(() => ({}));
+		rawSource = body.source;
+		rawCity = body.city;
+	}
+	const source = typeof rawSource === "string" && ID.test(rawSource) ? rawSource : null;
+	const cityId = typeof rawCity === "string" && ID.test(rawCity) ? rawCity : null;
 	if (!source || !cityId) throw new HttpError(400, "Parámetros obligatorios: source y city");
 	if (!hasConnector(source)) throw new HttpError(400, `No hay conector implementado para ${source}`);
+	if (trigger === "push" !== PUSH_SOURCES.has(source)) throw new HttpError(400, trigger === "push" ? `${source} no admite datos enviados` : `${source} sólo recibe datos enviados (se ejecuta desde GitHub Actions)`);
 	const [row] = await select(`cities?id=eq.${cityId}&select=id,name,ine_code,province,osm_relation_id`);
 	if (!row) throw new HttpError(404, `Ciudad desconocida: ${cityId}`);
-	if (trigger === "cron") {
+	if (trigger === "cron" || trigger === "push") {
 		const [sched] = await select(`ingestion_schedules?source_id=eq.${source}&city_id=eq.${cityId}&select=enabled`);
 		if (!sched?.enabled) return json(200, {
 			skipped: true,
@@ -990,8 +1243,9 @@ async function handle(req) {
 		now: () => /* @__PURE__ */ new Date(),
 		userAgent: `CityPulse/1.0 (private territorial analysis tool${contact ? `; ${contact}` : ""})`
 	};
+	const payload = trigger === "push" ? await readGzipJson(req) : void 0;
 	try {
-		return json(200, await runIngestion(source, city, deps, trigger));
+		return json(200, await runIngestion(source, city, deps, trigger, payload));
 	} catch (e) {
 		throw new HttpError(409, errorMessage(e));
 	}

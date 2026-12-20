@@ -34,5 +34,6 @@ export function sectorCounts(features: readonly EstablishmentFeature[], f: Omit<
 export const SOURCE_COLOR: Record<string, string> = {
   'junta.rta': '#f08a3c',
   'osm.overpass': '#4aa3ff',
+  'osm.geofabrik': '#4aa3ff',
 }
 export const sourceColor = (id: string) => SOURCE_COLOR[id] ?? '#b8c0cc'

@@ -5,24 +5,24 @@
 set role service_role;
 do $$ begin
   begin
-    perform public.ingest_begin('osm.overpass', 'nerja');
+    perform public.ingest_begin('osm.geofabrik', 'nerja');
     raise exception 'FALLO: arranca una fuente desactivada';
   exception when sqlstate 'P0001' then null;
   end;
   raise notice 'OK 11a: una fuente sin condiciones revisadas no se ejecuta';
 end $$;
 reset role;
-update public.sources set terms_reviewed = true, enabled = true where id in ('osm.overpass', 'junta.rta', 'ine.padron');
+update public.sources set terms_reviewed = true, enabled = true where id in ('osm.geofabrik', 'junta.rta', 'ine.padron');
 
 -- b) Primera carga: inserta, transforma UTM, descarta fuera de ámbito; ejecuciones no solapadas
 set role service_role;
 create temporary table t_run (k text primary key, id uuid);
-insert into t_run values ('osm1', public.ingest_begin('osm.overpass', 'nerja', '{"test":true}'));
+insert into t_run values ('osm1', public.ingest_begin('osm.geofabrik', 'nerja', '{"test":true}'));
 do $$
 declare r jsonb;
 begin
   begin
-    perform public.ingest_begin('osm.overpass', 'nerja');
+    perform public.ingest_begin('osm.geofabrik', 'nerja');
     raise exception 'FALLO: dos ejecuciones simultáneas';
   exception when sqlstate '55P03' then null;
   end;
@@ -37,7 +37,7 @@ begin
 end $$;
 
 -- c) Reejecución idéntica: sin cambios ni versiones; luego desaparición y reaparición
-insert into t_run values ('osm2', public.ingest_begin('osm.overpass', 'nerja'));
+insert into t_run values ('osm2', public.ingest_begin('osm.geofabrik', 'nerja'));
 do $$
 declare r jsonb; v_run uuid := (select id from t_run where k = 'osm2'); n int;
 begin
@@ -46,13 +46,14 @@ begin
   ]');
   if (r->>'inserted')::int <> 0 or (r->>'changed')::int <> 0 then raise exception 'FALLO: reejecución idéntica crea cambios %', r; end if;
   n := public.ingest_mark_missing(v_run);
-  if n <> 2 then raise exception 'FALLO: debía marcar 2 desaparecidos (node/101 y el de la prueba 01) y marcó %', n; end if;
+  -- El de la prueba 01 es de osm.overpass: otra fuente, no se toca (ámbito por fuente)
+  if n <> 1 then raise exception 'FALLO: debía marcar 1 desaparecido (node/101) y marcó %', n; end if;
   perform public.ingest_finish(v_run, 'succeeded');
   raise notice 'OK 11c: reejecución idempotente; lo que deja de aparecer se marca, no se borra';
 end $$;
 reset role;
 do $$ begin
-  if (select count(*) from public.establishments where source_id = 'osm.overpass') <> 3 then raise exception 'FALLO: se borró un establecimiento'; end if;
+  if (select count(*) from public.establishments where source_id = 'osm.geofabrik') <> 2 then raise exception 'FALLO: se borró un establecimiento'; end if;
   if (select missing_since from public.establishments where original_id = 'node/101') is null then raise exception 'FALLO: missing_since'; end if;
   if (select count(*) from public.establishment_versions v join public.establishments e on e.id = v.establishment_id where e.original_id = 'node/101') <> 1 then
     raise exception 'FALLO: la desaparición debía versionarse una vez';
@@ -62,7 +63,7 @@ do $$ begin
   end if;
 end $$;
 set role service_role;
-insert into t_run values ('osm3', public.ingest_begin('osm.overpass', 'nerja'));
+insert into t_run values ('osm3', public.ingest_begin('osm.geofabrik', 'nerja'));
 do $$ declare r jsonb; begin
   r := public.ingest_establishments((select id from t_run where k = 'osm3'), '[{"originalId":"node/101","name":"Bar Uno","sector":"food_drink","lon":-3.875,"lat":36.746,"attributes":{"amenity":"bar"}}]');
   perform public.ingest_finish((select id from t_run where k = 'osm3'), 'succeeded');
@@ -130,7 +131,7 @@ end $$;
 
 -- g) Límite municipal reconstruido desde líneas (dos vías que cierran un anillo)
 set role service_role;
-insert into t_run values ('osm4', public.ingest_begin('osm.overpass', 'nerja'));
+insert into t_run values ('osm4', public.ingest_begin('osm.geofabrik', 'nerja'));
 do $$ declare r jsonb; v uuid := (select id from t_run where k = 'osm4'); begin
   r := public.ingest_city_boundary(v, '{"type":"MultiLineString","coordinates":[
     [[-3.90,36.74],[-3.78,36.74],[-3.78,36.83]], [[-3.78,36.83],[-3.90,36.83],[-3.90,36.74]]]}');
@@ -157,7 +158,7 @@ do $$ begin
   if (select occurrences from public.notifications where dedupe_key like 'run_failed:junta.rta:torrox:%') <> 2 then
     raise exception 'FALLO: avisos de error duplicados o ausentes';
   end if;
-  if not exists (select 1 from public.notifications where kind = 'data_updated' and dedupe_key like 'data_updated:osm.overpass:nerja:%') then
+  if not exists (select 1 from public.notifications where kind = 'data_updated' and dedupe_key like 'data_updated:osm.geofabrik:nerja:%') then
     raise exception 'FALLO: falta aviso de datos actualizados';
   end if;
   raise notice 'OK 11h: avisos de error agrupados y de actualización';
@@ -170,6 +171,16 @@ do $$ begin
   if not public.verify_cron_secret(repeat('a', 40)) or public.verify_cron_secret('corto') or public.verify_cron_secret(repeat('b', 40)) then
     raise exception 'FALLO: verify_cron_secret';
   end if;
+  -- El secreto de envío (GitHub Actions) es independiente del de cron
+  if public.verify_push_secret(repeat('a', 40)) then raise exception 'FALLO: el secreto de cron sirve para enviar datos'; end if;
+end $$;
+reset role;
+insert into vault.secrets_stub values ('citypulse_push_secret', repeat('c', 40));
+set role service_role;
+do $$ begin
+  if not public.verify_push_secret(repeat('c', 40)) or public.verify_cron_secret(repeat('c', 40)) or public.verify_push_secret('corto') then
+    raise exception 'FALLO: verify_push_secret';
+  end if;
 end $$;
 reset role;
 
@@ -179,19 +190,25 @@ select set_config('request.jwt.claim.sub', '11111111-1111-1111-1111-111111111111
 do $$
 declare m jsonb; c jsonb; d jsonb; e jsonb;
 begin
-  begin perform public.ingest_begin('osm.overpass', 'nerja'); raise exception 'FALLO: el cliente inicia ingestas';
+  begin perform public.ingest_begin('osm.geofabrik', 'nerja'); raise exception 'FALLO: el cliente inicia ingestas';
   exception when insufficient_privilege then null; end;
   begin perform public.verify_cron_secret(repeat('a', 40)); raise exception 'FALLO: el cliente verifica secretos';
   exception when insufficient_privilege then null; end;
+  begin perform public.verify_push_secret(repeat('c', 40)); raise exception 'FALLO: el cliente verifica secretos de envío';
+  exception when insufficient_privilege then null; end;
+  if (select count(*) from public.ingestion_schedules where runner = 'github_actions') <> 2
+     or (select s->'schedules'->0->>'runner' from jsonb_array_elements(public.data_center()->'sources') s where s->>'id' = 'osm.geofabrik') <> 'github_actions' then
+    raise exception 'FALLO: programaciones de GitHub Actions';
+  end if;
   m := public.map_features('nerja');
   if jsonb_array_length(m->'establishments'->'features') <> 4 or m->'boundary' is null then raise exception 'FALLO: map_features %', m; end if;
   e := public.establishment_detail((select id from public.establishments where original_id = 'node/101'));
-  if e->'provenance'->>'sourceId' <> 'osm.overpass' or (e->>'versions')::int <> 2 then raise exception 'FALLO: detalle %', e; end if;
+  if e->'provenance'->>'sourceId' <> 'osm.geofabrik' or (e->>'versions')::int <> 2 then raise exception 'FALLO: detalle %', e; end if;
   c := public.osm_coverage('nerja');
   if (c->'reference'->>'official')::int <> 1 or (c->'reference'->>'matched')::int <> 1 then raise exception 'FALLO: cobertura %', c; end if;
   d := public.data_center();
-  if jsonb_array_length(d->'sources') <> 9
-     or (select jsonb_array_length(s->'runs') from jsonb_array_elements(d->'sources') s where s->>'id' = 'osm.overpass') <> 4
+  if jsonb_array_length(d->'sources') <> 10
+     or (select jsonb_array_length(s->'runs') from jsonb_array_elements(d->'sources') s where s->>'id' = 'osm.geofabrik') <> 4
      or (select jsonb_array_length(s->'schedules') from jsonb_array_elements(d->'sources') s where s->>'id' = 'ine.padron') <> 2 then
     raise exception 'FALLO: data_center';
   end if;

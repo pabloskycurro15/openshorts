@@ -1,6 +1,6 @@
 import { useCallback, useState } from 'react'
 import {
-  type DataCenter, type DataCenterSource, fetchDataCenter, fetchOsmCoverage, IMPLEMENTED_CONNECTORS, type IngestionRun,
+  type DataCenter, type DataCenterSource, fetchDataCenter, fetchOsmCoverage, IMPLEMENTED_CONNECTORS, type IngestionRun, PUSH_SOURCES,
   type Loaded, type OsmCoverage, runIngestNow, type RunNowResult, setScheduleEnabled, setSourceEnabled,
 } from '../../data/geo'
 import type { Health } from '../../data/sourceHealth'
@@ -55,6 +55,7 @@ function Toggle({ checked, onChange, label, disabled }: { checked: boolean; onCh
 
 function SourceCard({ s, cities, api, onChanged }: { s: DataCenterSource; cities: DataCenter['cities']; api: DataCenterApi; onChanged: () => void }) {
   const implemented = (IMPLEMENTED_CONNECTORS as readonly string[]).includes(s.id)
+  const pushed = (PUSH_SOURCES as readonly string[]).includes(s.id)
   const [busy, setBusy] = useState<string | null>(null)
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null)
   const cityName = (id: string | null) => cities.find((c) => c.id === id)?.name ?? id ?? '—'
@@ -98,7 +99,9 @@ function SourceCard({ s, cities, api, onChanged }: { s: DataCenterSource; cities
               <div className="flex items-center gap-3">
                 <Toggle checked={x.enabled} disabled={busy !== null} label="Programada"
                   onChange={(v) => act(`sched:${x.cityId}`, async () => err(await api.setSchedule(s.id, x.cityId, v)))} />
-                {implemented && (
+                {pushed || x.runner === 'github_actions' ? (
+                  <span className="text-[11px] text-ink-500">Se ejecuta desde GitHub Actions</span>
+                ) : implemented && (
                   <button type="button" disabled={!s.enabled || busy !== null} onClick={() => run(x.cityId)}
                     className="cp-press rounded-lg border border-ink-700 px-2.5 py-1 text-xs text-ink-100 hover:border-pulse-500 disabled:opacity-40">
                     {busy === `run:${x.cityId}` ? 'Ejecutando…' : 'Ejecutar ahora'}

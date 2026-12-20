@@ -11,6 +11,9 @@ insert into public.sources (id, name, publisher, kind, homepage, license, attrib
   ('osm.overpass', 'OpenStreetMap (Overpass API)', 'OpenStreetMap contributors', 'open_geodata',
    'https://www.openstreetmap.org', 'ODbL 1.0', '© OpenStreetMap contributors', 'continuous',
    'Respetar política de uso de Overpass (cuotas, User-Agent identificable). Cobertura incompleta: ausencia de POI ≠ ausencia de negocio. 2026-12-20: overpass-api.de declara su endpoint público sólo para herramientas operadas por personas; la ingesta automática requiere instancia propia o extracto (Geofabrik).'),
+  ('osm.geofabrik', 'OpenStreetMap (extracto de Geofabrik)', 'OpenStreetMap contributors', 'open_geodata',
+   'https://download.geofabrik.de/europe/spain/andalucia.html', 'ODbL 1.0', '© OpenStreetMap contributors', 'weekly',
+   'Extracto regional de Geofabrik (actualizado a diario) recortado por municipio con osmium en GitHub Actions, una vez por semana. Sin etiquetas de contacto. Cobertura incompleta: ausencia de POI ≠ ausencia de negocio.'),
   ('ine.padron', 'Padrón continuo — cifras oficiales de población', 'INE', 'official_statistics',
    'https://www.ine.es', 'CC BY 4.0', 'Fuente: INE (www.ine.es)', 'annual',
    'Citar "Fuente: INE" y la fecha de última actualización; no desvirtuar ni sugerir respaldo del INE.'),
@@ -49,11 +52,13 @@ on conflict (code) do nothing;
 
 -- Programación de la ingesta (hora UTC). La frecuencia de COMPROBACIÓN no es una
 -- promesa de frescura: la frescura la marca la publicación de cada fuente.
-insert into public.ingestion_schedules (source_id, city_id, cron, enabled, description) values
-  ('osm.overpass', 'nerja',  '17 3 * * 1', false, 'Semanal (lunes 03:17 UTC). DESACTIVADA: la instancia pública de Overpass no admite uso automatizado.'),
-  ('osm.overpass', 'torrox', '47 3 * * 1', false, 'Semanal (lunes 03:47 UTC). DESACTIVADA (ver Nerja).'),
-  ('junta.rta',    'nerja',  '23 4 * * 2', true,  'Semanal (martes 04:23 UTC). El registro se actualiza de forma irregular.'),
-  ('junta.rta',    'torrox', '53 4 * * 2', true,  'Semanal (martes 04:53 UTC).'),
-  ('ine.padron',   'nerja',  '11 5 3 * *', true,  'Mensual (día 3, 05:11 UTC). La fuente publica UNA vez al año; la comprobación mensual sólo detecta antes la publicación.'),
-  ('ine.padron',   'torrox', '41 5 3 * *', true,  'Mensual (día 3, 05:41 UTC).')
+insert into public.ingestion_schedules (source_id, city_id, cron, enabled, description, runner) values
+  ('osm.overpass',  'nerja',  '17 3 * * 1', false, 'DESACTIVADA: la instancia pública de Overpass no admite uso automatizado (sustituida por osm.geofabrik).', 'pg_cron'),
+  ('osm.overpass',  'torrox', '47 3 * * 1', false, 'DESACTIVADA (ver Nerja).', 'pg_cron'),
+  ('osm.geofabrik', 'nerja',  '37 2 * * 1', true,  'Semanal (lunes 02:37 UTC) desde GitHub Actions (.github/workflows/citypulse-osm.yml). Geofabrik regenera el extracto a diario.', 'github_actions'),
+  ('osm.geofabrik', 'torrox', '37 2 * * 1', true,  'Semanal (lunes 02:37 UTC), en el mismo trabajo que Nerja.', 'github_actions'),
+  ('junta.rta',     'nerja',  '23 4 * * 2', true,  'Semanal (martes 04:23 UTC). El registro se actualiza de forma irregular.', 'pg_cron'),
+  ('junta.rta',     'torrox', '53 4 * * 2', true,  'Semanal (martes 04:53 UTC).', 'pg_cron'),
+  ('ine.padron',    'nerja',  '11 5 3 * *', true,  'Mensual (día 3, 05:11 UTC). La fuente publica UNA vez al año; la comprobación mensual sólo detecta antes la publicación.', 'pg_cron'),
+  ('ine.padron',    'torrox', '41 5 3 * *', true,  'Mensual (día 3, 05:41 UTC).', 'pg_cron')
 on conflict (source_id, city_id) do nothing;

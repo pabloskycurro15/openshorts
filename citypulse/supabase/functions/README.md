@@ -22,6 +22,7 @@ función hace su propia autorización:
 
 - **Cron:** cabecera `x-citypulse-cron`, comparada en la BD con el secreto de Vault `citypulse_cron_secret`.
 - **Manual:** JWT de un usuario presente en `app_admins`.
+- **Envío (push):** cabecera `x-citypulse-push`, comparada con el secreto de Vault `citypulse_push_secret` (`verify_push_secret`). Sólo vale para las fuentes de envío (hoy `osm.geofabrik`). Formato: `POST ?source=…&city=…` con un cuerpo JSON en gzip (máximo 25 MB comprimido y 150 MB descomprimido). Lo usa `scripts/osm-weekly.sh` desde GitHub Actions. Esas fuentes no se pueden lanzar en modo cron ni manual, y las demás no aceptan cuerpo.
 
 ## Variables (secretos de la función, nunca `VITE_`)
 
@@ -32,4 +33,4 @@ función hace su propia autorización:
 
 `supabase/scripts/schedule-ingestion.sql`, sólo para el proyecto remoto: crea `pg_cron` y
 `pg_net`, los secretos de Vault y `citypulse.invoke_ingest`, y sincroniza los trabajos con
-`public.ingestion_schedules`. La frecuencia de comprobación no es una promesa de frescura.
+`public.ingestion_schedules` con `runner = 'pg_cron'`. Las programaciones `github_actions` las lanza el flujo de GitHub, y aquí sólo sirve su `enabled`. La frecuencia de comprobación no es una promesa de frescura.

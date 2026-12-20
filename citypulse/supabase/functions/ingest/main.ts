@@ -3,13 +3,17 @@
  * con `npm run build:functions` (incluye @citypulse/connectors y el dominio) para no
  * depender de imports fuera de `supabase/functions` al desplegar.
  *
- * POST { source: string, city: string }
- * Autorización (una de dos):
- *   · `x-citypulse-cron: <secreto>` → comparado con Vault (`citypulse_cron_secret`) en la BD.
- *   · `Authorization: Bearer <JWT>` de un usuario presente en `app_admins`.
+ * Dos modos:
+ *   · Descarga: POST { source, city } con
+ *       `x-citypulse-cron: <secreto>` (Vault `citypulse_cron_secret`, desde pg_cron) o
+ *       `Authorization: Bearer <JWT>` de un usuario presente en `app_admins`.
+ *   · Envío (fuentes «push», p. ej. osm.geofabrik desde GitHub Actions):
+ *       POST ?source=…&city=… con cuerpo JSON comprimido (gzip) y
+ *       `x-citypulse-push: <secreto>` (Vault `citypulse_push_secret`). Ese secreto SÓLO
+ *       sirve para fuentes push, y éstas no se pueden lanzar en modo descarga.
  * Escribe SÓLO mediante las funciones `ingest_*` (service_role). Nunca expone la clave.
  */
-import { errorMessage, hasConnector, runIngestion, type ConnectorCity, type IngestDeps, type PlannedRequest } from '../../../packages/connectors/src/index.ts';
+import { errorMessage, hasConnector, PUSH_SOURCES, runIngestion, type ConnectorCity, type IngestDeps, type PlannedRequest } from '../../../packages/connectors/src/index.ts';
 
 declare const Deno: {
   env: { get(name: string): string | undefined };
@@ -64,7 +68,16 @@ async function select<T>(path: string): Promise<T[]> {
   return (await res.json()) as T[];
 }
 
-async function authorize(req: Request): Promise<'cron' | 'manual'> {
+/** Límites del envío: comprimido (cabecera) y descomprimido (lectura en flujo). */
+const MAX_PUSH_GZIP_BYTES = 25 * 1024 * 1024;
+const MAX_PUSH_JSON_BYTES = 150 * 1024 * 1024;
+
+async function authorize(req: Request): Promise<'cron' | 'manual' | 'push'> {
+  const push = req.headers.get('x-citypulse-push');
+  if (push) {
+    if (await rpc<boolean>('verify_push_secret', { p_secret: push })) return 'push';
+    throw new HttpError(401, 'Secreto de envío no válido');
+  }
   const cron = req.headers.get('x-citypulse-cron');
   if (cron) {
     if (await rpc<boolean>('verify_cron_secret', { p_secret: cron })) return 'cron';
@@ -122,20 +135,60 @@ async function saveSnapshot(path: string, data: Uint8Array<ArrayBuffer>) {
   return { sha256, bytes: data.length };
 }
 
+/** Lee un cuerpo gzip con tope de tamaño (no se confía en el cliente aunque esté autenticado). */
+async function readGzipJson(req: Request): Promise<unknown> {
+  const declared = Number(req.headers.get('content-length') ?? '0');
+  if (declared > MAX_PUSH_GZIP_BYTES) throw new HttpError(413, 'Envío demasiado grande');
+  if (!req.body) throw new HttpError(400, 'Envío vacío');
+  const reader = req.body.pipeThrough(new DecompressionStream('gzip')).getReader();
+  const parts: Uint8Array[] = [];
+  let total = 0;
+  try {
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      total += value.length;
+      if (total > MAX_PUSH_JSON_BYTES) throw new HttpError(413, 'Envío demasiado grande una vez descomprimido');
+      parts.push(value);
+    }
+  } catch (e) {
+    if (e instanceof HttpError) throw e;
+    throw new HttpError(400, 'El cuerpo no es gzip válido');
+  }
+  const buf = new Uint8Array(total);
+  let off = 0;
+  for (const p of parts) { buf.set(p, off); off += p.length; }
+  try {
+    return JSON.parse(new TextDecoder().decode(buf)) as unknown;
+  } catch {
+    throw new HttpError(400, 'El cuerpo no es JSON válido');
+  }
+}
+
 async function handle(req: Request): Promise<Response> {
   if (req.method === 'OPTIONS') return new Response(null, { headers: CORS });
   if (req.method !== 'POST') throw new HttpError(405, 'Método no permitido');
   const trigger = await authorize(req);
-  const body = (await req.json().catch(() => ({}))) as { source?: unknown; city?: unknown };
-  const source = typeof body.source === 'string' && ID.test(body.source) ? body.source : null;
-  const cityId = typeof body.city === 'string' && ID.test(body.city) ? body.city : null;
+  let rawSource: unknown, rawCity: unknown;
+  if (trigger === 'push') {
+    const q = new URL(req.url).searchParams;
+    rawSource = q.get('source'); rawCity = q.get('city');
+  } else {
+    const body = (await req.json().catch(() => ({}))) as { source?: unknown; city?: unknown };
+    rawSource = body.source; rawCity = body.city;
+  }
+  const source = typeof rawSource === 'string' && ID.test(rawSource) ? rawSource : null;
+  const cityId = typeof rawCity === 'string' && ID.test(rawCity) ? rawCity : null;
   if (!source || !cityId) throw new HttpError(400, 'Parámetros obligatorios: source y city');
   if (!hasConnector(source)) throw new HttpError(400, `No hay conector implementado para ${source}`);
+  if ((trigger === 'push') !== PUSH_SOURCES.has(source)) {
+    throw new HttpError(400, trigger === 'push' ? `${source} no admite datos enviados` : `${source} sólo recibe datos enviados (se ejecuta desde GitHub Actions)`);
+  }
 
   const [row] = await select<{ id: string; name: string; ine_code: string; province: string; osm_relation_id: number }>(
     `cities?id=eq.${cityId}&select=id,name,ine_code,province,osm_relation_id`);
   if (!row) throw new HttpError(404, `Ciudad desconocida: ${cityId}`);
-  if (trigger === 'cron') {
+  if (trigger === 'cron' || trigger === 'push') {
     const [sched] = await select<{ enabled: boolean }>(`ingestion_schedules?source_id=eq.${source}&city_id=eq.${cityId}&select=enabled`);
     if (!sched?.enabled) return json(200, { skipped: true, reason: 'Programación desactivada' });
   }
@@ -145,8 +198,10 @@ async function handle(req: Request): Promise<Response> {
     fetchJson, rpc, saveSnapshot, now: () => new Date(),
     userAgent: `CityPulse/1.0 (private territorial analysis tool${contact ? `; ${contact}` : ''})`,
   };
+  // Antes del try: un cuerpo inválido es un 400/413 del cliente, no un conflicto.
+  const payload = trigger === 'push' ? await readGzipJson(req) : undefined;
   try {
-    return json(200, await runIngestion(source, city, deps, trigger));
+    return json(200, await runIngestion(source, city, deps, trigger, payload));
   } catch (e) {
     // ingest_begin rechazó: fuente desactivada o ejecución en curso. No se creó ejecución.
     throw new HttpError(409, errorMessage(e));
