@@ -14,6 +14,7 @@ RUNAS=()
 if [ "$(id -u)" = "0" ]; then chown -R postgres "$WORK"; RUNAS=(runuser -u postgres --); fi
 "${RUNAS[@]}" "$PGBIN/initdb" -D "$WORK/data" -U postgres -A trust >/dev/null
 "${RUNAS[@]}" "$PGBIN/pg_ctl" -D "$WORK/data" -o "-p $PORT -k $WORK -c listen_addresses=''" -w start >/dev/null
+export PGOPTIONS="-c search_path=public,extensions"
 PSQL=(psql -h "$WORK" -p "$PORT" -U postgres -d postgres -v ON_ERROR_STOP=1 -q)
 "${PSQL[@]}" -f "$HERE/supabase_stub.sql"
 for m in "$ROOT"/migrations/*.sql; do echo "→ migración $(basename "$m")"; "${PSQL[@]}" -f "$m"; done

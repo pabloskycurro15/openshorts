@@ -10,9 +10,12 @@
 --   * Puntuaciones: calculadas por código versionado, nunca por la IA.
 -- ============================================================================
 
-create extension if not exists postgis;
-create extension if not exists pgcrypto;
-create extension if not exists pg_trgm;
+-- Extensiones en el esquema `extensions` (recomendación de Supabase: nada de
+-- objetos de extensión en `public`, que la API expone).
+create schema if not exists extensions;
+create extension if not exists postgis with schema extensions;
+create extension if not exists pgcrypto with schema extensions;
+create extension if not exists pg_trgm with schema extensions;
 
 create schema if not exists citypulse;
 -- Las tablas viven en `public` para usar la API de Supabase; las funciones
@@ -169,7 +172,7 @@ create table public.establishments (
 );
 create index establishments_geom_gix on public.establishments using gist (location);
 create index establishments_city_sector_idx on public.establishments (city_id, sector);
-create index establishments_name_trgm on public.establishments using gin (name gin_trgm_ops);
+create index establishments_name_trgm on public.establishments using gin (name extensions.gin_trgm_ops);
 
 create table public.establishment_versions (
   version_id        bigint generated always as identity primary key,

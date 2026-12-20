@@ -1,4 +1,5 @@
 import { NavLink, Outlet } from 'react-router-dom'
+import { useAuth } from '../auth/context'
 import { MODULES } from '../modules/registry'
 
 const linkBase = 'flex items-center gap-3 rounded-xl px-3 py-2 text-sm transition-colors duration-200'
@@ -7,6 +8,7 @@ const linkState = ({ isActive }: { isActive: boolean }) =>
 
 export function AppShell() {
   const primary = MODULES.filter((m) => m.primary)
+  const { state, backend } = useAuth()
   return (
     <div className="flex h-full">
       {/* Escritorio: barra lateral */}
@@ -23,7 +25,15 @@ export function AppShell() {
             </NavLink>
           ))}
         </nav>
-        <p className="mt-auto px-2 text-xs text-ink-500">Uso privado · Nerja · Torrox</p>
+        <div className="mt-auto space-y-2 px-2 text-xs text-ink-500">
+          {state.status === 'admin' && (
+            <div className="flex items-center justify-between gap-2">
+              <span className="truncate" title={state.user.email ?? ''}>{state.user.email}</span>
+              <button type="button" onClick={() => void backend?.signOut()} className="shrink-0 text-ink-300 hover:text-pulse-400">Salir</button>
+            </div>
+          )}
+          <p>Uso privado · Nerja · Torrox</p>
+        </div>
       </aside>
 
       <main className="flex-1 overflow-y-auto pb-20 md:pb-0">

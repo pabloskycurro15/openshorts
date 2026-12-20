@@ -1,4 +1,8 @@
+import { useEffect, useState } from 'react'
 import { env, envDetail } from '../config/env'
+import { fetchSystemStatus, type SystemStatusResult } from '../data/systemStatus'
+import { dbRows } from './systemStatusRows'
+import { supabase } from '../lib/supabase'
 import { MODULES } from '../modules/registry'
 
 function Row({ label, ok, detail }: { label: string; ok: boolean | null; detail: string }) {
@@ -15,14 +19,24 @@ function Row({ label, ok, detail }: { label: string; ok: boolean | null; detail:
   )
 }
 
-export function SystemStatus() {
+// Referencia estable: una función nueva en cada render relanzaría el efecto sin fin.
+const defaultLoad = () => fetchSystemStatus(supabase)
+
+export function SystemStatus({ load = defaultLoad }: { load?: () => Promise<SystemStatusResult> }) {
+  const [db, setDb] = useState<SystemStatusResult | null>(null)
+  useEffect(() => {
+    let cancelled = false
+    load().then((r) => { if (!cancelled) setDb(r) }, (e: unknown) => { if (!cancelled) setDb({ state: 'error', message: String(e) }) })
+    return () => { cancelled = true }
+  }, [load])
+
   return (
     <section className="mx-auto max-w-3xl p-6 md:p-10">
       <h1 className="text-2xl font-semibold md:text-3xl">Configuración y estado</h1>
       <p className="mt-2 text-ink-300">Estado real de las conexiones. Nada se marca como correcto sin comprobarlo.</p>
       <ul className="mt-6 divide-y divide-ink-800 rounded-2xl border border-ink-700 bg-ink-900 px-5">
         <Row label="Configuración de Supabase (frontend)" ok={env.state === 'configured'} detail={envDetail(env)} />
-        <Row label="Base de datos" ok={null} detail="La comprobación de conexión y migraciones llega en la Fase 3." />
+        {dbRows(db).map((r) => <Row key={r.label} {...r} />)}
         <Row label="IA (Claude)" ok={null} detail="La clave vive sólo en Supabase Edge Functions. Comprobación en la Fase 7." />
       </ul>
       <h2 className="mt-10 text-lg font-semibold">Módulos</h2>
