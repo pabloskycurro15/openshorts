@@ -262,6 +262,25 @@ const MIGRATIONS: string[] = [
     acknowledged INTEGER NOT NULL DEFAULT 0
   );
   `,
+  // 10 — JARVIS 2.0: agentes configurables y registro central de aplicaciones/capacidades
+  `
+  ALTER TABLE agent_settings ADD COLUMN instructions TEXT NOT NULL DEFAULT '';
+  ALTER TABLE agent_settings ADD COLUMN model TEXT NOT NULL DEFAULT '';
+  CREATE TABLE apps (
+    id TEXT PRIMARY KEY,
+    name TEXT NOT NULL,
+    description TEXT NOT NULL,
+    integration TEXT NOT NULL CHECK (integration IN ('rest','pull','webhook','function','none')),
+    base_url TEXT NOT NULL DEFAULT '',
+    capabilities TEXT NOT NULL DEFAULT '[]',
+    connector TEXT,
+    builtin INTEGER NOT NULL DEFAULT 0,
+    enabled INTEGER NOT NULL DEFAULT 1,
+    notes TEXT NOT NULL DEFAULT '',
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+  );
+  `,
 ];
 
 export function openDatabase(file: string): Database {

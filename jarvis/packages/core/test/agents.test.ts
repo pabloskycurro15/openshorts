@@ -20,8 +20,8 @@ async function setup(script: ConstructorParameters<typeof ScriptedProvider>[0]) 
 }
 
 describe('Agentes: definiciones', () => {
-  it('8 agentes con herramientas acotadas', () => {
-    expect(AGENTS.map((a) => a.id)).toEqual(['investigador', 'programador', 'documental', 'productividad', 'analista', 'sistema', 'automatizacion', 'integraciones']);
+  it('13 agentes con herramientas acotadas', () => {
+    expect(AGENTS.map((a) => a.id)).toEqual(['investigador', 'programador', 'documental', 'productividad', 'analista', 'sistema', 'automatizacion', 'integraciones', 'supervisor', 'citypulse', 'pf_business', 'boveda', 'orbita']);
     const prog = AGENTS.find((a) => a.id === 'programador')!;
     expect(allowsTool(prog, 'fs.create_file')).toBe(true);
     expect(allowsTool(prog, 'app.close')).toBe(false);
@@ -120,7 +120,7 @@ describe('Agentes: ejecución', () => {
     await j.tasks.waitFor(created.id);
     expect((await app.inject({ url: `/api/tasks/${created.id}`, headers: auth })).json()).toMatchObject({ status: 'done', result: 'final' });
     expect((await app.inject({ url: '/api/tasks', headers: auth })).json()).toHaveLength(1);
-    expect((await app.inject({ url: '/api/agents', headers: auth })).json()).toHaveLength(8);
+    expect((await app.inject({ url: '/api/agents', headers: auth })).json()).toHaveLength(13);
     j.permissions.setLockdown(USER, true);
     expect((await app.inject({ method: 'POST', url: '/api/tasks', headers: auth, payload: { goal: 'Otra cosa más' } })).statusCode).toBe(423);
     await app.close();

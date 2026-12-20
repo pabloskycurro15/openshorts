@@ -140,6 +140,10 @@ export class ConnectorManager {
     setSetting(this.db, `connector.${id}`, JSON.stringify({ ...this.config(id), ...patch }));
   }
 
+  has(id: string): boolean {
+    return this.defs.has(id);
+  }
+
   isEnabled(id: string): boolean {
     return this.config(id).__enabled === 'true';
   }

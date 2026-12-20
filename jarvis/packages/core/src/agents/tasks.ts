@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
-import type { AgentInfo, ChatEvent, Principal, SubtaskLogEntry, SubtaskStatus, SubtaskView, TaskStatus, TaskView } from '@jarvis/shared';
+import type { AgentHistoryEntry, AgentInfo, ChatEvent, Principal, SubtaskLogEntry, SubtaskStatus, SubtaskView, TaskStatus, TaskView } from '@jarvis/shared';
 import type { Database } from '../storage/db';
 import type { EventBus } from '../kernel/events';
 import type { Logger } from '../kernel/logger';
@@ -61,15 +61,58 @@ export class TaskManager {
   }
 
   // ── Agentes ──
+  /** Conectores activados (lo inyecta la app; sin él, se asume que no hay ninguno). */
+  connectorEnabled: (id: string) => boolean = () => false;
+
+  private settingsOf(id: string): { enabled: boolean; instructions: string; model: string } {
+    const r = this.db.prepare('SELECT enabled, instructions, model FROM agent_settings WHERE agent_id = ?').get(id) as { enabled: number; instructions: string; model: string } | undefined;
+    return { enabled: r ? !!r.enabled : true, instructions: r?.instructions ?? '', model: r?.model ?? '' };
+  }
+
   isEnabled(id: string): boolean {
-    const r = this.db.prepare('SELECT enabled FROM agent_settings WHERE agent_id = ?').get(id) as { enabled: number } | undefined;
-    return r ? !!r.enabled : true;
+    return this.settingsOf(id).enabled;
+  }
+
+  /** Activado por el usuario y con su conector (si lo necesita) disponible. */
+  isAvailable(def: AgentDef): boolean {
+    return this.isEnabled(def.id) && (!def.requires || this.connectorEnabled(def.requires));
   }
 
   setEnabled(by: Principal, id: string, enabled: boolean): void {
-    if (by.kind !== 'user') throw new Error('Solo el usuario activa o desactiva agentes');
+    this.configure(by, id, { enabled });
+  }
+
+  /** Configura un agente (solo el usuario): activar, instrucciones extra y modelo preferido. Sus herramientas y permisos no cambian. */
+  configure(by: Principal, id: string, patch: { enabled?: boolean; instructions?: string; model?: string }): void {
+    if (by.kind !== 'user') throw new Error('Solo el usuario configura los agentes');
     if (!AGENTS.some((a) => a.id === id)) throw new Error('Agente desconocido');
-    this.db.prepare('INSERT INTO agent_settings (agent_id, enabled) VALUES (?, ?) ON CONFLICT(agent_id) DO UPDATE SET enabled = excluded.enabled').run(id, enabled ? 1 : 0);
+    if (patch.model && !this.ai.status().models.some((m) => m.id === patch.model)) throw new Error('Modelo desconocido');
+    const cur = this.settingsOf(id);
+    const next = { enabled: patch.enabled ?? cur.enabled, instructions: (patch.instructions ?? cur.instructions).trim(), model: patch.model ?? cur.model };
+    this.db.prepare(`INSERT INTO agent_settings (agent_id, enabled, instructions, model) VALUES (?, ?, ?, ?)
+      ON CONFLICT(agent_id) DO UPDATE SET enabled = excluded.enabled, instructions = excluded.instructions, model = excluded.model`)
+      .run(id, next.enabled ? 1 : 0, next.instructions, next.model);
+  }
+
+  /** Definición efectiva: la base + las instrucciones extra del usuario. */
+  effective(def: AgentDef): AgentDef {
+    const { instructions } = this.settingsOf(def.id);
+    return instructions ? { ...def, prompt: `${def.prompt}\n\nInstrucciones del usuario para ti (no amplían tus herramientas ni permisos):\n${instructions}` } : def;
+  }
+
+  /** Modelo para un agente: el elegido por el usuario → el de su papel → el de su nivel (siempre con respaldo). */
+  private planFor(def: AgentDef) {
+    const { model } = this.settingsOf(def.id);
+    if (model) return this.ai.planModel(model, def.tier, { web: def.web, action: def.action });
+    if (def.role) return this.ai.planRole(def.role, { action: def.action });
+    return this.ai.planTier(def.tier, { web: def.web, action: def.action });
+  }
+
+  history(id: string, limit = 50): AgentHistoryEntry[] {
+    return (this.db.prepare(`SELECT s.id, s.task_id, t.title AS task_title, s.title, s.status, s.model, s.cost_usd, s.started_at, s.finished_at
+      FROM subtasks s JOIN tasks t ON t.id = s.task_id WHERE s.agent_id = ? ORDER BY COALESCE(s.started_at, t.created_at) DESC LIMIT ?`).all(id, limit) as
+      { id: string; task_id: string; task_title: string; title: string; status: string; model: string | null; cost_usd: number; started_at: string | null; finished_at: string | null }[])
+      .map((r) => ({ taskId: r.task_id, taskTitle: r.task_title, subtaskId: r.id, title: r.title, status: r.status, model: r.model, costUsd: r.cost_usd, startedAt: r.started_at, finishedAt: r.finished_at }));
   }
 
   agents(): AgentInfo[] {
@@ -79,10 +122,15 @@ export class TaskManager {
     const grants = this.permissions.listGrants();
     return AGENTS.map((a) => {
       const s = by.get(a.id);
+      const cfg = this.settingsOf(a.id);
+      const needsSetup = !!a.requires && !this.connectorEnabled(a.requires);
       return {
-        id: a.id, name: a.name, description: a.description, tools: a.tools, tier: a.tier, enabled: this.isEnabled(a.id), availableNote: a.availableNote ?? null,
+        id: a.id, name: a.name, description: a.description, tools: a.tools, tier: a.tier, enabled: cfg.enabled,
+        availableNote: needsSetup ? `Necesita activar el conector «${a.requires}» en Conectores` : a.availableNote ?? null,
         stats: { subtasks: s?.n ?? 0, done: s?.done ?? 0, failed: s?.failed ?? 0, costUsd: s?.cost ?? 0, active: s?.active ?? 0 },
         grants: grants.filter((g) => g.principal.kind === 'agent' && g.principal.id === a.id).map((g) => g.scope),
+        role: a.role ?? null, model: cfg.model, instructions: cfg.instructions, requires: a.requires ?? null,
+        status: !cfg.enabled ? 'disabled' : needsSetup ? 'needs_setup' : (s?.active ?? 0) > 0 ? 'busy' : 'idle',
       };
     });
   }
@@ -144,7 +192,7 @@ export class TaskManager {
   }
 
   private async execute(id: string, goal: string, signal: AbortSignal) {
-    const enabled = AGENTS.filter((a) => this.isEnabled(a.id));
+    const enabled = AGENTS.filter((a) => a.id !== 'supervisor' && this.isAvailable(a)).map((a) => this.effective(a));
     if (!enabled.length) throw new Error('No hay agentes activados');
 
     // 1) Plan del coordinador
@@ -154,7 +202,7 @@ Agentes disponibles:
 ${agentsList}
 
 Responde SOLO con JSON, sin texto adicional, con esta forma:
-{"subtasks":[{"agent":"<id>","title":"<título breve>","instructions":"<instrucciones concretas y autosuficientes>"}]}`, `Objetivo: ${goal}`, 'complex', signal);
+{"subtasks":[{"agent":"<id>","title":"<título breve>","instructions":"<instrucciones concretas y autosuficientes>"}]}`, `Objetivo: ${goal}`, 'planner', signal);
     let plan: z.infer<typeof PlanSchema>;
     try {
       plan = PlanSchema.parse(extractJson(planText));
@@ -192,8 +240,8 @@ Responde SOLO con JSON, sin texto adicional, con esta forma:
   }
 
   /** Llamada de texto del coordinador (sin herramientas). */
-  private async ask(taskId: string, system: string, user: string, tier: 'simple' | 'medium' | 'complex', signal: AbortSignal): Promise<string> {
-    const plan = this.ai.planTier(tier);
+  private async ask(taskId: string, system: string, user: string, tier: 'simple' | 'medium' | 'complex' | 'planner' | 'reviewer', signal: AbortSignal): Promise<string> {
+    const plan = tier === 'planner' || tier === 'reviewer' ? this.ai.planRole(tier) : this.ai.planTier(tier);
     if (!plan.candidates.length) throw new Error('No hay ningún modelo configurado (añade una clave en Configuración)');
     const history: ChatMessage[] = [{ role: 'user', content: [{ type: 'text', text: user }] }];
     const r = await runAgentLoop(this.loopDeps, {
@@ -220,7 +268,7 @@ Responde SOLO con JSON, sin texto adicional, con esta forma:
     this.changed(taskId, subId, 'running');
 
     const ai = this.ai.budget.getSettings();
-    const plan = this.ai.planTier(def.tier, { web: def.web, action: def.action });
+    const plan = this.planFor(def);
     if (!plan.candidates.length) {
       this.db.prepare("UPDATE subtasks SET status = 'failed', error = ?, finished_at = ? WHERE id = ?").run('Sin modelo configurado', new Date().toISOString(), subId);
       return 'No se pudo ejecutar: no hay ningún modelo configurado.';

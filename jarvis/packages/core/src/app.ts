@@ -20,6 +20,7 @@ import { MemoryStore } from './memory/store';
 import { LocalEmbedder, type Embedder } from './memory/embedder';
 import { createMemoryTools } from './memory/tools';
 import { TaskManager } from './agents/tasks';
+import { CapabilityRegistry } from './capabilities/registry';
 import { createAgentTools } from './agents/tools';
 import { ConnectorManager, type ConnectorDef } from './connectors/framework';
 import { telegramConnector } from './connectors/telegram';
@@ -64,6 +65,7 @@ export interface Jarvis {
   control: ControlConfigStore;
   memory: MemoryStore;
   tasks: TaskManager;
+  capabilities: CapabilityRegistry;
   connectors: ConnectorManager;
   automations: AutomationManager;
   devices: DeviceRegistry;
@@ -164,6 +166,9 @@ export function createJarvis(config: JarvisConfig, opts: { dbFile?: string; extr
     },
     fetch: opts.fetch ?? ((...a) => fetch(...a)),
   });
+  tasks.connectorEnabled = (id) => connectors.has(id) && connectors.isEnabled(id);
+  const capabilities = new CapabilityRegistry(db, tools, connectors, audit);
+  tools.register(capabilities.tool());
   const automations = new AutomationManager(db, tools, permissions, audit, bus, ai, { budget: ai.budget, tools, audit, bus, markUnavailable: (c) => ai.markUnavailable(c) }, logger);
   for (const t of createAutomationTools(automations, bus)) tools.register(t);
   bus.on('emergency.changed', ({ lockdown }) => { if (lockdown) automations.cancelAll(); });
@@ -184,7 +189,7 @@ export function createJarvis(config: JarvisConfig, opts: { dbFile?: string; extr
 
   const core = { kind: 'core', id: 'kernel' } as const;
   return {
-    version: VERSION, config, logger, bus, db, audit, permissions, tools, modules, vault, ai, voice, control, memory, tasks, connectors, automations, devices, push, backups, monitor, video, adobe, phone, restored, converse,
+    version: VERSION, config, logger, bus, db, audit, permissions, tools, modules, vault, ai, voice, control, memory, tasks, capabilities, connectors, automations, devices, push, backups, monitor, video, adobe, phone, restored, converse,
     async start() {
       audit.append({ principal: core, action: 'core.start', outcome: 'success', details: { version: VERSION } });
       await modules.startAll({ config, logger, bus, db, tools, permissions, audit });

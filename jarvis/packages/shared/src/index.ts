@@ -432,7 +432,50 @@ export interface AgentInfo {
   availableNote: string | null;
   stats: { subtasks: number; done: number; failed: number; costUsd: number; active: number };
   grants: string[];
+  /** JARVIS 2.0 */
+  role: string | null;
+  /** Modelo preferido elegido por el usuario ('' = según su papel o nivel). */
+  model: string;
+  /** Instrucciones extra del usuario (se añaden a las del agente). */
+  instructions: string;
+  status: 'idle' | 'busy' | 'disabled' | 'needs_setup';
+  /** Conector que necesita para trabajar (p. ej. «orbita»). */
+  requires: string | null;
 }
+
+export const AgentConfigRequest = z.object({
+  enabled: z.boolean().optional(),
+  instructions: z.string().max(4000).optional(),
+  model: z.string().max(80).regex(/^[A-Za-z0-9._:/-]*$/).optional(),
+}).strict();
+
+export interface AgentHistoryEntry { taskId: string; taskTitle: string; subtaskId: string; title: string; status: string; model: string | null; costUsd: number; startedAt: string | null; finishedAt: string | null }
+
+export type CapabilityKind = 'builtin' | 'connector' | 'app';
+export type CapabilityStatus = 'ready' | 'needs_setup' | 'disabled' | 'unavailable';
+export interface Capability {
+  id: string;
+  name: string;
+  kind: CapabilityKind;
+  description: string;
+  status: CapabilityStatus;
+  /** Cómo habla JARVIS con ella. */
+  integration: 'tool' | 'rest' | 'pull' | 'webhook' | 'function' | 'none';
+  actions: { name: string; description: string; risk?: RiskLevel }[];
+  notes: string;
+  baseUrl?: string;
+}
+
+export const AppInput = z.object({
+  id: z.string().min(2).max(40).regex(/^[a-z0-9_-]+$/, 'Solo minúsculas, números, - y _'),
+  name: z.string().min(1).max(60),
+  description: z.string().max(500).default(''),
+  integration: z.enum(['rest', 'pull', 'webhook', 'function', 'none']),
+  baseUrl: z.string().max(300).regex(/^(https:\/\/[^\s]+)?$/, 'Debe empezar por https://').default(''),
+  capabilities: z.array(z.object({ name: z.string().min(1).max(80), description: z.string().max(300).default('') })).max(50).default([]),
+  notes: z.string().max(1000).default(''),
+});
+export type AppInput = z.infer<typeof AppInput>;
 
 export interface SubtaskLogEntry { ts: string; kind: 'route' | 'tool' | 'approval' | 'warning' | 'error' | 'text'; text: string; approvalId?: string }
 

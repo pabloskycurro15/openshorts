@@ -142,6 +142,15 @@ export class AIService {
     return { decision: { tier, reason: `papel: ${role}`, sensitive: false, action: !!o.action, web: false, chain }, candidates: chain.map(this.toPlanned).filter((x): x is PlannedCandidate => !!x), auto: true };
   }
 
+  /** Un modelo concreto elegido por el usuario (p. ej. para un agente) con la cadena de su nivel detrás como respaldo. */
+  planModel(modelId: string, tier: Tier, o: { web?: boolean; action?: boolean } = {}): Plan {
+    const base = this.planTier(tier, o);
+    const first = this.lookup(modelId);
+    const p = first && this.configured().has(first.provider) && !this.cooling(first) ? this.toPlanned(first) : null;
+    if (!p) return base;
+    return { ...base, candidates: [p, ...base.candidates.filter((c) => !(c.model.id === p.model.id && c.model.provider === p.model.provider))] };
+  }
+
   /** Plan de ruta completo de una petición: modelo, agente, herramientas, coste, prioridad y supervisión. */
   routePlan(message: string, enabledAgents: string[]): RoutePlan {
     const rp = routePlan(message, { ...this.ctx(), enabledAgents, price: (c) => this.catalog().find((m) => m.id === c.model && m.provider === c.provider)?.price ?? null });
