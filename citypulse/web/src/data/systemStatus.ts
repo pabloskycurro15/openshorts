@@ -1,7 +1,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { z } from 'zod'
 
-/** Contrato de `public.system_status()` (migraciones 20261221000000 y 20261222000000). */
+/** Contrato de `public.system_status()` (migraciones 20261221000000, 20261222000000 y 20261223000000). */
 export const SystemStatusData = z.discriminatedUnion('isAdmin', [
   z.object({ isAdmin: z.literal(false), serverTime: z.string() }),
   z.object({
@@ -20,7 +20,7 @@ export const SystemStatusData = z.discriminatedUnion('isAdmin', [
 export type SystemStatusData = z.infer<typeof SystemStatusData>
 
 /** Versión de esquema que espera ESTE frontend; si difiere, faltan migraciones. */
-export const EXPECTED_SCHEMA_VERSION = '20261222000000'
+export const EXPECTED_SCHEMA_VERSION = '20261223000000'
 
 export type SystemStatusResult =
   | { state: 'unconfigured' }

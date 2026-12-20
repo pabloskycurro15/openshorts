@@ -1,0 +1,15 @@
+{
+  "name": "@citypulse/connectors",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "description": "Conectores de fuentes (lógica pura: construir peticiones y normalizar respuestas). Sin E/S: la red y la BD están en la Edge Function `ingest`.",
+  "exports": { ".": "./src/index.ts" },
+  "scripts": {
+    "typecheck": "tsc --noEmit -p .",
+    "lint": "oxlint src",
+    "test": "vitest run"
+  },
+  "dependencies": { "@citypulse/domain": "^0.1.0" },
+  "devDependencies": { "oxlint": "^1.97.0", "typescript": "~7.0.2", "vitest": "^5.1.2" }
+}

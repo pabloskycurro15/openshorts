@@ -10,9 +10,10 @@ on conflict (id) do nothing;
 insert into public.sources (id, name, publisher, kind, homepage, license, attribution, update_frequency, terms_notes) values
   ('osm.overpass', 'OpenStreetMap (Overpass API)', 'OpenStreetMap contributors', 'open_geodata',
    'https://www.openstreetmap.org', 'ODbL 1.0', '© OpenStreetMap contributors', 'continuous',
-   'Respetar política de uso de Overpass (cuotas, User-Agent identificable). Cobertura incompleta: ausencia de POI ≠ ausencia de negocio.'),
+   'Respetar política de uso de Overpass (cuotas, User-Agent identificable). Cobertura incompleta: ausencia de POI ≠ ausencia de negocio. 2026-12-20: overpass-api.de declara su endpoint público sólo para herramientas operadas por personas; la ingesta automática requiere instancia propia o extracto (Geofabrik).'),
   ('ine.padron', 'Padrón continuo — cifras oficiales de población', 'INE', 'official_statistics',
-   'https://www.ine.es', 'Aviso legal INE (reutilización con cita)', 'Fuente: INE', 'annual', null),
+   'https://www.ine.es', 'CC BY 4.0', 'Fuente: INE (www.ine.es)', 'annual',
+   'Citar "Fuente: INE" y la fecha de última actualización; no desvirtuar ni sugerir respaldo del INE.'),
   ('ine.adrh', 'Atlas de Distribución de Renta de los Hogares', 'INE', 'official_statistics',
    'https://www.ine.es', 'Aviso legal INE (reutilización con cita)', 'Fuente: INE', 'annual',
    'Publicación con varios años de desfase respecto al periodo de referencia.'),
@@ -23,9 +24,9 @@ insert into public.sources (id, name, publisher, kind, homepage, license, attrib
    'https://www.juntadeandalucia.es/institutodeestadisticaycartografia', 'Reutilización con cita (verificar)', 'Fuente: IECA', 'annual', null),
   ('ieca.establecimientos', 'Directorio de establecimientos con actividad económica en Andalucía (agregados municipales)', 'IECA (Junta de Andalucía)', 'official_statistics',
    'https://www.juntadeandalucia.es/institutodeestadisticaycartografia', 'Reutilización con cita (verificar)', 'Fuente: IECA', 'annual', null),
-  ('junta.rta', 'Registro de Turismo de Andalucía (establecimientos turísticos)', 'Junta de Andalucía', 'public_registry',
-   'https://www.juntadeandalucia.es/datosabiertos/portal.html', 'Verificar licencia del conjunto de datos', 'Fuente: Junta de Andalucía', 'irregular',
-   'Puede contener datos de personas físicas titulares: almacenar sólo lo necesario.'),
+  ('junta.rta', 'Registro de Turismo de Andalucía (OpenRTA)', 'Junta de Andalucía', 'public_registry',
+   'https://www.juntadeandalucia.es/datosabiertos/portal/dataset/openrta', 'CC BY 4.0', 'Fuente: Junta de Andalucía', 'irregular',
+   'Contiene datos de titulares (personas físicas): NO se almacenan. Viviendas turísticas/rurales sólo agregadas; guías de turismo excluidos.'),
   ('sepe.paro', 'Paro registrado por municipio', 'SEPE', 'official_statistics',
    'https://www.sepe.es', 'Reutilización con cita (verificar)', 'Fuente: SEPE', 'monthly', null),
   ('ss.afiliacion', 'Afiliación a la Seguridad Social por municipio', 'Seguridad Social', 'official_statistics',
@@ -40,5 +41,19 @@ insert into public.indicator_definitions (code, name, topic, unit, description) 
   ('business.establishments_total', 'Establecimientos con actividad económica', 'business', 'establecimientos', 'Agregado municipal oficial.'),
   ('business.osm_pois_total', 'POIs comerciales en OSM', 'business', 'elementos', 'Recuento de elementos OSM clasificados. Indicador de cobertura, no censo.'),
   ('tourism.hotel_overnight_stays', 'Pernoctaciones hoteleras', 'tourism', 'pernoctaciones', 'EOH, sólo si el municipio es punto turístico.'),
-  ('accommodation.registered_places', 'Plazas en establecimientos turísticos registrados', 'accommodation', 'plazas', 'Registro de Turismo de Andalucía.')
+  ('accommodation.registered_places', 'Plazas en establecimientos turísticos registrados', 'accommodation', 'plazas', 'Registro de Turismo de Andalucía: suma de plazas declaradas de todas las inscripciones de alojamiento (incluidas viviendas turísticas). Inscripciones sin plazas declaradas no suman.'),
+  ('accommodation.vut_units', 'Viviendas de uso turístico registradas', 'accommodation', 'viviendas', 'Registro de Turismo de Andalucía: inscripciones de tipo "Vivienda de uso turístico". Registro ≠ actividad efectiva.'),
+  ('accommodation.vut_places', 'Plazas en viviendas de uso turístico', 'accommodation', 'plazas', 'Registro de Turismo de Andalucía: plazas declaradas en viviendas de uso turístico.'),
+  ('accommodation.registered_establishments', 'Establecimientos de alojamiento reglado (no viviendas)', 'accommodation', 'establecimientos', 'Registro de Turismo de Andalucía: hoteles, hostales, pensiones, apartamentos turísticos, campings y complejos rurales.')
 on conflict (code) do nothing;
+
+-- Programación de la ingesta (hora UTC). La frecuencia de COMPROBACIÓN no es una
+-- promesa de frescura: la frescura la marca la publicación de cada fuente.
+insert into public.ingestion_schedules (source_id, city_id, cron, enabled, description) values
+  ('osm.overpass', 'nerja',  '17 3 * * 1', false, 'Semanal (lunes 03:17 UTC). DESACTIVADA: la instancia pública de Overpass no admite uso automatizado.'),
+  ('osm.overpass', 'torrox', '47 3 * * 1', false, 'Semanal (lunes 03:47 UTC). DESACTIVADA (ver Nerja).'),
+  ('junta.rta',    'nerja',  '23 4 * * 2', true,  'Semanal (martes 04:23 UTC). El registro se actualiza de forma irregular.'),
+  ('junta.rta',    'torrox', '53 4 * * 2', true,  'Semanal (martes 04:53 UTC).'),
+  ('ine.padron',   'nerja',  '11 5 3 * *', true,  'Mensual (día 3, 05:11 UTC). La fuente publica UNA vez al año; la comprobación mensual sólo detecta antes la publicación.'),
+  ('ine.padron',   'torrox', '41 5 3 * *', true,  'Mensual (día 3, 05:41 UTC).')
+on conflict (source_id, city_id) do nothing;

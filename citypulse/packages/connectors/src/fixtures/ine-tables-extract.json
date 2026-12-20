@@ -1,0 +1,58 @@
+[
+ {
+  "Id": 2852,
+  "Nombre": "Población por provincias y sexo.",
+  "Codigo": "NAC-PROV",
+  "FK_Periodicidad": 12,
+  "FK_Publicacion": 29,
+  "FK_Periodo_ini": 28,
+  "Anyo_Periodo_ini": "1996",
+  "FK_Periodo_fin": 28,
+  "Anyo_Periodo_fin": "2021",
+  "Ultima_Modificacion": "Thu Dec 23 11:00:00 CET 2021"
+ },
+ {
+  "Id": 2855,
+  "Nombre": "Albacete: Población por municipios y sexo. ",
+  "Codigo": "PROV-MUN",
+  "FK_Periodicidad": 12,
+  "FK_Publicacion": 29,
+  "FK_Periodo_ini": 28,
+  "Anyo_Periodo_ini": "1996",
+  "FechaRef_fin": "null",
+  "Ultima_Modificacion": "Fri Dec 04 11:00:00 CET 2026"
+ },
+ {
+  "Id": 29005,
+  "Nombre": "Cifras oficiales del padrón por municipio",
+  "Codigo": "MUN",
+  "FK_Periodicidad": 12,
+  "FK_Publicacion": 29,
+  "FK_Periodo_ini": 28,
+  "Anyo_Periodo_ini": "1996",
+  "FechaRef_fin": "null",
+  "Ultima_Modificacion": "Fri Dec 04 11:00:00 CET 2026"
+ },
+ {
+  "Id": 2882,
+  "Nombre": "Málaga: Población por municipios y sexo. ",
+  "Codigo": "PROV-MUN",
+  "FK_Periodicidad": 12,
+  "FK_Publicacion": 29,
+  "FK_Periodo_ini": 28,
+  "Anyo_Periodo_ini": "1996",
+  "FechaRef_fin": "null",
+  "Ultima_Modificacion": "Fri Dec 04 11:00:00 CET 2026"
+ },
+ {
+  "Id": 2883,
+  "Nombre": "Murcia: Población por municipios y sexo. ",
+  "Codigo": "PROV-MUN",
+  "FK_Periodicidad": 12,
+  "FK_Publicacion": 29,
+  "FK_Periodo_ini": 28,
+  "Anyo_Periodo_ini": "1996",
+  "FechaRef_fin": "null",
+  "Ultima_Modificacion": "Fri Dec 04 11:00:00 CET 2026"
+ }
+]

@@ -17,3 +17,8 @@ alter default privileges in schema public grant all on sequences to anon, authen
 -- Supabase crea el esquema `extensions` y concede USAGE a los roles de la API.
 create schema if not exists extensions;
 grant usage on schema extensions to anon, authenticated, service_role;
+
+-- Vault (Supabase): sólo la vista que usa verify_cron_secret.
+create schema if not exists vault;
+create table vault.secrets_stub (name text primary key, decrypted_secret text not null);
+create view vault.decrypted_secrets as select name, decrypted_secret from vault.secrets_stub;

@@ -4,12 +4,21 @@
   "version": "0.1.0",
   "type": "module",
   "description": "Contratos de dominio compartidos (frontend + Edge Functions). TypeScript fuente, sin build.",
-  "exports": { ".": "./src/index.ts" },
+  "exports": {
+    ".": "./src/index.ts",
+    "./taxonomy": "./src/taxonomy.ts"
+  },
   "scripts": {
     "typecheck": "tsc --noEmit -p .",
     "lint": "oxlint src",
     "test": "vitest run"
   },
-  "dependencies": { "zod": "^4.6.7" },
-  "devDependencies": { "oxlint": "^1.97.0", "typescript": "~7.0.2", "vitest": "^5.1.2" }
+  "dependencies": {
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "oxlint": "^1.97.0",
+    "typescript": "~7.0.2",
+    "vitest": "^5.1.2"
+  }
 }

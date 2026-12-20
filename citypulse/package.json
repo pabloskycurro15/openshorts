@@ -4,15 +4,21 @@
   "version": "0.1.0",
   "description": "CITYPULSE — plataforma privada de inteligencia territorial (Nerja, Torrox)",
   "type": "module",
-  "workspaces": ["web", "packages/*"],
+  "workspaces": [
+    "web",
+    "packages/*"
+  ],
   "scripts": {
     "dev": "npm run dev -w web",
     "build": "npm run build -w web",
-    "lint": "npm run lint -w web && npm run lint -w @citypulse/domain",
-    "typecheck": "npm run typecheck -w @citypulse/domain && npm run typecheck -w web",
-    "test": "npm run test -w @citypulse/domain && npm run test -w web",
+    "lint": "npm run lint -w web && npm run lint -w @citypulse/domain && npm run lint -w @citypulse/connectors",
+    "typecheck": "npm run typecheck -w @citypulse/domain && npm run typecheck -w @citypulse/connectors && tsc --noEmit -p supabase/functions && npm run typecheck -w web",
+    "test": "npm run test -w @citypulse/domain && npm run test -w @citypulse/connectors && npm run test -w web",
     "db:test": "bash supabase/tests/run-local.sh",
-    "check": "npm run typecheck && npm run lint && npm run test && npm run build"
+    "check": "npm run typecheck && npm run lint && npm run test && npm run build",
+    "build:functions": "node scripts/build-functions.mjs"
   },
-  "engines": { "node": ">=20" }
+  "engines": {
+    "node": ">=20"
+  }
 }
