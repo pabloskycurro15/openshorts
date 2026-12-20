@@ -53,7 +53,9 @@ describe('Budget', () => {
 
   it('valores por defecto: repartidor automático, Gemini gratis permitido, esfuerzo medio, 5 $', () => {
     expect(budget().getSettings()).toEqual(DEFAULT_AI_SETTINGS);
-    expect(DEFAULT_AI_SETTINGS).toEqual({ model: 'auto', allowFreeGoogle: true, webSearch: false, webSearchMaxUses: 5, effort: 'medium', monthlyLimitUsd: 5, localModel: '', localUrl: 'http://127.0.0.1:11434', preferLocal: false });
+    expect(DEFAULT_AI_SETTINGS).toEqual({ model: 'auto', allowFreeGoogle: true, webSearch: false, webSearchMaxUses: 5, effort: 'medium', monthlyLimitUsd: 5, localModel: '', localUrl: 'http://127.0.0.1:11434', preferLocal: false,
+      roles: { planner: 'claude-opus-5-5', analyst: 'gpt-6.1-terra', classifier: 'claude-haiku-5-5', fast: 'gemini-3.5-flash-lite', reviewer: 'claude-opus-5-5' },
+      disabledModels: [], customModels: [], timezone: 'Europe/Madrid', taskLimitUsd: 0.5 });
   });
 
   it('valida los ajustes', () => {

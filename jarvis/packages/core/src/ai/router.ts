@@ -102,3 +102,98 @@ export function route(
   const fallback = chain.filter((x) => opts.configured.has(x.provider));
   return { ...c, chain: usable.length ? usable : fallback };
 }
+
+// ───────────── JARVIS 2.0: papeles de los modelos y plan de ruta ─────────────
+
+export type ModelRole = 'planner' | 'analyst' | 'classifier' | 'fast' | 'reviewer';
+const ROLE_TIER: Record<ModelRole, Tier> = { planner: 'complex', analyst: 'complex', classifier: 'simple', fast: 'simple', reviewer: 'complex' };
+
+/**
+ * Cadena para un papel: primero el modelo que el usuario asignó a ese papel (Opus planifica,
+ * GPT analiza, Haiku clasifica…) y detrás la cadena normal de su nivel como respaldo.
+ */
+export function chainForRole(
+  role: ModelRole,
+  o: { settings: AiSettings; configured: Set<string>; freeModels: string[]; coolingDown: (c: RouteCandidate) => boolean; lookup: (modelId: string) => RouteCandidate | null; action?: boolean },
+): RouteCandidate[] {
+  const preferred = o.settings.roles?.[role] ? o.lookup(o.settings.roles[role]) : null;
+  const base = chainForTier(ROLE_TIER[role], o);
+  const first = preferred && o.configured.has(preferred.provider) && !o.coolingDown(preferred) ? [preferred] : [];
+  const seen = new Set<string>();
+  return [...first, ...base].filter((c) => {
+    const k = `${c.provider}/${c.model}`;
+    if (seen.has(k)) return false;
+    seen.add(k);
+    return true;
+  });
+}
+
+export type Priority = 'low' | 'normal' | 'high';
+export interface RoutePlan {
+  tier: Tier;
+  reason: string;
+  /** Papel del modelo principal. */
+  role: ModelRole;
+  /** Agente sugerido (null = responde JARVIS directamente). */
+  agent: string | null;
+  /** Agentes que intervendrían en una tarea combinada, en orden. */
+  team: string[];
+  /** Grupos de herramientas que probablemente hagan falta. */
+  tools: string[];
+  priority: Priority;
+  /** Revisión del supervisor antes de entregar. */
+  supervision: boolean;
+  sensitive: boolean;
+  /** Coste estimado en USD con el primer modelo de la cadena (aproximado). */
+  estimatedCostUsd: number;
+  chain: RouteCandidate[];
+}
+
+const AGENT_RULES: { agent: string; re: RegExp; tools: string[] }[] = [
+  { agent: 'citypulse', re: /\b(citypulse|ciudad|ciudades|municipio|nerja|torrox|barrio|zona|territori|mercado local|poblacion|turismo|oportunidad(es)? (en|de negocio)|abrir un negocio)/, tools: ['citypulse.*'] },
+  { agent: 'pf_business', re: /\b(pf business|pf digital|cliente|clientes|proyecto(s)? de la empresa|factura|ingresos|gastos|empresa|negocio|oportunidad(es)? comercial)/, tools: ['pfbusiness.*'] },
+  { agent: 'boveda', re: /\b(boveda|mis apps|mis aplicaciones|catalogo de apps|que apps tengo)/, tools: ['boveda.*'] },
+  { agent: 'orbita', re: /\b(orbita|recordatorio|recuerdame|avisame|recordar|agenda|calendario|cita)/, tools: ['orbita.*', 'calendar.*'] },
+  { agent: 'programador', re: /\b(codigo|programa(r|me)|script|bug|depura|refactoriza|compila)/, tools: ['fs.*', 'command.*'] },
+  { agent: 'documental', re: /\b(documento|redacta|resume el archivo|informe escrito|carta|contrato)/, tools: ['fs.*'] },
+  { agent: 'automatizacion', re: /\b(todos los (dias|lunes|martes|miercoles|jueves|viernes|sabados|domingos)|cada (dia|semana|mes|lunes|\d+ (horas|minutos))|programa (una|la) tarea|automatiza)/, tools: ['automations.*'] },
+  { agent: 'investigador', re: /\b(investiga|busca informacion|averigua|fuentes|referencias|contrasta|verifica)/, tools: ['memory.search', 'web'] },
+  { agent: 'analista', re: /\b(analiza|compara|evalua|pros y contras|conclusion|patron|rentab|viabilidad)/, tools: ['memory.search'] },
+];
+const URGENT = /\b(urgente|ya mismo|ahora mismo|cuanto antes|inmediatamente|emergencia)\b/;
+const LOW = /\b(cuando puedas|sin prisa|mas adelante|algun dia)\b/;
+
+/**
+ * Plan de ruta completo (JARVIS 2.0): modelo, agente(s), herramientas, prioridad, supervisión y coste
+ * estimado. Reglas locales: decidir no gasta ninguna llamada a la IA.
+ */
+export function routePlan(
+  message: string,
+  o: { settings: AiSettings; configured: Set<string>; freeModels: string[]; coolingDown: (c: RouteCandidate) => boolean; lookup: (modelId: string) => RouteCandidate | null; enabledAgents: string[]; price: (c: RouteCandidate) => { input: number; output: number } | null },
+): RoutePlan {
+  const base = route(message, o);
+  const m = norm(message);
+  const matches = AGENT_RULES.filter((r) => r.re.test(m) && o.enabledAgents.includes(r.agent));
+  const team = matches.map((r) => r.agent);
+  const combined = team.length > 1 || (base.tier === 'complex' && /\b(y luego|despues|ademas|y (prepara|organiza|analiza|envia))\b/.test(m));
+  let role: ModelRole = base.tier === 'simple' ? 'fast' : base.tier === 'complex' ? 'planner' : 'classifier';
+  if (team[0] === 'analista' || /\b(segunda opinion|analiza|evalua)/.test(m)) role = 'analyst';
+  if (combined) role = 'planner';
+  // Lo sensible no sale hacia papeles que puedan usar Gemini gratis: se respeta la cadena de route().
+  const chain = base.sensitive || base.web || base.action ? base.chain : chainForRole(role, o);
+  const first = chain[0];
+  const p = first ? o.price(first) : null;
+  // Estimación: prompt de sistema + herramientas (~3k), el mensaje, y la salida según el nivel; × pasos.
+  const steps = combined ? 6 : base.tier === 'complex' ? 3 : base.action ? 2 : 1;
+  const inTok = 3000 + message.length / 3.5;
+  const outTok = base.tier === 'simple' ? 300 : base.tier === 'medium' ? 900 : 2500;
+  const estimatedCostUsd = p ? Math.round(((inTok * p.input + outTok * p.output) * steps) / 1_000_000 * 10_000) / 10_000 : 0;
+  return {
+    tier: base.tier, reason: base.reason, role,
+    agent: team[0] ?? null, team: combined ? team : team.slice(0, 1),
+    tools: [...new Set(matches.flatMap((r) => r.tools).concat(base.web ? ['web'] : []))],
+    priority: URGENT.test(m) ? 'high' : LOW.test(m) ? 'low' : 'normal',
+    supervision: combined || (base.tier === 'complex' && (team.length > 0 || base.action)),
+    sensitive: base.sensitive, estimatedCostUsd, chain,
+  };
+}

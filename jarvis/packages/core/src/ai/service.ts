@@ -10,8 +10,8 @@ import { AnthropicProvider } from './anthropic';
 import { OpenAIProvider } from './openai';
 import { GeminiProvider } from './gemini';
 import { OllamaProvider } from './ollama';
-import { ALL_MODELS, GOOGLE_MODELS } from './pricing';
-import { chainForTier, route, type RouteCandidate, type RouteDecision, type Tier } from './router';
+import { GOOGLE_MODELS, modelCatalog } from './pricing';
+import { chainForRole, chainForTier, route, routePlan, type ModelRole, type RouteCandidate, type RouteDecision, type RoutePlan, type Tier } from './router';
 
 /** Proveedores con clave de API. */
 export type KeyProviderId = 'anthropic' | 'openai' | 'google';
@@ -89,34 +89,64 @@ export class AIService {
 
   private cooling = (c: RouteCandidate) => (this.cooldown.get(`${c.provider}/${c.model}`) ?? 0) > Date.now();
 
+  private catalog() {
+    return modelCatalog(this.budget.getSettings());
+  }
+
+  private toPlanned = (c: RouteCandidate): PlannedCandidate | null => {
+    const provider = this.getProvider(c.provider as ProviderId);
+    const model = this.catalog().find((m) => m.id === c.model && m.provider === c.provider);
+    return provider && model ? { provider, model } : null;
+  };
+
+  /** Busca un modelo del catálogo por id (para los papeles). */
+  private lookup = (id: string): RouteCandidate | null => {
+    const m = this.catalog().find((x) => x.id === id);
+    return m ? { provider: m.provider, model: m.id } : null;
+  };
+
+  private inCatalog = (c: RouteCandidate) => this.catalog().some((m) => m.id === c.model && m.provider === c.provider);
+
+  private ctx() {
+    return { settings: this.budget.getSettings(), configured: this.configured(), freeModels: GOOGLE_MODELS.map((m) => m.id), coolingDown: this.cooling, lookup: this.lookup };
+  }
+
   /** Decide qué modelo(s) responderán a un mensaje. */
   plan(message: string): Plan {
     const settings = this.budget.getSettings();
-    const toPlanned = (c: RouteCandidate): PlannedCandidate | null => {
-      const provider = this.getProvider(c.provider as ProviderId);
-      const model = ALL_MODELS.find((m) => m.id === c.model && m.provider === c.provider);
-      return provider && model ? { provider, model } : null;
-    };
     if (settings.model !== 'auto') {
-      const m = ALL_MODELS.find((x) => x.id === settings.model);
-      const p = m ? toPlanned({ provider: m.provider, model: m.id }) : null;
+      const m = this.catalog().find((x) => x.id === settings.model);
+      const p = m ? this.toPlanned({ provider: m.provider, model: m.id }) : null;
       return { decision: null, candidates: p ? [p] : [], auto: false };
     }
-    const decision = route(message, { settings, configured: this.configured(), freeModels: GOOGLE_MODELS.map((m) => m.id), coolingDown: this.cooling });
-    return { decision, candidates: decision.chain.map(toPlanned).filter((x): x is PlannedCandidate => !!x), auto: true };
+    const decision = route(message, this.ctx());
+    decision.chain = decision.chain.filter(this.inCatalog);
+    return { decision, candidates: decision.chain.map(this.toPlanned).filter((x): x is PlannedCandidate => !!x), auto: true };
   }
 
   /** Plan para un agente: nivel conocido; respeta un modelo fijado por el usuario. */
   planTier(tier: Tier, o: { web?: boolean; action?: boolean } = {}): Plan {
     const settings = this.budget.getSettings();
     if (settings.model !== 'auto') return this.plan('');
-    const chain = chainForTier(tier, { settings, configured: this.configured(), freeModels: GOOGLE_MODELS.map((m) => m.id), coolingDown: this.cooling, ...o });
-    const candidates = chain.map((c) => {
-      const provider = this.getProvider(c.provider as ProviderId);
-      const model = ALL_MODELS.find((m) => m.id === c.model && m.provider === c.provider);
-      return provider && model ? { provider, model } : null;
-    }).filter((x): x is PlannedCandidate => !!x);
+    const chain = chainForTier(tier, { ...this.ctx(), ...o }).filter(this.inCatalog);
+    const candidates = chain.map(this.toPlanned).filter((x): x is PlannedCandidate => !!x);
     return { decision: { tier, reason: 'asignado por el coordinador', sensitive: false, action: !!o.action, web: !!o.web, chain }, candidates, auto: true };
+  }
+
+  /** Plan por papel (JARVIS 2.0): Opus planifica, GPT analiza, Haiku clasifica… con respaldo. */
+  planRole(role: ModelRole, o: { action?: boolean } = {}): Plan {
+    const settings = this.budget.getSettings();
+    if (settings.model !== 'auto') return this.plan('');
+    const chain = chainForRole(role, { ...this.ctx(), ...o }).filter(this.inCatalog);
+    const tier: Tier = role === 'fast' || role === 'classifier' ? 'simple' : 'complex';
+    return { decision: { tier, reason: `papel: ${role}`, sensitive: false, action: !!o.action, web: false, chain }, candidates: chain.map(this.toPlanned).filter((x): x is PlannedCandidate => !!x), auto: true };
+  }
+
+  /** Plan de ruta completo de una petición: modelo, agente, herramientas, coste, prioridad y supervisión. */
+  routePlan(message: string, enabledAgents: string[]): RoutePlan {
+    const rp = routePlan(message, { ...this.ctx(), enabledAgents, price: (c) => this.catalog().find((m) => m.id === c.model && m.provider === c.provider)?.price ?? null });
+    rp.chain = rp.chain.filter(this.inCatalog);
+    return rp;
   }
 
   setApiKey(by: Principal, apiKey: string, provider: KeyProviderId = 'anthropic'): void {
@@ -156,7 +186,7 @@ export class AIService {
       providers,
       keyUpdatedAt: providers[0]!.keyUpdatedAt,
       settings: this.budget.getSettings(),
-      models: ALL_MODELS,
+      models: this.catalog(),
       spentMonthUsd: b.spent,
       budgetRatio: b.ratio,
       warn: b.warn,

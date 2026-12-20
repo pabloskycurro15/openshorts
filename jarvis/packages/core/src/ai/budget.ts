@@ -6,7 +6,9 @@ import type { Usage } from './provider';
 
 /** Valores por defecto decididos con el usuario: Opus 5.5 y 5 USD al mes (su recarga inicial). */
 /** Por defecto: repartidor automático (decisión del usuario), esfuerzo medio y 5 USD al mes. */
-export const DEFAULT_AI_SETTINGS: AiSettings = { model: 'auto', allowFreeGoogle: true, webSearch: false, webSearchMaxUses: 5, effort: 'medium', monthlyLimitUsd: 5, localModel: '', localUrl: 'http://127.0.0.1:11434', preferLocal: false };
+export const DEFAULT_AI_SETTINGS: AiSettings = { model: 'auto', allowFreeGoogle: true, webSearch: false, webSearchMaxUses: 5, effort: 'medium', monthlyLimitUsd: 5, localModel: '', localUrl: 'http://127.0.0.1:11434', preferLocal: false,
+  roles: { planner: 'claude-opus-5-5', analyst: 'gpt-6.1-terra', classifier: 'claude-haiku-5-5', fast: 'gemini-3.5-flash-lite', reviewer: 'claude-opus-5-5' },
+  disabledModels: [], customModels: [], timezone: 'Europe/Madrid', taskLimitUsd: 0.5 };
 export const WARN_RATIO = 0.8;
 const KEY = 'ai.settings';
 

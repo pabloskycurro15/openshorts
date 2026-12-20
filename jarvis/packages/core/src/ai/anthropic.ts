@@ -101,7 +101,7 @@ export class AnthropicProvider implements AIProvider {
       system: req.system,
       messages: toApiMessages(req.messages),
       tools: req.tools.length || req.webSearch
-        ? [...toApiTools(req.tools), ...(req.webSearch ? [{ type: 'web_search_20260209' as const, name: 'web_search' as const, max_uses: req.webSearch.maxUses }] : [])]
+        ? [...toApiTools(req.tools), ...(req.webSearch ? [{ type: 'web_search_20260318' as const, name: 'web_search' as const, max_uses: req.webSearch.maxUses }] : [])]
         : undefined,
       output_config: { effort: req.effort },
       // Caché automática del prefijo (instrucciones + herramientas + historial): abarata cada turno.

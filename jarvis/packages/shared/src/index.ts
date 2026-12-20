@@ -192,6 +192,17 @@ export const API_VERSION = 'v1';
 export const Effort = z.enum(['low', 'medium', 'high']);
 export type Effort = z.infer<typeof Effort>;
 
+const ModelId = z.string().max(80).regex(/^[A-Za-z0-9._:/-]*$/, 'Id de modelo no válido');
+export const CustomModel = z.object({
+  id: z.string().min(2).max(80).regex(/^[A-Za-z0-9._:/-]+$/, 'Id de modelo no válido'),
+  provider: z.enum(['anthropic', 'openai', 'google']),
+  label: z.string().min(1).max(60),
+  input: z.number().min(0).max(1000),
+  output: z.number().min(0).max(1000),
+});
+export type CustomModel = z.infer<typeof CustomModel>;
+export type ModelRole = 'planner' | 'analyst' | 'classifier' | 'fast' | 'reviewer';
+
 export const AiSettings = z.object({
   /** Id de un modelo concreto, o «auto» para que el repartidor elija según la tarea. */
   model: z.string().min(1),
@@ -209,6 +220,22 @@ export const AiSettings = z.object({
   localUrl: z.string().max(200).regex(/^https?:\/\/[^\s]+$/, 'Dirección no válida').default('http://127.0.0.1:11434'),
   /** Usar la IA local primero en las tareas sencillas (más privado; suele ser más lento). */
   preferLocal: z.boolean().default(false),
+  /** Papel de cada modelo (JARVIS 2.0). Vacío = el repartidor decide. */
+  roles: z.object({
+    planner: ModelId.default('claude-opus-5-5'),
+    analyst: ModelId.default('gpt-6.1-terra'),
+    classifier: ModelId.default('claude-haiku-5-5'),
+    fast: ModelId.default('gemini-3.5-flash-lite'),
+    reviewer: ModelId.default('claude-opus-5-5'),
+  }).default({ planner: 'claude-opus-5-5', analyst: 'gpt-6.1-terra', classifier: 'claude-haiku-5-5', fast: 'gemini-3.5-flash-lite', reviewer: 'claude-opus-5-5' }),
+  /** Modelos retirados: el repartidor nunca los usa. */
+  disabledModels: z.array(ModelId.min(1)).max(50).default([]),
+  /** Modelos añadidos por el usuario sobre proveedores ya conectados (sin inventar direcciones). */
+  customModels: z.array(CustomModel).max(20).default([]),
+  /** Zona horaria de las tareas programadas. */
+  timezone: z.string().max(60).regex(/^[A-Za-z_]+(\/[A-Za-z_+-]+)*$/).default('Europe/Madrid'),
+  /** Tope de gasto por tarea de agentes o del piloto automático (USD). */
+  taskLimitUsd: z.number().min(0.01).max(100).default(0.5),
 });
 export type AiSettings = z.infer<typeof AiSettings>;
 

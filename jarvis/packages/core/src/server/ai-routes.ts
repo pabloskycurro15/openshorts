@@ -3,6 +3,7 @@ import { AiSettings, ChatRequest, SetApiKeyRequest, type ChatEvent, type Princip
 import type { Jarvis } from '../app';
 import { ConversationBusyError } from '../ai/engine';
 import type { KeyProviderId } from '../ai/service';
+import { modelCatalog } from '../ai/pricing';
 
 const USER: Principal = { kind: 'user', id: 'owner' };
 
@@ -12,7 +13,11 @@ export function registerAiRoutes(app: FastifyInstance, j: Jarvis) {
 
   app.put('/api/ai/settings', async (req, reply) => {
     const patch = AiSettings.partial().parse(req.body);
-    if (patch.model && patch.model !== 'auto' && !j.ai.status().models.some((m) => m.id === patch.model)) return reply.code(400).send({ error: 'Modelo desconocido' });
+    const merged = { ...j.ai.budget.getSettings(), ...patch };
+    const catalog = modelCatalog(merged);
+    if (patch.model && patch.model !== 'auto' && !catalog.some((m) => m.id === patch.model)) return reply.code(400).send({ error: 'Modelo desconocido' });
+    const badRole = Object.entries(merged.roles).find(([, id]) => id && !catalog.some((m) => m.id === id));
+    if (patch.roles && badRole) return reply.code(400).send({ error: `El papel «${badRole[0]}» usa un modelo que no está en el catálogo` });
     const s = j.ai.budget.updateSettings(patch);
     j.audit.append({ principal: USER, action: 'ai.settings', outcome: 'success', details: s });
     return s;
@@ -48,6 +53,12 @@ export function registerAiRoutes(app: FastifyInstance, j: Jarvis) {
     if ((req.params as { provider?: string }).provider === 'ollama') return j.ai.test('ollama');
     const provider = providerOf(req);
     return provider ? j.ai.test(provider) : reply.code(404).send({ error: 'Proveedor desconocido' });
+  });
+  // JARVIS 2.0: vista previa del plan de ruta (modelo, agente, herramientas, coste, prioridad, supervisión). No llama a la IA.
+  app.get('/api/ai/route-plan', async (req, reply) => {
+    const message = String((req.query as { message?: string }).message ?? '').slice(0, 20_000);
+    if (!message.trim()) return reply.code(400).send({ error: 'Falta el mensaje' });
+    return j.ai.routePlan(message, j.tasks.agents().filter((a) => a.enabled).map((a) => a.id));
   });
   // IA local: modelos descargados en Ollama (en la dirección guardada o en la indicada).
   app.get('/api/ai/local/models', async (req, reply) => {

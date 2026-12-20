@@ -1,3 +1,4 @@
+import type { AiSettings } from '@jarvis/shared';
 import type { ModelInfo, Usage } from './provider';
 
 /**
@@ -77,3 +78,18 @@ export const ALL_MODELS: (ModelInfo & { provider: string })[] = [
   ...GOOGLE_MODELS.map((m) => ({ ...m, provider: 'google' })),
   ...LOCAL_MODELS.map((m) => ({ ...m, provider: 'ollama' })),
 ];
+
+export type CatalogModel = ModelInfo & { provider: string; custom?: boolean };
+
+/**
+ * Catálogo efectivo (JARVIS 2.0): modelos incluidos + los añadidos por el usuario sobre
+ * proveedores ya conectados − los retirados. Los añadidos usan la misma API oficial de su proveedor.
+ */
+export function modelCatalog(settings: Pick<AiSettings, 'customModels' | 'disabledModels'>): CatalogModel[] {
+  const custom: CatalogModel[] = settings.customModels
+    .filter((c) => !ALL_MODELS.some((m) => m.id === c.id && m.provider === c.provider))
+    .map((c) => ({ id: c.id, provider: c.provider, label: c.label, description: 'Añadido por el usuario', custom: true,
+      price: { input: c.input, output: c.output, cacheRead: c.input * 0.1, cacheWrite: c.input * 1.25 } }));
+  const disabled = new Set(settings.disabledModels);
+  return [...ALL_MODELS, ...custom].filter((m) => !disabled.has(m.id));
+}
