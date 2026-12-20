@@ -154,7 +154,7 @@ export const PUSH_SOURCES = ['osm.geofabrik'] as const
 
 export type Loaded<T> = { state: 'ready'; data: T } | { state: 'error'; message: string } | { state: 'unconfigured' }
 
-async function callRpc<T>(client: SupabaseClient | null, fn: string, args: Record<string, unknown> | undefined, schema: z.ZodType<T>): Promise<Loaded<T>> {
+export async function callRpc<T>(client: SupabaseClient | null, fn: string, args: Record<string, unknown> | undefined, schema: z.ZodType<T>): Promise<Loaded<T>> {
   if (!client) return { state: 'unconfigured' }
   const { data, error } = await client.rpc(fn, args)
   if (error) return { state: 'error', message: error.message }

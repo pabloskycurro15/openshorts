@@ -12,7 +12,11 @@ import { CHART } from './theme'
  * Evolución de UN indicador en varias ciudades: un único eje (mismo indicador y unidad),
  * leyenda + etiqueta directa al final de cada línea, tooltip con naturaleza del dato y vista de tabla.
  */
-export function IndicatorTrend({ series, cityNames, unit }: { series: Series[]; cityNames: Record<string, string>; unit: string }) {
+export function IndicatorTrend({ series, cityNames, unit, tableToggle = true }: {
+  series: Series[]; cityNames: Record<string, string>; unit: string
+  /** false cuando la página ya ofrece su propia tabla (p. ej. con enlaces a cada observación). */
+  tableToggle?: boolean
+}) {
   const [table, setTable] = useState(false)
   const withData = series.filter((s) => s.points.length > 0)
   if (withData.length === 0) {
@@ -27,7 +31,7 @@ export function IndicatorTrend({ series, cityNames, unit }: { series: Series[]; 
 
   return (
     <div>
-      <div className="mb-2 flex justify-end">
+      {tableToggle && <div className="mb-2 flex justify-end">
         <button
           type="button"
           onClick={() => setTable((t) => !t)}
@@ -36,8 +40,8 @@ export function IndicatorTrend({ series, cityNames, unit }: { series: Series[]; 
         >
           {table ? 'Ver gráfico' : 'Ver tabla'}
         </button>
-      </div>
-      {table ? (
+      </div>}
+      {table && tableToggle ? (
         <div className="overflow-x-auto">
           <table className="w-full text-left text-xs tabular-nums">
             <thead className="text-ink-500">

@@ -8,3 +8,4 @@ export * from './indicator.ts';
 export * from './opportunity.ts';
 export * from './agents.ts';
 export * from './radar.ts';
+export * from './comparator.ts';
