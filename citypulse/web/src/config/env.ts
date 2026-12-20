@@ -41,3 +41,16 @@ export function envDetail(e: EnvStatus): string {
   if (e.state === 'missing') return `Faltan variables: ${e.missing.join(', ')}`
   return e.errors.join(' · ')
 }
+
+/**
+ * Estilo del mapa base (público). Por defecto OpenFreeMap "dark": gratuito, sin clave,
+ * datos © OpenStreetMap. Se puede sustituir por otro estilo MapLibre con VITE_MAP_STYLE_URL.
+ */
+export const DEFAULT_MAP_STYLE_URL = 'https://tiles.openfreemap.org/styles/dark'
+
+export function readMapStyleUrl(raw: Record<string, unknown>): string {
+  const v = raw.VITE_MAP_STYLE_URL
+  return typeof v === 'string' && z.url({ protocol: /^https$/ }).safeParse(v).success ? v : DEFAULT_MAP_STYLE_URL
+}
+
+export const mapStyleUrl = readMapStyleUrl(import.meta.env)
