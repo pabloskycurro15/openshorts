@@ -4,7 +4,7 @@
 |---|---|---|---|
 | `ingest/` | 4 | desplegada | Ejecuta un conector de `@citypulse/connectors` para una fuente y ciudad. |
 | `_shared/` | — | — | Utilidades compartidas futuras. |
-| `scoring/` | 5 | pendiente | Métodos de puntuación deterministas. |
+| `scoring/` | 5 | desplegada | Radar de oportunidades: lee `radar_context()`, aplica los métodos v1 y la regla R1 (`@citypulse/domain`) y escribe con `radar_apply()`. Autorización: secreto de cron o JWT de admin. |
 | `ai-orchestrator/` | 7 | pendiente | Orquestador Claude + agentes con herramientas de sólo lectura. |
 | `api-v1/` | 10 | pendiente | API interna para JARVIS (clave hasheada + scopes). |
 
@@ -13,7 +13,7 @@
 `ingest/main.ts` es el código fuente. `ingest/index.ts` es un **bundle generado**:
 
 ```bash
-npm run build:functions   # rolldown → supabase/functions/ingest/index.ts (no editar a mano)
+npm run build:functions   # rolldown → supabase/functions/{ingest,scoring}/index.ts (no editar a mano)
 ```
 
 El bundle incluye los conectores y la taxonomía del dominio, así el despliegue no depende
@@ -34,3 +34,5 @@ función hace su propia autorización:
 `supabase/scripts/schedule-ingestion.sql`, sólo para el proyecto remoto: crea `pg_cron` y
 `pg_net`, los secretos de Vault y `citypulse.invoke_ingest`, y sincroniza los trabajos con
 `public.ingestion_schedules` con `runner = 'pg_cron'`. Las programaciones `github_actions` las lanza el flujo de GitHub, y aquí sólo sirve su `enabled`. La frecuencia de comprobación no es una promesa de frescura.
+
+El mismo script crea `citypulse.invoke_scoring()` y el trabajo `citypulse-radar` (martes 05:37 UTC, tras las ingestas del lunes y del martes). Su nombre lleva guion para que la sincronización de `citypulse:%` no lo borre. Métodos y regla: [docs/07-metodos-puntuacion.md](../../docs/07-metodos-puntuacion.md).

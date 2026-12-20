@@ -11,6 +11,7 @@ import { SystemStatus } from './pages/SystemStatus'
 // Carga diferida: Recharts sólo se descarga al abrir el centro de control.
 const DashboardPage = lazy(() => import('./features/dashboard/DashboardPage').then((m) => ({ default: m.DashboardPage })))
 const MapPage = lazy(() => import('./features/map/MapPage').then((m) => ({ default: m.MapPage })))
+const RadarPage = lazy(() => import('./features/radar/RadarPage').then((m) => ({ default: m.RadarPage })))
 const DataCenterPage = lazy(() => import('./features/data/DataCenterPage').then((m) => ({ default: m.DataCenterPage })))
 
 const PAGES: Record<string, ReactNode> = {
@@ -18,6 +19,7 @@ const PAGES: Record<string, ReactNode> = {
   dashboard: <Suspense fallback={null}><DashboardPage /></Suspense>,
   map: <Suspense fallback={null}><MapPage /></Suspense>,
   data: <Suspense fallback={null}><DataCenterPage /></Suspense>,
+  radar: <Suspense fallback={null}><RadarPage /></Suspense>,
 }
 
 export default function App() {

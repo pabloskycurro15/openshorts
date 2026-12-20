@@ -115,8 +115,11 @@ do $$ begin
     raise exception 'FALLO: el admin puede reescribir evidencias desde el cliente';
   exception when insufficient_privilege then null;
   end;
+  update public.opportunities set status = 'dismissed' where id = 'cccccccc-0000-4000-8000-000000000001';
   update public.opportunities set status = 'open' where id = 'cccccccc-0000-4000-8000-000000000001';
-  if (select count(*) from public.opportunity_versions) <> 1 then raise exception 'FALLO: el cambio de estado no versionó'; end if;
+  if (select count(*) from public.opportunity_versions) <> 2 then raise exception 'FALLO: el cambio de estado no versionó'; end if;
+  update public.opportunities set status = 'open' where id = 'cccccccc-0000-4000-8000-000000000001';
+  if (select count(*) from public.opportunity_versions) <> 2 then raise exception 'FALLO: una actualización sin cambios versionó'; end if;
   raise notice 'OK 7c: admin lee; escrituras de datos, columnas no permitidas y credenciales de integración vetadas al cliente';
 end $$;
 reset role;

@@ -38,7 +38,7 @@ begin
     raise exception 'FALLO: el admin borra ajustes';
   exception when insufficient_privilege then null;
   end;
-  if (public.system_status()->>'schemaVersion') <> '20261224000000' then raise exception 'FALLO: versión de esquema'; end if;
+  if (public.system_status()->>'schemaVersion') <> '20261225000000' then raise exception 'FALLO: versión de esquema'; end if;
   raise notice 'OK 10: políticas por acción (zonas oficiales protegidas, ajustes sin borrado)';
 end $$;
 reset role;

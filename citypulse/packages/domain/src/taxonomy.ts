@@ -25,6 +25,15 @@ export const Sector = /* @__PURE__ */ z.enum([
 ]);
 export type Sector = z.infer<typeof Sector>;
 
+/** Nombre de cada sector en español (UI, informes y textos generados del radar). */
+export const SECTOR_LABEL: Record<Sector, string> = {
+  food_drink: 'Restauración', accommodation: 'Alojamiento', retail_food: 'Comercio alimentación',
+  retail_other: 'Otro comercio', health: 'Salud', education: 'Educación', personal_services: 'Servicios personales',
+  professional: 'Servicios profesionales', leisure_culture: 'Ocio y cultura', sport: 'Deporte',
+  transport: 'Transporte', public_services: 'Servicios públicos', finance: 'Banca y seguros',
+  automotive: 'Automoción', other: 'Otros', unclassified: 'Sin clasificar',
+};
+
 type TagRule = { key: string; values: readonly string[] | '*'; sector: Sector };
 
 const RULES: readonly TagRule[] = [

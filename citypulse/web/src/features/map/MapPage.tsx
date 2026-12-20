@@ -1,9 +1,10 @@
-import { lazy, Suspense, useCallback, useMemo, useState, type ReactNode } from 'react'
+import { lazy, Suspense, useCallback, useMemo, useState } from 'react'
 import { fetchMapFeatures, type Loaded, type MapFeatures } from '../../data/geo'
 import { useLoad } from '../../data/useLoad'
 import { formatDate, formatNumber } from '../../lib/format'
 import { cityColor, sectorLabel } from '../../lib/labels'
 import { supabase } from '../../lib/supabase'
+import { Chip } from '../../ui/Chip'
 import { EmptyState } from '../../ui/EmptyState'
 import { Skeleton } from '../../ui/Skeleton'
 import { DetailSheet } from './DetailSheet'
@@ -13,17 +14,6 @@ import { filterFeatures, sectorCounts, sourceColor } from './filters'
 const MapView = lazy(() => import('./MapView'))
 
 const CITIES = [{ id: 'nerja', name: 'Nerja' }, { id: 'torrox', name: 'Torrox' }] as const
-
-function Chip({ active, onClick, children, color }: { active: boolean; onClick: () => void; children: ReactNode; color?: string }) {
-  return (
-    <button type="button" aria-pressed={active} onClick={onClick}
-      className={`cp-press inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border px-3 py-1 text-xs transition-colors ${
-        active ? 'border-pulse-500/70 bg-pulse-500/10 text-ink-100' : 'border-ink-700 text-ink-300 hover:border-ink-500'}`}>
-      {color && <span aria-hidden className="size-2 rounded-full" style={{ backgroundColor: color }} />}
-      {children}
-    </button>
-  )
-}
 
 export function MapPage({ fetcher }: { fetcher?: (cityId: string) => Promise<Loaded<MapFeatures>> } = {}) {
   const [cityId, setCityId] = useState<string>('nerja')

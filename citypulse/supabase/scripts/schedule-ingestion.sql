@@ -46,6 +46,27 @@ begin
 end $$;
 revoke all on function citypulse.invoke_ingest(text, text) from public, anon, authenticated;
 
+-- Opportunity Radar (Edge Function `scoring`), mismo secreto de programación.
+create or replace function citypulse.invoke_scoring()
+returns bigint language plpgsql security definer set search_path = '' as $$
+declare v_url text; v_secret text;
+begin
+  select decrypted_secret into v_url from vault.decrypted_secrets where name = 'citypulse_project_url';
+  select decrypted_secret into v_secret from vault.decrypted_secrets where name = 'citypulse_cron_secret';
+  if v_url is null or v_secret is null or v_url like '%TU_REF%' then
+    raise exception 'Faltan los secretos citypulse_project_url / citypulse_cron_secret en Vault';
+  end if;
+  return net.http_post(
+    url := v_url || '/functions/v1/scoring',
+    body := '{}'::jsonb,
+    headers := jsonb_build_object('Content-Type', 'application/json', 'x-citypulse-cron', v_secret),
+    timeout_milliseconds := 150000);
+end $$;
+revoke all on function citypulse.invoke_scoring() from public, anon, authenticated;
+-- Martes 05:37 UTC: después de OSM (lunes, GitHub Actions) y del Registro de Turismo (martes 04:23/04:53).
+-- Nombre con guion: el bucle de abajo sólo gestiona los trabajos «citypulse:<fuente>:<ciudad>».
+select cron.schedule('citypulse-radar', '37 5 * * 2', 'select citypulse.invoke_scoring()');
+
 -- Sincroniza los trabajos de pg_cron con public.ingestion_schedules (sólo runner = 'pg_cron';
 -- las de 'github_actions' se lanzan desde el repositorio).
 do $$
@@ -61,4 +82,4 @@ begin
   end loop;
 end $$;
 
-select jobname, schedule, command from cron.job where jobname like 'citypulse:%' order by jobname;
+select jobname, schedule, command from cron.job where jobname like 'citypulse%' order by jobname;

@@ -1,14 +1,9 @@
-import type { DataNature, Sector } from '@citypulse/domain'
+import { SECTOR_LABEL } from '@citypulse/domain'
+import type { DataNature } from '@citypulse/domain'
 
 export const NATURE_LABEL: Record<DataNature, string> = { fact: 'Hecho', estimate: 'Estimación', hypothesis: 'Hipótesis' }
 
-export const SECTOR_LABEL: Record<Sector, string> = {
-  food_drink: 'Restauración', accommodation: 'Alojamiento', retail_food: 'Comercio alimentación',
-  retail_other: 'Otro comercio', health: 'Salud', education: 'Educación', personal_services: 'Servicios personales',
-  professional: 'Servicios profesionales', leisure_culture: 'Ocio y cultura', sport: 'Deporte',
-  transport: 'Transporte', public_services: 'Servicios públicos', finance: 'Banca y seguros',
-  automotive: 'Automoción', other: 'Otros', unclassified: 'Sin clasificar',
-}
+export { SECTOR_LABEL } from '@citypulse/domain'
 
 export const sectorLabel = (s: string) => (SECTOR_LABEL as Record<string, string>)[s] ?? s
 

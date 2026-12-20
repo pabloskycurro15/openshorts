@@ -3,7 +3,7 @@
 Plataforma privada de inteligencia territorial para estudiar Nerja y Torrox (Málaga) y formular
 hipótesis de oportunidad respaldadas por datos verificables.
 
-> Estado: Fases 1–2 completadas; **Fase 3: infraestructura completada** (faltan 3 pasos manuales del administrador); **Fase 4: parcial** (INE padrón, Registro de Turismo y OpenStreetMap con ingesta real programada —OSM semanal desde el extracto de Geofabrik vía GitHub Actions—; City Map y Data Center). Informes: [Fase 1](docs/fase-01-informe.md) · [Fase 2](docs/fase-02-informe.md) · [Fase 3](docs/fase-03-informe.md) · [Fase 4](docs/fase-04-informe.md).
+> Estado: Fases 1–2 completadas; **Fase 3: infraestructura completada** (faltan 3 pasos manuales del administrador); **Fase 4: parcial** (INE padrón, Registro de Turismo y OpenStreetMap con ingesta real programada —OSM semanal desde el extracto de Geofabrik vía GitHub Actions—; City Map y Data Center); **Fase 5: completada** (Opportunity Radar con métodos de puntuación v1 deterministas, función `scoring` semanal y fichas con fuentes). Informes: [Fase 1](docs/fase-01-informe.md) · [Fase 2](docs/fase-02-informe.md) · [Fase 3](docs/fase-03-informe.md) · [Fase 4](docs/fase-04-informe.md) · [Fase 5](docs/fase-05-informe.md) · [Métodos de puntuación](docs/07-metodos-puntuacion.md).
 
 ## Principios
 
