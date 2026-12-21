@@ -28,7 +28,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
-        with: { node-version: 24, cache: npm, cache-dependency-path: citypulse/package-lock.json }
+        with: { node-version: 22, cache: npm, cache-dependency-path: citypulse/package-lock.json }
       - run: npm ci
       - run: npm run check
 
@@ -51,7 +51,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
-        with: { node-version: 24, cache: npm, cache-dependency-path: citypulse/package-lock.json }
+        with: { node-version: 22, cache: npm, cache-dependency-path: citypulse/package-lock.json }
       - run: npm ci
       - run: npx playwright install --with-deps chromium
         working-directory: citypulse/web

@@ -30,7 +30,7 @@ Estado a 2026-12-21: las fuentes con conector están **activas** (condiciones re
 
 - MapLibre GL JS con teselas vectoriales basadas en OpenStreetMap. **Pendiente de decidir en Fase 4** el proveedor de teselas: los servidores de teselas de openstreetmap.org no permiten uso intensivo por aplicaciones; opciones: proveedor con plan gratuito (p. ej. MapTiler, Stadia) o teselas propias PMTiles en Supabase Storage (sin dependencia externa; recomendado si el volumen es bajo).
 
-## 4.4 API interna para JARVIS (diseño; implementación en Fase 10)
+## 4.4 API interna para JARVIS (implementada en la Fase 10; ver `fase-10-informe.md`)
 
 `supabase/functions/api-v1`, REST/JSON, versión en la ruta.
 
@@ -45,4 +45,4 @@ Estado a 2026-12-21: las fuentes con conector están **activas** (condiciones re
 | GET | `/v1/data-status` | `data_status:read` |
 | GET | `/v1/reports/{id}` (URL firmada de corta duración) | `reports:read` |
 
-Autenticación: `Authorization: Bearer cp_<prefijo>_<secreto>`; se busca por prefijo y se compara el hash SHA-256 en tiempo constante. Respuestas siempre con `nature` y procedencia. Sin acceso directo a la BD ni exposición de claves de Supabase. Se publicará un documento OpenAPI cuando se implemente.
+Autenticación: `Authorization: Bearer cp_<prefijo>_<secreto>`; se busca por prefijo y se compara el hash SHA-256 en tiempo constante. Respuestas siempre con `nature` y procedencia. Sin acceso directo a la BD ni exposición de claves de Supabase. OpenAPI 3.1 en `GET /v1/openapi.json` (`supabase/functions/api-v1/openapi.ts`). `POST /v1/analysis` responde 501 hasta conocer el protocolo de JARVIS.

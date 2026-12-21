@@ -3,7 +3,7 @@
 Plataforma privada de inteligencia territorial para estudiar Nerja y Torrox (Málaga) y formular
 hipótesis de oportunidad respaldadas por datos verificables.
 
-> Estado: Fases 1–2 completadas; **Fase 3: infraestructura completada** (faltan 3 pasos manuales del administrador); **Fase 4: parcial** (ingesta real programada de INE —padrón, renta ADRH, ocupación hotelera EOH—, IECA —directorio de establecimientos—, SEPE —paro—, Registro de Turismo y OpenStreetMap —semanal desde el extracto de Geofabrik vía GitHub Actions—; Seguridad Social sin conector porque sólo publica cotas; City Map y Data Center); **Fase 5: completada** (Opportunity Radar con métodos de puntuación v1 deterministas, función `scoring` semanal y fichas con fuentes); **Fase 6: completada** (City Comparator: tabla, mapa, evolución y sectores con la procedencia de cada valor); **Fase 7: completada en lo técnico** (orquestador + 6 agentes con herramientas de sólo lectura, citas verificadas en la BD, streaming e historial; requiere el secreto `ANTHROPIC_API_KEY`); **Fase 8: completada en lo técnico** (informes PDF y centro de avisos); **Fase 9: completada** (PWA instalable y navegación móvil completa). Informes: [Fase 1](docs/fase-01-informe.md) · [Fase 2](docs/fase-02-informe.md) · [Fase 3](docs/fase-03-informe.md) · [Fase 4](docs/fase-04-informe.md) · [Fase 4c](docs/fase-04c-informe.md) · [Fase 5](docs/fase-05-informe.md) · [Fase 6](docs/fase-06-informe.md) · [Fase 7](docs/fase-07-informe.md) · [Fase 8](docs/fase-08-informe.md) · [Fase 9](docs/fase-09-informe.md) · [Métodos de puntuación](docs/07-metodos-puntuacion.md) · [Comparador](docs/08-comparador.md).
+> Estado: Fases 1–2 completadas; **Fase 3: infraestructura completada** (faltan 3 pasos manuales del administrador); **Fase 4: parcial** (ingesta real programada de INE —padrón, renta ADRH, ocupación hotelera EOH—, IECA —directorio de establecimientos—, SEPE —paro—, Registro de Turismo y OpenStreetMap —semanal desde el extracto de Geofabrik vía GitHub Actions—; Seguridad Social sin conector porque sólo publica cotas; City Map y Data Center); **Fase 5: completada** (Opportunity Radar con métodos de puntuación v1 deterministas, función `scoring` semanal y fichas con fuentes); **Fase 6: completada** (City Comparator: tabla, mapa, evolución y sectores con la procedencia de cada valor); **Fase 7: completada en lo técnico** (orquestador + 6 agentes con herramientas de sólo lectura, citas verificadas en la BD, streaming e historial; requiere el secreto `ANTHROPIC_API_KEY`); **Fase 8: completada en lo técnico** (informes PDF y centro de avisos); **Fase 9: completada** (PWA instalable y navegación móvil completa); **Fase 10: completada en lo técnico** (E2E, copias con restauración probada, API v1 con claves y auditoría). [Estado final y pendientes](docs/fase-11-cierre.md). Informes: [Fase 1](docs/fase-01-informe.md) · [Fase 2](docs/fase-02-informe.md) · [Fase 3](docs/fase-03-informe.md) · [Fase 4](docs/fase-04-informe.md) · [Fase 4c](docs/fase-04c-informe.md) · [Fase 5](docs/fase-05-informe.md) · [Fase 6](docs/fase-06-informe.md) · [Fase 7](docs/fase-07-informe.md) · [Fase 8](docs/fase-08-informe.md) · [Fase 9](docs/fase-09-informe.md) · [Fase 10](docs/fase-10-informe.md) · [Métodos de puntuación](docs/07-metodos-puntuacion.md) · [Comparador](docs/08-comparador.md).
 
 ## Principios
 
@@ -29,7 +29,12 @@ npm install          # desde citypulse/
 npm run dev          # frontend en http://localhost:5173
 npm run check        # tipos + lint + pruebas + build
 npm run db:test      # esquema SQL sobre PostgreSQL 16 + PostGIS efímero (requiere binarios locales)
+npm run db:restore-test  # copia → restauración en BD nueva → comparación tabla a tabla
+npm run e2e          # Playwright sobre el build de producción con Supabase falso
+npm run build:functions  # empaqueta las Edge Functions (main.ts → index.ts)
 ```
+
+Copias de seguridad: `scripts/backup.sh` / `scripts/restore.sh` (ver `docs/fase-10-informe.md`).
 
 Copia `.env.example` a `web/.env.local` con la URL y la clave pública de Supabase. Los secretos
 (Claude, service role) se configuran sólo en Supabase (`supabase secrets set`).
