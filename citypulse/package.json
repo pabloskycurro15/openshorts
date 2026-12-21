@@ -13,12 +13,16 @@
     "build": "npm run build -w web",
     "lint": "npm run lint -w web && npm run lint -w @citypulse/domain && npm run lint -w @citypulse/connectors",
     "typecheck": "npm run typecheck -w @citypulse/domain && npm run typecheck -w @citypulse/connectors && tsc --noEmit -p supabase/functions && npm run typecheck -w web",
-    "test": "npm run test -w @citypulse/domain && npm run test -w @citypulse/connectors && npm run test -w web",
+    "test": "npm run test -w @citypulse/domain && npm run test -w @citypulse/connectors && npm run test:functions && npm run test -w web",
+    "test:functions": "vitest run --root supabase/functions",
     "db:test": "bash supabase/tests/run-local.sh",
     "check": "npm run typecheck && npm run lint && npm run test && npm run build",
     "build:functions": "node scripts/build-functions.mjs"
   },
   "engines": {
     "node": ">=20"
+  },
+  "devDependencies": {
+    "@anthropic-ai/sdk": "^1.23.0"
   }
 }
