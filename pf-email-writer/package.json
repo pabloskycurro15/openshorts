@@ -1,0 +1,13 @@
+{
+  "name": "pf-email-writer",
+  "version": "0.1.0",
+  "private": true,
+  "description": "PF EMAIL WRITER: redacta borradores de correo a partir de las fichas de PF CONTACT RESEARCHER. Nunca envía correos.",
+  "type": "module",
+  "engines": { "node": ">=22.5" },
+  "scripts": {
+    "start": "node --disable-warning=ExperimentalWarning src/server.js",
+    "test": "node --disable-warning=ExperimentalWarning --test --test-concurrency=1 \"test/*.test.js\"",
+    "check": "node --check src/server.js && npm test"
+  }
+}

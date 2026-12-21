@@ -1,0 +1,55 @@
+{
+ "_aviso": "AGENCIA FICTICIA para pruebas. No son los datos ni los servicios reales de PF Digital.",
+ "example": true,
+ "name": "[EJEMPLO] Agencia Ficticia",
+ "senderName": "Ana Ejemplo",
+ "senderRole": "Consultora digital (ficticia)",
+ "email": "hola@agencia-ficticia.example",
+ "phone": "",
+ "website": "https://agencia-ficticia.example",
+ "commercialLabel": {
+  "position": "asunto",
+  "text": {
+   "es": "Publi",
+   "en": "Ad"
+  }
+ },
+ "optOut": {
+  "es": "Si no quieres recibir más correos nuestros, responde a este mensaje con la palabra BAJA y no volveremos a escribirte.",
+  "en": "If you'd rather not hear from us again, just reply with the word UNSUBSCRIBE and we won't contact you again."
+ },
+ "services": [
+  {
+   "id": "web",
+   "name": {
+    "es": "Página web",
+    "en": "Website"
+   },
+   "description": {
+    "es": "Diseñamos páginas web sencillas para negocios locales, con la información clave y un formulario de contacto.",
+    "en": "We build simple websites for local businesses, with the key information and a contact form."
+   },
+   "price": null,
+   "nextStep": {
+    "es": "",
+    "en": ""
+   }
+  },
+  {
+   "id": "reservas",
+   "name": {
+    "es": "Reservas online",
+    "en": "Online booking"
+   },
+   "description": {
+    "es": "Añadimos a la web un sistema para que los clientes reserven cita sin llamar.",
+    "en": "We add a booking system so customers can book without calling."
+   },
+   "price": "desde 00 € (precio ficticio de ejemplo)",
+   "nextStep": {
+    "es": "¿Os enseño en diez minutos cómo quedaría en vuestra web?",
+    "en": "Shall I show you in ten minutes how it would look on your site?"
+   }
+  }
+ ]
+}

@@ -1,0 +1,29 @@
+# PF EMAIL WRITER · pruebas automáticas. Sin secretos ni red real (el modelo de IA de las pruebas es falso).
+name: PF Email Writer · CI
+
+on:
+  push:
+    paths: ['pf-email-writer/**', '.github/workflows/pf-email-writer-ci.yml']
+  pull_request:
+    paths: ['pf-email-writer/**', '.github/workflows/pf-email-writer-ci.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pfew-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: pf-email-writer
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm run check

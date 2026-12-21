@@ -1,0 +1,455 @@
+{
+ "_aviso": "FICHAS FICTICIAS para pruebas. Ningún negocio existe.",
+ "fichas": [
+  {
+   "agent": "pf-contact-researcher",
+   "businessId": "ejemplo:1",
+   "example": true,
+   "input": {
+    "name": "[EJEMPLO] Peluquería Sol de Prueba",
+    "city": "Villaficticia",
+    "sector": "Servicios (peluquería)",
+    "context": {
+     "need": {
+      "label": "Reserva de citas online",
+      "nature": "hipótesis de CITYPULSE"
+     }
+    }
+   },
+   "researchedAt": "2026-12-01T10:00:00.000Z",
+   "expiresAt": "2027-03-01T10:00:00.000Z",
+   "identity": {
+    "status": "confirmado",
+    "reasons": [
+     "Ejemplo ficticio"
+    ]
+   },
+   "fields": {
+    "nombre": {
+     "status": "confirmado",
+     "sources": [
+      {
+       "provider": "ejemplo",
+       "url": null,
+       "checkedAt": "2026-12-01T10:00:00.000Z",
+       "official": false
+      }
+     ],
+     "value": "[EJEMPLO] Peluquería Sol de Prueba",
+     "display": "[EJEMPLO] Peluquería Sol de Prueba"
+    },
+    "sector": {
+     "status": "pendiente",
+     "sources": [
+      {
+       "provider": "ejemplo",
+       "url": null,
+       "checkedAt": "2026-12-01T10:00:00.000Z",
+       "official": false
+      }
+     ],
+     "value": "Servicios (peluquería)",
+     "display": "Servicios (peluquería)"
+    },
+    "municipio": {
+     "status": "confirmado",
+     "sources": [
+      {
+       "provider": "ejemplo",
+       "url": null,
+       "checkedAt": "2026-12-01T10:00:00.000Z",
+       "official": false
+      }
+     ],
+     "value": "Villaficticia",
+     "display": "Villaficticia"
+    },
+    "email": {
+     "status": "confirmado",
+     "sources": [
+      {
+       "provider": "ejemplo",
+       "url": null,
+       "checkedAt": "2026-12-01T10:00:00.000Z",
+       "official": false
+      }
+     ],
+     "value": "info@peluqueria-sol.example",
+     "display": "info@peluqueria-sol.example"
+    },
+    "web": {
+     "status": "confirmado",
+     "sources": [
+      {
+       "provider": "ejemplo",
+       "url": null,
+       "checkedAt": "2026-12-01T10:00:00.000Z",
+       "official": false
+      }
+     ],
+     "value": "https://peluqueria-sol.example",
+     "display": "https://peluqueria-sol.example"
+    },
+    "formulario": {
+     "status": "no_encontrado",
+     "sources": [
+      {
+       "provider": "ejemplo",
+       "url": null,
+       "checkedAt": "2026-12-01T10:00:00.000Z",
+       "official": false
+      }
+     ]
+    },
+    "redes": {
+     "status": "confirmado",
+     "items": [
+      {
+       "network": "instagram",
+       "status": "confirmado",
+       "sources": [
+        {
+         "provider": "ejemplo",
+         "url": null,
+         "checkedAt": "2026-12-01T10:00:00.000Z",
+         "official": false
+        }
+       ],
+       "value": "https://www.instagram.com/peluqueria_sol_ejemplo",
+       "display": "https://www.instagram.com/peluqueria_sol_ejemplo"
+      }
+     ]
+    }
+   },
+   "evidences": [
+    {
+     "text": "vuestra web no tiene un sistema para reservar cita",
+     "verified": true,
+     "source": "Revisión manual de https://peluqueria-sol.example (ejemplo)"
+    }
+   ]
+  },
+  {
+   "agent": "pf-contact-researcher",
+   "businessId": "ejemplo:2",
+   "example": true,
+   "input": {
+    "name": "[EJEMPLO] Bar La Plaza",
+    "city": "Villaficticia",
+    "sector": "Restauración (bar)",
+    "context": {
+     "need": {
+      "label": "Carta y pedidos online",
+      "nature": "hipótesis de CITYPULSE"
+     }
+    }
+   },
+   "researchedAt": "2026-12-01T10:00:00.000Z",
+   "expiresAt": "2027-03-01T10:00:00.000Z",
+   "identity": {
+    "status": "confirmado",
+    "reasons": [
+     "Ejemplo ficticio"
+    ]
+   },
+   "fields": {
+    "nombre": {
+     "status": "confirmado",
+     "sources": [
+      {
+       "provider": "ejemplo",
+       "url": null,
+       "checkedAt": "2026-12-01T10:00:00.000Z",
+       "official": false
+      }
+     ],
+     "value": "[EJEMPLO] Bar La Plaza",
+     "display": "[EJEMPLO] Bar La Plaza"
+    },
+    "sector": {
+     "status": "pendiente",
+     "sources": [
+      {
+       "provider": "ejemplo",
+       "url": null,
+       "checkedAt": "2026-12-01T10:00:00.000Z",
+       "official": false
+      }
+     ],
+     "value": "Restauración (bar)",
+     "display": "Restauración (bar)"
+    },
+    "municipio": {
+     "status": "confirmado",
+     "sources": [
+      {
+       "provider": "ejemplo",
+       "url": null,
+       "checkedAt": "2026-12-01T10:00:00.000Z",
+       "official": false
+      }
+     ],
+     "value": "Villaficticia",
+     "display": "Villaficticia"
+    },
+    "email": {
+     "status": "no_encontrado",
+     "sources": [
+      {
+       "provider": "ejemplo",
+       "url": null,
+       "checkedAt": "2026-12-01T10:00:00.000Z",
+       "official": false
+      }
+     ]
+    },
+    "web": {
+     "status": "no_encontrado",
+     "sources": [
+      {
+       "provider": "ejemplo",
+       "url": null,
+       "checkedAt": "2026-12-01T10:00:00.000Z",
+       "official": false
+      }
+     ]
+    },
+    "formulario": {
+     "status": "no_encontrado",
+     "sources": [
+      {
+       "provider": "ejemplo",
+       "url": null,
+       "checkedAt": "2026-12-01T10:00:00.000Z",
+       "official": false
+      }
+     ]
+    },
+    "redes": {
+     "status": "no_encontrado",
+     "items": []
+    }
+   }
+  },
+  {
+   "agent": "pf-contact-researcher",
+   "businessId": "ejemplo:3",
+   "example": true,
+   "input": {
+    "name": "[EJEMPLO] Café Duplicado",
+    "city": "Villaficticia",
+    "sector": "Restauración (café)",
+    "context": {}
+   },
+   "researchedAt": "2026-12-01T10:00:00.000Z",
+   "expiresAt": "2027-03-01T10:00:00.000Z",
+   "identity": {
+    "status": "confirmado",
+    "reasons": [
+     "Ejemplo ficticio"
+    ]
+   },
+   "fields": {
+    "nombre": {
+     "status": "confirmado",
+     "sources": [
+      {
+       "provider": "ejemplo",
+       "url": null,
+       "checkedAt": "2026-12-01T10:00:00.000Z",
+       "official": false
+      }
+     ],
+     "value": "[EJEMPLO] Café Duplicado",
+     "display": "[EJEMPLO] Café Duplicado"
+    },
+    "sector": {
+     "status": "pendiente",
+     "sources": [
+      {
+       "provider": "ejemplo",
+       "url": null,
+       "checkedAt": "2026-12-01T10:00:00.000Z",
+       "official": false
+      }
+     ],
+     "value": "Restauración (café)",
+     "display": "Restauración (café)"
+    },
+    "municipio": {
+     "status": "confirmado",
+     "sources": [
+      {
+       "provider": "ejemplo",
+       "url": null,
+       "checkedAt": "2026-12-01T10:00:00.000Z",
+       "official": false
+      }
+     ],
+     "value": "Villaficticia",
+     "display": "Villaficticia"
+    },
+    "email": {
+     "status": "pendiente",
+     "sources": [
+      {
+       "provider": "ejemplo",
+       "url": null,
+       "checkedAt": "2026-12-01T10:00:00.000Z",
+       "official": false
+      }
+     ],
+     "value": "hola@cafe-duplicado.example",
+     "display": "hola@cafe-duplicado.example"
+    },
+    "web": {
+     "status": "pendiente",
+     "sources": [
+      {
+       "provider": "ejemplo",
+       "url": null,
+       "checkedAt": "2026-12-01T10:00:00.000Z",
+       "official": false
+      }
+     ],
+     "value": "https://cafe-duplicado.example",
+     "display": "https://cafe-duplicado.example"
+    },
+    "formulario": {
+     "status": "no_encontrado",
+     "sources": [
+      {
+       "provider": "ejemplo",
+       "url": null,
+       "checkedAt": "2026-12-01T10:00:00.000Z",
+       "official": false
+      }
+     ]
+    },
+    "redes": {
+     "status": "no_encontrado",
+     "items": []
+    }
+   }
+  },
+  {
+   "agent": "pf-contact-researcher",
+   "businessId": "ejemplo:4",
+   "example": true,
+   "input": {
+    "name": "[EJEMPLO] Tienda Sin Rastro",
+    "city": "Pueblo Inventado",
+    "sector": "Comercio (tienda)",
+    "context": {
+     "need": {
+      "label": "Presencia web",
+      "nature": "hipótesis de CITYPULSE"
+     }
+    }
+   },
+   "researchedAt": "2026-12-01T10:00:00.000Z",
+   "expiresAt": "2027-03-01T10:00:00.000Z",
+   "identity": {
+    "status": "confirmado",
+    "reasons": [
+     "Ejemplo ficticio"
+    ]
+   },
+   "fields": {
+    "nombre": {
+     "status": "confirmado",
+     "sources": [
+      {
+       "provider": "ejemplo",
+       "url": null,
+       "checkedAt": "2026-12-01T10:00:00.000Z",
+       "official": false
+      }
+     ],
+     "value": "[EJEMPLO] Tienda Sin Rastro",
+     "display": "[EJEMPLO] Tienda Sin Rastro"
+    },
+    "sector": {
+     "status": "pendiente",
+     "sources": [
+      {
+       "provider": "ejemplo",
+       "url": null,
+       "checkedAt": "2026-12-01T10:00:00.000Z",
+       "official": false
+      }
+     ],
+     "value": "Comercio (tienda)",
+     "display": "Comercio (tienda)"
+    },
+    "municipio": {
+     "status": "confirmado",
+     "sources": [
+      {
+       "provider": "ejemplo",
+       "url": null,
+       "checkedAt": "2026-12-01T10:00:00.000Z",
+       "official": false
+      }
+     ],
+     "value": "Pueblo Inventado",
+     "display": "Pueblo Inventado"
+    },
+    "email": {
+     "status": "confirmado",
+     "sources": [
+      {
+       "provider": "ejemplo",
+       "url": null,
+       "checkedAt": "2026-12-01T10:00:00.000Z",
+       "official": false
+      }
+     ],
+     "value": "tienda@sin-rastro.example",
+     "display": "tienda@sin-rastro.example"
+    },
+    "web": {
+     "status": "no_encontrado",
+     "sources": [
+      {
+       "provider": "ejemplo",
+       "url": null,
+       "checkedAt": "2026-12-01T10:00:00.000Z",
+       "official": false
+      }
+     ]
+    },
+    "formulario": {
+     "status": "no_encontrado",
+     "sources": [
+      {
+       "provider": "ejemplo",
+       "url": null,
+       "checkedAt": "2026-12-01T10:00:00.000Z",
+       "official": false
+      }
+     ]
+    },
+    "redes": {
+     "status": "confirmado",
+     "items": [
+      {
+       "network": "instagram",
+       "status": "confirmado",
+       "sources": [
+        {
+         "provider": "ejemplo",
+         "url": null,
+         "checkedAt": "2026-12-01T10:00:00.000Z",
+         "official": false
+        }
+       ],
+       "value": "https://www.instagram.com/tienda_sin_rastro_ejemplo",
+       "display": "https://www.instagram.com/tienda_sin_rastro_ejemplo"
+      }
+     ]
+    }
+   }
+  }
+ ]
+}

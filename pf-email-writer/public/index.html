@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>PF EMAIL WRITER</title>
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <header>
+    <div>
+      <h1>PF <span>EMAIL</span> WRITER</h1>
+      <div class="sub">Agente de PF Digital · redacta borradores para revisar y aprobar. Nunca envía correos.</div>
+    </div>
+    <div class="sources" id="status"></div>
+  </header>
+  <nav role="tablist">
+    <button role="tab" data-tab="negocios" aria-selected="true">Negocios recibidos<span class="count" id="c-negocios">0</span></button>
+    <button role="tab" data-tab="borradores" aria-selected="false">Borradores<span class="count" id="c-borradores">0</span></button>
+    <button role="tab" data-tab="historial" aria-selected="false">Historial<span class="count" id="c-historial">0</span></button>
+  </nav>
+  <main>
+    <div id="notices"></div>
+    <div id="active"></div>
+
+    <section id="tab-negocios">
+      <div class="card">
+        <h2>Recibir negocios</h2>
+        <div class="row">
+          <label>Tarea del Contact Researcher (opcional) <input id="cr-task" placeholder="task_… (vacío = todas las fichas)" size="38"></label>
+          <button class="btn" id="btn-import-cr">Importar de PF CONTACT RESEARCHER</button>
+          <button class="btn" id="btn-paste">Pegar fichas (JSON)</button>
+          <button class="btn" id="btn-examples">Cargar ejemplos ficticios</button>
+        </div>
+        <div id="paste-box" hidden>
+          <textarea id="paste-json" rows="6" placeholder='Pega aquí el JSON exportado del Contact Researcher (una lista de fichas, o el objeto con "fichas")'></textarea>
+          <div class="row"><button class="btn primary" id="btn-paste-ok">Importar</button></div>
+        </div>
+      </div>
+      <div class="card">
+        <div class="toolbar">
+          <h2 class="grow">Negocios</h2>
+          <label>Servicio <select id="service"></select></label>
+          <label>Idioma <select id="language"><option value="">El de la ficha</option><option value="es">Español</option><option value="en">Inglés</option></select></label>
+          <label>Cómo redactar
+            <select id="generator">
+              <option value="auto">Automático</option>
+              <option value="plantilla">Plantilla fija (sin IA)</option>
+              <option value="modelo">Modelo de IA</option>
+              <option value="manual">A mano</option>
+            </select>
+          </label>
+          <label class="check"><input type="checkbox" id="force"> Rehacer aunque ya tenga borrador</label>
+          <button class="btn" id="btn-select-all">Seleccionar todos</button>
+          <button class="btn primary" id="btn-write">Redactar seleccionados</button>
+        </div>
+        <div id="businesses"></div>
+      </div>
+    </section>
+
+    <section id="tab-borradores" hidden>
+      <div class="card">
+        <div class="toolbar">
+          <label>Estado
+            <select id="draft-status">
+              <option value="">Todos</option><option value="borrador">Borrador</option><option value="pendiente_revision">Pendiente de revisión</option>
+              <option value="aprobado">Aprobado</option><option value="descartado">Descartado</option>
+            </select>
+          </label>
+          <input id="draft-filter" placeholder="Buscar negocio…" class="grow">
+          <button class="btn" id="btn-export-sel">Exportar seleccionados (JSON)</button>
+          <button class="btn" id="btn-export-approved">Exportar aprobados (JSON)</button>
+          <button class="btn" id="btn-export-all">Exportar todos (JSON)</button>
+        </div>
+      </div>
+      <div id="drafts"></div>
+    </section>
+
+    <section id="tab-historial" hidden>
+      <div id="tasks"></div>
+      <div class="card"><h2>Registro de acciones</h2><pre class="log" id="events"></pre></div>
+    </section>
+  </main>
+  <div id="toast" role="status"></div>
+  <dialog id="token-dialog">
+    <form method="dialog">
+      <p>Este agente pide un token de acceso (AGENT_TOKEN).</p>
+      <input id="token-input" type="password" autocomplete="off" aria-label="Token">
+      <button class="btn primary">Entrar</button>
+    </form>
+  </dialog>
+  <script src="/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,23 @@
+{
+  "_instrucciones": "Copia este archivo como agencia.json y sustituye todo lo que está entre corchetes. Mientras quede algún [corchete] en un borrador, no se podrá aprobar. No pongas precios si no quieres que aparezcan: deja price en null.",
+  "name": "PF Digital",
+  "senderName": "[tu nombre]",
+  "senderRole": "[tu cargo, opcional: borra la línea o deja \"\"]",
+  "email": "[correo de contacto de PF Digital]",
+  "phone": "",
+  "website": "[web de PF Digital, opcional]",
+  "commercialLabel": { "position": "asunto", "text": { "es": "Publi", "en": "Ad" } },
+  "optOut": {
+    "es": "Si no quieres recibir más correos de PF Digital, responde a este mensaje con la palabra BAJA y no volveremos a escribirte.",
+    "en": "If you'd rather not hear from PF Digital again, just reply with the word UNSUBSCRIBE and we won't contact you again."
+  },
+  "services": [
+    {
+      "id": "web",
+      "name": { "es": "[nombre del servicio, p. ej. Diseño de página web]", "en": "[service name]" },
+      "description": { "es": "[qué hace PF Digital en este servicio, en una o dos frases]", "en": "[what PF Digital does, one or two sentences]" },
+      "price": null,
+      "nextStep": { "es": "", "en": "" }
+    }
+  ]
+}
