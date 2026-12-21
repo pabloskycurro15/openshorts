@@ -100,7 +100,14 @@ async function fetchJson(req: PlannedRequest) {
     const res = await fetch(req.url, { method: req.method, headers: req.headers, body: req.body, signal: AbortSignal.timeout(120_000) });
     if (!res.ok) throw Object.assign(new Error(`HTTP ${res.status} en ${new URL(req.url).host}`), { status: res.status });
     const bytes = new Uint8Array(await res.arrayBuffer());
-    return { bytes, json: JSON.parse(new TextDecoder().decode(bytes)) as unknown };
+    const text = new TextDecoder(req.charset ?? 'utf-8').decode(bytes);
+    const lastModified = res.headers.get('last-modified');
+    if (req.responseType === 'text') {
+      // Un portal que responde 200 con una página HTML (p. ej. «no encontrado») no es un CSV.
+      if (/^\s*<(!doctype|html)/i.test(text)) throw Object.assign(new Error(`Respuesta HTML en lugar de datos en ${new URL(req.url).host}`), { status: 404 });
+      return { bytes, json: text as unknown, lastModified };
+    }
+    return { bytes, json: JSON.parse(text) as unknown, lastModified };
   };
   try {
     return await attempt();

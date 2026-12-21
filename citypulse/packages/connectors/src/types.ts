@@ -16,6 +16,10 @@ export interface PlannedRequest {
   method: 'GET' | 'POST';
   body?: string;
   headers?: Record<string, string>;
+  /** Cómo interpretar la respuesta: JSON (por defecto) o texto (p. ej. CSV). */
+  responseType?: 'json' | 'text';
+  /** Codificación del texto cuando `responseType` es `text` (por defecto utf-8). */
+  charset?: 'utf-8' | 'windows-1252';
 }
 
 /**

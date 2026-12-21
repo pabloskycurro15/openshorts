@@ -415,6 +415,317 @@ function parsePadron(json, city, sourceUpdatedAt) {
 	if (out.length === 0) throw new Error(`La serie ${s.COD} no trae valores publicados`);
 	return out.sort((a, b) => a.periodStart.localeCompare(b.periodStart));
 }
+/** Último año de la tabla provincial del Padrón: sirve para resolver el Id INE del municipio. */
+function planPadronLatest(tableId) {
+	return {
+		key: "municipality",
+		url: `${INE_BASE}/DATOS_TABLA/${tableId}?nult=1&tip=AM`,
+		method: "GET"
+	};
+}
+/**
+* Id interno de Tempus3 del valor «Municipios» con ese código INE. Es el que aceptan los
+* filtros (`g1=19:<id>`) y el que usan otras operaciones (p. ej. puntos turísticos de la EOH).
+* Se resuelve desde la tabla del Padrón porque la lista completa de municipios del INE es
+* demasiado lenta (>150 s) para una Edge Function.
+*/
+function findMunicipalityValueId(json, ineCode) {
+	if (!Array.isArray(json)) throw new Error("Respuesta del INE inesperada (datos del Padrón)");
+	const ids = /* @__PURE__ */ new Set();
+	for (const s of json) {
+		const m = s.MetaData?.find((x) => x.T3_Variable === "Municipios" && x.Codigo === ineCode);
+		if (m?.Id !== void 0) ids.add(m.Id);
+	}
+	if (ids.size !== 1) throw new Error(`Se esperaba 1 identificador INE para el municipio ${ineCode} y hay ${ids.size}`);
+	return [...ids][0];
+}
+function planIneSeries(key, cod, nult) {
+	if (!/^[A-Z0-9]{3,20}$/.test(cod)) throw new Error(`Código de serie INE no válido: ${cod}`);
+	return {
+		key,
+		url: `${INE_BASE}/DATOS_SERIE/${cod}?nult=${nult}`,
+		method: "GET"
+	};
+}
+/**
+* Puntos publicados de una serie (`DATOS_SERIE`, sin `tip`): omite secretos y vacíos.
+* `period` es FK_Periodo del INE: 1–12 para meses; 28 para el dato anual.
+*/
+function parseIneSeriesData(json, cod) {
+	const s = json;
+	if (!s || typeof s !== "object" || s.COD !== cod || !Array.isArray(s.Data)) throw new Error(`Respuesta del INE inesperada (serie ${cod})`);
+	const out = [];
+	for (const d of s.Data) {
+		if (d.Secreto || d.Valor === null || d.Valor === void 0 || !d.Anyo || d.FK_Periodo === void 0) continue;
+		out.push({
+			year: d.Anyo,
+			period: d.FK_Periodo,
+			value: d.Valor
+		});
+	}
+	return out;
+}
+
+// packages/connectors/src/ine-adrh.ts
+/**
+* INE — Atlas de Distribución de Renta de los Hogares (ADRH, operación 353), API Tempus3.
+* Licencia CC BY 4.0 (aviso legal del INE). Publicación ANUAL con unos dos años de desfase
+* (en otoño de 2026 se publicó la renta de 2024): la fecha del dato es el año de la renta,
+* no el de la publicación.
+*
+* Flujo: Id del municipio (vía Padrón) → series del municipio filtradas por ese Id →
+* serie «Dato base · Renta neta media por hogar» → datos.
+*/
+const ADRH_OPERATION = "ADRH";
+const ADRH_MEASURE = "Renta neta media por hogar";
+function planAdrhSeriesSearch(municipalityValueId) {
+	if (!Number.isInteger(municipalityValueId) || municipalityValueId <= 0) throw new Error("Identificador de municipio no válido");
+	return {
+		key: "series",
+		url: `${INE_BASE}/SERIE_METADATAOPERACION/${ADRH_OPERATION}?g1=19:${municipalityValueId}&p=12&det=2&tip=M`,
+		method: "GET"
+	};
+}
+function variables(s) {
+	const m = /* @__PURE__ */ new Map();
+	for (const x of s.MetaData ?? []) {
+		const v = x.Variable?.Nombre ?? x.T3_Variable;
+		if (v) m.set(v, {
+			nombre: (x.Nombre ?? "").trim(),
+			codigo: x.Codigo ?? ""
+		});
+	}
+	return m;
+}
+/**
+* La serie municipal exacta: SÓLO las variables Municipios (= código INE), Tipo de dato
+* «Dato base» y la medida pedida. Cualquier desglose adicional (sexo, edad, nacionalidad)
+* la descarta. Exactamente una o error: nunca se elige «la más parecida».
+*/
+function findAdrhSeries(json, ineCode, measure = ADRH_MEASURE) {
+	if (!Array.isArray(json)) throw new Error("Respuesta del INE inesperada (series ADRH)");
+	const found = json.filter((s) => {
+		const v = variables(s);
+		return v.size === 3 && v.get("Municipios")?.codigo === ineCode && v.get("Tipo de dato")?.nombre === "Dato base" && v.get("SALDOS CONTABLES")?.nombre === measure;
+	});
+	if (found.length !== 1) throw new Error(`Se esperaba 1 serie ADRH «${measure}» para ${ineCode} y hay ${found.length}`);
+	return found[0].COD;
+}
+/** Una observación por año de renta (periodo = año natural completo). */
+function parseAdrh(json, cod, sourceUpdatedAt) {
+	const points = parseIneSeriesData(json, cod).filter((p) => p.period === 28);
+	if (points.length === 0) throw new Error(`La serie ${cod} no trae valores anuales publicados`);
+	return points.map((p) => ({
+		indicatorCode: "economy.household_income_mean",
+		periodStart: `${p.year}-01-01`,
+		periodEnd: `${p.year}-12-31`,
+		value: p.value,
+		nature: "fact",
+		originalId: `${cod}:${p.year}`,
+		sourceUpdatedAt
+	})).sort((a, b) => a.periodStart.localeCompare(b.periodStart));
+}
+/** Última modificación de las tablas ADRH (todas comparten fecha de publicación). */
+function planAdrhTables() {
+	return {
+		key: "adrh-tables",
+		url: `${INE_BASE}/TABLAS_OPERACION/353`,
+		method: "GET"
+	};
+}
+function adrhUpdatedAt(json) {
+	if (!Array.isArray(json)) return null;
+	let best = null;
+	for (const t of json) {
+		const d = parseIneTimestamp(t.Ultima_Modificacion);
+		if (d && (!best || d > best)) best = d;
+	}
+	return best;
+}
+
+// packages/connectors/src/ine-eoh.ts
+/**
+* INE — Encuesta de Ocupación Hotelera (EOH, operación 238), tabla «Viajeros y pernoctaciones
+* por puntos turísticos». Licencia CC BY 4.0. Publicación MENSUAL (los últimos meses son
+* provisionales y el INE los revisa: la ingesta registra la revisión).
+*
+* Sólo existe para los municipios que el INE trata como «punto turístico» (Nerja sí; Torrox
+* no). Si el municipio no figura, NO hay dato municipal: se deja constancia y no se estima.
+*
+* El INE publica las pernoctaciones de residentes en España y en el extranjero por separado;
+* el total que se guarda es la SUMA EXACTA de ambas para el mismo mes (identidad contable, sin
+* estimación). Si falta o es secreta una de las dos, ese mes no se guarda.
+*/
+const EOH_OPERATION_ID = 238;
+const EOH_TABLE_NAME = "Viajeros y pernoctaciones por puntos turísticos";
+function planEohTables() {
+	return {
+		key: "eoh-tables",
+		url: `${INE_BASE}/TABLAS_OPERACION/${238}`,
+		method: "GET"
+	};
+}
+/**
+* El INE mantiene dos tablas con ese nombre (histórica desde 2005 y otra desde 2025) con las
+* MISMAS series; se usa la de inicio más antiguo.
+*/
+function findEohTable(json) {
+	if (!Array.isArray(json)) throw new Error("Respuesta del INE inesperada (tablas EOH)");
+	const matches = json.filter((t) => t.Nombre?.trim() === EOH_TABLE_NAME);
+	if (matches.length === 0) throw new Error(`No se encuentra la tabla «${EOH_TABLE_NAME}»`);
+	matches.sort((a, b) => Number(a.Anyo_Periodo_ini ?? 9999) - Number(b.Anyo_Periodo_ini ?? 9999) || a.Id - b.Id);
+	const t = matches[0];
+	return {
+		id: t.Id,
+		updatedAt: parseIneTimestamp(t.Ultima_Modificacion)
+	};
+}
+function planEohLatest(tableId) {
+	return {
+		key: "latest",
+		url: `${INE_BASE}/DATOS_TABLA/${tableId}?nult=1&tip=AM`,
+		method: "GET"
+	};
+}
+/**
+* Series de pernoctaciones (total categorías) del punto turístico cuyo Id coincide con el Id
+* INE del municipio. `null` si el municipio no es punto turístico.
+*/
+function findEohSeries(json, municipalityValueId) {
+	if (!Array.isArray(json)) throw new Error("Respuesta del INE inesperada (datos EOH)");
+	const pick = (residence) => json.filter((s) => {
+		const m = new Map((s.MetaData ?? []).map((x) => [x.T3_Variable ?? "", x]));
+		return m.get("PUNTOS TURISTÍCOS")?.Id === municipalityValueId && m.get("Concepto turístico")?.Nombre === "Pernoctaciones" && m.get("TIPO DE CATEGORIA")?.Nombre === "Total categorías" && m.get("RESIDENCIA/ORIGEN")?.Nombre === residence;
+	});
+	const spain = pick("Residentes en España");
+	const abroad = pick("Residentes en el Extranjero");
+	if (spain.length === 0 && abroad.length === 0) return null;
+	if (spain.length !== 1 || abroad.length !== 1) throw new Error(`Series EOH ambiguas para el punto ${municipalityValueId}`);
+	return {
+		spain: spain[0].COD,
+		abroad: abroad[0].COD
+	};
+}
+function lastDay$1(year, month) {
+	return new Date(Date.UTC(year, month, 0)).toISOString().slice(0, 10);
+}
+const key = (p) => `${p.year}-${String(p.period).padStart(2, "0")}`;
+function parseEoh(spainJson, abroadJson, cods, sourceUpdatedAt) {
+	const monthly = (p) => p.period >= 1 && p.period <= 12;
+	const spain = new Map(parseIneSeriesData(spainJson, cods.spain).filter(monthly).map((p) => [key(p), p]));
+	const abroad = new Map(parseIneSeriesData(abroadJson, cods.abroad).filter(monthly).map((p) => [key(p), p]));
+	const observations = [];
+	let incompleteMonths = 0;
+	for (const k of /* @__PURE__ */ new Set([...spain.keys(), ...abroad.keys()])) {
+		const a = spain.get(k);
+		const b = abroad.get(k);
+		if (!a || !b) {
+			incompleteMonths++;
+			continue;
+		}
+		observations.push({
+			indicatorCode: "tourism.hotel_overnight_stays",
+			periodStart: `${k}-01`,
+			periodEnd: lastDay$1(a.year, a.period),
+			value: a.value + b.value,
+			nature: "fact",
+			originalId: `${cods.spain}+${cods.abroad}:${k}`,
+			sourceUpdatedAt
+		});
+	}
+	if (observations.length === 0) throw new Error("Las series EOH no traen ningún mes completo");
+	return {
+		observations: observations.sort((x, y) => x.periodStart.localeCompare(y.periodStart)),
+		incompleteMonths
+	};
+}
+
+// packages/connectors/src/sepe.ts
+/**
+* SEPE — Paro registrado por municipios (datos abiertos). Un CSV por año natural, que el SEPE
+* amplía cada mes (publicación mensual, primeros días del mes siguiente). Reutilización
+* conforme a la Ley 37/2007 y al aviso legal del SEPE, citando la fuente.
+*
+* Se piden el año en curso y el anterior (en enero el dato de diciembre está en el anterior).
+* Los valores inferiores a 5 se publican como «<5» por secreto estadístico: no se guardan.
+*/
+const SEPE_PARO_URL = (year) => `https://sede.sepe.gob.es/es/portaltrabaja/resources/sede/datos_abiertos/datos/Paro_por_municipios_${year}_csv.csv`;
+/** Primer año con fichero publicado en este formato que se usa como suelo de seguridad. */
+const MIN_YEAR = 2006;
+function planSepeParo(year) {
+	if (!Number.isInteger(year) || year < MIN_YEAR || year > 2100) throw new Error(`Año no válido: ${year}`);
+	return {
+		key: `paro-${year}`,
+		url: SEPE_PARO_URL(year),
+		method: "GET",
+		responseType: "text",
+		charset: "windows-1252"
+	};
+}
+function norm(s) {
+	return s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/\s+/g, " ").trim();
+}
+function lastDay(year, month) {
+	return new Date(Date.UTC(year, month, 0)).toISOString().slice(0, 10);
+}
+/**
+* Busca la cabecera por nombre (no por posición) y filtra por el código INE de 5 dígitos.
+* Un formato inesperado es un error: nunca se interpreta una columna por aproximación.
+*/
+function parseSepeParo(text, ineCode, sourceUpdatedAt) {
+	if (typeof text !== "string") throw new Error("Respuesta del SEPE inesperada (se esperaba CSV)");
+	const lines = text.split(/\r?\n/);
+	const headerIdx = lines.findIndex((l) => norm(l).startsWith("codigo mes"));
+	if (headerIdx < 0) throw new Error("CSV del SEPE sin cabecera reconocible");
+	const header = lines[headerIdx].split(";").map(norm);
+	const col = (name) => {
+		const i = header.indexOf(name);
+		if (i < 0) throw new Error(`CSV del SEPE sin la columna «${name}»`);
+		return i;
+	};
+	const cMonth = col("codigo mes");
+	const cMun = col("codigo municipio");
+	const cTotal = col("total paro registrado");
+	const observations = [];
+	const rows = [];
+	let suppressed = 0;
+	for (const line of lines.slice(headerIdx + 1)) {
+		if (!line.trim()) continue;
+		const f = line.split(";");
+		if ((f[cMun] ?? "").trim() !== ineCode) continue;
+		rows.push(line);
+		const ym = (f[cMonth] ?? "").trim();
+		if (!/^\d{6}$/.test(ym)) throw new Error(`Mes no válido en el CSV del SEPE: ${ym}`);
+		const raw = (f[cTotal] ?? "").trim();
+		if (raw.startsWith("<")) {
+			suppressed++;
+			continue;
+		}
+		if (!/^\d+$/.test(raw)) throw new Error(`Valor no válido en el CSV del SEPE (${ym}): ${raw}`);
+		const year = Number(ym.slice(0, 4));
+		const month = Number(ym.slice(4));
+		observations.push({
+			indicatorCode: "employment.registered_unemployed",
+			periodStart: `${ym.slice(0, 4)}-${ym.slice(4)}-01`,
+			periodEnd: lastDay(year, month),
+			value: Number(raw),
+			nature: "fact",
+			originalId: `sepe:paro:${ineCode}:${ym}`,
+			sourceUpdatedAt
+		});
+	}
+	return {
+		observations,
+		rows,
+		suppressed
+	};
+}
+/** `Last-Modified` HTTP → ISO, o null. */
+function httpDateToIso(v) {
+	if (!v) return null;
+	const t = Date.parse(v);
+	return Number.isNaN(t) ? null : new Date(t).toISOString();
+}
 
 // packages/connectors/src/rta.ts
 /**
@@ -788,7 +1099,7 @@ function parseOsmExtractBoundary(payload) {
 
 // packages/connectors/src/runner.ts
 /** Versión del código de conectores (se guarda en cada ejecución para trazabilidad). */
-const CONNECTORS_VERSION = "1.1.0";
+const CONNECTORS_VERSION = "1.2.0";
 const BATCH = 400;
 /** Recuento de elementos OSM clasificados: hecho sobre el CONTENIDO de OSM, no sobre el tejido empresarial. */
 async function osmPoisObservation(ctx, count, sourceUpdatedAt) {
@@ -874,9 +1185,93 @@ const rta = async (ctx) => {
 	await ctx.markMissing();
 	await ctx.observations(parsed.observations);
 };
+/** Id interno de Tempus3 del municipio, resuelto desde la tabla provincial del Padrón. */
+async function ineMunicipalityId(ctx) {
+	const tables = await ctx.deps.fetchJson(planPadronTables());
+	const table = findProvinceTable(tables.json, ctx.city.province);
+	const latest = await ctx.deps.fetchJson(planPadronLatest(table.id));
+	const id = findMunicipalityValueId(latest.json, ctx.city.ineCode);
+	ctx.stats.ineMunicipalityId = id;
+	return id;
+}
+const ineAdrh = async (ctx) => {
+	const municipality = await ineMunicipalityId(ctx);
+	const series = await ctx.deps.fetchJson(planAdrhSeriesSearch(municipality));
+	const cod = findAdrhSeries(series.json, ctx.city.ineCode);
+	ctx.stats.series = cod;
+	let updatedAt = null;
+	try {
+		updatedAt = adrhUpdatedAt((await ctx.deps.fetchJson(planAdrhTables())).json);
+	} catch (e) {
+		ctx.warnings.push(`Fecha de publicación ADRH no disponible: ${errorMessage(e)}`);
+	}
+	ctx.stats.sourceUpdatedAt = updatedAt;
+	const data = await ctx.deps.fetchJson(planIneSeries("data", cod, 30));
+	await ctx.snapshot("data", data.bytes);
+	await ctx.observations(parseAdrh(data.json, cod, updatedAt));
+};
+const ineEoh = async (ctx) => {
+	const municipality = await ineMunicipalityId(ctx);
+	const table = findEohTable((await ctx.deps.fetchJson(planEohTables())).json);
+	ctx.stats.table = table.id;
+	ctx.stats.sourceUpdatedAt = table.updatedAt;
+	const latest = await ctx.deps.fetchJson(planEohLatest(table.id));
+	const cods = findEohSeries(latest.json, municipality);
+	if (!cods) {
+		ctx.stats.published = false;
+		ctx.stats.note = "El municipio no figura como punto turístico en la EOH: no hay dato municipal publicado.";
+		return;
+	}
+	ctx.stats.published = true;
+	ctx.stats.series = cods;
+	const spain = await ctx.deps.fetchJson(planIneSeries("spain", cods.spain, 300));
+	const abroad = await ctx.deps.fetchJson(planIneSeries("abroad", cods.abroad, 300));
+	await ctx.snapshot("spain", spain.bytes);
+	await ctx.snapshot("abroad", abroad.bytes);
+	const parsed = parseEoh(spain.json, abroad.json, cods, table.updatedAt);
+	ctx.stats.incompleteMonths = parsed.incompleteMonths;
+	await ctx.observations(parsed.observations);
+};
+const sepeParo = async (ctx) => {
+	const year = ctx.deps.now().getUTCFullYear();
+	let suppressed = 0;
+	let total = 0;
+	for (const y of [year - 1, year]) {
+		let res;
+		try {
+			res = await ctx.deps.fetchJson(planSepeParo(y));
+		} catch (e) {
+			if (y === year && e.status === 404) {
+				ctx.stats[`file${y}`] = "no publicado todavía";
+				continue;
+			}
+			throw e;
+		}
+		const updatedAt = httpDateToIso(res.lastModified);
+		const parsed = parseSepeParo(res.json, ctx.city.ineCode, updatedAt);
+		if (parsed.rows.length === 0) throw new Error(`El fichero ${y} del SEPE no contiene el municipio ${ctx.city.ineCode}`);
+		await ctx.snapshot(`paro-${y}`, encoder.encode(JSON.stringify({
+			year: y,
+			lastModified: updatedAt,
+			rows: parsed.rows
+		})));
+		ctx.stats[`file${y}`] = {
+			lastModified: updatedAt,
+			months: parsed.rows.length
+		};
+		suppressed += parsed.suppressed;
+		total += parsed.observations.length;
+		await ctx.observations(parsed.observations);
+	}
+	if (total === 0 && suppressed === 0) throw new Error("El SEPE no devolvió ningún mes para el municipio");
+	if (suppressed > 0) ctx.stats.suppressed = suppressed;
+};
 const CONNECTORS = {
 	"osm.overpass": osm,
 	"ine.padron": inePadron,
+	"ine.adrh": ineAdrh,
+	"ine.eoh": ineEoh,
+	"sepe.paro": sepeParo,
 	"junta.rta": rta,
 	"osm.geofabrik": osmGeofabrik
 };
@@ -1122,9 +1517,20 @@ async function fetchJson(req) {
 		});
 		if (!res.ok) throw Object.assign(/* @__PURE__ */ new Error(`HTTP ${res.status} en ${new URL(req.url).host}`), { status: res.status });
 		const bytes = new Uint8Array(await res.arrayBuffer());
+		const text = new TextDecoder(req.charset ?? "utf-8").decode(bytes);
+		const lastModified = res.headers.get("last-modified");
+		if (req.responseType === "text") {
+			if (/^\s*<(!doctype|html)/i.test(text)) throw Object.assign(/* @__PURE__ */ new Error(`Respuesta HTML en lugar de datos en ${new URL(req.url).host}`), { status: 404 });
+			return {
+				bytes,
+				json: text,
+				lastModified
+			};
+		}
 		return {
 			bytes,
-			json: JSON.parse(new TextDecoder().decode(bytes))
+			json: JSON.parse(text),
+			lastModified
 		};
 	};
 	try {

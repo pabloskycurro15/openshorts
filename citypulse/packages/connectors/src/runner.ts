@@ -1,15 +1,19 @@
 import { assertOsmExtract, parseOsmExtractBoundary, parseOsmExtractPois } from './geofabrik.ts';
-import { findProvinceTable, parsePadron, planPadronData, planPadronTables } from './ine.ts';
+import { findMunicipalityValueId, findProvinceTable, parsePadron, planIneSeries, planPadronData, planPadronLatest, planPadronTables } from './ine.ts';
+import { ADRH_YEARS, adrhUpdatedAt, findAdrhSeries, parseAdrh, planAdrhSeriesSearch, planAdrhTables } from './ine-adrh.ts';
+import { EOH_MONTHS, findEohSeries, findEohTable, parseEoh, planEohLatest, planEohTables } from './ine-eoh.ts';
+import { httpDateToIso, parseSepeParo, planSepeParo } from './sepe.ts';
 import { parseBoundary, parsePois, planOverpass } from './overpass.ts';
 import { parseRta, parseRtaUpdated, planRta } from './rta.ts';
 import type { ConnectorCity, EstablishmentRecord, ObservationRecord, PlannedRequest } from './types.ts';
 import { chunk, isoDate } from './util.ts';
 
 /** Versión del código de conectores (se guarda en cada ejecución para trazabilidad). */
-export const CONNECTORS_VERSION = '1.1.0';
+export const CONNECTORS_VERSION = '1.2.0';
 const BATCH = 400;
 
-export interface FetchedJson { json: unknown; bytes: Uint8Array<ArrayBuffer> }
+/** `json` es el JSON ya interpretado o, con `responseType: 'text'`, el texto decodificado. */
+export interface FetchedJson { json: unknown; bytes: Uint8Array<ArrayBuffer>; lastModified?: string | null }
 
 /** Dependencias de E/S: las aporta la Edge Function (red, Storage, RPC con service_role). */
 export interface IngestDeps {
@@ -112,9 +116,90 @@ const rta: Connector = async (ctx) => {
   await ctx.observations(parsed.observations);
 };
 
+/** Id interno de Tempus3 del municipio, resuelto desde la tabla provincial del Padrón. */
+async function ineMunicipalityId(ctx: RunContext): Promise<number> {
+  const tables = await ctx.deps.fetchJson(planPadronTables());
+  const table = findProvinceTable(tables.json, ctx.city.province);
+  const latest = await ctx.deps.fetchJson(planPadronLatest(table.id));
+  const id = findMunicipalityValueId(latest.json, ctx.city.ineCode);
+  ctx.stats.ineMunicipalityId = id;
+  return id;
+}
+
+const ineAdrh: Connector = async (ctx) => {
+  const municipality = await ineMunicipalityId(ctx);
+  const series = await ctx.deps.fetchJson(planAdrhSeriesSearch(municipality));
+  const cod = findAdrhSeries(series.json, ctx.city.ineCode);
+  ctx.stats.series = cod;
+  let updatedAt: string | null = null;
+  try {
+    updatedAt = adrhUpdatedAt((await ctx.deps.fetchJson(planAdrhTables())).json);
+  } catch (e) {
+    ctx.warnings.push(`Fecha de publicación ADRH no disponible: ${errorMessage(e)}`);
+  }
+  ctx.stats.sourceUpdatedAt = updatedAt;
+  const data = await ctx.deps.fetchJson(planIneSeries('data', cod, ADRH_YEARS));
+  await ctx.snapshot('data', data.bytes);
+  await ctx.observations(parseAdrh(data.json, cod, updatedAt));
+};
+
+const ineEoh: Connector = async (ctx) => {
+  const municipality = await ineMunicipalityId(ctx);
+  const table = findEohTable((await ctx.deps.fetchJson(planEohTables())).json);
+  ctx.stats.table = table.id;
+  ctx.stats.sourceUpdatedAt = table.updatedAt;
+  const latest = await ctx.deps.fetchJson(planEohLatest(table.id));
+  const cods = findEohSeries(latest.json, municipality);
+  if (!cods) {
+    // No es un fallo: el INE no publica datos hoteleros de este municipio. No se estima nada.
+    ctx.stats.published = false;
+    ctx.stats.note = 'El municipio no figura como punto turístico en la EOH: no hay dato municipal publicado.';
+    return;
+  }
+  ctx.stats.published = true;
+  ctx.stats.series = cods;
+  const spain = await ctx.deps.fetchJson(planIneSeries('spain', cods.spain, EOH_MONTHS));
+  const abroad = await ctx.deps.fetchJson(planIneSeries('abroad', cods.abroad, EOH_MONTHS));
+  await ctx.snapshot('spain', spain.bytes);
+  await ctx.snapshot('abroad', abroad.bytes);
+  const parsed = parseEoh(spain.json, abroad.json, cods, table.updatedAt);
+  ctx.stats.incompleteMonths = parsed.incompleteMonths;
+  await ctx.observations(parsed.observations);
+};
+
+const sepeParo: Connector = async (ctx) => {
+  const year = ctx.deps.now().getUTCFullYear();
+  let suppressed = 0;
+  let total = 0;
+  for (const y of [year - 1, year]) {
+    let res: FetchedJson;
+    try {
+      res = await ctx.deps.fetchJson(planSepeParo(y));
+    } catch (e) {
+      // El fichero del año en curso no existe hasta que se publica enero (principios de febrero).
+      if (y === year && (e as { status?: number }).status === 404) { ctx.stats[`file${y}`] = 'no publicado todavía'; continue; }
+      throw e;
+    }
+    const updatedAt = httpDateToIso(res.lastModified);
+    const parsed = parseSepeParo(res.json, ctx.city.ineCode, updatedAt);
+    if (parsed.rows.length === 0) throw new Error(`El fichero ${y} del SEPE no contiene el municipio ${ctx.city.ineCode}`);
+    // Instantánea minimizada: sólo las filas del municipio (el fichero completo pesa ~10 MB y es reproducible).
+    await ctx.snapshot(`paro-${y}`, encoder.encode(JSON.stringify({ year: y, lastModified: updatedAt, rows: parsed.rows })));
+    ctx.stats[`file${y}`] = { lastModified: updatedAt, months: parsed.rows.length };
+    suppressed += parsed.suppressed;
+    total += parsed.observations.length;
+    await ctx.observations(parsed.observations);
+  }
+  if (total === 0 && suppressed === 0) throw new Error('El SEPE no devolvió ningún mes para el municipio');
+  if (suppressed > 0) ctx.stats.suppressed = suppressed;
+};
+
 export const CONNECTORS: Readonly<Record<string, Connector>> = {
   'osm.overpass': osm,
   'ine.padron': inePadron,
+  'ine.adrh': ineAdrh,
+  'ine.eoh': ineEoh,
+  'sepe.paro': sepeParo,
   'junta.rta': rta,
   'osm.geofabrik': osmGeofabrik,
 };

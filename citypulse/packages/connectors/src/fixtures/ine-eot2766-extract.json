@@ -1,0 +1,16 @@
+{"COD":"EOT2766", "Nombre":"Nacional. Pernoctaciones. Nerja. Residentes en el extranjero.", "FK_Unidad":242, "FK_Escala":1, "Data":[{"Fecha":1756677600000, "FK_TipoDato":1, "FK_Periodo":9, "Anyo":2025, "Valor":73533.0, "Secreto":false}
+,{"Fecha":1759269600000, "FK_TipoDato":1, "FK_Periodo":10, "Anyo":2025, "Valor":80387.0, "Secreto":false}
+,{"Fecha":1761951600000, "FK_TipoDato":1, "FK_Periodo":11, "Anyo":2025, "Valor":43933.0, "Secreto":false}
+,{"Fecha":1764543600000, "FK_TipoDato":1, "FK_Periodo":12, "Anyo":2025, "Valor":24668.0, "Secreto":false}
+,{"Fecha":1767222000000, "FK_TipoDato":2, "FK_Periodo":1, "Anyo":2026, "Valor":44462.0, "Secreto":false}
+,{"Fecha":1769900400000, "FK_TipoDato":2, "FK_Periodo":2, "Anyo":2026, "Valor":49887.0, "Secreto":false}
+,{"Fecha":1772319600000, "FK_TipoDato":2, "FK_Periodo":3, "Anyo":2026, "Valor":59798.0, "Secreto":false}
+,{"Fecha":1774994400000, "FK_TipoDato":2, "FK_Periodo":4, "Anyo":2026, "Valor":71091.0, "Secreto":false}
+,{"Fecha":1777586400000, "FK_TipoDato":2, "FK_Periodo":5, "Anyo":2026, "Valor":82771.0, "Secreto":false}
+,{"Fecha":1780264800000, "FK_TipoDato":2, "FK_Periodo":6, "Anyo":2026, "Valor":78928.0, "Secreto":false}
+,{"Fecha":1782856800000, "FK_TipoDato":2, "FK_Periodo":7, "Anyo":2026, "Valor":70010.0, "Secreto":false}
+,{"Fecha":1785535200000, "FK_TipoDato":2, "FK_Periodo":8, "Anyo":2026, "Valor":58211.0, "Secreto":false}
+,{"Fecha":1788213600000, "FK_TipoDato":2, "FK_Periodo":9, "Anyo":2026, "Valor":83016.0, "Secreto":false}
+,{"Fecha":1790805600000, "FK_TipoDato":2, "FK_Periodo":10, "Anyo":2026, "Valor":76978.0, "Secreto":false}
+]
+}

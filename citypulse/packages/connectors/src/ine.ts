@@ -78,3 +78,49 @@ export function parsePadron(json: unknown, city: Pick<ConnectorCity, 'ineCode'>,
   if (out.length === 0) throw new Error(`La serie ${s.COD} no trae valores publicados`);
   return out.sort((a, b) => a.periodStart.localeCompare(b.periodStart));
 }
+
+// ── Utilidades comunes a otras operaciones del INE (ADRH, EOH) ─────────────────
+
+/** Último año de la tabla provincial del Padrón: sirve para resolver el Id INE del municipio. */
+export function planPadronLatest(tableId: number): PlannedRequest {
+  return { key: 'municipality', url: `${INE_BASE}/DATOS_TABLA/${tableId}?nult=1&tip=AM`, method: 'GET' };
+}
+
+/**
+ * Id interno de Tempus3 del valor «Municipios» con ese código INE. Es el que aceptan los
+ * filtros (`g1=19:<id>`) y el que usan otras operaciones (p. ej. puntos turísticos de la EOH).
+ * Se resuelve desde la tabla del Padrón porque la lista completa de municipios del INE es
+ * demasiado lenta (>150 s) para una Edge Function.
+ */
+export function findMunicipalityValueId(json: unknown, ineCode: string): number {
+  if (!Array.isArray(json)) throw new Error('Respuesta del INE inesperada (datos del Padrón)');
+  const ids = new Set<number>();
+  for (const s of json as Array<{ MetaData?: Array<{ Id?: number; T3_Variable?: string; Codigo?: string }> }>) {
+    const m = s.MetaData?.find((x) => x.T3_Variable === 'Municipios' && x.Codigo === ineCode);
+    if (m?.Id !== undefined) ids.add(m.Id);
+  }
+  if (ids.size !== 1) throw new Error(`Se esperaba 1 identificador INE para el municipio ${ineCode} y hay ${ids.size}`);
+  return [...ids][0]!;
+}
+
+export function planIneSeries(key: string, cod: string, nult: number): PlannedRequest {
+  if (!/^[A-Z0-9]{3,20}$/.test(cod)) throw new Error(`Código de serie INE no válido: ${cod}`);
+  return { key, url: `${INE_BASE}/DATOS_SERIE/${cod}?nult=${nult}`, method: 'GET' };
+}
+
+export interface IneSeriesPoint { year: number; period: number; value: number }
+
+/**
+ * Puntos publicados de una serie (`DATOS_SERIE`, sin `tip`): omite secretos y vacíos.
+ * `period` es FK_Periodo del INE: 1–12 para meses; 28 para el dato anual.
+ */
+export function parseIneSeriesData(json: unknown, cod: string): IneSeriesPoint[] {
+  const s = json as { COD?: string; Data?: Array<{ Anyo?: number; FK_Periodo?: number; Valor?: number | null; Secreto?: boolean }> } | null;
+  if (!s || typeof s !== 'object' || s.COD !== cod || !Array.isArray(s.Data)) throw new Error(`Respuesta del INE inesperada (serie ${cod})`);
+  const out: IneSeriesPoint[] = [];
+  for (const d of s.Data) {
+    if (d.Secreto || d.Valor === null || d.Valor === undefined || !d.Anyo || d.FK_Periodo === undefined) continue;
+    out.push({ year: d.Anyo, period: d.FK_Periodo, value: d.Valor });
+  }
+  return out;
+}

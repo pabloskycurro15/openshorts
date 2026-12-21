@@ -18,11 +18,11 @@ insert into public.sources (id, name, publisher, kind, homepage, license, attrib
    'https://www.ine.es', 'CC BY 4.0', 'Fuente: INE (www.ine.es)', 'annual',
    'Citar "Fuente: INE" y la fecha de última actualización; no desvirtuar ni sugerir respaldo del INE.'),
   ('ine.adrh', 'Atlas de Distribución de Renta de los Hogares', 'INE', 'official_statistics',
-   'https://www.ine.es', 'Aviso legal INE (reutilización con cita)', 'Fuente: INE', 'annual',
-   'Publicación con varios años de desfase respecto al periodo de referencia.'),
+   'https://www.ine.es', 'CC BY 4.0', 'Fuente: INE (www.ine.es)', 'annual',
+   'Publicación anual (otoño) con unos dos años de desfase: la renta de 2024 se publicó en octubre de 2026.'),
   ('ine.eoh', 'Encuesta de Ocupación Hotelera (puntos turísticos)', 'INE', 'official_statistics',
-   'https://www.ine.es', 'Aviso legal INE (reutilización con cita)', 'Fuente: INE', 'monthly',
-   'VERIFICAR en Fase 4 si Nerja/Torrox figuran como punto turístico; si no, sólo hay dato provincial/zona.'),
+   'https://www.ine.es', 'CC BY 4.0', 'Fuente: INE (www.ine.es)', 'monthly',
+   'Nerja es punto turístico de la EOH; Torrox NO (no hay dato municipal: no se estima). Los últimos meses son provisionales.'),
   ('ieca.sima', 'SIMA — Sistema de Información Multiterritorial de Andalucía', 'IECA (Junta de Andalucía)', 'official_statistics',
    'https://www.juntadeandalucia.es/institutodeestadisticaycartografia', 'Reutilización con cita (verificar)', 'Fuente: IECA', 'annual', null),
   ('ieca.establecimientos', 'Directorio de establecimientos con actividad económica en Andalucía (agregados municipales)', 'IECA (Junta de Andalucía)', 'official_statistics',
@@ -31,7 +31,8 @@ insert into public.sources (id, name, publisher, kind, homepage, license, attrib
    'https://www.juntadeandalucia.es/datosabiertos/portal/dataset/openrta', 'CC BY 4.0', 'Fuente: Junta de Andalucía', 'irregular',
    'Contiene datos de titulares (personas físicas): NO se almacenan. Viviendas turísticas/rurales sólo agregadas; guías de turismo excluidos.'),
   ('sepe.paro', 'Paro registrado por municipio', 'SEPE', 'official_statistics',
-   'https://www.sepe.es', 'Reutilización con cita (verificar)', 'Fuente: SEPE', 'monthly', null),
+   'https://www.sepe.es', 'Reutilización de información del sector público (Ley 37/2007)', 'Fuente: Servicio Público de Empleo Estatal (SEPE)', 'monthly',
+   'CSV anual de datos abiertos ampliado cada mes. Valores <5 ocultos por secreto estadístico.'),
   ('ss.afiliacion', 'Afiliación a la Seguridad Social por municipio', 'Seguridad Social', 'official_statistics',
    'https://www.seg-social.es', 'Reutilización con cita (verificar)', 'Fuente: Seguridad Social', 'monthly', null)
 on conflict (id) do nothing;
@@ -60,5 +61,11 @@ insert into public.ingestion_schedules (source_id, city_id, cron, enabled, descr
   ('junta.rta',     'nerja',  '23 4 * * 2', true,  'Semanal (martes 04:23 UTC). El registro se actualiza de forma irregular.', 'pg_cron'),
   ('junta.rta',     'torrox', '53 4 * * 2', true,  'Semanal (martes 04:53 UTC).', 'pg_cron'),
   ('ine.padron',    'nerja',  '11 5 3 * *', true,  'Mensual (día 3, 05:11 UTC). La fuente publica UNA vez al año; la comprobación mensual sólo detecta antes la publicación.', 'pg_cron'),
-  ('ine.padron',    'torrox', '41 5 3 * *', true,  'Mensual (día 3, 05:41 UTC).', 'pg_cron')
+  ('ine.padron',    'torrox', '41 5 3 * *', true,  'Mensual (día 3, 05:41 UTC).', 'pg_cron'),
+  ('ine.adrh',      'nerja',  '13 5 4 * *', true,  'Mensual (día 4, 05:13 UTC). La fuente publica UNA vez al año (otoño); la comprobación mensual sólo detecta antes la publicación.', 'pg_cron'),
+  ('ine.adrh',      'torrox', '43 5 4 * *', true,  'Mensual (día 4, 05:43 UTC).', 'pg_cron'),
+  ('ine.eoh',       'nerja',  '19 6 26 * *', true, 'Mensual (día 26, 06:19 UTC): el INE publica la EOH hacia el día 23 del mes siguiente al de referencia.', 'pg_cron'),
+  ('ine.eoh',       'torrox', '49 6 26 * *', true, 'Mensual (día 26). Torrox no es punto turístico: sólo comprueba si el INE lo incorpora.', 'pg_cron'),
+  ('sepe.paro',     'nerja',  '29 6 7 * *', true,  'Mensual (día 7, 06:29 UTC): el SEPE publica el paro del mes anterior en los primeros días hábiles.', 'pg_cron'),
+  ('sepe.paro',     'torrox', '59 6 7 * *', true,  'Mensual (día 7, 06:59 UTC).', 'pg_cron')
 on conflict (source_id, city_id) do nothing;
