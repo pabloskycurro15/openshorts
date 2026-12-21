@@ -10,3 +10,4 @@ export * from './agents.ts';
 export * from './radar.ts';
 export * from './comparator.ts';
 export * from './assistant.ts';
+export * from './report.ts';

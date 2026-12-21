@@ -66,6 +66,9 @@ revoke all on function citypulse.invoke_scoring() from public, anon, authenticat
 -- Martes 05:37 UTC: después de OSM (lunes, GitHub Actions) y del Registro de Turismo (martes 04:23/04:53).
 -- Nombre con guion: el bucle de abajo sólo gestiona los trabajos «citypulse:<fuente>:<ciudad>».
 select cron.schedule('citypulse-radar', '37 5 * * 2', 'select citypulse.invoke_scoring()');
+-- Avisos (Fase 8): cambios relevantes y fuentes sin datos recientes. Diario 06:13 UTC,
+-- después de las ingestas nocturnas. Sólo SQL: no llama a ninguna Edge Function.
+select cron.schedule('citypulse-avisos', '13 6 * * *', 'select citypulse.scan_notifications()');
 
 -- Sincroniza los trabajos de pg_cron con public.ingestion_schedules (sólo runner = 'pg_cron';
 -- las de 'github_actions' se lanzan desde el repositorio).
