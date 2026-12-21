@@ -1,0 +1,8 @@
+{
+ "_aviso": "PERMISOS FICTICIOS para probar el flujo en simulación. Solo se aplican a borradores ficticios. La Tienda Sin Rastro no tiene permiso a propósito: su envío debe quedar bloqueado.",
+ "permisos": [
+  { "email": "info@peluqueria-sol.example", "type": "solicitud_expresa", "evidence": "[EJEMPLO] Pidió información por el formulario de la web el 1/12/2026 (ficticio)", "obtainedAt": "2026-12-01T10:00:00.000Z" },
+  { "email": "hola+incierto@cafe-duplicado.example", "type": "consentimiento_previo", "evidence": "[EJEMPLO] Marcó la casilla de comunicaciones comerciales (ficticio)", "obtainedAt": "2026-12-01T10:00:00.000Z" },
+  { "email": "bar+rechazo@bar-la-plaza.example", "type": "relacion_contractual", "evidence": "[EJEMPLO] Cliente con contrato previo (ficticio)", "obtainedAt": "2026-12-01T10:00:00.000Z" }
+ ]
+}

@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>PF EMAIL SENDER</title>
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <header>
+    <h1>PF <span>EMAIL SENDER</span></h1>
+    <span class="sub">Solo envía lo que aprueban el usuario y un adulto responsable</span>
+    <div class="sources" id="headerInfo"></div>
+  </header>
+  <div id="banner" class="banner" hidden></div>
+  <nav role="tablist">
+    <button role="tab" data-tab="pendientes" aria-selected="true">Envíos pendientes <span class="count" id="cPend">0</span></button>
+    <button role="tab" data-tab="historial" aria-selected="false">Historial de envíos</button>
+    <button role="tab" data-tab="cuenta" aria-selected="false">Configuración de la cuenta</button>
+  </nav>
+  <main>
+    <section id="tab-pendientes">
+      <div class="card">
+        <div class="toolbar">
+          <strong class="grow">Importar borradores aprobados de PF EMAIL WRITER</strong>
+          <button class="btn" id="impWriter">Desde el Writer</button>
+          <label class="btn file">Archivo JSON exportado<input type="file" id="impFile" accept="application/json" hidden></label>
+          <button class="btn" id="impEx">Cargar ejemplos ficticios</button>
+        </div>
+        <p class="muted small">Importar solo crea solicitudes. Ninguna se envía sin las dos aprobaciones y sin pasar todas las comprobaciones justo antes de salir.</p>
+      </div>
+      <div id="pendList"></div>
+    </section>
+
+    <section id="tab-historial" hidden>
+      <div class="card">
+        <div class="toolbar">
+          <strong class="grow">Historial</strong>
+          <a class="btn" href="/v1/history.json" id="expJson">Exportar JSON</a>
+          <a class="btn" href="/v1/history.csv" id="expCsv">Exportar CSV</a>
+        </div>
+        <p class="notice">«Enviado» significa <strong>aceptado por el proveedor</strong>. No significa entregado ni leído. Las exportaciones no incluyen el cuerpo de los mensajes ni credenciales.</p>
+        <div id="histTable"></div>
+      </div>
+      <div class="card">
+        <h2>Registro de actividad</h2>
+        <pre class="log" id="events"></pre>
+      </div>
+    </section>
+
+    <section id="tab-cuenta" hidden>
+      <div class="card">
+        <h2>Cuenta de envío</h2>
+        <dl class="kv" id="accInfo"></dl>
+        <div class="row mt">
+          <label>Clave del usuario<input type="password" id="authU" autocomplete="off"></label>
+          <label>Clave del adulto responsable<input type="password" id="authA" autocomplete="off"></label>
+          <button class="btn primary" id="authBtn">Autorizar esta cuenta</button>
+          <button class="btn btn-danger" id="revokeBtn">Retirar autorización</button>
+        </div>
+        <p class="muted small">La clave del proveedor se configura solo en el archivo .env del servidor (nunca aquí). Si cambia la clave o el remitente, hay que volver a autorizar.</p>
+      </div>
+      <div class="card">
+        <h2>Aprobadores</h2>
+        <div id="approvers"></div>
+        <p class="muted small">Se configuran solo en la consola del servidor con <code>npm run aprobadores</code>. Ni JARVIS ni otro agente pueden crearlos ni aprobar.</p>
+      </div>
+      <div class="card">
+        <h2>Constancia de permisos</h2>
+        <p class="muted small">Sin un permiso registrado (art. 21 LSSI) el envío queda bloqueado. Registrar un permiso exige la clave del usuario.</p>
+        <div class="row">
+          <label>Correo<input id="cEmail" type="email"></label>
+          <label>ID del negocio (opcional)<input id="cBiz"></label>
+          <label>Tipo<select id="cType"></select></label>
+          <label>Fecha en que se obtuvo<input id="cDate" type="date"></label>
+        </div>
+        <div class="row mt">
+          <label class="grow">Constancia: dónde y cómo se obtuvo<input id="cEvid" size="60"></label>
+          <label>Clave del usuario<input id="cPass" type="password" autocomplete="off"></label>
+          <button class="btn primary" id="cSave">Registrar permiso</button>
+        </div>
+        <div id="consents"></div>
+      </div>
+      <div class="card">
+        <h2>Bajas</h2>
+        <p class="muted small" id="supCount"></p>
+        <div class="row">
+          <label>Correo<input id="sEmail" type="email"></label>
+          <label>Motivo<input id="sReason" value="Pidió no recibir más correos"></label>
+          <button class="btn" id="sAdd">Registrar baja</button>
+        </div>
+        <div class="row mt">
+          <label>Clave del usuario<input id="sU" type="password" autocomplete="off"></label>
+          <label>Clave del adulto<input id="sA" type="password" autocomplete="off"></label>
+          <button class="btn btn-danger" id="sRemove">Quitar baja del correo indicado</button>
+        </div>
+        <p class="muted small">Las bajas se guardan solo como huella (hash) del correo. Registrar una baja lo puede hacer cualquiera; quitarla exige a las dos personas.</p>
+      </div>
+    </section>
+  </main>
+  <div id="toast" role="status"></div>
+  <dialog id="token-dialog">
+    <form method="dialog">
+      <p>Este agente pide un token de acceso (AGENT_TOKEN).</p>
+      <input id="token-input" type="password" autocomplete="off" aria-label="Token">
+      <button class="btn primary">Entrar</button>
+    </form>
+  </dialog>
+  <script src="/app.js"></script>
+</body>
+</html>

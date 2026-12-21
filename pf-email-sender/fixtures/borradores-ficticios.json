@@ -1,0 +1,190 @@
+{
+ "agent": "pf-email-writer",
+ "agentVersion": "0.1.0",
+ "exportedAt": "2026-12-21T20:50:19.744Z",
+ "hashAlgorithm": "sha256(JSON.stringify({recipient, subject, body}))",
+ "count": 4,
+ "items": [
+  {
+   "draftId": "draft_4782deb7-25e7-4175-b1c8-7b14b5119560",
+   "businessId": "ejemplo:3",
+   "businessName": "[EJEMPLO] Café Duplicado",
+   "serviceId": "web",
+   "language": "es",
+   "status": "aprobado",
+   "example": true,
+   "recipient": "hola+incierto@cafe-duplicado.example",
+   "subject": "Publi: Página web · [EJEMPLO] Café Duplicado",
+   "body": "Hola, equipo de [EJEMPLO] Café Duplicado:\n\nMe llamo Ana Ejemplo y os escribo de [EJEMPLO] Agencia Ficticia. Diseñamos páginas web sencillas para negocios locales, con la información clave y un formulario de contacto.\n\n¿Os parece bien que lo hablemos en una llamada corta? Si os interesa, basta con responder a este correo.\n\nUn saludo,\nAna Ejemplo\nConsultora digital (ficticia), [EJEMPLO] Agencia Ficticia\nhttps://agencia-ficticia.example · hola@agencia-ficticia.example\n\nSi no quieres recibir más correos nuestros, responde a este mensaje con la palabra BAJA y no volveremos a escribirte.",
+   "version": 2,
+   "hash": "1abb1df16ac59b950a35951ac2fa300637adf676d376956e0581f2dd869137c8",
+   "generator": "edicion",
+   "createdAt": "2026-12-21T20:50:19.739Z",
+   "updatedAt": "2026-12-21T20:50:19.743Z",
+   "approval": {
+    "version": 2,
+    "hash": "1abb1df16ac59b950a35951ac2fa300637adf676d376956e0581f2dd869137c8",
+    "approvedBy": "ejemplo",
+    "approvedAt": "2026-12-21T20:50:19.743Z",
+    "acknowledged": [
+     {
+      "level": "confirmar",
+      "code": "destinatario_no_verificado",
+      "message": "El destinatario no es un correo verificado de la ficha"
+     },
+     {
+      "level": "aviso",
+      "code": "ejemplo",
+      "message": "Negocio FICTICIO de ejemplo: no se debe enviar nunca"
+     }
+    ],
+    "revokedAt": null,
+    "valid": true
+   },
+   "readyToSend": false,
+   "checks": [
+    {
+     "level": "confirmar",
+     "code": "destinatario_no_verificado",
+     "message": "El destinatario no es un correo verificado de la ficha"
+    },
+    {
+     "level": "aviso",
+     "code": "ejemplo",
+     "message": "Negocio FICTICIO de ejemplo: no se debe enviar nunca"
+    }
+   ]
+  },
+  {
+   "draftId": "draft_ef082598-4a59-41bf-95ff-2fa517a65c42",
+   "businessId": "ejemplo:4",
+   "businessName": "[EJEMPLO] Tienda Sin Rastro",
+   "serviceId": "web",
+   "language": "es",
+   "status": "aprobado",
+   "example": true,
+   "recipient": "tienda@sin-rastro.example",
+   "subject": "Publi: Página web · [EJEMPLO] Tienda Sin Rastro",
+   "body": "Hola, equipo de [EJEMPLO] Tienda Sin Rastro:\n\nMe llamo Ana Ejemplo y os escribo de [EJEMPLO] Agencia Ficticia. Diseñamos páginas web sencillas para negocios locales, con la información clave y un formulario de contacto.\n\n¿Os parece bien que lo hablemos en una llamada corta? Si os interesa, basta con responder a este correo.\n\nUn saludo,\nAna Ejemplo\nConsultora digital (ficticia), [EJEMPLO] Agencia Ficticia\nhttps://agencia-ficticia.example · hola@agencia-ficticia.example\n\nSi no quieres recibir más correos nuestros, responde a este mensaje con la palabra BAJA y no volveremos a escribirte.",
+   "version": 1,
+   "hash": "d4af732eb26717c0c07bbdb47cfe1d45f2453948284f35f180a0e272b556a6ed",
+   "generator": "plantilla",
+   "createdAt": "2026-12-21T20:50:19.739Z",
+   "updatedAt": "2026-12-21T20:50:19.743Z",
+   "approval": {
+    "version": 1,
+    "hash": "d4af732eb26717c0c07bbdb47cfe1d45f2453948284f35f180a0e272b556a6ed",
+    "approvedBy": "ejemplo",
+    "approvedAt": "2026-12-21T20:50:19.743Z",
+    "acknowledged": [
+     {
+      "level": "aviso",
+      "code": "ejemplo",
+      "message": "Negocio FICTICIO de ejemplo: no se debe enviar nunca"
+     }
+    ],
+    "revokedAt": null,
+    "valid": true
+   },
+   "readyToSend": false,
+   "checks": [
+    {
+     "level": "aviso",
+     "code": "ejemplo",
+     "message": "Negocio FICTICIO de ejemplo: no se debe enviar nunca"
+    }
+   ]
+  },
+  {
+   "draftId": "draft_0ad2625d-0169-4e8d-8202-2dee1c68c639",
+   "businessId": "ejemplo:1",
+   "businessName": "[EJEMPLO] Peluquería Sol de Prueba",
+   "serviceId": "web",
+   "language": "es",
+   "status": "aprobado",
+   "example": true,
+   "recipient": "info@peluqueria-sol.example",
+   "subject": "Publi: Página web · [EJEMPLO] Peluquería Sol de Prueba",
+   "body": "Hola, equipo de [EJEMPLO] Peluquería Sol de Prueba:\n\nMe llamo Ana Ejemplo y os escribo de [EJEMPLO] Agencia Ficticia. Diseñamos páginas web sencillas para negocios locales, con la información clave y un formulario de contacto.\n\nNos hemos fijado en que vuestra web no tiene un sistema para reservar cita.\n\n¿Os parece bien que lo hablemos en una llamada corta? Si os interesa, basta con responder a este correo.\n\nUn saludo,\nAna Ejemplo\nConsultora digital (ficticia), [EJEMPLO] Agencia Ficticia\nhttps://agencia-ficticia.example · hola@agencia-ficticia.example\n\nSi no quieres recibir más correos nuestros, responde a este mensaje con la palabra BAJA y no volveremos a escribirte.",
+   "version": 1,
+   "hash": "0a26ed790912556cb8ae74b0124f935d4b2752f8f675ec3c0e217e6b29eca562",
+   "generator": "plantilla",
+   "createdAt": "2026-12-21T20:50:19.734Z",
+   "updatedAt": "2026-12-21T20:50:19.742Z",
+   "approval": {
+    "version": 1,
+    "hash": "0a26ed790912556cb8ae74b0124f935d4b2752f8f675ec3c0e217e6b29eca562",
+    "approvedBy": "ejemplo",
+    "approvedAt": "2026-12-21T20:50:19.742Z",
+    "acknowledged": [
+     {
+      "level": "aviso",
+      "code": "ejemplo",
+      "message": "Negocio FICTICIO de ejemplo: no se debe enviar nunca"
+     }
+    ],
+    "revokedAt": null,
+    "valid": true
+   },
+   "readyToSend": false,
+   "checks": [
+    {
+     "level": "aviso",
+     "code": "ejemplo",
+     "message": "Negocio FICTICIO de ejemplo: no se debe enviar nunca"
+    }
+   ]
+  },
+  {
+   "draftId": "draft_4577cba3-64a6-43af-9701-e807c4791357",
+   "businessId": "ejemplo:2",
+   "businessName": "[EJEMPLO] Bar La Plaza",
+   "serviceId": "web",
+   "language": "es",
+   "status": "aprobado",
+   "example": true,
+   "recipient": "bar+rechazo@bar-la-plaza.example",
+   "subject": "Publi: Página web · [EJEMPLO] Bar La Plaza",
+   "body": "Hola, equipo de [EJEMPLO] Bar La Plaza:\n\nMe llamo Ana Ejemplo y os escribo de [EJEMPLO] Agencia Ficticia. Diseñamos páginas web sencillas para negocios locales, con la información clave y un formulario de contacto.\n\n¿Os parece bien que lo hablemos en una llamada corta? Si os interesa, basta con responder a este correo.\n\nUn saludo,\nAna Ejemplo\nConsultora digital (ficticia), [EJEMPLO] Agencia Ficticia\nhttps://agencia-ficticia.example · hola@agencia-ficticia.example\n\nSi no quieres recibir más correos nuestros, responde a este mensaje con la palabra BAJA y no volveremos a escribirte.",
+   "version": 2,
+   "hash": "b3fdab51c85e988d0bb34e7b7aeb46d73813e1acf29bcafbec78aa2a42bb1cd1",
+   "generator": "edicion",
+   "createdAt": "2026-12-21T20:50:19.736Z",
+   "updatedAt": "2026-12-21T20:50:19.742Z",
+   "approval": {
+    "version": 2,
+    "hash": "b3fdab51c85e988d0bb34e7b7aeb46d73813e1acf29bcafbec78aa2a42bb1cd1",
+    "approvedBy": "ejemplo",
+    "approvedAt": "2026-12-21T20:50:19.742Z",
+    "acknowledged": [
+     {
+      "level": "confirmar",
+      "code": "destinatario_no_verificado",
+      "message": "El destinatario no es un correo verificado de la ficha"
+     },
+     {
+      "level": "aviso",
+      "code": "ejemplo",
+      "message": "Negocio FICTICIO de ejemplo: no se debe enviar nunca"
+     }
+    ],
+    "revokedAt": null,
+    "valid": true
+   },
+   "readyToSend": false,
+   "checks": [
+    {
+     "level": "confirmar",
+     "code": "destinatario_no_verificado",
+     "message": "El destinatario no es un correo verificado de la ficha"
+    },
+    {
+     "level": "aviso",
+     "code": "ejemplo",
+     "message": "Negocio FICTICIO de ejemplo: no se debe enviar nunca"
+    }
+   ]
+  }
+ ],
+ "_aviso": "BORRADORES FICTICIOS exportados por PF EMAIL WRITER con sus ejemplos. Los destinatarios usan .example, que nunca entrega correo. Solo valen en modo simulación."
+}

@@ -1,0 +1,29 @@
+# PF EMAIL SENDER · pruebas automáticas. Todo en simulación o con un Resend falso: sin secretos ni envíos reales.
+name: PF Email Sender · CI
+
+on:
+  push:
+    paths: ['pf-email-sender/**', '.github/workflows/pf-email-sender-ci.yml']
+  pull_request:
+    paths: ['pf-email-sender/**', '.github/workflows/pf-email-sender-ci.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pfes-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: pf-email-sender
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm run check

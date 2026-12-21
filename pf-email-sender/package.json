@@ -1,0 +1,14 @@
+{
+  "name": "pf-email-sender",
+  "version": "0.1.0",
+  "private": true,
+  "description": "PF EMAIL SENDER: envía, con aprobación humana doble, los correos aprobados en PF EMAIL WRITER.",
+  "type": "module",
+  "engines": { "node": ">=22.5" },
+  "scripts": {
+    "start": "node --disable-warning=ExperimentalWarning src/server.js",
+    "aprobadores": "node --disable-warning=ExperimentalWarning src/cli.js aprobadores",
+    "test": "node --disable-warning=ExperimentalWarning --test --test-concurrency=1 \"test/*.test.js\"",
+    "check": "node --check src/server.js && node --check src/cli.js && npm test"
+  }
+}
