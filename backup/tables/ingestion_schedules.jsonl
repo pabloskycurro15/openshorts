@@ -1,0 +1,16 @@
+{"cron":"17 5 5 * *","runner":"pg_cron","city_id":"nerja","enabled":true,"source_id":"ieca.establecimientos","description":"Mensual (día 5, 05:17 UTC). El IECA publica UNA vez al año (datos a 1 de enero); la comprobación mensual sólo detecta antes la publicación."}
+{"cron":"47 5 5 * *","runner":"pg_cron","city_id":"torrox","enabled":true,"source_id":"ieca.establecimientos","description":"Mensual (día 5, 05:47 UTC)."}
+{"cron":"13 5 4 * *","runner":"pg_cron","city_id":"nerja","enabled":true,"source_id":"ine.adrh","description":"Mensual (día 4, 05:13 UTC). La fuente publica UNA vez al año (otoño); la comprobación mensual sólo detecta antes la publicación."}
+{"cron":"43 5 4 * *","runner":"pg_cron","city_id":"torrox","enabled":true,"source_id":"ine.adrh","description":"Mensual (día 4, 05:43 UTC)."}
+{"cron":"19 6 26 * *","runner":"pg_cron","city_id":"nerja","enabled":true,"source_id":"ine.eoh","description":"Mensual (día 26, 06:19 UTC): el INE publica la EOH hacia el día 23 del mes siguiente al de referencia."}
+{"cron":"49 6 26 * *","runner":"pg_cron","city_id":"torrox","enabled":true,"source_id":"ine.eoh","description":"Mensual (día 26). Torrox no es punto turístico: sólo comprueba si el INE lo incorpora."}
+{"cron":"11 5 3 * *","runner":"pg_cron","city_id":"nerja","enabled":true,"source_id":"ine.padron","description":"Mensual (día 3, 05:11 UTC). La fuente publica UNA vez al año; la comprobación mensual sólo detecta antes la publicación."}
+{"cron":"41 5 3 * *","runner":"pg_cron","city_id":"torrox","enabled":true,"source_id":"ine.padron","description":"Mensual (día 3, 05:41 UTC)."}
+{"cron":"23 4 * * 2","runner":"pg_cron","city_id":"nerja","enabled":true,"source_id":"junta.rta","description":"Semanal (martes 04:23 UTC). El registro se actualiza de forma irregular."}
+{"cron":"53 4 * * 2","runner":"pg_cron","city_id":"torrox","enabled":true,"source_id":"junta.rta","description":"Semanal (martes 04:53 UTC)."}
+{"cron":"37 2 * * 1","runner":"github_actions","city_id":"nerja","enabled":true,"source_id":"osm.geofabrik","description":"Semanal (lunes 02:37 UTC) desde GitHub Actions (.github/workflows/citypulse-osm.yml). Geofabrik regenera el extracto a diario."}
+{"cron":"37 2 * * 1","runner":"github_actions","city_id":"torrox","enabled":true,"source_id":"osm.geofabrik","description":"Semanal (lunes 02:37 UTC), en el mismo trabajo que Nerja."}
+{"cron":"17 3 * * 1","runner":"pg_cron","city_id":"nerja","enabled":false,"source_id":"osm.overpass","description":"DESACTIVADA: la instancia pública de Overpass no admite uso automatizado (sustituida por osm.geofabrik)."}
+{"cron":"47 3 * * 1","runner":"pg_cron","city_id":"torrox","enabled":false,"source_id":"osm.overpass","description":"DESACTIVADA: la instancia pública de Overpass no admite uso automatizado (sustituida por osm.geofabrik)."}
+{"cron":"29 6 7 * *","runner":"pg_cron","city_id":"nerja","enabled":true,"source_id":"sepe.paro","description":"Mensual (día 7, 06:29 UTC): el SEPE publica el paro del mes anterior en los primeros días hábiles."}
+{"cron":"59 6 7 * *","runner":"pg_cron","city_id":"torrox","enabled":true,"source_id":"sepe.paro","description":"Mensual (día 7, 06:59 UTC)."}
