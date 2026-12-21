@@ -25,7 +25,8 @@ Ningún módulo figura como `done` en `web/src/modules/registry.ts`: el criterio
 - `npm run db:test`: 52 bloques de pruebas SQL en verde.
 - `npm run db:restore-test`: restauración idéntica.
 - `npm run e2e`: 15 E2E en verde.
-- Supabase: migraciones aplicadas hasta `20261229000200`. Edge Functions `ingest`, `scoring`, `assistant`, `reports` y `api-v1` fijadas a *commits*. Asesores de seguridad: 0 avisos.
+- GitHub Actions (`CityPulse · CI`): check, BD + restauración y E2E en verde en GitHub.
+- Supabase: migraciones aplicadas hasta `20261229000200`. Edge Functions `scoring` (redesplegada hoy), `assistant`, `reports` y `api-v1` fijadas a *commits*. Asesores de seguridad: 0 avisos.
 
 ## Pendiente (por prioridad)
 
@@ -38,4 +39,3 @@ Ver la lista completa en el mensaje de cierre y en los informes de cada fase. Re
 5. **Secreto `CITYPULSE_PUSH_SECRET`** en GitHub (OSM semanal) y fusionar la rama en `main` (los workflows programados sólo se ejecutan desde la rama por defecto).
 6. Datos: confirmar las condiciones de uso (sobre todo SEPE), decidir sobre la Seguridad Social, el mapeo sectorial de IECA, más histórico de SEPE, más municipios de referencia, el límite del CNIG, mapas de calor de VUT y colores para nuevas ciudades.
 7. JARVIS: crear su clave y definir el protocolo de `POST /v1/analysis`.
-8. Volver a desplegar `scoring` con el patrón de importación fijada a un *commit*.

@@ -32,4 +32,4 @@ Fecha: 2026-12-21. Estado: **completada en lo técnico**. La integración concre
 2. **Conectar JARVIS:** crear su clave en Ajustes con los permisos mínimos y darle el documento OpenAPI. Nada más se expone.
 3. **Copias reales:** el plan gratuito de Supabase no ofrece copias descargables. Hay que ejecutar `scripts/backup.sh` con la cadena de conexión (secreto, fuera del repositorio) de forma periódica y guardar la copia cifrada **fuera de GitHub**. El repositorio es público y los artefactos de CI no son un lugar seguro. Con el plan Pro hay copias diarias o PITR. La restauración sobre un proyecto Supabase real (rol `postgres` no superusuario) sigue el método documentado por Supabase, pero aquí sólo se ha probado en PostgreSQL local.
 4. El límite de 60/min es aproximado con llamadas concurrentes (en la ráfaga pasaron 62 en el minuto: se comprueba antes de registrar). Para un único cliente como JARVIS es suficiente; si hiciera falta, un contador atómico.
-5. La primera ejecución del workflow de CI en GitHub queda por confirmar (ver el informe final).
+5. CI confirmado: primera ejecución en GitHub en verde (check 35 s, BD + restauración 31 s, E2E 42 s).
