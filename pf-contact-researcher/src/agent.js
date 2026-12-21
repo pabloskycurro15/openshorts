@@ -25,7 +25,24 @@ export class Agent {
   }
 
   // ---------- negocios ----------
+  // Clave(s) por las que se reconoce un negocio excluido.
+  static exclusionKeys(b) {
+    return [b.id, b.citypulse_ref, b.osm_ref].filter(Boolean)
+  }
+
+  isExcluded(b) {
+    const keys = Agent.exclusionKeys(b)
+    return keys.length > 0 && Boolean(this.db.prepare(`select 1 from exclusions where key in (${keys.map(() => '?').join(',')})`).get(...keys))
+  }
+
+  // Importa y dice cuántos se han saltado por estar excluidos.
+  importChecked(list) {
+    const allowed = list.filter((b) => !this.isExcluded(b))
+    return { ids: this.importBusinesses(allowed), excluded: list.length - allowed.length }
+  }
+
   importBusinesses(list) {
+    list = list.filter((b) => !this.isExcluded(b))
     const now = this.now()
     const ids = []
     tx(this.db, () => {
@@ -230,6 +247,66 @@ export class Agent {
     return toCsv(head, rows)
   }
 
+  // ---------- borrado y retención ----------
+  // Borra todo lo que el agente guarda de un negocio (ficha, registro, su paso por tareas)
+  // y, salvo que se pida lo contrario, lo excluye para que no se vuelva a importar ni investigar.
+  forget(businessId, { exclude = true } = {}) {
+    const b = this.db.prepare('select * from businesses where id = ?').get(businessId)
+    if (!b) throw new TaskError(404, 'Negocio no encontrado')
+    if (this.db.prepare("select 1 from task_items where business_id = ? and status = 'investigando'").get(businessId)) {
+      throw new TaskError(409, 'Se está investigando ahora mismo; pausa la tarea o espera a que termine')
+    }
+    const tasks = this.db.prepare('select distinct task_id from task_items where business_id = ?').all(businessId).map((r) => r.task_id)
+    tx(this.db, () => {
+      this.db.prepare('delete from logs where business_id = ?').run(businessId)
+      this.db.prepare('delete from fichas where business_id = ?').run(businessId)
+      this.db.prepare('delete from task_items where business_id = ?').run(businessId)
+      for (const t of tasks) this.db.prepare('update tasks set total = total - 1, updated_at = ? where id = ?').run(this.now(), t)
+      this.db.prepare('delete from businesses where id = ?').run(businessId)
+      if (exclude) {
+        const ins = this.db.prepare('insert into exclusions (key, created_at) values (?, ?) on conflict(key) do nothing')
+        for (const k of Agent.exclusionKeys(b)) ins.run(k, this.now())
+      }
+    })
+    for (const t of tasks) {
+      if (this.db.prepare('select total from tasks where id = ?').get(t)?.total === 0) this.db.prepare('delete from tasks where id = ?').run(t)
+      else this.refreshTask(t)
+    }
+    this.log(null, null, 'info', `Negocio borrado${exclude ? ' y excluido' : ''} (${tasks.length} tarea(s) afectadas)`)
+    return { deleted: true, excluded: exclude, tasksAffected: tasks.length }
+  }
+
+  // Quita una exclusión (por si se añadió por error).
+  unexclude(key) {
+    return { removed: this.db.prepare('delete from exclusions where key = ?').run(key).changes > 0 }
+  }
+
+  exclusionsCount() {
+    return this.db.prepare('select count(*) n from exclusions').get().n
+  }
+
+  // Retención: no guardar datos más tiempo del necesario.
+  purge() {
+    const r = this.config.retention
+    const ago = (days) => new Date(Date.parse(this.now()) - days * 86400e3).toISOString()
+    const out = tx(this.db, () => {
+      const fichas = this.db.prepare('delete from fichas where expires_at < ?').run(ago(r.expiredFichaDays)).changes
+      const oldTasks = this.db.prepare("select id from tasks where finished_at is not null and finished_at < ?").all(ago(r.taskDays)).map((x) => x.id)
+      for (const id of oldTasks) {
+        this.db.prepare('delete from task_items where task_id = ?').run(id)
+        this.db.prepare('delete from logs where task_id = ?').run(id)
+        this.db.prepare('delete from tasks where id = ?').run(id)
+      }
+      const logs = this.db.prepare('delete from logs where at < ?').run(ago(r.logDays)).changes
+      const businesses = this.db.prepare(`delete from businesses where updated_at < ?
+        and not exists (select 1 from fichas f where f.business_id = businesses.id)
+        and not exists (select 1 from task_items ti where ti.business_id = businesses.id)`).run(ago(r.businessDays)).changes
+      return { fichas, tasks: oldTasks.length, logs, businesses }
+    })
+    if (out.fichas + out.tasks + out.logs + out.businesses) this.log(null, null, 'info', `Limpieza: ${out.fichas} ficha(s) caducadas, ${out.tasks} tarea(s), ${out.logs} registro(s) y ${out.businesses} negocio(s) antiguos`)
+    return out
+  }
+
   // ---------- cola de trabajo ----------
   start() {
     // Recuperación: lo que estaba «investigando» cuando se cortó vuelve a la cola.
@@ -240,12 +317,16 @@ export class Agent {
       this.refreshTask(s.task_id)
     }
     this.running = true
+    this.purge()
+    this.purgeTimer = setInterval(() => this.purge(), 24 * 3600e3)
+    this.purgeTimer.unref?.()
     this.kick()
   }
 
   async stop() {
     this.running = false
     clearTimeout(this.timer)
+    clearInterval(this.purgeTimer)
     await Promise.allSettled([...this.inFlight])
   }
 

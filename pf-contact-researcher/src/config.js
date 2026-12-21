@@ -23,6 +23,13 @@ export function loadConfig(env = process.env) {
     },
     fichaTtlDays: int(env.FICHA_TTL_DAYS, 90, 1, 3650),
     concurrency: int(env.CONCURRENCY, 2, 1, 8),
+    retention: {
+      expiredFichaDays: int(env.RETENTION_EXPIRED_FICHA_DAYS, 30, 0, 3650), // borra fichas caducadas hace más de N días
+      logDays: int(env.RETENTION_LOG_DAYS, 90, 1, 3650),
+      taskDays: int(env.RETENTION_TASK_DAYS, 180, 1, 3650), // tareas terminadas
+      businessDays: int(env.RETENTION_BUSINESS_DAYS, 180, 1, 3650), // negocios importados sin ficha ni tarea
+    },
+    apiRateLimit: int(env.API_RATE_LIMIT, 240, 10, 100000), // peticiones por minuto y cliente
     userAgent: env.USER_AGENT || 'PF-Contact-Researcher/0.1',
     model: { endpoint: env.MODEL_ENDPOINT || '', token: env.MODEL_TOKEN || '' },
   }

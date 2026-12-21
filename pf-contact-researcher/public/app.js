@@ -130,8 +130,9 @@ function renderPending() {
     h('td', {}, b.sector ?? '—', b.category ? h('div', { class: 'small muted' }, b.category) : null),
     h('td', {}, b.address ?? '—'),
     h('td', {}, b.website ? link(b.website) : h('span', { class: 'muted' }, 'sin web anotada')),
-    h('td', { class: 'small muted' }, b.origin, b.ficha ? h('div', {}, `ficha caducada ${fmtDate(b.ficha.expiresAt)}`) : null)))
-  $('#pending-list').replaceChildren(h('table', {}, h('thead', {}, h('tr', {}, h('th', {}, ''), h('th', {}, 'Negocio'), h('th', {}, 'Municipio'), h('th', {}, 'Sector'), h('th', {}, 'Dirección'), h('th', {}, 'Web'), h('th', {}, 'Origen'))), h('tbody', {}, rows)))
+    h('td', { class: 'small muted' }, b.origin, b.ficha ? h('div', {}, `ficha caducada ${fmtDate(b.ficha.expiresAt)}`) : null),
+    h('td', {}, h('button', { class: 'btn btn-small', title: 'Borrar sus datos y no volver a investigarlo', onclick: () => forget(b.id, b.name) }, 'Borrar'))))
+  $('#pending-list').replaceChildren(h('table', {}, h('thead', {}, h('tr', {}, h('th', {}, ''), h('th', {}, 'Negocio'), h('th', {}, 'Municipio'), h('th', {}, 'Sector'), h('th', {}, 'Dirección'), h('th', {}, 'Web'), h('th', {}, 'Origen'), h('th', {}, ''))), h('tbody', {}, rows)))
 }
 
 // ---------- fichas ----------
@@ -181,7 +182,8 @@ function renderFichas() {
           'Fuentes consultadas: ', f.sources.map((s) => `${s.label} (${SOURCE_STATUS[s.status] ?? s.status}${s.note ? `: ${s.note}` : ''})`).join(' · '),
           f.discarded.possiblePersonalEmails ? ` · ${f.discarded.possiblePersonalEmails} correo(s) descartado(s) por parecer personales` : '',
           ` · Vigente hasta ${fmtDate(f.expiresAt)}`,
-          f.input.context?.need ? ` · Necesidad (hipótesis de CITYPULSE): ${f.input.context.need.label}` : '')))
+          f.input.context?.need ? ` · Necesidad (hipótesis de CITYPULSE): ${f.input.context.need.label}` : ''),
+        h('div', { class: 'toolbar' }, h('button', { class: 'btn btn-danger', onclick: () => forget(f.businessId, f.input.name) }, 'Borrar este negocio y no volver a investigarlo'))))
   }))
 }
 
@@ -228,10 +230,22 @@ async function act(id, action) {
 }
 
 // ---------- acciones ----------
+async function forget(id, name) {
+  if (!confirm(`Se borrará todo lo guardado de «${name}» (ficha, registro y su paso por tareas) y no se volverá a importar ni investigar.\n\n¿Continuar?`)) return
+  try {
+    await api(`/v1/businesses/${encodeURIComponent(id)}`, { method: 'DELETE' })
+    selected.delete(id)
+    toast(`«${name}» borrado y excluido`)
+    refresh()
+  } catch (e) {
+    toast(e.message, true)
+  }
+}
+
 async function importWith(body, label) {
   try {
     const r = await api('/v1/businesses/import', { method: 'POST', body })
-    toast(`${label}: ${r.imported} negocio(s) importado(s)${r.errors.length ? `, ${r.errors.length} fila(s) con errores` : ''}${r.nextOffset !== null && r.nextOffset !== undefined ? `. Siguientes desde la posición ${r.nextOffset}` : ''}`)
+    toast(`${label}: ${r.imported} negocio(s) importado(s)${r.excluded ? `, ${r.excluded} excluido(s) (se pidió no investigarlos)` : ''}${r.errors.length ? `, ${r.errors.length} fila(s) con errores` : ''}${r.nextOffset !== null && r.nextOffset !== undefined ? `. Siguientes desde la posición ${r.nextOffset}` : ''}`)
     if (r.nextOffset !== null && r.nextOffset !== undefined) $('#cp-offset').value = r.nextOffset
     r.businessIds.forEach((id) => selected.add(id))
     refresh()

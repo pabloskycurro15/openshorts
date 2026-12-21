@@ -38,6 +38,9 @@ input[type='number'] { width: 90px; }
 .btn.primary { background: var(--accent); border-color: var(--accent); color: #1a1006; font-weight: 600; }
 .btn.primary:hover { background: var(--accent-2); }
 .btn:disabled { opacity: 0.45; cursor: not-allowed; }
+.btn-small { padding: 4px 8px; font-size: 12px; }
+.btn-danger { color: var(--bad); }
+.btn-danger:hover, .btn-small:hover { border-color: var(--bad); color: var(--bad); }
 table { width: 100%; border-collapse: collapse; }
 th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
 th { color: var(--muted); font-weight: 500; font-size: 12px; }

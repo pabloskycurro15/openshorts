@@ -10,6 +10,7 @@ import { openDb } from './db.js'
 import { createHttp } from './http.js'
 import { ImportError, examples, fetchCitypulseProspects, parseRows } from './importers.js'
 import { manifest } from './manifest.js'
+import { openapi } from './openapi.js'
 import { createModel } from './models.js'
 import { osmProvider } from './providers/osm.js'
 import { googleProvider } from './providers/google.js'
@@ -29,7 +30,25 @@ export function createAgent({ config, db, http: httpClient, providers = defaultP
   return new Agent({ db, config, providers, http: h, model: rest.model ?? createModel(config), ...rest })
 }
 
+// Límite de llamadas a la propia API: ventana fija de 60 s por cliente (IP de la conexión).
+// Si se pone detrás de un proxy, todas las llamadas llegarán con la IP del proxy: el límite pasa a ser global.
+export function createRateLimiter(limit, windowMs = 60_000, now = Date.now) {
+  const hits = new Map()
+  return (key) => {
+    const t = now()
+    let h = hits.get(key)
+    if (!h || t - h.start >= windowMs) {
+      if (hits.size > 10_000) for (const [k, v] of hits) if (t - v.start >= windowMs) hits.delete(k)
+      h = { start: t, n: 0 }
+      hits.set(key, h)
+    }
+    h.n++
+    return h.n <= limit ? { ok: true, remaining: limit - h.n } : { ok: false, retryAfter: Math.ceil((h.start + windowMs - t) / 1000) }
+  }
+}
+
 export function createServer(agent, config, { fetchImpl = globalThis.fetch } = {}) {
+  const limiter = createRateLimiter(config.apiRateLimit ?? 240)
   const tokenOk = (req) => {
     if (!config.agentToken) return true
     const got = Buffer.from(String(req.headers.authorization ?? '').replace(/^Bearer\s+/i, ''))
@@ -76,8 +95,8 @@ export function createServer(agent, config, { fetchImpl = globalThis.fetch } = {
       else if (body.source === 'citypulse-items') parsed = parseRows('citypulse', body.items)
       else if (body.source === 'ejemplos') parsed = { ok: examples(), errors: [] }
       else throw new TaskError(400, 'source debe ser citypulse, citypulse-items, csv, manual o ejemplos')
-      const ids = agent.importBusinesses(parsed.ok)
-      send(res, 200, { imported: ids.length, businessIds: ids, errors: parsed.errors, nextOffset: parsed.nextOffset ?? null, candidates: parsed.candidates ?? null })
+      const { ids, excluded } = agent.importChecked(parsed.ok)
+      send(res, 200, { imported: ids.length, businessIds: ids, excluded, errors: parsed.errors, nextOffset: parsed.nextOffset ?? null, candidates: parsed.candidates ?? null })
     }],
     ['POST', /^\/v1\/tasks$/, async (req, res) => {
       const body = await readBody(req)
@@ -86,7 +105,9 @@ export function createServer(agent, config, { fetchImpl = globalThis.fetch } = {
       if (Array.isArray(body.businesses)) {
         const parsed = parseRows(body.format === 'citypulse' ? 'citypulse' : 'manual', body.businesses)
         if (parsed.errors.length && !parsed.ok.length) throw new TaskError(400, `Ningún negocio válido: ${parsed.errors[0].error}`)
-        ids = agent.importBusinesses(parsed.ok)
+        const r = agent.importChecked(parsed.ok)
+        if (!r.ids.length && r.excluded) throw new TaskError(400, 'Todos los negocios enviados están excluidos (se pidió no volver a investigarlos)')
+        ids = r.ids
       }
       const task = agent.createTask({ businessIds: ids, pendingLimit: Number.parseInt(body.pendingLimit, 10) || undefined, force: Boolean(body.force), requestedBy: body.requestedBy ?? (req.headers['x-requested-by'] || 'api') })
       send(res, 202, task)
@@ -108,8 +129,12 @@ export function createServer(agent, config, { fetchImpl = globalThis.fetch } = {
       const f = agent.getFicha(decodeURIComponent(m[1]))
       return f ? send(res, 200, f) : fail(res, 404, 'not_found', 'Ficha no encontrada')
     }],
+    ['DELETE', /^\/v1\/businesses\/([^/]+)$/, (req, res, m, q) => send(res, 200, agent.forget(decodeURIComponent(m[1]), { exclude: q.get('exclude') !== 'false' }))],
+    ['GET', /^\/v1\/exclusions$/, (req, res) => send(res, 200, { count: agent.exclusionsCount() })],
+    ['DELETE', /^\/v1\/exclusions\/(.+)$/, (req, res, m) => send(res, 200, agent.unexclude(decodeURIComponent(m[1])))],
+    ['POST', /^\/v1\/maintenance\/purge$/, (req, res) => send(res, 200, agent.purge())],
     ['GET', /^\/v1\/logs$/, (req, res) => send(res, 200, { items: agent.logs({ limit: 300 }) })],
-    ['GET', /^\/v1\/status$/, (req, res) => send(res, 200, { sources: agent.sourcesStatus(), usage: agent.usage(), citypulseConfigured: Boolean(config.citypulse.url && config.citypulse.key), model: agent.model.id, fichaTtlDays: config.fichaTtlDays })],
+    ['GET', /^\/v1\/status$/, (req, res) => send(res, 200, { sources: agent.sourcesStatus(), usage: agent.usage(), citypulseConfigured: Boolean(config.citypulse.url && config.citypulse.key), model: agent.model.id, fichaTtlDays: config.fichaTtlDays, retention: config.retention, exclusions: agent.exclusionsCount() })],
   ]
 
   return http.createServer(async (req, res) => {
@@ -117,7 +142,10 @@ export function createServer(agent, config, { fetchImpl = globalThis.fetch } = {
     try {
       if (url.pathname === '/health') return send(res, 200, { ok: true, agent: 'pf-contact-researcher' })
       if (url.pathname === '/agent') return send(res, 200, manifest(agent))
+      if (url.pathname === '/openapi.json') return send(res, 200, openapi(agent))
       if (url.pathname.startsWith('/v1/')) {
+        const rl = limiter(req.socket.remoteAddress ?? 'desconocido')
+        if (!rl.ok) return send(res, 429, { error: { code: 'rate_limited', message: `Demasiadas peticiones; vuelve a intentarlo en ${rl.retryAfter} s` } }, undefined, { 'retry-after': String(rl.retryAfter) })
         if (!tokenOk(req)) return fail(res, 401, 'unauthorized', 'Falta o no es válido el token (Authorization: Bearer …)')
         for (const [method, re, handler] of routes) {
           const m = re.exec(url.pathname)
@@ -133,7 +161,7 @@ export function createServer(agent, config, { fetchImpl = globalThis.fetch } = {
         'referrer-policy': 'no-referrer',
       })
     } catch (e) {
-      if (e instanceof TaskError) return fail(res, e.status, 'bad_request', e.message)
+      if (e instanceof TaskError) return fail(res, e.status, { 404: 'not_found', 409: 'conflict', 413: 'too_large' }[e.status] ?? 'bad_request', e.message)
       if (e instanceof ImportError) return fail(res, 400, 'import_error', e.message)
       console.error(e)
       return fail(res, 500, 'internal', 'Error interno')

@@ -73,6 +73,13 @@ create table if not exists logs (
 );
 create index if not exists logs_task on logs(task_id, id);
 
+-- Negocios que no se deben volver a investigar (p. ej. pidieron que se borraran sus datos).
+-- Solo se guardan referencias (id, est:<uuid>, node/123), nunca el nombre ni datos de contacto.
+create table if not exists exclusions (
+  key        text primary key,
+  created_at text not null
+);
+
 create table if not exists usage (
   provider text not null,
   period   text not null,  -- AAAA-MM

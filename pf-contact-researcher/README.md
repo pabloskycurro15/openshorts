@@ -141,8 +141,38 @@ El endpoint puede ser cualquier servicio, por ejemplo uno de JARVIS. Recibe `POS
 | GET | `/v1/tasks/{id}/results` · `results.csv` · `logs` | Fichas en JSON o CSV y registro. |
 | GET | `/v1/fichas` · `/v1/fichas.csv` · `/v1/fichas/{businessId}` | Todas las fichas. |
 | GET | `/v1/status` | Fuentes activas y consumo de las APIs de pago. |
+| DELETE | `/v1/businesses/{id}` | Borra todo lo guardado del negocio y lo excluye (`?exclude=false` para no excluir). |
+| GET · DELETE | `/v1/exclusions` · `/v1/exclusions/{ref}` | Cuántos negocios están excluidos · quitar una exclusión. |
+| POST | `/v1/maintenance/purge` | Ejecuta ya la limpieza por retención. |
+| GET | `/openapi.json` | Especificación OpenAPI 3.1 de todo lo anterior. Sin token. |
 
 Autenticación: `Authorization: Bearer <AGENT_TOKEN>`.
+
+Límite: `API_RATE_LIMIT` peticiones por minuto y cliente en `/v1` (240 por defecto; la interfaz abierta consume unas 90). Al superarlo responde `429` con `Retry-After`. Ojo: detrás de un proxy inverso todas las peticiones llegan con la misma IP y el límite pasa a ser global.
+
+## Borrado de datos y retención
+
+- **Borrar un negocio** (botón «Borrar» en la interfaz o `DELETE /v1/businesses/{id}`): elimina su ficha, su registro y su paso por las tareas. Además lo añade a una lista de exclusión para que no vuelva a entrar aunque CITYPULSE lo mande otra vez. La lista guarda solo referencias (id, `est:…`, `node/…`), nunca nombre ni datos de contacto. Sirve para atender una petición de supresión (RGPD).
+- **Limpieza automática** al arrancar y cada 24 h:
+  - fichas caducadas hace más de 30 días;
+  - registros de más de 90 días;
+  - tareas terminadas hace más de 180 días;
+  - negocios importados que llevan 180 días sin ficha ni tarea.
+
+  Todos los plazos se cambian en `.env`.
+
+## Instalarlo en un servidor (Docker)
+
+```bash
+docker build -t pf-contact-researcher .
+docker run -d --name pf-contact-researcher -p 8790:8790 \
+  -v pfcr-data:/data --env-file .env pf-contact-researcher
+```
+
+- El `.env` del servidor debe tener un `AGENT_TOKEN` largo; sin él, el contenedor no arranca (escucha en `0.0.0.0`).
+- La base de datos vive en el volumen `/data`: hay que conservarlo entre despliegues.
+- Sirve cualquier alojamiento con Docker y disco persistente. Lo ponemos detrás de HTTPS (Caddy, Nginx o el propio alojamiento) antes de abrirlo a JARVIS.
+- El contenedor trae un *healthcheck* contra `/health`.
 
 ### Cómo se conectará JARVIS
 
@@ -163,5 +193,6 @@ Opcionalmente, JARVIS puede ofrecer su modelo en `MODEL_ENDPOINT`.
 - **Sin web ni datos en OSM no hay casi nada que confirmar.** Los prospectos de CITYPULSE son justo negocios sin web anotada. En la prueba real (`docs/prueba-real.md`), 13 de 20 quedaron sin teléfono con las fuentes gratuitas. Para ellos hace falta Google Places u otra fuente de pago.
 - **Webs que se cargan con JavaScript:** si el contenido no está en el HTML, el agente no puede confirmar la web.
 - **Una web compartida por varios negocios** (por ejemplo, un hotel con su restaurante) puede listar redes o correos de otro negocio del grupo. La web cuenta como oficial porque menciona el negocio.
-- **Persistencia:** la base de datos es un archivo local. En un alojamiento sin disco persistente se pierde al reiniciar.
+- **Persistencia:** la base de datos es un archivo local (SQLite). En un alojamiento sin disco persistente se pierde al reiniciar, y no admite varias instancias a la vez.
+- **El borrado no alcanza las copias:** si haces copias de seguridad del volumen `/data`, un negocio borrado sigue en las copias antiguas hasta que caduquen.
 - **SSRF:** se bloquean IP privadas y se valida cada redirección. Un ataque de *DNS rebinding* entre la comprobación y la conexión no está cubierto.
