@@ -70,6 +70,8 @@ grant insert on public.reports to service_role;
 --     difiere ≥ p_threshold (proporción) del periodo anterior del mismo indicador,
 --     municipio, zona y fuente. Es una comparación de dos hechos almacenados: no se
 --     interpreta. Dedupe por observación: no se repite aunque el escaneo se reejecute.
+--     Sólo el periodo más reciente de cada serie, y sólo si el valor anterior ya estaba
+--     almacenado antes de la ventana: una carga histórica no genera avisos.
 create or replace function citypulse.scan_relevant_changes(p_since interval default interval '26 hours', p_threshold double precision default 0.10)
 returns integer language plpgsql security definer set search_path = '' as $$
 declare r record; n integer := 0;
@@ -81,11 +83,15 @@ begin
     join public.cities c on c.id = cur.city_id
     join public.indicator_definitions d on d.code = cur.indicator_code
     cross join lateral (
-      select p.value, p.period_end from public.indicator_latest p
+      select p.value, p.period_end, p.created_at from public.indicator_latest p
       where p.indicator_code = cur.indicator_code and p.city_id = cur.city_id and p.source_id = cur.source_id
         and p.zone_id is not distinct from cur.zone_id and p.period_end < cur.period_start
       order by p.period_end desc limit 1) prev
     where cur.created_at >= now() - p_since
+      and prev.created_at < now() - p_since
+      and not exists (select 1 from public.indicator_latest l
+                      where l.indicator_code = cur.indicator_code and l.city_id = cur.city_id and l.source_id = cur.source_id
+                        and l.zone_id is not distinct from cur.zone_id and l.period_start > cur.period_start)
       and prev.value <> 0
       and abs(cur.value - prev.value) / abs(prev.value) >= p_threshold
   loop

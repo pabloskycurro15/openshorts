@@ -9,7 +9,11 @@ insert into public.indicator_observations (indicator_code, city_id, period_start
   ('test.metric', 'nerja', '2023-01-01', '2023-12-31', 100, 'fact', 'ine.padron', now() - interval '400 days', now() - interval '400 days'),
   ('test.metric', 'nerja', '2024-01-01', '2024-12-31', 115, 'fact', 'ine.padron', now(), now()),
   ('test.flat',   'nerja', '2023-01-01', '2023-12-31', 100, 'fact', 'ine.padron', now() - interval '400 days', now() - interval '400 days'),
-  ('test.flat',   'nerja', '2024-01-01', '2024-12-31', 105, 'fact', 'ine.padron', now(), now());
+  ('test.flat',   'nerja', '2024-01-01', '2024-12-31', 105, 'fact', 'ine.padron', now(), now()),
+  -- carga histórica: ambos periodos llegan a la vez (+50 % y +100 %): no debe avisar
+  ('test.flat',   'torrox', '2022-01-01', '2022-12-31', 100, 'fact', 'ine.padron', now(), now()),
+  ('test.flat',   'torrox', '2023-01-01', '2023-12-31', 150, 'fact', 'ine.padron', now(), now()),
+  ('test.flat',   'torrox', '2024-01-01', '2024-12-31', 300, 'fact', 'ine.padron', now(), now());
 
 -- Fuentes de prueba: una diaria sin éxito reciente y otra irregular.
 insert into public.sources (id, name, publisher, kind, homepage, license, attribution, update_frequency, terms_reviewed, enabled) values
@@ -35,7 +39,7 @@ begin
     raise exception 'FALLO: título del aviso: %', (select title from public.notifications where dedupe_key = 'change:' || v_id);
   end if;
   if exists (select 1 from public.notifications n join public.indicator_observations o on n.dedupe_key = 'change:' || o.id where o.indicator_code = 'test.flat') then
-    raise exception 'FALLO: aviso por un cambio inferior al umbral';
+    raise exception 'FALLO: aviso por un cambio inferior al umbral o por una carga histórica';
   end if;
   raise notice 'OK 15a: cambio relevante notificado una sola vez (%)', n;
 end $$;
