@@ -177,7 +177,12 @@ export function AssistantPage({ api = defaultApi }: { api?: AssistantApi }) {
   const convList = convs.state === 'ready' ? convs.data : []
 
   return (
-    <div className="mx-auto grid max-w-6xl gap-4 lg:grid-cols-[16rem_1fr]">
+    <div className="mx-auto max-w-6xl space-y-4 p-4 md:p-8">
+    <header>
+      <h1 className="text-xl font-semibold text-ink-100">Asistente IA</h1>
+      <p className="text-sm text-ink-500">Respuestas con citas comprobadas en la base de datos. Distingue hechos, estimaciones e hipótesis.</p>
+    </header>
+    <div className="grid gap-4 lg:grid-cols-[16rem_1fr]">
       <Panel title="Conversaciones" className="h-fit" action={
         <button type="button" onClick={() => void openConversation(null)} disabled={running}
           className="cp-press rounded-full border border-pulse-500/60 px-3 py-1 text-xs text-pulse-400 disabled:opacity-40">Nueva</button>}>
@@ -265,6 +270,7 @@ export function AssistantPage({ api = defaultApi }: { api?: AssistantApi }) {
             : <button type="submit" disabled={!configured || !question.trim()} className="cp-press self-end rounded-xl bg-pulse-500 px-4 py-2 text-sm font-medium text-ink-950 disabled:opacity-40">Enviar</button>}
         </form>
       </div>
+    </div>
     </div>
   )
 }

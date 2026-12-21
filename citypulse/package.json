@@ -17,7 +17,8 @@
     "test:functions": "vitest run --root supabase/functions",
     "db:test": "bash supabase/tests/run-local.sh",
     "check": "npm run typecheck && npm run lint && npm run test && npm run build",
-    "build:functions": "node scripts/build-functions.mjs"
+    "build:functions": "node scripts/build-functions.mjs",
+    "e2e": "npm run e2e -w web"
   },
   "engines": {
     "node": ">=20"

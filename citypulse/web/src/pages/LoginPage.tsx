@@ -38,6 +38,12 @@ export function LoginPage() {
         <input id="password" type="password" autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)}
           className="mt-1 w-full rounded-lg border border-ink-700 bg-ink-950 px-3 py-2 text-sm outline-none transition-colors focus:border-pulse-500" />
         {error && <p role="alert" className="mt-3 text-sm text-red-300">{error}</p>}
+        {state.status === 'denied' && (
+          <div role="alert" className="mt-4 rounded-lg border border-amber-400/40 bg-amber-400/10 px-3 py-2 text-xs text-amber-100">
+            La cuenta {state.user.email ?? ''} no es administradora de CITYPULSE.{' '}
+            <button type="button" onClick={() => void backend?.signOut()} className="underline">Cerrar sesión</button>
+          </div>
+        )}
         <button type="submit" disabled={busy}
           className="cp-press mt-6 w-full rounded-lg bg-pulse-500 py-2 text-sm font-medium text-ink-950 transition-colors hover:bg-pulse-400 disabled:opacity-60">
           {busy ? 'Entrando…' : 'Entrar'}

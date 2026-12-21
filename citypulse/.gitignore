@@ -7,3 +7,5 @@ dist
 coverage
 supabase/.branches
 supabase/.temp
+test-results
+playwright-report

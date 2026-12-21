@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react'
+import { fireEvent, render, screen, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { describe, expect, it } from 'vitest'
 import App from './App'
@@ -20,8 +20,8 @@ describe('configuración pública', () => {
 })
 
 describe('rutas', () => {
-  it('la navegación móvil no supera 5 elementos', () => {
-    expect(MODULES.filter((m) => m.primary).length).toBeLessThanOrEqual(5)
+  it('la navegación móvil tiene 4 módulos principales más «Más»', () => {
+    expect(MODULES.filter((m) => m.primary).length).toBeLessThanOrEqual(4)
   })
 
   for (const m of MODULES.filter((x) => x.status === 'pending')) {
@@ -31,6 +31,18 @@ describe('rutas', () => {
       expect(screen.getByRole('status')).toHaveTextContent('pendiente')
     })
   }
+
+  it('en móvil, «Más» da acceso a todos los módulos que no están en la barra', () => {
+    render(<MemoryRouter initialEntries={['/ajustes']}><App /></MemoryRouter>)
+    const bar = screen.getByRole('navigation', { name: 'Navegación móvil' })
+    const more = within(bar).getByRole('button', { name: /Más/ })
+    expect(more).toHaveAttribute('aria-expanded', 'false')
+    fireEvent.click(more)
+    const sheet = screen.getByRole('dialog', { name: 'Más módulos' })
+    for (const m of MODULES.filter((x) => !x.primary)) expect(within(sheet).getByRole('link', { name: new RegExp(m.label) })).toHaveAttribute('href', m.path)
+    fireEvent.click(within(sheet).getByRole('link', { name: /Informes/ }))
+    expect(screen.queryByRole('dialog')).toBeNull()
+  })
 
   it('la página de ajustes muestra el estado real de Supabase', () => {
     render(<MemoryRouter initialEntries={['/ajustes']}><App /></MemoryRouter>)

@@ -35,6 +35,6 @@ export const MODULES: readonly ModuleDef[] = [
     summary: 'PDF territorial, comparativo, sectorial, de oportunidad y de investigación: tablas, gráficos, naturaleza del dato, fuentes verificadas y fecha. Bucket privado y URL firmada.' },
   { id: 'notifications', path: '/avisos', label: 'Notificaciones', short: 'Avisos', icon: '◔', phase: 8, status: 'in_progress', primary: false,
     summary: 'Avisos agrupados de ingestas, errores, oportunidades nuevas, cambios ≥10 % y fuentes sin datos recientes (escaneo diario).' },
-  { id: 'settings', path: '/ajustes', label: 'Configuración', short: 'Ajustes', icon: '⚙', phase: 1, status: 'in_progress', primary: true,
+  { id: 'settings', path: '/ajustes', label: 'Configuración', short: 'Ajustes', icon: '⚙', phase: 1, status: 'in_progress', primary: false,
     summary: 'Estado de conexiones, base de datos, IA y preferencias.' },
 ] as const
