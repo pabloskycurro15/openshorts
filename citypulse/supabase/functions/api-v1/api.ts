@@ -12,7 +12,7 @@
 import { Sector } from '../../../packages/domain/src/index.ts';
 import { OPENAPI } from './openapi.ts';
 
-export const API_SCOPES = ['stats:read', 'opportunities:read', 'analysis:request', 'compare:read', 'data_status:read', 'reports:read'] as const;
+export const API_SCOPES = ['stats:read', 'opportunities:read', 'analysis:request', 'compare:read', 'data_status:read', 'reports:read', 'places:read'] as const;
 export type ApiScope = (typeof API_SCOPES)[number];
 export const RATE_LIMIT_PER_MINUTE = 60;
 
@@ -53,6 +53,8 @@ const ROUTES: Route[] = [
   { method: 'GET', pattern: /^\/v1\/compare$/, scope: 'compare:read', name: 'compare' },
   { method: 'GET', pattern: /^\/v1\/data-status$/, scope: 'data_status:read', name: 'data-status' },
   { method: 'GET', pattern: /^\/v1\/reports\/([^/]+)$/, scope: 'reports:read', name: 'report' },
+  { method: 'GET', pattern: /^\/v1\/places$/, scope: 'places:read', name: 'places' },
+  { method: 'GET', pattern: /^\/v1\/zones$/, scope: 'places:read', name: 'zones' },
 ];
 export const ROUTE_PATHS = ROUTES.map((r) => r.pattern.source);
 
@@ -75,6 +77,75 @@ const envelope = (data: unknown, now: Date) => ({
     notice: 'Cada valor indica su naturaleza (fact/estimate/hypothesis), periodo y referencia. Las oportunidades son hipótesis de estudio, no recomendaciones de inversión.',
   },
 });
+
+export const WEB_STATUSES = ['listed', 'not_listed', 'not_tracked'] as const;
+
+/**
+ * Traduce los parámetros de `/v1/places` a los de `establishments_search`, validando
+ * antes de llegar a la base de datos (la función SQL vuelve a validar).
+ */
+export function parsePlacesQuery(q: URLSearchParams): { args: Record<string, unknown> } | { error: string } {
+  const args: Record<string, unknown> = {};
+  const text = (name: string, max: number) => {
+    const v = q.get(name)?.trim();
+    if (!v) return undefined;
+    return v.length <= max ? v : null;
+  };
+  const sector = q.get('sector');
+  if (sector !== null) {
+    if (!Sector.safeParse(sector).success) return { error: `sector no válido; valores: ${Sector.options.join(', ')}` };
+    args.p_sector = sector;
+  }
+  const web = q.get('web');
+  if (web !== null) {
+    if (!(WEB_STATUSES as readonly string[]).includes(web)) return { error: `web no válido; valores: ${WEB_STATUSES.join(', ')}` };
+    args.p_web = web;
+  }
+  const chains = q.get('chains');
+  if (chains !== null) {
+    if (chains !== 'exclude' && chains !== 'only') return { error: 'chains debe ser exclude u only' };
+    args.p_chains = chains;
+  }
+  for (const [name, key, max] of [['q', 'p_query', 80], ['street', 'p_street', 120]] as const) {
+    const v = text(name, max);
+    if (v === null) return { error: `${name} demasiado largo (máx. ${max})` };
+    if (v !== undefined) args[key] = v;
+  }
+  const postcode = q.get('postcode');
+  if (postcode !== null) {
+    if (!/^\d{5}$/.test(postcode)) return { error: 'postcode debe tener 5 dígitos' };
+    args.p_postcode = postcode;
+  }
+  const zone = q.get('zone');
+  if (zone !== null) {
+    if (!UUID_RE.test(zone)) return { error: 'zone no válido (id de /v1/zones)' };
+    args.p_zone = zone;
+  }
+  const num = (name: string) => {
+    const v = q.get(name);
+    if (v === null) return undefined;
+    const n = Number(v);
+    return v.trim() !== '' && Number.isFinite(n) ? n : NaN;
+  };
+  const lat = num('lat'), lon = num('lon'), radius = num('radius');
+  if ([lat, lon, radius].some((n) => Number.isNaN(n))) return { error: 'lat, lon y radius deben ser números' };
+  if ((lat === undefined) !== (lon === undefined) || (radius !== undefined && lat === undefined)) return { error: 'lat, lon y radius van juntos' };
+  if (lat !== undefined && lon !== undefined) {
+    if (Math.abs(lat) > 90 || Math.abs(lon) > 180) return { error: 'coordenadas fuera de rango' };
+    if (radius !== undefined && (!Number.isInteger(radius) || radius < 50 || radius > 5000)) return { error: 'radius en metros, entero entre 50 y 5000' };
+    Object.assign(args, { p_lat: lat, p_lon: lon, p_radius_m: radius ?? 500 });
+  }
+  const limit = num('limit'), offset = num('offset');
+  if (limit !== undefined) {
+    if (!Number.isInteger(limit) || limit < 1 || limit > 500) return { error: 'limit entre 1 y 500' };
+    args.p_limit = limit;
+  }
+  if (offset !== undefined) {
+    if (!Number.isInteger(offset) || offset < 0) return { error: 'offset debe ser un entero ≥ 0' };
+    args.p_offset = offset;
+  }
+  return { args };
+}
 
 async function dispatch(route: Route, match: RegExpExecArray, url: URL, deps: ApiDeps): Promise<ApiResult> {
   const q = url.searchParams;
@@ -122,6 +193,18 @@ async function dispatch(route: Route, match: RegExpExecArray, url: URL, deps: Ap
         sectors: await deps.rpc('ai_sector_counts', { p_city: c }),
       })));
       return { status: 200, body: envelope({ cities: rows, note: 'Valores tal como los publica cada fuente; comprobar periodos antes de comparar.' }, deps.now()) };
+    }
+    case 'places': {
+      const c = city();
+      if (!c) return error(400, 'bad_request', 'Parámetro city obligatorio (p. ej. nerja)');
+      const parsed = parsePlacesQuery(q);
+      if ('error' in parsed) return error(400, 'bad_request', parsed.error);
+      return { status: 200, body: envelope(await deps.rpc('establishments_search', { p_city: c, ...parsed.args }), deps.now()) };
+    }
+    case 'zones': {
+      const c = city();
+      if (!c) return error(400, 'bad_request', 'Parámetro city obligatorio (p. ej. nerja)');
+      return { status: 200, body: envelope({ city: c, zones: await deps.rpc('zones_list', { p_city: c }) }, deps.now()) };
     }
     case 'data-status': return { status: 200, body: envelope(await deps.rpc('ai_data_status', {}), deps.now()) };
     case 'report': {

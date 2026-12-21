@@ -459,6 +459,141 @@ const OPENAPI = {
 				404: err("Inexistente"),
 				...common
 			}
+		} },
+		"/v1/places": { get: {
+			summary: "Negocios/locales registrados con estado de web, dirección y ubicación (sin datos de contacto)",
+			"x-scope": "places:read",
+			description: "Ejemplo: negocios de Nerja sin web anotada, sin cadenas: ?city=nerja&web=not_listed&chains=exclude. La ausencia de web anotada NO prueba que el negocio no tenga web: hay que verificarlo.",
+			parameters: [
+				{
+					...city,
+					required: true
+				},
+				{
+					name: "sector",
+					in: "query",
+					schema: { type: "string" },
+					description: "Sector normalizado (accommodation, food_drink, retail_other…)"
+				},
+				{
+					name: "web",
+					in: "query",
+					schema: {
+						type: "string",
+						enum: [
+							"listed",
+							"not_listed",
+							"not_tracked"
+						]
+					},
+					description: "listed: la fuente registra web (hecho). not_listed: la fuente no la tiene anotada (no implica que no exista). not_tracked: la fuente no registra webs."
+				},
+				{
+					name: "chains",
+					in: "query",
+					schema: {
+						type: "string",
+						enum: ["exclude", "only"]
+					},
+					description: "Excluir o mostrar sólo cadenas/marcas (etiqueta brand en OSM)"
+				},
+				{
+					name: "q",
+					in: "query",
+					schema: {
+						type: "string",
+						maxLength: 80
+					},
+					description: "Texto en el nombre"
+				},
+				{
+					name: "street",
+					in: "query",
+					schema: {
+						type: "string",
+						maxLength: 120
+					},
+					description: "Texto en la calle (addr:street)"
+				},
+				{
+					name: "postcode",
+					in: "query",
+					schema: {
+						type: "string",
+						pattern: "^[0-9]{5}$"
+					},
+					description: "Código postal"
+				},
+				{
+					name: "zone",
+					in: "query",
+					schema: {
+						type: "string",
+						format: "uuid"
+					},
+					description: "Zona de /v1/zones"
+				},
+				{
+					name: "lat",
+					in: "query",
+					schema: { type: "number" },
+					description: "Centro de búsqueda (con lon)"
+				},
+				{
+					name: "lon",
+					in: "query",
+					schema: { type: "number" },
+					description: "Centro de búsqueda (con lat)"
+				},
+				{
+					name: "radius",
+					in: "query",
+					schema: {
+						type: "integer",
+						minimum: 50,
+						maximum: 5e3,
+						default: 500
+					},
+					description: "Radio en metros"
+				},
+				{
+					name: "limit",
+					in: "query",
+					schema: {
+						type: "integer",
+						minimum: 1,
+						maximum: 500,
+						default: 50
+					}
+				},
+				{
+					name: "offset",
+					in: "query",
+					schema: {
+						type: "integer",
+						minimum: 0,
+						default: 0
+					}
+				}
+			],
+			responses: {
+				200: ok("Negocios, recuentos por estado de web y notas"),
+				400: err("Parámetros no válidos"),
+				...common
+			}
+		} },
+		"/v1/zones": { get: {
+			summary: "Zonas cargadas (barrios, núcleos, secciones) para filtrar /v1/places",
+			"x-scope": "places:read",
+			parameters: [{
+				...city,
+				required: true
+			}],
+			responses: {
+				200: ok("Zonas"),
+				400: err("Parámetros no válidos"),
+				...common
+			}
 		} }
 	}
 };
@@ -547,6 +682,18 @@ const ROUTES = [
 		pattern: /^\/v1\/reports\/([^/]+)$/,
 		scope: "reports:read",
 		name: "report"
+	},
+	{
+		method: "GET",
+		pattern: /^\/v1\/places$/,
+		scope: "places:read",
+		name: "places"
+	},
+	{
+		method: "GET",
+		pattern: /^\/v1\/zones$/,
+		scope: "places:read",
+		name: "zones"
 	}
 ];
 const ROUTE_PATHS = ROUTES.map((r) => r.pattern.source);
@@ -568,6 +715,93 @@ const envelope = (data, now) => ({
 		notice: "Cada valor indica su naturaleza (fact/estimate/hypothesis), periodo y referencia. Las oportunidades son hipótesis de estudio, no recomendaciones de inversión."
 	}
 });
+const WEB_STATUSES = [
+	"listed",
+	"not_listed",
+	"not_tracked"
+];
+/**
+* Traduce los parámetros de `/v1/places` a los de `establishments_search`, validando
+* antes de llegar a la base de datos (la función SQL vuelve a validar).
+*/
+function parsePlacesQuery(q) {
+	const args = {};
+	const text = (name, max) => {
+		const v = q.get(name)?.trim();
+		if (!v) return void 0;
+		return v.length <= max ? v : null;
+	};
+	const sector = q.get("sector");
+	if (sector !== null) {
+		if (!Sector.safeParse(sector).success) return { error: `sector no válido; valores: ${Sector.options.join(", ")}` };
+		args.p_sector = sector;
+	}
+	const web = q.get("web");
+	if (web !== null) {
+		if (!WEB_STATUSES.includes(web)) return { error: `web no válido; valores: ${WEB_STATUSES.join(", ")}` };
+		args.p_web = web;
+	}
+	const chains = q.get("chains");
+	if (chains !== null) {
+		if (chains !== "exclude" && chains !== "only") return { error: "chains debe ser exclude u only" };
+		args.p_chains = chains;
+	}
+	for (const [name, key, max] of [[
+		"q",
+		"p_query",
+		80
+	], [
+		"street",
+		"p_street",
+		120
+	]]) {
+		const v = text(name, max);
+		if (v === null) return { error: `${name} demasiado largo (máx. ${max})` };
+		if (v !== void 0) args[key] = v;
+	}
+	const postcode = q.get("postcode");
+	if (postcode !== null) {
+		if (!/^\d{5}$/.test(postcode)) return { error: "postcode debe tener 5 dígitos" };
+		args.p_postcode = postcode;
+	}
+	const zone = q.get("zone");
+	if (zone !== null) {
+		if (!UUID_RE.test(zone)) return { error: "zone no válido (id de /v1/zones)" };
+		args.p_zone = zone;
+	}
+	const num = (name) => {
+		const v = q.get(name);
+		if (v === null) return void 0;
+		const n = Number(v);
+		return v.trim() !== "" && Number.isFinite(n) ? n : NaN;
+	};
+	const lat = num("lat"), lon = num("lon"), radius = num("radius");
+	if ([
+		lat,
+		lon,
+		radius
+	].some((n) => Number.isNaN(n))) return { error: "lat, lon y radius deben ser números" };
+	if (lat === void 0 !== (lon === void 0) || radius !== void 0 && lat === void 0) return { error: "lat, lon y radius van juntos" };
+	if (lat !== void 0 && lon !== void 0) {
+		if (Math.abs(lat) > 90 || Math.abs(lon) > 180) return { error: "coordenadas fuera de rango" };
+		if (radius !== void 0 && (!Number.isInteger(radius) || radius < 50 || radius > 5e3)) return { error: "radius en metros, entero entre 50 y 5000" };
+		Object.assign(args, {
+			p_lat: lat,
+			p_lon: lon,
+			p_radius_m: radius ?? 500
+		});
+	}
+	const limit = num("limit"), offset = num("offset");
+	if (limit !== void 0) {
+		if (!Number.isInteger(limit) || limit < 1 || limit > 500) return { error: "limit entre 1 y 500" };
+		args.p_limit = limit;
+	}
+	if (offset !== void 0) {
+		if (!Number.isInteger(offset) || offset < 0) return { error: "offset debe ser un entero ≥ 0" };
+		args.p_offset = offset;
+	}
+	return { args };
+}
 async function dispatch(route, match, url, deps) {
 	const q = url.searchParams;
 	const city = (name = "city") => {
@@ -641,6 +875,30 @@ async function dispatch(route, match, url, deps) {
 				body: envelope({
 					cities: rows,
 					note: "Valores tal como los publica cada fuente; comprobar periodos antes de comparar."
+				}, deps.now())
+			};
+		}
+		case "places": {
+			const c = city();
+			if (!c) return error(400, "bad_request", "Parámetro city obligatorio (p. ej. nerja)");
+			const parsed = parsePlacesQuery(q);
+			if ("error" in parsed) return error(400, "bad_request", parsed.error);
+			return {
+				status: 200,
+				body: envelope(await deps.rpc("establishments_search", {
+					p_city: c,
+					...parsed.args
+				}), deps.now())
+			};
+		}
+		case "zones": {
+			const c = city();
+			if (!c) return error(400, "bad_request", "Parámetro city obligatorio (p. ej. nerja)");
+			return {
+				status: 200,
+				body: envelope({
+					city: c,
+					zones: await deps.rpc("zones_list", { p_city: c })
 				}, deps.now())
 			};
 		}

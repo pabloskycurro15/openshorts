@@ -13,6 +13,7 @@ const RadarPage = lazy(() => import('./features/radar/RadarPage').then((m) => ({
 const ComparePage = lazy(() => import('./features/compare/ComparePage').then((m) => ({ default: m.ComparePage })))
 const ReportsPage = lazy(() => import('./features/reports/ReportsPage').then((m) => ({ default: m.ReportsPage })))
 const NotificationsPage = lazy(() => import('./features/notifications/NotificationsPage').then((m) => ({ default: m.NotificationsPage })))
+const PlacesPage = lazy(() => import('./features/places/PlacesPage').then((m) => ({ default: m.PlacesPage })))
 const DataCenterPage = lazy(() => import('./features/data/DataCenterPage').then((m) => ({ default: m.DataCenterPage })))
 
 const PAGES: Record<string, ReactNode> = {
@@ -23,6 +24,7 @@ const PAGES: Record<string, ReactNode> = {
   radar: <Suspense fallback={null}><RadarPage /></Suspense>,
   compare: <Suspense fallback={null}><ComparePage /></Suspense>,
   reports: <Suspense fallback={null}><ReportsPage /></Suspense>,
+  places: <Suspense fallback={null}><PlacesPage /></Suspense>,
   notifications: <Suspense fallback={null}><NotificationsPage /></Suspense>,
 }
 

@@ -13,7 +13,7 @@ set role anon;
 do $$
 declare s jsonb := public.system_status();
 begin
-  if (s->'counts'->>'cities')::int <> 2 or s->>'schemaVersion' <> '20261230000000' then raise exception 'FALLO: estado para el visitante %', s; end if;
+  if (s->'counts'->>'cities')::int <> 2 or s->>'schemaVersion' <> '20261231000000' then raise exception 'FALLO: estado para el visitante %', s; end if;
   raise notice 'OK 9b: el visitante sin sesión ve el estado';
 end $$;
 reset role;

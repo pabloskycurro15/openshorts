@@ -116,7 +116,39 @@ describe('endpoints', () => {
     const r = await call(deps().d, 'GET', '/v1/openapi.json', null);
     expect(r.status).toBe(200);
     expect(Object.keys(OPENAPI.paths).sort()).toEqual(
-      ['/v1/analysis', '/v1/analysis/{run_id}', '/v1/cities', '/v1/compare', '/v1/data-status', '/v1/opportunities', '/v1/opportunities/{id}', '/v1/reports/{id}', '/v1/stats'],
+      ['/v1/analysis', '/v1/analysis/{run_id}', '/v1/cities', '/v1/compare', '/v1/data-status', '/v1/opportunities', '/v1/opportunities/{id}', '/v1/places', '/v1/reports/{id}', '/v1/stats', '/v1/zones'],
     );
+  });
+
+  it('places: «negocios de Nerja sin web» traduce filtros y exige el permiso places:read', async () => {
+    const sin = await call(deps().d, 'GET', '/v1/places', undefined, '?city=nerja&web=not_listed');
+    expect(sin).toMatchObject({ status: 403 });
+    const { d, rpc } = deps({ scopes: ['places:read'] });
+    const r = await call(d, 'GET', '/v1/places', undefined, '?city=nerja&web=not_listed&chains=exclude&sector=personal_services&street=%20Pintada%20&limit=100');
+    expect(r.status).toBe(200);
+    expect(rpc).toHaveBeenCalledWith('establishments_search', {
+      p_city: 'nerja', p_web: 'not_listed', p_chains: 'exclude', p_sector: 'personal_services', p_street: 'Pintada', p_limit: 100,
+    });
+    const cerca = await call(d, 'GET', '/v1/places', undefined, '?city=nerja&lat=36.7461&lon=-3.8772');
+    expect(cerca.status).toBe(200);
+    expect(rpc).toHaveBeenLastCalledWith('establishments_search', { p_city: 'nerja', p_lat: 36.7461, p_lon: -3.8772, p_radius_m: 500 });
+  });
+
+  it('places valida los parámetros antes de consultar', async () => {
+    const { d, rpc } = deps({ scopes: ['places:read'] });
+    for (const qs of ['', '?city=Nerja!', '?city=nerja&web=none', '?city=nerja&sector=x', '?city=nerja&chains=yes', '?city=nerja&postcode=297',
+      '?city=nerja&zone=1', '?city=nerja&lat=36.7', '?city=nerja&radius=100', '?city=nerja&lat=a&lon=1', '?city=nerja&lat=36.7&lon=-3.8&radius=9000',
+      '?city=nerja&limit=0', '?city=nerja&limit=501', '?city=nerja&offset=-1', `?city=nerja&q=${'x'.repeat(81)}`]) {
+      const r = await call(d, 'GET', '/v1/places', undefined, qs);
+      expect(r.status, qs).toBe(400);
+    }
+    expect(rpc).not.toHaveBeenCalled();
+  });
+
+  it('zones lista las zonas del municipio', async () => {
+    const { d, rpc } = deps({ scopes: ['places:read'] });
+    expect((await call(d, 'GET', '/v1/zones', undefined, '?city=torrox')).status).toBe(200);
+    expect(rpc).toHaveBeenCalledWith('zones_list', { p_city: 'torrox' });
+    expect((await call(d, 'GET', '/v1/zones')).status).toBe(400);
   });
 });

@@ -2,8 +2,8 @@
 -- se ejecutan en el SQL Editor de Supabase (rol postgres) o con service_role.
 --
 -- Crear (la clave completa se muestra UNA sola vez; sólo se guarda su SHA-256):
---   select public.api_client_create('JARVIS', array['stats:read', 'opportunities:read', 'compare:read', 'data_status:read', 'reports:read']);
--- Permisos posibles: stats:read, opportunities:read, compare:read, data_status:read, reports:read, analysis:request
+--   select public.api_client_create('JARVIS', array['stats:read', 'opportunities:read', 'compare:read', 'data_status:read', 'reports:read', 'places:read']);
+-- Permisos posibles: stats:read, opportunities:read, compare:read, data_status:read, reports:read, places:read, analysis:request
 --
 -- Revocar (efecto inmediato):
 --   select public.api_client_revoke('<id del cliente>');
