@@ -5,7 +5,10 @@
 #
 # Variables:
 #   CITYPULSE_FUNCTION_URL  https://<ref>.supabase.co/functions/v1/ingest
-#   CITYPULSE_PUSH_SECRET   secreto de envío (Vault `citypulse_push_secret`); nunca se imprime
+#   Autenticación (una de las dos):
+#     · en GitHub Actions con `permissions: id-token: write`: token OIDC de GitHub, pedido
+#       antes de cada envío (sin secretos; lo verifica supabase/functions/ingest/oidc.ts);
+#     · CITYPULSE_PUSH_SECRET: secreto de envío (Vault `citypulse_push_secret`); nunca se imprime
 #   CITYPULSE_OSM_CITIES    "nerja:345092 torrox:347400" (id CityPulse : relación OSM)
 #   CITYPULSE_OSM_REGION    ruta en los espejos (por defecto europe/spain/andalucia)
 #
@@ -14,7 +17,9 @@
 set -euo pipefail
 
 : "${CITYPULSE_FUNCTION_URL:?Falta CITYPULSE_FUNCTION_URL}"
-: "${CITYPULSE_PUSH_SECRET:?Falta CITYPULSE_PUSH_SECRET}"
+if [ -z "${CITYPULSE_PUSH_SECRET:-}" ] && [ -z "${ACTIONS_ID_TOKEN_REQUEST_URL:-}" ]; then
+  echo "::error::Sin autenticación: da al flujo 'id-token: write' o define CITYPULSE_PUSH_SECRET"; exit 1
+fi
 cities=${CITYPULSE_OSM_CITIES:-"nerja:345092 torrox:347400"}
 region=${CITYPULSE_OSM_REGION:-europe/spain/andalucia}
 here=$(cd "$(dirname "$0")" && pwd)
@@ -39,9 +44,19 @@ download "https://download.geofabrik.de/$region" \
   || { echo "::error::No se pudo descargar el extracto de OSM de ningún espejo"; exit 1; }
 echo "Extracto: $(du -h "$pbf" | cut -f1), datos a $(osmium fileinfo -g header.option.osmosis_replication_timestamp "$pbf" || echo '¿?')"
 
-# El secreto va en un fichero de cabeceras (no en la línea de órdenes ni en el log).
+# Las credenciales van en un fichero de cabeceras (no en la línea de órdenes ni en el log).
 umask 077
-printf 'x-citypulse-push: %s\nContent-Type: application/gzip\n' "$CITYPULSE_PUSH_SECRET" > "$work/headers"
+write_headers() {
+  if [ -n "${ACTIONS_ID_TOKEN_REQUEST_URL:-}" ]; then
+    # Token nuevo para cada envío (caducan en minutos); audiencia propia de CITYPULSE.
+    local tok
+    tok=$(curl -fsS -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" \
+      "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=citypulse-ingest" | jq -r '.value')
+    printf 'x-citypulse-oidc: %s\nContent-Type: application/gzip\n' "$tok" > "$work/headers"
+  else
+    printf 'x-citypulse-push: %s\nContent-Type: application/gzip\n' "$CITYPULSE_PUSH_SECRET" > "$work/headers"
+  fi
+}
 
 failed=0
 for entry in $cities; do
@@ -51,6 +66,7 @@ for entry in $cities; do
     echo "::error::$city: no se pudo recortar el extracto"; failed=1; continue
   fi
   gzip -9 -c "$work/$city.json" > "$work/$city.json.gz"
+  write_headers
   code=$(curl -sS -o "$work/$city.out" -w '%{http_code}' -m 170 -X POST \
     -H "@$work/headers" --data-binary "@$work/$city.json.gz" \
     "$CITYPULSE_FUNCTION_URL?source=osm.geofabrik&city=$city") || code=000

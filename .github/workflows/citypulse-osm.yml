@@ -2,7 +2,8 @@
 # La instancia pública de Overpass no admite uso automatizado; este trabajo descarga el
 # extracto regional una vez por semana y envía a Supabase sólo lo de cada municipio.
 #
-# Requiere el secreto del repositorio CITYPULSE_PUSH_SECRET (Vault `citypulse_push_secret`).
+# Se autentica con el token OIDC de GitHub (id-token: write): no necesita secretos. Supabase
+# sólo lo acepta de ESTE flujo, en main, de este repositorio (supabase/functions/ingest/oidc.ts).
 # Para activar o pausar un municipio: Data Center → OpenStreetMap (Geofabrik) → «Programada».
 name: CityPulse · OSM semanal
 
@@ -13,6 +14,7 @@ on:
 
 permissions:
   contents: read
+  id-token: write
 
 concurrency:
   group: citypulse-osm
@@ -32,17 +34,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           sparse-checkout: citypulse/scripts
-      - name: Comprobar configuración
-        env:
-          CITYPULSE_PUSH_SECRET: ${{ secrets.CITYPULSE_PUSH_SECRET }}
-        run: |
-          if [ -z "$CITYPULSE_PUSH_SECRET" ]; then
-            echo "::error::Falta el secreto CITYPULSE_PUSH_SECRET (Settings → Secrets and variables → Actions)"
-            exit 1
-          fi
       - name: Instalar osmium
         run: sudo apt-get update -qq && sudo apt-get install -y -qq osmium-tool
       - name: Descargar, recortar y enviar
-        env:
-          CITYPULSE_PUSH_SECRET: ${{ secrets.CITYPULSE_PUSH_SECRET }}
         run: scripts/osm-weekly.sh

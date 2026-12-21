@@ -54,3 +54,15 @@ Para volver a exigir sesión, basta una migración que restaure `citypulse.is_ad
   - la ingesta manual de INE padrón en Nerja funciona (30 observaciones sin cambios) y una repetida devuelve 429.
 - **Función `assistant`:** no se pudo borrar desde aquí (la API de gestión no aceptó la credencial). Se sustituyó por un *stub* que responde 410 «retirado», sin código de IA ni acceso a datos. Se puede borrar a mano en Supabase → Edge Functions.
 - Asesores de seguridad de Supabase: 0 avisos.
+
+## OpenStreetMap semanal sin secretos (OIDC)
+
+Desde aquí no se pueden guardar secretos de GitHub (el proxy de la sesión lo bloquea). En su lugar, el flujo `citypulse-osm.yml` se identifica con el **token OIDC que GitHub firma en cada ejecución** (`id-token: write`, audiencia `citypulse-ingest`).
+
+La función `ingest` comprueba la firma con las claves públicas de GitHub y exige:
+- el repositorio por **id**, para que un fork o un repositorio renombrado no cuenten;
+- la rama `main`;
+- el archivo de flujo exacto;
+- un evento `schedule` o `workflow_dispatch`.
+
+El token caduca en minutos y se pide uno nuevo antes de cada envío. Ya **no hace falta** `CITYPULSE_PUSH_SECRET`, que sigue aceptándose como alternativa. Pruebas en `supabase/functions/ingest/oidc.test.ts`: firma falsa, clave desconocida, `alg: none`, caducado, otra rama, otro flujo, fork y *pull request*.

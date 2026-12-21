@@ -8,13 +8,15 @@
  *       `x-citypulse-cron: <secreto>` (Vault `citypulse_cron_secret`, desde pg_cron) o
  *       desde la web, sin sesión; como máximo una ejecución manual por fuente y municipio
  *       cada MANUAL_COOLDOWN_MIN minutos (evita martillear las fuentes oficiales).
- *   · Envío (fuentes «push», p. ej. osm.geofabrik desde GitHub Actions):
+ *   · Envío (fuentes «push», p. ej. osm.geofabrik desde GitHub Actions): token OIDC de
+ *       GitHub en `x-citypulse-oidc` (sin secretos; ver oidc.ts) o bien
  *       POST ?source=…&city=… con cuerpo JSON comprimido (gzip) y
  *       `x-citypulse-push: <secreto>` (Vault `citypulse_push_secret`). Ese secreto SÓLO
  *       sirve para fuentes push, y éstas no se pueden lanzar en modo descarga.
  * Escribe SÓLO mediante las funciones `ingest_*` (service_role). Nunca expone la clave.
  */
 import { errorMessage, hasConnector, PUSH_SOURCES, runIngestion, type ConnectorCity, type IngestDeps, type PlannedRequest } from '../../../packages/connectors/src/index.ts';
+import { GITHUB_OIDC_JWKS_URL, type Jwk, verifyGithubOidc } from './oidc.ts';
 
 declare const Deno: {
   env: { get(name: string): string | undefined };
@@ -76,7 +78,27 @@ const MANUAL_COOLDOWN_MIN = 10;
 const MAX_PUSH_GZIP_BYTES = 25 * 1024 * 1024;
 const MAX_PUSH_JSON_BYTES = 150 * 1024 * 1024;
 
+let jwksCache: { at: number; keys: Jwk[] } | null = null;
+async function githubJwks(): Promise<Jwk[]> {
+  if (jwksCache && Date.now() - jwksCache.at < 3600_000) return jwksCache.keys;
+  const res = await fetch(GITHUB_OIDC_JWKS_URL, { signal: AbortSignal.timeout(10_000) });
+  if (!res.ok) throw new Error(`Claves de GitHub: HTTP ${res.status}`);
+  const keys = ((await res.json()) as { keys?: Jwk[] }).keys ?? [];
+  jwksCache = { at: Date.now(), keys };
+  return keys;
+}
+
 async function authorize(req: Request): Promise<'cron' | 'manual' | 'push'> {
+  // Envío desde GitHub Actions sin secretos: token OIDC firmado por GitHub (ver oidc.ts).
+  const oidc = req.headers.get('x-citypulse-oidc');
+  if (oidc) {
+    try {
+      await verifyGithubOidc(oidc, { jwks: githubJwks, now: () => new Date() });
+      return 'push';
+    } catch (e) {
+      throw new HttpError(401, `Token de GitHub no válido: ${errorMessage(e)}`);
+    }
+  }
   const push = req.headers.get('x-citypulse-push');
   if (push) {
     if (await rpc<boolean>('verify_push_secret', { p_secret: push })) return 'push';

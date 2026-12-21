@@ -1,6 +1,6 @@
 # Cierre del desarrollo por fases («Fase 11»)
 
-> **Actualización del mismo día:** se retiró el asistente IA y la app pasó a usarse sin inicio de sesión. Los pasos 1, 2 y 4 de la lista de pendientes ya no aplican. Ver [fase-12-acceso-abierto.md](fase-12-acceso-abierto.md).
+> **Actualización del mismo día:** se retiró el asistente IA y la app pasó a usarse sin inicio de sesión. Los pasos 1, 2, 4 y 5 de la lista de pendientes ya no aplican: la rama se fusionó en `main` y OSM usa OIDC en lugar del secreto. Ver [fase-12-acceso-abierto.md](fase-12-acceso-abierto.md).
 
 Fecha: 2026-12-21. El plan (`06-plan-entregas.md`) define las fases 1–10; **no existe una Fase 11**. Este documento la sustituye como cierre: estado real de cada módulo y lista única de lo pendiente.
 
