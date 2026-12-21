@@ -116,7 +116,7 @@ describe('endpoints', () => {
     const r = await call(deps().d, 'GET', '/v1/openapi.json', null);
     expect(r.status).toBe(200);
     expect(Object.keys(OPENAPI.paths).sort()).toEqual(
-      ['/v1/analysis', '/v1/analysis/{run_id}', '/v1/cities', '/v1/compare', '/v1/data-status', '/v1/opportunities', '/v1/opportunities/{id}', '/v1/places', '/v1/reports/{id}', '/v1/stats', '/v1/zones'],
+      ['/v1/analysis', '/v1/analysis/{run_id}', '/v1/cities', '/v1/compare', '/v1/data-status', '/v1/opportunities', '/v1/opportunities/{id}', '/v1/places', '/v1/prospects', '/v1/reports/{id}', '/v1/stats', '/v1/zones'],
     );
   });
 
@@ -150,5 +150,17 @@ describe('endpoints', () => {
     expect((await call(d, 'GET', '/v1/zones', undefined, '?city=torrox')).status).toBe(200);
     expect(rpc).toHaveBeenCalledWith('zones_list', { p_city: 'torrox' });
     expect((await call(d, 'GET', '/v1/zones')).status).toBe(400);
+  });
+
+  it('prospects: 20 locales repartidos entre municipios, con parámetros validados', async () => {
+    const { d, rpc } = deps({ scopes: ['places:read'] });
+    expect((await call(d, 'GET', '/v1/prospects', undefined, '?cities=nerja,torrox,nerja')).status).toBe(200);
+    expect(rpc).toHaveBeenLastCalledWith('digital_prospects', { p_cities: ['nerja', 'torrox'], p_limit: 20, p_per_need: 3 });
+    expect((await call(d, 'GET', '/v1/prospects')).status).toBe(200);
+    expect(rpc).toHaveBeenLastCalledWith('digital_prospects', { p_cities: null, p_limit: 20, p_per_need: 3 });
+    for (const qs of ['?cities=', '?cities=Nerja!', '?limit=0', '?limit=101', '?per_need=x']) {
+      expect((await call(d, 'GET', '/v1/prospects', undefined, qs)).status, qs).toBe(400);
+    }
+    expect((await call(deps().d, 'GET', '/v1/prospects')).status).toBe(403);
   });
 });

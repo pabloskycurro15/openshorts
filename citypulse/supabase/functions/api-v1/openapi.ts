@@ -73,5 +73,13 @@ export const OPENAPI = {
       responses: { 200: ok('Negocios, recuentos por estado de web y notas'), 400: err('Parámetros no válidos'), ...common } } },
     '/v1/zones': { get: { summary: 'Zonas cargadas (barrios, núcleos, secciones) para filtrar /v1/places', 'x-scope': 'places:read',
       parameters: [{ ...city, required: true }], responses: { 200: ok('Zonas'), 400: err('Parámetros no válidos'), ...common } } },
+    '/v1/prospects': { get: { summary: 'Prospectos digitales: negocios independientes a los que podría interesar una web, app o automatización (método digital-v1)', 'x-scope': 'places:read',
+      description: 'Puntuación determinista con desglose por regla. La necesidad es una HIPÓTESIS por categoría y «sin web anotada» no prueba que no tenga web. Ejemplo: ?cities=nerja,torrox&limit=20',
+      parameters: [
+        { name: 'cities', in: 'query', schema: { type: 'string' }, example: 'nerja,torrox', description: 'Municipios separados por comas (por defecto todos)' },
+        { name: 'limit', in: 'query', schema: { type: 'integer', minimum: 1, maximum: 100, default: 20 }, description: 'Total, repartido a partes iguales entre municipios' },
+        { name: 'per_need', in: 'query', schema: { type: 'integer', minimum: 1, maximum: 100, default: 3 }, description: 'Máximo por tipo de necesidad y municipio (variedad)' },
+      ],
+      responses: { 200: ok('Prospectos con puntuación explicada'), 400: err('Parámetros no válidos'), ...common } } },
   },
 } as const;

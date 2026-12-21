@@ -2,8 +2,8 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import type { Loaded } from '../../data/geo'
 import {
-  addressText, placesCsv, searchAllPlaces, searchPlaces, sourceLabel, WEB_LABEL,
-  type Place, type PlacesFilter, type PlacesResult, type WebStatus,
+  addressText, fetchProspects, placesCsv, searchAllPlaces, searchPlaces, sourceLabel, WEB_LABEL,
+  type Place, type PlacesFilter, type PlacesResult, type ProspectsResult, type WebStatus,
 } from '../../data/places'
 import { useLoad } from '../../data/useLoad'
 import { SECTOR_LABEL, sectorLabel } from '../../lib/labels'
@@ -12,11 +12,13 @@ import { Chip } from '../../ui/Chip'
 import { EmptyState } from '../../ui/EmptyState'
 import { Panel } from '../../ui/Panel'
 import { Skeleton } from '../../ui/Skeleton'
+import { ProspectsPanel } from './ProspectsPanel'
 
 export interface PlacesApi {
   cities: () => Promise<Loaded<{ id: string; name: string }[]>>
   search: (f: PlacesFilter) => Promise<Loaded<PlacesResult>>
   all: (f: PlacesFilter) => Promise<Loaded<Place[]>>
+  prospects: (cities: string[] | null, limit: number) => Promise<Loaded<ProspectsResult>>
 }
 
 async function listCities(c: SupabaseClient | null): Promise<Loaded<{ id: string; name: string }[]>> {
@@ -29,6 +31,7 @@ const defaultApi: PlacesApi = {
   cities: () => listCities(supabase),
   search: (f) => searchPlaces(supabase, f),
   all: (f) => searchAllPlaces(supabase, f),
+  prospects: (cities, limit) => fetchProspects(supabase, cities, limit),
 }
 
 const PAGE = 50
@@ -53,7 +56,7 @@ export function PlacesPage({ api = defaultApi }: { api?: PlacesApi }) {
   const [query, setQuery] = useState('')
   const [street, setStreet] = useState('')
   const [debounced, setDebounced] = useState({ query: '', street: '' })
-  const [offset, setOffset] = useState(0)
+  const [page, setPage] = useState({ key: '', offset: 0 })
   const [exporting, setExporting] = useState<string | null>(null)
 
   const cityList = cities.result.state === 'ready' ? cities.result.data : []
@@ -64,11 +67,14 @@ export function PlacesPage({ api = defaultApi }: { api?: PlacesApi }) {
     const t = setTimeout(() => setDebounced({ query, street }), 300)
     return () => clearTimeout(t)
   }, [query, street])
-  useEffect(() => { setOffset(0) }, [activeCity, web, sector, excludeChains, debounced])
 
   const filter = useMemo((): PlacesFilter | null => (activeCity
     ? { city: activeCity, web, sector: sector || undefined, excludeChains, query: debounced.query, street: debounced.street }
     : null), [activeCity, web, sector, excludeChains, debounced])
+  // La página vuelve a 0 al cambiar cualquier filtro (sin efecto: se deriva del filtro activo).
+  const filterKey = JSON.stringify(filter)
+  const offset = page.key === filterKey ? page.offset : 0
+  const setOffset = (o: number) => setPage({ key: filterKey, offset: o })
   const { result } = useLoad(useCallback(
     (): Promise<Loaded<PlacesResult>> => (filter ? api.search({ ...filter, limit: PAGE, offset }) : Promise.resolve({ state: 'error', message: 'Sin municipios' })),
     [api, filter, offset],
@@ -100,6 +106,9 @@ export function PlacesPage({ api = defaultApi }: { api?: PlacesApi }) {
         </p>
       </header>
 
+      {cityList.length > 0 && <ProspectsPanel cities={cityList} load={api.prospects} />}
+
+      <h2 className="pt-2 text-sm font-medium tracking-wide text-ink-100">Buscar negocios</h2>
       <Panel>
         <div className="space-y-3">
           <div className="flex flex-wrap gap-2" role="group" aria-label="Municipio">

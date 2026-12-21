@@ -16,11 +16,25 @@ const result = (items: Place[]): PlacesResult => ({
   city: 'nerja', total: items.length, limit: 50, offset: 0, webCounts: { listed: 7, not_listed: items.length, not_tracked: 2 }, notes: [], items,
 })
 
+const prospects = {
+  method: { version: 'digital-v1', rules: [], selection: 'Hasta 10 por municipio', excluded: 'Cadenas' },
+  cities: ['nerja', 'torrox'], candidates: 2,
+  notes: ['Las necesidades son HIPÓTESIS por categoría, no necesidades comprobadas del negocio.'],
+  items: [{
+    ref: 'est:9', city: 'torrox', name: 'Bar Prospecto', sector: 'food_drink', category: 'bar', address: {}, web: { status: 'not_listed' as const, nature: 'unknown' as const },
+    need: { code: 'restauracion', label: 'Web con carta digital, reservas online y gestión de reseñas', nature: 'hypothesis' as const },
+    score: 70, scoreBreakdown: [{ rule: 'sin_web_anotada', points: 40, nature: 'unknown' as const, evidence: 'OpenStreetMap no tiene anotada una web' },
+      { rule: 'categoria_restauracion', points: 30, nature: 'hypothesis' as const, evidence: 'Categoría «bar»' }],
+    lon: -3.9, lat: 36.7, sourceRef: 'src:osm.geofabrik', originalId: 'node/9',
+  }],
+}
+
 function api(over: Partial<PlacesApi> = {}): PlacesApi {
   return {
     cities: async () => ({ state: 'ready', data: [{ id: 'nerja', name: 'Nerja' }, { id: 'torrox', name: 'Torrox' }] }),
     search: vi.fn(async () => ({ state: 'ready' as const, data: result([place({})]) })),
     all: async () => ({ state: 'ready', data: [place({})] }),
+    prospects: vi.fn(async () => ({ state: 'ready' as const, data: prospects })),
     ...over,
   }
 }
@@ -41,7 +55,7 @@ describe('negocios', () => {
     const a = api()
     render(<PlacesPage api={a} />)
     await screen.findByText('Peluquería Prueba')
-    fireEvent.click(screen.getByRole('button', { name: 'Torrox' }))
+    fireEvent.click(screen.getAllByRole('button', { name: 'Torrox' })[1]!)
     await waitFor(() => expect(a.search).toHaveBeenLastCalledWith(expect.objectContaining({ city: 'torrox' })))
     fireEvent.click(screen.getByRole('button', { name: 'Todos' }))
     await waitFor(() => expect(a.search).toHaveBeenLastCalledWith(expect.objectContaining({ city: 'torrox', web: undefined })))
@@ -64,5 +78,17 @@ describe('negocios', () => {
     expect(csv).toContain(`"'=HYPERLINK(""x"")"`)
     expect(csv).toContain('Web registrada;https://a.test')
     expect(csv).not.toMatch(/tel[eé]fono|email/i)
+  })
+  it('muestra el top de prospectos con la necesidad como hipótesis y el desglose de la puntuación', async () => {
+    const a = api()
+    render(<PlacesPage api={a} />)
+    expect(await screen.findByText('Bar Prospecto')).toBeInTheDocument()
+    expect(a.prospects).toHaveBeenCalledWith(null, 20)
+    expect(screen.getByText(/Web con carta digital/)).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: '70 pts' }))
+    expect(screen.getByText(/\+40 · OpenStreetMap no tiene anotada una web/)).toBeInTheDocument()
+    expect(screen.getByText(/\(sin verificar\)/)).toBeInTheDocument()
+    fireEvent.click(screen.getAllByRole('button', { name: 'Torrox' })[0]!)
+    await waitFor(() => expect(a.prospects).toHaveBeenLastCalledWith(['torrox'], 20))
   })
 })

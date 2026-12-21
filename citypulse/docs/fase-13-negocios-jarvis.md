@@ -36,3 +36,27 @@ En el editor SQL de Supabase (ver `supabase/scripts/api-client.sql`):
 ```sql
 select public.api_client_create('JARVIS', array['stats:read','opportunities:read','compare:read','data_status:read','reports:read','places:read']);
 ```
+
+## Prospectos digitales (método `digital-v1`)
+
+«Hazme un listado de 20 locales a los que les pueda interesar una web, una app o una automatización».
+
+- **Base de datos**: `public.digital_prospects(p_cities, p_limit, p_per_need)` y la tabla de reglas `public.digital_need_rules()`
+  (migración `20261231000100`).
+- **API**: `GET /v1/prospects?cities=nerja,torrox&limit=20` (permiso `places:read`).
+- **App**: sección «Prospectos digitales» en Negocios, con desglose de la puntuación y CSV.
+
+Puntuación (reglas fijas, sin IA):
+
+| Regla | Puntos | Naturaleza |
+|---|---|---|
+| OSM no tiene anotada una web | +40 | Sin verificar |
+| Categoría con necesidad digital habitual: citas, restauración, pedidos, alojamiento, socios / servicios, comercio | +30 / +20 | Hipótesis |
+| Horario publicado | +10 | Hecho |
+| Revisado en OSM desde 2024 | +10 | Hecho |
+| Dirección conocida | +5 | Hecho |
+
+Selección: el total se reparte entre municipios y se limita a 3 por tipo de necesidad en cada uno, para que haya variedad.
+Se excluyen cadenas, servicios públicos, registros sin nombre y el Registro de Turismo (no publica webs y puede incluir particulares).
+
+Límites: la necesidad es típica de la categoría, no está comprobada. La puntuación ordena a quién estudiar primero; no mide el interés del negocio.

@@ -110,3 +110,48 @@ export function placesCsv(items: Place[], sectorName: (s: string) => string): st
     sourceLabel(p.sourceRef), p.originalId, p.lastSeenAt, p.ref])
   return '\uFEFF' + [head, ...rows].map((r) => r.map(cell).join(';')).join('\r\n') + '\r\n'
 }
+
+/** Prospectos digitales (RPC `digital_prospects`, método digital-v1; misma lógica que /v1/prospects). */
+const Rule = z.object({ rule: z.string(), points: z.number(), nature: z.enum(['fact', 'unknown', 'hypothesis']), evidence: z.string() })
+export const Prospect = z.object({
+  ref: z.string(),
+  city: z.string(),
+  name: z.string(),
+  sector: z.string(),
+  category: z.string(),
+  address: Place.shape.address,
+  web: Place.shape.web,
+  need: z.object({ code: z.string(), label: z.string(), nature: z.literal('hypothesis') }),
+  score: z.number(),
+  scoreBreakdown: z.array(Rule),
+  lon: z.number(),
+  lat: z.number(),
+  sourceRef: z.string(),
+  originalId: z.string().nullable(),
+})
+export type Prospect = z.infer<typeof Prospect>
+export const ProspectsResult = z.object({
+  method: z.object({ version: z.string(), rules: z.array(z.string()), selection: z.string(), excluded: z.string() }),
+  cities: z.array(z.string()),
+  candidates: z.number(),
+  notes: z.array(z.string()),
+  items: z.array(Prospect),
+})
+export type ProspectsResult = z.infer<typeof ProspectsResult>
+
+export const fetchProspects = (c: SupabaseClient | null, cities: string[] | null, limit = 20, perNeed = 3) =>
+  callRpc(c, 'digital_prospects', { p_cities: cities, p_limit: limit, p_per_need: perNeed }, ProspectsResult)
+
+export function prospectsCsv(items: Prospect[], cityName: (id: string) => string, sectorName: (s: string) => string): string {
+  const cell = (v: unknown) => {
+    let s = v === null || v === undefined ? '' : String(v)
+    if (/^[=+\-@\t\r]/.test(s)) s = `'${s}`
+    return /[";\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s
+  }
+  const head = ['posicion', 'municipio', 'nombre', 'sector', 'categoria', 'necesidad_hipotesis', 'puntuacion', 'motivos', 'estado_web', 'web',
+    'calle', 'numero', 'codigo_postal', 'lat', 'lon', 'fuente', 'id_original', 'referencia']
+  const rows = items.map((p, i) => [i + 1, cityName(p.city), p.name, sectorName(p.sector), p.category, p.need.label, p.score,
+    p.scoreBreakdown.map((r) => `${r.evidence} (+${r.points})`).join(' | '), WEB_LABEL[p.web.status], p.web.url,
+    p.address.street, p.address.number, p.address.postcode, p.lat, p.lon, sourceLabel(p.sourceRef), p.originalId, p.ref])
+  return '\uFEFF' + [head, ...rows].map((r) => r.map(cell).join(';')).join('\r\n') + '\r\n'
+}

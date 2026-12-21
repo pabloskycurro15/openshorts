@@ -594,6 +594,47 @@ const OPENAPI = {
 				400: err("Parámetros no válidos"),
 				...common
 			}
+		} },
+		"/v1/prospects": { get: {
+			summary: "Prospectos digitales: negocios independientes a los que podría interesar una web, app o automatización (método digital-v1)",
+			"x-scope": "places:read",
+			description: "Puntuación determinista con desglose por regla. La necesidad es una HIPÓTESIS por categoría y «sin web anotada» no prueba que no tenga web. Ejemplo: ?cities=nerja,torrox&limit=20",
+			parameters: [
+				{
+					name: "cities",
+					in: "query",
+					schema: { type: "string" },
+					example: "nerja,torrox",
+					description: "Municipios separados por comas (por defecto todos)"
+				},
+				{
+					name: "limit",
+					in: "query",
+					schema: {
+						type: "integer",
+						minimum: 1,
+						maximum: 100,
+						default: 20
+					},
+					description: "Total, repartido a partes iguales entre municipios"
+				},
+				{
+					name: "per_need",
+					in: "query",
+					schema: {
+						type: "integer",
+						minimum: 1,
+						maximum: 100,
+						default: 3
+					},
+					description: "Máximo por tipo de necesidad y municipio (variedad)"
+				}
+			],
+			responses: {
+				200: ok("Prospectos con puntuación explicada"),
+				400: err("Parámetros no válidos"),
+				...common
+			}
 		} }
 	}
 };
@@ -694,6 +735,12 @@ const ROUTES = [
 		pattern: /^\/v1\/zones$/,
 		scope: "places:read",
 		name: "zones"
+	},
+	{
+		method: "GET",
+		pattern: /^\/v1\/prospects$/,
+		scope: "places:read",
+		name: "prospects"
 	}
 ];
 const ROUTE_PATHS = ROUTES.map((r) => r.pattern.source);
@@ -900,6 +947,28 @@ async function dispatch(route, match, url, deps) {
 					city: c,
 					zones: await deps.rpc("zones_list", { p_city: c })
 				}, deps.now())
+			};
+		}
+		case "prospects": {
+			const raw = q.get("cities") ?? q.get("city");
+			const list = raw === null ? null : [...new Set(raw.split(",").map((x) => x.trim()).filter(Boolean))];
+			if (list && (list.length === 0 || list.length > 10 || !list.every((x) => CITY_RE.test(x)))) return error(400, "bad_request", "cities: entre 1 y 10 municipios (p. ej. nerja,torrox)");
+			const int = (name, min, max, def) => {
+				const v = q.get(name);
+				if (v === null) return def;
+				const n = Number(v);
+				return Number.isInteger(n) && n >= min && n <= max ? n : null;
+			};
+			const limit = int("limit", 1, 100, 20), perNeed = int("per_need", 1, 100, 3);
+			if (limit === null) return error(400, "bad_request", "limit entre 1 y 100");
+			if (perNeed === null) return error(400, "bad_request", "per_need entre 1 y 100");
+			return {
+				status: 200,
+				body: envelope(await deps.rpc("digital_prospects", {
+					p_cities: list,
+					p_limit: limit,
+					p_per_need: perNeed
+				}), deps.now())
 			};
 		}
 		case "data-status": return {

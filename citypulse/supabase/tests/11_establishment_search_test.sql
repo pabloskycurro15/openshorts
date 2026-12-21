@@ -81,3 +81,43 @@ begin
   raise notice 'OK 20f: permiso places:read';
 end $$;
 reset role;
+
+-- g) Prospectos digitales (digital-v1)
+insert into public.establishments (id, city_id, name, sector, location, source_id, original_id, retrieved_at, raw_attributes) values
+  ('dddddddd-0000-4000-8000-000000000001', 'torrox', 'ZZPro Peluquería A', 'personal_services', st_setsrid(st_makepoint(-3.95, 36.75), 4326),
+   'osm.geofabrik', 'node/9101', now(), '{"name":"ZZPro Peluquería A","shop":"hairdresser","opening_hours":"Mo-Sa 10:00-20:00","check_date":"2025-05-01","addr:street":"Calle Real"}'),
+  ('dddddddd-0000-4000-8000-000000000002', 'torrox', 'ZZPro Peluquería B', 'personal_services', st_setsrid(st_makepoint(-3.95, 36.75), 4326),
+   'osm.geofabrik', 'node/9102', now(), '{"name":"ZZPro Peluquería B","shop":"hairdresser"}'),
+  ('dddddddd-0000-4000-8000-000000000003', 'torrox', 'ZZPro Restaurante Con Web', 'food_drink', st_setsrid(st_makepoint(-3.95, 36.75), 4326),
+   'osm.geofabrik', 'node/9103', now(), '{"name":"ZZPro Restaurante Con Web","amenity":"restaurant","website":"https://r.test"}'),
+  ('dddddddd-0000-4000-8000-000000000004', 'torrox', 'ZZPro Cadena', 'food_drink', st_setsrid(st_makepoint(-3.95, 36.75), 4326),
+   'osm.geofabrik', 'node/9104', now(), '{"name":"ZZPro Cadena","amenity":"fast_food","brand":"X"}'),
+  ('dddddddd-0000-4000-8000-000000000005', 'torrox', 'ZZPro Policía', 'public_services', st_setsrid(st_makepoint(-3.95, 36.75), 4326),
+   'osm.geofabrik', 'node/9105', now(), '{"name":"ZZPro Policía","amenity":"police"}');
+
+set role anon;
+do $$
+declare r jsonb; a jsonb; b jsonb;
+begin
+  r := public.digital_prospects(array['torrox'], 100, 100);
+  select x into a from jsonb_array_elements(r->'items') x where x->>'name' = 'ZZPro Peluquería A';
+  select x into b from jsonb_array_elements(r->'items') x where x->>'name' = 'ZZPro Peluquería B';
+  if (a->>'score')::int <> 95 or (b->>'score')::int <> 70 then raise exception 'FALLO 20g: puntuaciones % %', a->'score', b->'score'; end if;
+  if jsonb_array_length(a->'scoreBreakdown') <> 5 or jsonb_array_length(b->'scoreBreakdown') <> 2 then raise exception 'FALLO 20g: desglose %', b->'scoreBreakdown'; end if;
+  if a->'need'->>'nature' <> 'hypothesis' or a->'need'->>'code' <> 'citas' then raise exception 'FALLO 20g: necesidad %', a->'need'; end if;
+  if exists (select 1 from jsonb_array_elements(r->'items') x where x->>'name' in ('ZZPro Cadena', 'ZZPro Policía')) then
+    raise exception 'FALLO 20g: cadenas o servicios públicos incluidos';
+  end if;
+  select x into a from jsonb_array_elements(r->'items') x where x->>'name' = 'ZZPro Restaurante Con Web';
+  if (a->>'score')::int <> 30 or a->'need'->>'label' !~ 'ya tiene web' then raise exception 'FALLO 20g: con web %', a; end if;
+  -- Variedad: como mucho 1 por necesidad
+  r := public.digital_prospects(array['torrox'], 100, 1);
+  if (select count(*) from jsonb_array_elements(r->'items') x where x->'need'->>'code' = 'citas') <> 1 then raise exception 'FALLO 20g: tope por necesidad'; end if;
+  -- Reparto entre municipios: 20 → máx. 10 por municipio
+  r := public.digital_prospects(null, 20, 3);
+  if exists (select 1 from jsonb_array_elements(r->'items') x group by x->>'city' having count(*) > 10) then raise exception 'FALLO 20g: reparto'; end if;
+  begin perform public.digital_prospects(array['Nerja!']); raise exception 'FALLO 20g: municipio';
+  exception when invalid_parameter_value then null; end;
+  raise notice 'OK 20g: prospectos deterministas, explicados, sin cadenas ni servicios públicos, con variedad y reparto';
+end $$;
+reset role;
