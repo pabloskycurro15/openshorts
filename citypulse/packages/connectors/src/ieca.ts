@@ -16,6 +16,11 @@ export const IECA_API = 'https://www.juntadeandalucia.es/institutodeestadisticay
 export const IECA_ESTABLISHMENTS_QUERY = 289;
 /** Primer año comparable (cambio de cobertura sectorial en 2021). */
 export const IECA_FIRST_YEAR = 2021;
+/**
+ * La API de BADEA tarda ~8 s por consulta, pero a veces no responde: se corta a los 40 s y se
+ * reintenta una vez, para no agotar el tiempo de la Edge Function en una sola petición.
+ */
+const TIMEOUT_MS = 40_000;
 
 const id = (v: number) => {
   if (!Number.isInteger(v) || v <= 0) throw new Error(`Identificador IECA no válido: ${v}`);
@@ -23,11 +28,11 @@ const id = (v: number) => {
 };
 
 export function planIecaTerritory(): PlannedRequest {
-  return { key: 'territory', url: `${IECA_API}/jerarquia/425?consultaId=${IECA_ESTABLISHMENTS_QUERY}&alias=D_TERRITORIO_0`, method: 'GET' };
+  return { key: 'territory', url: `${IECA_API}/jerarquia/425?consultaId=${IECA_ESTABLISHMENTS_QUERY}&alias=D_TERRITORIO_0`, method: 'GET', timeoutMs: TIMEOUT_MS };
 }
 
 export function planIecaYears(): PlannedRequest {
-  return { key: 'years', url: `${IECA_API}/jerarquia/2?consultaId=${IECA_ESTABLISHMENTS_QUERY}&alias=D_TEMPORAL_0`, method: 'GET' };
+  return { key: 'years', url: `${IECA_API}/jerarquia/2?consultaId=${IECA_ESTABLISHMENTS_QUERY}&alias=D_TEMPORAL_0`, method: 'GET', timeoutMs: TIMEOUT_MS };
 }
 
 /** Sin año: la consulta devuelve el último publicado. La API sólo admite UN año por petición. */
@@ -35,7 +40,7 @@ export function planIecaEstablishments(territoryId: number, yearId?: number): Pl
   const year = yearId === undefined ? '' : `&D_TEMPORAL_0=${id(yearId)}`;
   return {
     key: yearId === undefined ? 'latest' : `year-${yearId}`,
-    url: `${IECA_API}/consulta/${IECA_ESTABLISHMENTS_QUERY}?D_TERRITORIO_0=${id(territoryId)}${year}`, method: 'GET',
+    url: `${IECA_API}/consulta/${IECA_ESTABLISHMENTS_QUERY}?D_TERRITORIO_0=${id(territoryId)}${year}`, method: 'GET', timeoutMs: TIMEOUT_MS,
   };
 }
 

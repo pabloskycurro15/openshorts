@@ -20,6 +20,8 @@ export interface PlannedRequest {
   responseType?: 'json' | 'text';
   /** Codificación del texto cuando `responseType` es `text` (por defecto utf-8). */
   charset?: 'utf-8' | 'windows-1252';
+  /** Tiempo máximo de la petición (por defecto 120 s). Un tiempo agotado en GET se reintenta una vez. */
+  timeoutMs?: number;
 }
 
 /**

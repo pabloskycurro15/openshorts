@@ -744,6 +744,11 @@ const IECA_API = "https://www.juntadeandalucia.es/institutodeestadisticaycartogr
 const IECA_ESTABLISHMENTS_QUERY = 289;
 /** Primer año comparable (cambio de cobertura sectorial en 2021). */
 const IECA_FIRST_YEAR = 2021;
+/**
+* La API de BADEA tarda ~8 s por consulta, pero a veces no responde: se corta a los 40 s y se
+* reintenta una vez, para no agotar el tiempo de la Edge Function en una sola petición.
+*/
+const TIMEOUT_MS = 4e4;
 const id = (v) => {
 	if (!Number.isInteger(v) || v <= 0) throw new Error(`Identificador IECA no válido: ${v}`);
 	return v;
@@ -752,14 +757,16 @@ function planIecaTerritory() {
 	return {
 		key: "territory",
 		url: `${IECA_API}/jerarquia/425?consultaId=${289}&alias=D_TERRITORIO_0`,
-		method: "GET"
+		method: "GET",
+		timeoutMs: TIMEOUT_MS
 	};
 }
 function planIecaYears() {
 	return {
 		key: "years",
 		url: `${IECA_API}/jerarquia/2?consultaId=${289}&alias=D_TEMPORAL_0`,
-		method: "GET"
+		method: "GET",
+		timeoutMs: TIMEOUT_MS
 	};
 }
 /** Sin año: la consulta devuelve el último publicado. La API sólo admite UN año por petición. */
@@ -768,7 +775,8 @@ function planIecaEstablishments(territoryId, yearId) {
 	return {
 		key: yearId === void 0 ? "latest" : `year-${yearId}`,
 		url: `${IECA_API}/consulta/${289}?D_TERRITORIO_0=${id(territoryId)}${year}`,
-		method: "GET"
+		method: "GET",
+		timeoutMs: TIMEOUT_MS
 	};
 }
 function members(json) {
@@ -1662,7 +1670,7 @@ async function fetchJson(req) {
 			method: req.method,
 			headers: req.headers,
 			body: req.body,
-			signal: AbortSignal.timeout(12e4)
+			signal: AbortSignal.timeout(req.timeoutMs ?? 12e4)
 		});
 		if (!res.ok) throw Object.assign(/* @__PURE__ */ new Error(`HTTP ${res.status} en ${new URL(req.url).host}`), { status: res.status });
 		const bytes = new Uint8Array(await res.arrayBuffer());
@@ -1686,6 +1694,7 @@ async function fetchJson(req) {
 		return await attempt();
 	} catch (e) {
 		const status = e.status;
+		if (req.method === "GET" && e.name === "TimeoutError") return attempt();
 		if (status !== 429 && status !== 502 && status !== 503 && status !== 504) throw e;
 		await new Promise((r) => setTimeout(r, 15e3));
 		return attempt();

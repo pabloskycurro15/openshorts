@@ -97,7 +97,7 @@ async function authorize(req: Request): Promise<'cron' | 'manual' | 'push'> {
 
 async function fetchJson(req: PlannedRequest) {
   const attempt = async () => {
-    const res = await fetch(req.url, { method: req.method, headers: req.headers, body: req.body, signal: AbortSignal.timeout(120_000) });
+    const res = await fetch(req.url, { method: req.method, headers: req.headers, body: req.body, signal: AbortSignal.timeout(req.timeoutMs ?? 120_000) });
     if (!res.ok) throw Object.assign(new Error(`HTTP ${res.status} en ${new URL(req.url).host}`), { status: res.status });
     const bytes = new Uint8Array(await res.arrayBuffer());
     const text = new TextDecoder(req.charset ?? 'utf-8').decode(bytes);
@@ -113,6 +113,8 @@ async function fetchJson(req: PlannedRequest) {
     return await attempt();
   } catch (e) {
     const status = (e as { status?: number }).status;
+    // Un GET que agota su tiempo es seguro de repetir (sin espera: el tiempo ya se ha gastado).
+    if (req.method === 'GET' && (e as { name?: string }).name === 'TimeoutError') return attempt();
     if (status !== 429 && status !== 502 && status !== 503 && status !== 504) throw e;
     await new Promise((r) => setTimeout(r, 15_000)); // un único reintento, con espera
     return attempt();
