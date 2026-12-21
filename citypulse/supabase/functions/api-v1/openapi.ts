@@ -78,8 +78,16 @@ export const OPENAPI = {
       parameters: [
         { name: 'cities', in: 'query', schema: { type: 'string' }, example: 'nerja,torrox', description: 'Municipios separados por comas (por defecto todos)' },
         { name: 'limit', in: 'query', schema: { type: 'integer', minimum: 1, maximum: 100, default: 20 }, description: 'Total, repartido a partes iguales entre municipios' },
-        { name: 'per_need', in: 'query', schema: { type: 'integer', minimum: 1, maximum: 100, default: 3 }, description: 'Máximo por tipo de necesidad y municipio (variedad)' },
+        { name: 'per_need', in: 'query', schema: { type: 'integer', minimum: 1, maximum: 100, default: 3 }, description: 'Tamaño de los bloques por tipo de necesidad y municipio (variedad)' },
+        { name: 'offset', in: 'query', schema: { type: 'integer', minimum: 0, default: 0 }, description: 'Paginación estable: usa nextOffset de la respuesta anterior para los siguientes' },
+        { name: 'need', in: 'query', schema: { type: 'string' }, example: 'citas,restauracion', description: 'Filtrar por necesidad: citas, restauracion, pedidos, alojamiento, socios, servicios, comercio' },
+        { name: 'sector', in: 'query', schema: { type: 'string' }, description: 'Filtrar por sector normalizado' },
+        { name: 'include_marked', in: 'query', schema: { type: 'boolean', default: false }, description: 'Incluir locales ya marcados (contactado, descartado, cliente, ya tiene web)' },
       ],
       responses: { 200: ok('Prospectos con puntuación explicada'), 400: err('Parámetros no válidos'), ...common } } },
+    '/v1/prospects/{id}/status': { post: { summary: 'Marcar un prospecto: contacted, discarded, client, has_website o none (deshacer). Queda historial con el nombre de la clave.', 'x-scope': 'prospects:write',
+      parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'string' }, example: 'est:00000000-0000-4000-8000-000000000000' }],
+      requestBody: { required: true, content: { 'application/json': { schema: { type: 'object', required: ['status'], properties: { status: { type: 'string', enum: ['contacted', 'discarded', 'client', 'has_website', 'none'] } } } } } },
+      responses: { 200: ok('Estado nuevo y anterior'), 400: err('Parámetros no válidos'), 404: err('Local inexistente'), ...common } } },
   },
 } as const;

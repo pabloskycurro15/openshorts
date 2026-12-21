@@ -60,3 +60,19 @@ Selección: el total se reparte entre municipios y se limita a 3 por tipo de nec
 Se excluyen cadenas, servicios públicos, registros sin nombre y el Registro de Turismo (no publica webs y puede incluir particulares).
 
 Límites: la necesidad es típica de la categoría, no está comprobada. La puntuación ordena a quién estudiar primero; no mide el interés del negocio.
+
+## Seguimiento, paginación y filtros (método `digital-v2`)
+
+- **Siguientes páginas**: `GET /v1/prospects?limit=20&offset=20` (usa `nextOffset`). El orden es estable: se alternan los
+  municipios y, en cada uno, bloques de 3 por tipo de necesidad; no se descarta a nadie, solo se ordena.
+- **Filtros**: `need=citas,restauracion` (citas, restauracion, pedidos, alojamiento, socios, servicios, comercio) y `sector=`.
+- **Seguimiento**: `POST /v1/prospects/{ref}/status` con `{"status": "contacted" | "discarded" | "client" | "has_website" | "none"}`
+  (permiso `prospects:write`). Los marcados dejan de salir; `include_marked=true` los muestra con su estado.
+  - Tablas `prospect_status` (estado actual) y `prospect_status_events` (historial inmutable). Incluidas en la copia diaria.
+  - Sin datos personales: estado, fecha y quién lo marcó (`app` o `api:<nombre de la clave>`, leído de la base de datos).
+  - La app también permite marcar (es pública: límite de 300 cambios por hora y origen, todo queda en el historial).
+
+## Demostración
+
+`scripts/jarvis-demo.mjs` simula con llamadas reales a la API lo que JARVIS pediría a CITYPULSE y escribe una
+transcripción (ver `docs/demo-jarvis.md`). No es JARVIS: su arquitectura todavía no está definida.

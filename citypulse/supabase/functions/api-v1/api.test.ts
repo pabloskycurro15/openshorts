@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import { describe, expect, it, vi } from 'vitest';
-import { type ApiDeps, handleApi, RATE_LIMIT_PER_MINUTE, timingSafeEqual } from './api.ts';
+import { type ApiDeps, handleApi, RATE_LIMIT_PER_MINUTE, RpcError, timingSafeEqual } from './api.ts';
 import { OPENAPI } from './openapi.ts';
 
 // Claves y referencias de PRUEBA: no existen en ningún sistema real.
@@ -26,8 +26,8 @@ function deps(over: Partial<ApiDeps> & { scopes?: string[]; active?: boolean; ca
   };
   return { d, audit, rpc };
 }
-const call = (d: ApiDeps, method: string, path: string, auth: string | null = `Bearer ${KEY}`, qs = '') =>
-  handleApi(method, path, new URL(`https://x.test/api-v1${path}${qs}`), auth, d);
+const call = (d: ApiDeps, method: string, path: string, auth: string | null = `Bearer ${KEY}`, qs = '', body: unknown = null) =>
+  handleApi(method, path, new URL(`https://x.test/api-v1${path}${qs}`), auth, d, body);
 
 describe('autenticación', () => {
   it('rechaza sin clave, con formato erróneo, con prefijo desconocido o secreto incorrecto (sin auditar)', async () => {
@@ -116,7 +116,7 @@ describe('endpoints', () => {
     const r = await call(deps().d, 'GET', '/v1/openapi.json', null);
     expect(r.status).toBe(200);
     expect(Object.keys(OPENAPI.paths).sort()).toEqual(
-      ['/v1/analysis', '/v1/analysis/{run_id}', '/v1/cities', '/v1/compare', '/v1/data-status', '/v1/opportunities', '/v1/opportunities/{id}', '/v1/places', '/v1/prospects', '/v1/reports/{id}', '/v1/stats', '/v1/zones'],
+      ['/v1/analysis', '/v1/analysis/{run_id}', '/v1/cities', '/v1/compare', '/v1/data-status', '/v1/opportunities', '/v1/opportunities/{id}', '/v1/places', '/v1/prospects', '/v1/prospects/{id}/status', '/v1/reports/{id}', '/v1/stats', '/v1/zones'],
     );
   });
 
@@ -155,12 +155,38 @@ describe('endpoints', () => {
   it('prospects: 20 locales repartidos entre municipios, con parámetros validados', async () => {
     const { d, rpc } = deps({ scopes: ['places:read'] });
     expect((await call(d, 'GET', '/v1/prospects', undefined, '?cities=nerja,torrox,nerja')).status).toBe(200);
-    expect(rpc).toHaveBeenLastCalledWith('digital_prospects', { p_cities: ['nerja', 'torrox'], p_limit: 20, p_per_need: 3 });
+    expect(rpc).toHaveBeenLastCalledWith('digital_prospects', { p_cities: ['nerja', 'torrox'], p_limit: 20, p_per_need: 3, p_offset: 0, p_needs: null, p_sector: null, p_include_marked: false });
     expect((await call(d, 'GET', '/v1/prospects')).status).toBe(200);
-    expect(rpc).toHaveBeenLastCalledWith('digital_prospects', { p_cities: null, p_limit: 20, p_per_need: 3 });
+    expect(rpc).toHaveBeenLastCalledWith('digital_prospects', { p_cities: null, p_limit: 20, p_per_need: 3, p_offset: 0, p_needs: null, p_sector: null, p_include_marked: false });
     for (const qs of ['?cities=', '?cities=Nerja!', '?limit=0', '?limit=101', '?per_need=x']) {
       expect((await call(d, 'GET', '/v1/prospects', undefined, qs)).status, qs).toBe(400);
     }
     expect((await call(deps().d, 'GET', '/v1/prospects')).status).toBe(403);
+  });
+
+  it('prospects: siguientes páginas, filtro por necesidad/sector e incluir marcados', async () => {
+    const { d, rpc } = deps({ scopes: ['places:read'] });
+    expect((await call(d, 'GET', '/v1/prospects', undefined, '?cities=nerja&offset=20&need=citas,restauracion&sector=health&include_marked=true')).status).toBe(200);
+    expect(rpc).toHaveBeenLastCalledWith('digital_prospects', {
+      p_cities: ['nerja'], p_limit: 20, p_per_need: 3, p_offset: 20, p_needs: ['citas', 'restauracion'], p_sector: 'health', p_include_marked: true,
+    });
+    for (const qs of ['?offset=-1', '?need=', '?need=vender', '?sector=x', '?include_marked=si']) {
+      expect((await call(d, 'GET', '/v1/prospects', undefined, qs)).status, qs).toBe(400);
+    }
+  });
+
+  it('marcar un prospecto exige prospects:write, valida y firma con el cliente autenticado', async () => {
+    const id = '55555555-5555-4555-8555-555555555555';
+    expect((await call(deps({ scopes: ['places:read'] }).d, 'POST', `/v1/prospects/est:${id}/status`, undefined, '', { status: 'contacted' })).status).toBe(403);
+    const { d, rpc } = deps({ scopes: ['prospects:write'] });
+    const r = await call(d, 'POST', `/v1/prospects/est:${id}/status`, undefined, '', { status: 'contacted' });
+    expect(r.status).toBe(200);
+    expect(rpc).toHaveBeenLastCalledWith('prospect_set_status_api', { p_establishment: id, p_status: 'contacted', p_client: 'client-1' });
+    for (const [path, body] of [[`/v1/prospects/x/status`, { status: 'contacted' }], [`/v1/prospects/${id}/status`, { status: 'vendido' }], [`/v1/prospects/${id}/status`, null]] as const) {
+      expect((await call(d, 'POST', path, undefined, '', body)).status, JSON.stringify(body)).toBe(400);
+    }
+    expect((await call(d, 'GET', `/v1/prospects/${id}/status`)).status).toBe(405);
+    const missing = deps({ scopes: ['prospects:write'], rpc: async () => { throw new RpcError(404, 'x'); } });
+    expect(await call(missing.d, 'POST', `/v1/prospects/${id}/status`, undefined, '', { status: 'client' })).toMatchObject({ status: 404, body: { error: { code: 'not_found' } } });
   });
 });

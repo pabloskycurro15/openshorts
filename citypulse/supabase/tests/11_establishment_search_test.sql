@@ -110,14 +110,87 @@ begin
   end if;
   select x into a from jsonb_array_elements(r->'items') x where x->>'name' = 'ZZPro Restaurante Con Web';
   if (a->>'score')::int <> 30 or a->'need'->>'label' !~ 'ya tiene web' then raise exception 'FALLO 20g: con web %', a; end if;
-  -- Variedad: como mucho 1 por necesidad
-  r := public.digital_prospects(array['torrox'], 100, 1);
-  if (select count(*) from jsonb_array_elements(r->'items') x where x->'need'->>'code' = 'citas') <> 1 then raise exception 'FALLO 20g: tope por necesidad'; end if;
-  -- Reparto entre municipios: 20 → máx. 10 por municipio
-  r := public.digital_prospects(null, 20, 3);
-  if exists (select 1 from jsonb_array_elements(r->'items') x group by x->>'city' having count(*) > 10) then raise exception 'FALLO 20g: reparto'; end if;
+  -- Variedad: con bloques de 1 por necesidad, los dos primeros de Torrox son de necesidades distintas
+  r := public.digital_prospects(array['torrox'], 2, 1);
+  if r->'items'->0->'need'->>'code' = r->'items'->1->'need'->>'code' then raise exception 'FALLO 20g: variedad %', r->'items'; end if;
+  -- Reparto entre municipios: se alternan
+  r := public.digital_prospects(null, 2, 3);
+  if r->'items'->0->>'city' = r->'items'->1->>'city' then raise exception 'FALLO 20g: reparto %', r->'items'; end if;
   begin perform public.digital_prospects(array['Nerja!']); raise exception 'FALLO 20g: municipio';
   exception when invalid_parameter_value then null; end;
   raise notice 'OK 20g: prospectos deterministas, explicados, sin cadenas ni servicios públicos, con variedad y reparto';
 end $$;
 reset role;
+
+-- h) Paginación, filtros y seguimiento (digital-v2)
+set role anon;
+do $$
+declare r jsonb; p1 jsonb; p2 jsonb; tot int; v_id uuid := 'dddddddd-0000-4000-8000-000000000002';
+begin
+  tot := (public.digital_prospects(array['torrox'], 100)->>'candidates')::int;
+  p1 := public.digital_prospects(array['torrox'], 2, 3, 0);
+  p2 := public.digital_prospects(array['torrox'], 2, 3, 2);
+  if (p1->>'nextOffset')::int <> 2 or exists (select 1 from jsonb_array_elements(p1->'items') a, jsonb_array_elements(p2->'items') b where a->>'ref' = b->>'ref') then
+    raise exception 'FALLO 20h: páginas solapadas % %', p1, p2;
+  end if;
+  if (p2->'items'->0->>'position')::int <> 3 then raise exception 'FALLO 20h: posición'; end if;
+  r := public.digital_prospects(array['torrox'], 100, 3, 0, array['citas']);
+  if exists (select 1 from jsonb_array_elements(r->'items') x where x->'need'->>'code' <> 'citas') or jsonb_array_length(r->'items') < 2 then raise exception 'FALLO 20h: filtro necesidad'; end if;
+  r := public.digital_prospects(array['torrox'], 100, 3, 0, null, 'food_drink');
+  if exists (select 1 from jsonb_array_elements(r->'items') x where x->>'sector' <> 'food_drink') then raise exception 'FALLO 20h: filtro sector'; end if;
+  begin perform public.digital_prospects(array['torrox'], 10, 3, 0, array['inventada']); raise exception 'FALLO 20h: necesidad inventada';
+  exception when invalid_parameter_value then null; end;
+
+  -- Marcar desde la app: sale de la lista, queda historial, se puede ver con include_marked y deshacer
+  r := public.prospect_set_status(v_id, 'contacted');
+  if r->>'status' <> 'contacted' or r->>'setBy' <> 'app' then raise exception 'FALLO 20h: marca %', r; end if;
+  if (public.digital_prospects(array['torrox'], 100)->>'candidates')::int <> tot - 1 then raise exception 'FALLO 20h: no se excluye'; end if;
+  r := public.digital_prospects(array['torrox'], 100, 3, 0, null, null, true);
+  if (select x->'tracking'->>'status' from jsonb_array_elements(r->'items') x where x->>'ref' = 'est:' || v_id) <> 'contacted' then raise exception 'FALLO 20h: include_marked'; end if;
+  perform public.prospect_set_status(v_id, 'client');
+  perform public.prospect_set_status(v_id, 'none');
+  if (public.digital_prospects(array['torrox'], 100)->>'candidates')::int <> tot then raise exception 'FALLO 20h: deshacer'; end if;
+  if (select array_agg(status order by e.id) from public.prospect_status_events e where establishment_id = v_id) <> array['contacted', 'client', 'none'] then
+    raise exception 'FALLO 20h: historial';
+  end if;
+  begin perform public.prospect_set_status(v_id, 'vendido'); raise exception 'FALLO 20h: estado inventado';
+  exception when invalid_parameter_value then null; end;
+
+  -- El visitante no firma como API, no escribe directamente ni borra historial
+  begin perform public.prospect_set_status_api(v_id, 'contacted', gen_random_uuid()); raise exception 'FALLO 20h: visitante como API';
+  exception when insufficient_privilege then null; end;
+  begin perform citypulse.prospect_set(v_id, 'contacted', 'api:JARVIS'); raise exception 'FALLO 20h: llamada interna';
+  exception when insufficient_privilege then null; end;
+  begin insert into public.prospect_status values (v_id, 'client', 'app', now()); raise exception 'FALLO 20h: insert directo';
+  exception when insufficient_privilege then null; end;
+  begin delete from public.prospect_status_events; raise exception 'FALLO 20h: borrado de historial';
+  exception when insufficient_privilege then null; end;
+  raise notice 'OK 20h: paginación estable, filtros, marcar/deshacer con historial; el visitante no firma como API';
+end $$;
+reset role;
+
+set role service_role;
+do $$
+declare r jsonb; c jsonb;
+begin
+  c := public.api_client_create('JARVIS escritura', array['places:read', 'prospects:write']);
+  r := public.prospect_set_status_api('dddddddd-0000-4000-8000-000000000001', 'discarded', (c->>'id')::uuid);
+  if r->>'setBy' <> 'api:JARVIS escritura' then raise exception 'FALLO 20i: %', r; end if;
+  perform public.prospect_set_status_api('dddddddd-0000-4000-8000-000000000001', 'none', (c->>'id')::uuid);
+  if (select count(*) from public.prospect_status_events where set_by = 'api:JARVIS escritura') <> 2 then raise exception 'FALLO 20i: historial API'; end if;
+  perform public.api_client_revoke((c->>'id')::uuid);
+  begin perform public.prospect_set_status_api('dddddddd-0000-4000-8000-000000000001', 'client', (c->>'id')::uuid); raise exception 'FALLO 20i: clave revocada';
+  exception when insufficient_privilege then null; end;
+  raise notice 'OK 20i: la API marca con el nombre de la clave; permiso prospects:write';
+end $$;
+reset role;
+
+do $$ begin
+  begin
+    update public.prospect_status_events set status = 'none';
+    raise exception 'FALLO 20j: historial modificable';
+  exception when sqlstate 'P0001' then null;
+  end;
+  if not ('prospect_status_events' = any (citypulse.backup_tables())) then raise exception 'FALLO 20j: copia'; end if;
+  raise notice 'OK 20j: historial inmutable e incluido en la copia';
+end $$;

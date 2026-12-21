@@ -3,7 +3,7 @@
  * generado con `npm run build:functions`. Se despliega con verify_jwt=false porque NO usa
  * sesiones de Supabase: se autentica con claves `cp_…` (ver api.ts).
  */
-import { type ApiDeps, handleApi } from './api.ts';
+import { type ApiDeps, handleApi, RpcError } from './api.ts';
 
 declare const Deno: {
   env: { get(name: string): string | undefined };
@@ -20,7 +20,7 @@ const headers = (extra: Record<string, string> = {}) => ({ apikey: env('SUPABASE
 async function rpc(fn: string, args: Record<string, unknown>): Promise<unknown> {
   const res = await fetch(`${env('SUPABASE_URL')}/rest/v1/rpc/${fn}`, { method: 'POST', headers: headers({ 'Content-Type': 'application/json' }), body: JSON.stringify(args) });
   const text = await res.text();
-  if (!res.ok) throw new Error(`${fn}: HTTP ${res.status}`);
+  if (!res.ok) throw new RpcError(res.status, `${fn}: HTTP ${res.status}`);
   return text ? JSON.parse(text) : null;
 }
 
@@ -57,7 +57,16 @@ Deno.serve(async (req) => {
   const path = url.pathname.replace(/^.*?\/api-v1(?=\/|$)/, '') || '/';
   let result;
   try {
-    result = await handleApi(req.method, path, url, req.headers.get('authorization'), deps);
+    // Cuerpo JSON sólo en POST y con tamaño acotado (4 KB).
+    let body: unknown = null;
+    if (req.method === 'POST') {
+      const text = await req.text();
+      if (text.length > 4096) {
+        return new Response(JSON.stringify({ error: { code: 'payload_too_large', message: 'Cuerpo de más de 4 KB' } }), { status: 413, headers: { 'Content-Type': 'application/json; charset=utf-8' } });
+      }
+      try { body = text ? JSON.parse(text) : null; } catch { body = null; }
+    }
+    result = await handleApi(req.method, path, url, req.headers.get('authorization'), deps, body);
   } catch {
     result = { status: 500, body: { error: { code: 'internal_error', message: 'Error interno; inténtalo más tarde' } } };
   }

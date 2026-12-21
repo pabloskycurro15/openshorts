@@ -113,7 +113,18 @@ export function placesCsv(items: Place[], sectorName: (s: string) => string): st
 
 /** Prospectos digitales (RPC `digital_prospects`, método digital-v1; misma lógica que /v1/prospects). */
 const Rule = z.object({ rule: z.string(), points: z.number(), nature: z.enum(['fact', 'unknown', 'hypothesis']), evidence: z.string() })
+export const TRACK_STATUSES = ['contacted', 'discarded', 'client', 'has_website'] as const
+export type TrackStatus = (typeof TRACK_STATUSES)[number]
+export const TRACK_LABEL: Record<TrackStatus, string> = {
+  contacted: 'Contactado', discarded: 'Descartado', client: 'Cliente', has_website: 'Ya tiene web',
+}
+export const NEEDS = ['citas', 'restauracion', 'pedidos', 'alojamiento', 'socios', 'servicios', 'comercio'] as const
+export const NEED_LABEL: Record<(typeof NEEDS)[number], string> = {
+  citas: 'Citas', restauracion: 'Restauración', pedidos: 'Pedidos', alojamiento: 'Alojamiento', socios: 'Socios', servicios: 'Servicios', comercio: 'Comercio',
+}
+
 export const Prospect = z.object({
+  position: z.number(),
   ref: z.string(),
   city: z.string(),
   name: z.string(),
@@ -124,6 +135,7 @@ export const Prospect = z.object({
   need: z.object({ code: z.string(), label: z.string(), nature: z.literal('hypothesis') }),
   score: z.number(),
   scoreBreakdown: z.array(Rule),
+  tracking: z.object({ status: z.enum(TRACK_STATUSES), setBy: z.string(), at: z.string() }).nullable(),
   lon: z.number(),
   lat: z.number(),
   sourceRef: z.string(),
@@ -134,13 +146,28 @@ export const ProspectsResult = z.object({
   method: z.object({ version: z.string(), rules: z.array(z.string()), selection: z.string(), excluded: z.string() }),
   cities: z.array(z.string()),
   candidates: z.number(),
+  marked: z.number(),
+  offset: z.number(),
+  limit: z.number(),
+  nextOffset: z.number().nullable(),
   notes: z.array(z.string()),
   items: z.array(Prospect),
 })
 export type ProspectsResult = z.infer<typeof ProspectsResult>
 
-export const fetchProspects = (c: SupabaseClient | null, cities: string[] | null, limit = 20, perNeed = 3) =>
-  callRpc(c, 'digital_prospects', { p_cities: cities, p_limit: limit, p_per_need: perNeed }, ProspectsResult)
+export interface ProspectsQuery { cities: string[] | null; limit: number; offset: number; needs: string[] | null; includeMarked: boolean }
+
+export const fetchProspects = (c: SupabaseClient | null, q: ProspectsQuery) =>
+  callRpc(c, 'digital_prospects', {
+    p_cities: q.cities, p_limit: q.limit, p_per_need: 3, p_offset: q.offset, p_needs: q.needs, p_include_marked: q.includeMarked,
+  }, ProspectsResult)
+
+/** Marca un prospecto desde la app (queda en el historial como «app»). `none` deshace la marca. */
+export async function setProspectStatus(c: SupabaseClient | null, ref: string, status: TrackStatus | 'none'): Promise<string | null> {
+  if (!c) return 'Supabase no está configurado'
+  const { error } = await c.rpc('prospect_set_status', { p_establishment: ref.replace(/^est:/, ''), p_status: status })
+  return error?.message ?? null
+}
 
 export function prospectsCsv(items: Prospect[], cityName: (id: string) => string, sectorName: (s: string) => string): string {
   const cell = (v: unknown) => {
@@ -149,9 +176,10 @@ export function prospectsCsv(items: Prospect[], cityName: (id: string) => string
     return /[";\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s
   }
   const head = ['posicion', 'municipio', 'nombre', 'sector', 'categoria', 'necesidad_hipotesis', 'puntuacion', 'motivos', 'estado_web', 'web',
-    'calle', 'numero', 'codigo_postal', 'lat', 'lon', 'fuente', 'id_original', 'referencia']
-  const rows = items.map((p, i) => [i + 1, cityName(p.city), p.name, sectorName(p.sector), p.category, p.need.label, p.score,
+    'calle', 'numero', 'codigo_postal', 'lat', 'lon', 'fuente', 'id_original', 'referencia', 'seguimiento']
+  const rows = items.map((p) => [p.position, cityName(p.city), p.name, sectorName(p.sector), p.category, p.need.label, p.score,
     p.scoreBreakdown.map((r) => `${r.evidence} (+${r.points})`).join(' | '), WEB_LABEL[p.web.status], p.web.url,
-    p.address.street, p.address.number, p.address.postcode, p.lat, p.lon, sourceLabel(p.sourceRef), p.originalId, p.ref])
+    p.address.street, p.address.number, p.address.postcode, p.lat, p.lon, sourceLabel(p.sourceRef), p.originalId, p.ref,
+    p.tracking ? TRACK_LABEL[p.tracking.status] : ''])
   return '\uFEFF' + [head, ...rows].map((r) => r.map(cell).join(';')).join('\r\n') + '\r\n'
 }

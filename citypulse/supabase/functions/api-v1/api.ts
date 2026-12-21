@@ -12,7 +12,7 @@
 import { Sector } from '../../../packages/domain/src/index.ts';
 import { OPENAPI } from './openapi.ts';
 
-export const API_SCOPES = ['stats:read', 'opportunities:read', 'analysis:request', 'compare:read', 'data_status:read', 'reports:read', 'places:read'] as const;
+export const API_SCOPES = ['stats:read', 'opportunities:read', 'analysis:request', 'compare:read', 'data_status:read', 'reports:read', 'places:read', 'prospects:write'] as const;
 export type ApiScope = (typeof API_SCOPES)[number];
 export const RATE_LIMIT_PER_MINUTE = 60;
 
@@ -38,6 +38,14 @@ export function timingSafeEqual(a: string, b: string): boolean {
   return diff === 0;
 }
 
+/** Error de la base de datos con el código HTTP de PostgREST (400 validación, 404 inexistente…). */
+export class RpcError extends Error {
+  constructor(readonly httpStatus: number, message: string) { super(message); }
+}
+
+export const NEED_CODES = ['citas', 'restauracion', 'pedidos', 'alojamiento', 'socios', 'servicios', 'comercio'] as const;
+export const PROSPECT_STATUSES = ['contacted', 'discarded', 'client', 'has_website', 'none'] as const;
+
 export interface ApiResult { status: number; body: unknown; headers?: Record<string, string> }
 const error = (status: number, code: string, message: string, headers?: Record<string, string>): ApiResult =>
   ({ status, body: { error: { code, message } }, headers });
@@ -56,6 +64,7 @@ const ROUTES: Route[] = [
   { method: 'GET', pattern: /^\/v1\/places$/, scope: 'places:read', name: 'places' },
   { method: 'GET', pattern: /^\/v1\/zones$/, scope: 'places:read', name: 'zones' },
   { method: 'GET', pattern: /^\/v1\/prospects$/, scope: 'places:read', name: 'prospects' },
+  { method: 'POST', pattern: /^\/v1\/prospects\/([^/]+)\/status$/, scope: 'prospects:write', name: 'prospect-status' },
 ];
 export const ROUTE_PATHS = ROUTES.map((r) => r.pattern.source);
 
@@ -148,7 +157,7 @@ export function parsePlacesQuery(q: URLSearchParams): { args: Record<string, unk
   return { args };
 }
 
-async function dispatch(route: Route, match: RegExpExecArray, url: URL, deps: ApiDeps): Promise<ApiResult> {
+async function dispatch(route: Route, match: RegExpExecArray, url: URL, deps: ApiDeps, client: ClientRecord, body: unknown): Promise<ApiResult> {
   const q = url.searchParams;
   const city = (name = 'city') => {
     const v = q.get(name);
@@ -217,10 +226,36 @@ async function dispatch(route: Route, match: RegExpExecArray, url: URL, deps: Ap
         const n = Number(v);
         return Number.isInteger(n) && n >= min && n <= max ? n : null;
       };
-      const limit = int('limit', 1, 100, 20), perNeed = int('per_need', 1, 100, 3);
+      const limit = int('limit', 1, 100, 20), perNeed = int('per_need', 1, 100, 3), offset = int('offset', 0, 100000, 0);
       if (limit === null) return error(400, 'bad_request', 'limit entre 1 y 100');
       if (perNeed === null) return error(400, 'bad_request', 'per_need entre 1 y 100');
-      return { status: 200, body: envelope(await deps.rpc('digital_prospects', { p_cities: list, p_limit: limit, p_per_need: perNeed }), deps.now()) };
+      if (offset === null) return error(400, 'bad_request', 'offset debe ser un entero ≥ 0 (usa nextOffset de la respuesta anterior)');
+      const needRaw = q.get('need');
+      const needs = needRaw === null ? null : [...new Set(needRaw.split(',').map((x) => x.trim()).filter(Boolean))];
+      if (needs && (needs.length === 0 || !needs.every((n) => (NEED_CODES as readonly string[]).includes(n)))) {
+        return error(400, 'bad_request', `need no válido; valores: ${NEED_CODES.join(', ')}`);
+      }
+      const sector = q.get('sector');
+      if (sector !== null && !Sector.safeParse(sector).success) return error(400, 'bad_request', `sector no válido; valores: ${Sector.options.join(', ')}`);
+      const marked = q.get('include_marked');
+      if (marked !== null && marked !== 'true' && marked !== 'false') return error(400, 'bad_request', 'include_marked debe ser true o false');
+      return { status: 200, body: envelope(await deps.rpc('digital_prospects', {
+        p_cities: list, p_limit: limit, p_per_need: perNeed, p_offset: offset, p_needs: needs, p_sector: sector, p_include_marked: marked === 'true',
+      }), deps.now()) };
+    }
+    case 'prospect-status': {
+      const id = match[1]!.replace(/^est:/, '');
+      if (!UUID_RE.test(id)) return error(400, 'bad_request', 'id no válido: usa el ref del prospecto (est:<uuid>) o el uuid');
+      const status = (body as { status?: unknown } | null)?.status;
+      if (typeof status !== 'string' || !(PROSPECT_STATUSES as readonly string[]).includes(status)) {
+        return error(400, 'bad_request', `Cuerpo JSON {"status": …}; valores: ${PROSPECT_STATUSES.join(', ')} (none deshace la marca)`);
+      }
+      try {
+        return { status: 200, body: envelope(await deps.rpc('prospect_set_status_api', { p_establishment: id, p_status: status, p_client: client.id }), deps.now()) };
+      } catch (e) {
+        if (e instanceof RpcError && e.httpStatus === 404) return error(404, 'not_found', 'Local inexistente');
+        throw e;
+      }
     }
     case 'data-status': return { status: 200, body: envelope(await deps.rpc('ai_data_status', {}), deps.now()) };
     case 'report': {
@@ -234,7 +269,7 @@ async function dispatch(route: Route, match: RegExpExecArray, url: URL, deps: Ap
 }
 
 /** Punto de entrada: `path` es la ruta tras el nombre de la función (p. ej. `/v1/stats`). */
-export async function handleApi(method: string, path: string, url: URL, authorization: string | null, deps: ApiDeps): Promise<ApiResult> {
+export async function handleApi(method: string, path: string, url: URL, authorization: string | null, deps: ApiDeps, body: unknown = null): Promise<ApiResult> {
   if (method === 'GET' && path === '/v1/openapi.json') return { status: 200, body: OPENAPI };
   const candidates = ROUTES.map((r) => ({ r, m: r.pattern.exec(path) })).filter((x) => x.m);
   if (candidates.length === 0) return error(404, 'not_found', 'Ruta desconocida. Consulta /v1/openapi.json');
@@ -251,7 +286,7 @@ export async function handleApi(method: string, path: string, url: URL, authoriz
   if (!hit) return finish(error(405, 'method_not_allowed', 'Método no permitido', { Allow: candidates.map((x) => x.r.method).join(', ') }));
   if (!auth.scopes.includes(hit.r.scope)) return finish(error(403, 'forbidden', `La clave no tiene el permiso ${hit.r.scope}`));
   try {
-    return await finish(await dispatch(hit.r, hit.m!, url, deps));
+    return await finish(await dispatch(hit.r, hit.m!, url, deps, auth, body));
   } catch {
     // No se filtran detalles internos (nombres de tablas, SQL) al cliente externo.
     return finish(error(500, 'internal_error', 'Error interno; inténtalo más tarde'));

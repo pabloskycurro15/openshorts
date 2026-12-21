@@ -18,9 +18,10 @@ const result = (items: Place[]): PlacesResult => ({
 
 const prospects = {
   method: { version: 'digital-v1', rules: [], selection: 'Hasta 10 por municipio', excluded: 'Cadenas' },
-  cities: ['nerja', 'torrox'], candidates: 2,
+  cities: ['nerja', 'torrox'], candidates: 42, marked: 1, offset: 0, limit: 20, nextOffset: 20 as number | null,
   notes: ['Las necesidades son HIPÓTESIS por categoría, no necesidades comprobadas del negocio.'],
   items: [{
+    position: 1, tracking: null,
     ref: 'est:9', city: 'torrox', name: 'Bar Prospecto', sector: 'food_drink', category: 'bar', address: {}, web: { status: 'not_listed' as const, nature: 'unknown' as const },
     need: { code: 'restauracion', label: 'Web con carta digital, reservas online y gestión de reseñas', nature: 'hypothesis' as const },
     score: 70, scoreBreakdown: [{ rule: 'sin_web_anotada', points: 40, nature: 'unknown' as const, evidence: 'OpenStreetMap no tiene anotada una web' },
@@ -34,7 +35,7 @@ function api(over: Partial<PlacesApi> = {}): PlacesApi {
     cities: async () => ({ state: 'ready', data: [{ id: 'nerja', name: 'Nerja' }, { id: 'torrox', name: 'Torrox' }] }),
     search: vi.fn(async () => ({ state: 'ready' as const, data: result([place({})]) })),
     all: async () => ({ state: 'ready', data: [place({})] }),
-    prospects: vi.fn(async () => ({ state: 'ready' as const, data: prospects })),
+    prospects: { load: vi.fn(async () => ({ state: 'ready' as const, data: prospects })), mark: vi.fn(async () => null) },
     ...over,
   }
 }
@@ -83,12 +84,35 @@ describe('negocios', () => {
     const a = api()
     render(<PlacesPage api={a} />)
     expect(await screen.findByText('Bar Prospecto')).toBeInTheDocument()
-    expect(a.prospects).toHaveBeenCalledWith(null, 20)
+    expect(a.prospects.load).toHaveBeenCalledWith({ cities: null, limit: 20, offset: 0, needs: null, includeMarked: false })
     expect(screen.getByText(/Web con carta digital/)).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: '70 pts' }))
     expect(screen.getByText(/\+40 · OpenStreetMap no tiene anotada una web/)).toBeInTheDocument()
     expect(screen.getByText(/\(sin verificar\)/)).toBeInTheDocument()
     fireEvent.click(screen.getAllByRole('button', { name: 'Torrox' })[0]!)
-    await waitFor(() => expect(a.prospects).toHaveBeenLastCalledWith(['torrox'], 20))
+    await waitFor(() => expect(a.prospects.load).toHaveBeenLastCalledWith(expect.objectContaining({ cities: ['torrox'] })))
+  })
+
+  it('ver más, filtrar por necesidad y mostrar marcados', async () => {
+    const a = api()
+    render(<PlacesPage api={a} />)
+    await screen.findByText('Bar Prospecto')
+    fireEvent.click(screen.getByRole('button', { name: 'Ver 20 más' }))
+    await waitFor(() => expect(a.prospects.load).toHaveBeenLastCalledWith(expect.objectContaining({ limit: 40 })))
+    fireEvent.click(screen.getByRole('button', { name: 'Citas' }))
+    await waitFor(() => expect(a.prospects.load).toHaveBeenLastCalledWith(expect.objectContaining({ needs: ['citas'], limit: 20 })))
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Mostrar marcados' }))
+    await waitFor(() => expect(a.prospects.load).toHaveBeenLastCalledWith(expect.objectContaining({ includeMarked: true })))
+  })
+
+  it('marcar un local lo registra y recarga la lista', async () => {
+    const a = api()
+    render(<PlacesPage api={a} />)
+    await screen.findByText('Bar Prospecto')
+    const calls = (a.prospects.load as ReturnType<typeof vi.fn>).mock.calls.length
+    fireEvent.click(screen.getByRole('button', { name: 'Contactado' }))
+    await waitFor(() => expect(a.prospects.mark).toHaveBeenCalledWith('est:9', 'contacted'))
+    expect(await screen.findByText(/marcado como contactado y retirado de la lista/)).toBeInTheDocument()
+    await waitFor(() => expect((a.prospects.load as ReturnType<typeof vi.fn>).mock.calls.length).toBeGreaterThan(calls))
   })
 })

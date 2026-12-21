@@ -2,8 +2,8 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import type { Loaded } from '../../data/geo'
 import {
-  addressText, fetchProspects, placesCsv, searchAllPlaces, searchPlaces, sourceLabel, WEB_LABEL,
-  type Place, type PlacesFilter, type PlacesResult, type ProspectsResult, type WebStatus,
+  addressText, fetchProspects, placesCsv, searchAllPlaces, searchPlaces, setProspectStatus, sourceLabel, WEB_LABEL,
+  type Place, type PlacesFilter, type PlacesResult, type WebStatus,
 } from '../../data/places'
 import { useLoad } from '../../data/useLoad'
 import { SECTOR_LABEL, sectorLabel } from '../../lib/labels'
@@ -12,13 +12,13 @@ import { Chip } from '../../ui/Chip'
 import { EmptyState } from '../../ui/EmptyState'
 import { Panel } from '../../ui/Panel'
 import { Skeleton } from '../../ui/Skeleton'
-import { ProspectsPanel } from './ProspectsPanel'
+import { ProspectsPanel, type ProspectsPanelApi } from './ProspectsPanel'
 
 export interface PlacesApi {
   cities: () => Promise<Loaded<{ id: string; name: string }[]>>
   search: (f: PlacesFilter) => Promise<Loaded<PlacesResult>>
   all: (f: PlacesFilter) => Promise<Loaded<Place[]>>
-  prospects: (cities: string[] | null, limit: number) => Promise<Loaded<ProspectsResult>>
+  prospects: ProspectsPanelApi
 }
 
 async function listCities(c: SupabaseClient | null): Promise<Loaded<{ id: string; name: string }[]>> {
@@ -31,7 +31,7 @@ const defaultApi: PlacesApi = {
   cities: () => listCities(supabase),
   search: (f) => searchPlaces(supabase, f),
   all: (f) => searchAllPlaces(supabase, f),
-  prospects: (cities, limit) => fetchProspects(supabase, cities, limit),
+  prospects: { load: (q) => fetchProspects(supabase, q), mark: (ref, status) => setProspectStatus(supabase, ref, status) },
 }
 
 const PAGE = 50
@@ -106,7 +106,7 @@ export function PlacesPage({ api = defaultApi }: { api?: PlacesApi }) {
         </p>
       </header>
 
-      {cityList.length > 0 && <ProspectsPanel cities={cityList} load={api.prospects} />}
+      {cityList.length > 0 && <ProspectsPanel cities={cityList} api={api.prospects} />}
 
       <h2 className="pt-2 text-sm font-medium tracking-wide text-ink-100">Buscar negocios</h2>
       <Panel>

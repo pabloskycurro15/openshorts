@@ -627,12 +627,78 @@ const OPENAPI = {
 						maximum: 100,
 						default: 3
 					},
-					description: "Máximo por tipo de necesidad y municipio (variedad)"
+					description: "Tamaño de los bloques por tipo de necesidad y municipio (variedad)"
+				},
+				{
+					name: "offset",
+					in: "query",
+					schema: {
+						type: "integer",
+						minimum: 0,
+						default: 0
+					},
+					description: "Paginación estable: usa nextOffset de la respuesta anterior para los siguientes"
+				},
+				{
+					name: "need",
+					in: "query",
+					schema: { type: "string" },
+					example: "citas,restauracion",
+					description: "Filtrar por necesidad: citas, restauracion, pedidos, alojamiento, socios, servicios, comercio"
+				},
+				{
+					name: "sector",
+					in: "query",
+					schema: { type: "string" },
+					description: "Filtrar por sector normalizado"
+				},
+				{
+					name: "include_marked",
+					in: "query",
+					schema: {
+						type: "boolean",
+						default: false
+					},
+					description: "Incluir locales ya marcados (contactado, descartado, cliente, ya tiene web)"
 				}
 			],
 			responses: {
 				200: ok("Prospectos con puntuación explicada"),
 				400: err("Parámetros no válidos"),
+				...common
+			}
+		} },
+		"/v1/prospects/{id}/status": { post: {
+			summary: "Marcar un prospecto: contacted, discarded, client, has_website o none (deshacer). Queda historial con el nombre de la clave.",
+			"x-scope": "prospects:write",
+			parameters: [{
+				name: "id",
+				in: "path",
+				required: true,
+				schema: { type: "string" },
+				example: "est:00000000-0000-4000-8000-000000000000"
+			}],
+			requestBody: {
+				required: true,
+				content: { "application/json": { schema: {
+					type: "object",
+					required: ["status"],
+					properties: { status: {
+						type: "string",
+						enum: [
+							"contacted",
+							"discarded",
+							"client",
+							"has_website",
+							"none"
+						]
+					} }
+				} } }
+			},
+			responses: {
+				200: ok("Estado nuevo y anterior"),
+				400: err("Parámetros no válidos"),
+				404: err("Local inexistente"),
 				...common
 			}
 		} }
@@ -661,6 +727,30 @@ function timingSafeEqual(a, b) {
 	for (let i = 0; i < Math.max(a.length, b.length); i++) diff |= (a.charCodeAt(i) || 0) ^ (b.charCodeAt(i) || 0);
 	return diff === 0;
 }
+/** Error de la base de datos con el código HTTP de PostgREST (400 validación, 404 inexistente…). */
+var RpcError = class extends Error {
+	httpStatus;
+	constructor(httpStatus, message) {
+		super(message);
+		this.httpStatus = httpStatus;
+	}
+};
+const NEED_CODES = [
+	"citas",
+	"restauracion",
+	"pedidos",
+	"alojamiento",
+	"socios",
+	"servicios",
+	"comercio"
+];
+const PROSPECT_STATUSES = [
+	"contacted",
+	"discarded",
+	"client",
+	"has_website",
+	"none"
+];
 const error = (status, code, message, headers) => ({
 	status,
 	body: { error: {
@@ -741,6 +831,12 @@ const ROUTES = [
 		pattern: /^\/v1\/prospects$/,
 		scope: "places:read",
 		name: "prospects"
+	},
+	{
+		method: "POST",
+		pattern: /^\/v1\/prospects\/([^/]+)\/status$/,
+		scope: "prospects:write",
+		name: "prospect-status"
 	}
 ];
 const ROUTE_PATHS = ROUTES.map((r) => r.pattern.source);
@@ -849,7 +945,7 @@ function parsePlacesQuery(q) {
 	}
 	return { args };
 }
-async function dispatch(route, match, url, deps) {
+async function dispatch(route, match, url, deps, client, body) {
 	const q = url.searchParams;
 	const city = (name = "city") => {
 		const v = q.get(name);
@@ -959,17 +1055,48 @@ async function dispatch(route, match, url, deps) {
 				const n = Number(v);
 				return Number.isInteger(n) && n >= min && n <= max ? n : null;
 			};
-			const limit = int("limit", 1, 100, 20), perNeed = int("per_need", 1, 100, 3);
+			const limit = int("limit", 1, 100, 20), perNeed = int("per_need", 1, 100, 3), offset = int("offset", 0, 1e5, 0);
 			if (limit === null) return error(400, "bad_request", "limit entre 1 y 100");
 			if (perNeed === null) return error(400, "bad_request", "per_need entre 1 y 100");
+			if (offset === null) return error(400, "bad_request", "offset debe ser un entero ≥ 0 (usa nextOffset de la respuesta anterior)");
+			const needRaw = q.get("need");
+			const needs = needRaw === null ? null : [...new Set(needRaw.split(",").map((x) => x.trim()).filter(Boolean))];
+			if (needs && (needs.length === 0 || !needs.every((n) => NEED_CODES.includes(n)))) return error(400, "bad_request", `need no válido; valores: ${NEED_CODES.join(", ")}`);
+			const sector = q.get("sector");
+			if (sector !== null && !Sector.safeParse(sector).success) return error(400, "bad_request", `sector no válido; valores: ${Sector.options.join(", ")}`);
+			const marked = q.get("include_marked");
+			if (marked !== null && marked !== "true" && marked !== "false") return error(400, "bad_request", "include_marked debe ser true o false");
 			return {
 				status: 200,
 				body: envelope(await deps.rpc("digital_prospects", {
 					p_cities: list,
 					p_limit: limit,
-					p_per_need: perNeed
+					p_per_need: perNeed,
+					p_offset: offset,
+					p_needs: needs,
+					p_sector: sector,
+					p_include_marked: marked === "true"
 				}), deps.now())
 			};
+		}
+		case "prospect-status": {
+			const id = match[1].replace(/^est:/, "");
+			if (!UUID_RE.test(id)) return error(400, "bad_request", "id no válido: usa el ref del prospecto (est:<uuid>) o el uuid");
+			const status = body?.status;
+			if (typeof status !== "string" || !PROSPECT_STATUSES.includes(status)) return error(400, "bad_request", `Cuerpo JSON {"status": …}; valores: ${PROSPECT_STATUSES.join(", ")} (none deshace la marca)`);
+			try {
+				return {
+					status: 200,
+					body: envelope(await deps.rpc("prospect_set_status_api", {
+						p_establishment: id,
+						p_status: status,
+						p_client: client.id
+					}), deps.now())
+				};
+			} catch (e) {
+				if (e instanceof RpcError && e.httpStatus === 404) return error(404, "not_found", "Local inexistente");
+				throw e;
+			}
 		}
 		case "data-status": return {
 			status: 200,
@@ -988,7 +1115,7 @@ async function dispatch(route, match, url, deps) {
 	return error(404, "not_found", "Ruta desconocida");
 }
 /** Punto de entrada: `path` es la ruta tras el nombre de la función (p. ej. `/v1/stats`). */
-async function handleApi(method, path, url, authorization, deps) {
+async function handleApi(method, path, url, authorization, deps, body = null) {
 	if (method === "GET" && path === "/v1/openapi.json") return {
 		status: 200,
 		body: OPENAPI
@@ -1010,7 +1137,7 @@ async function handleApi(method, path, url, authorization, deps) {
 	if (!hit) return finish(error(405, "method_not_allowed", "Método no permitido", { Allow: candidates.map((x) => x.r.method).join(", ") }));
 	if (!auth.scopes.includes(hit.r.scope)) return finish(error(403, "forbidden", `La clave no tiene el permiso ${hit.r.scope}`));
 	try {
-		return await finish(await dispatch(hit.r, hit.m, url, deps));
+		return await finish(await dispatch(hit.r, hit.m, url, deps, auth, body));
 	} catch {
 		return finish(error(500, "internal_error", "Error interno; inténtalo más tarde"));
 	}
@@ -1039,7 +1166,7 @@ async function rpc(fn, args) {
 		body: JSON.stringify(args)
 	});
 	const text = await res.text();
-	if (!res.ok) throw new Error(`${fn}: HTTP ${res.status}`);
+	if (!res.ok) throw new RpcError(res.status, `${fn}: HTTP ${res.status}`);
 	return text ? JSON.parse(text) : null;
 }
 const deps = {
@@ -1088,7 +1215,23 @@ Deno.serve(async (req) => {
 	const path = url.pathname.replace(/^.*?\/api-v1(?=\/|$)/, "") || "/";
 	let result;
 	try {
-		result = await handleApi(req.method, path, url, req.headers.get("authorization"), deps);
+		let body = null;
+		if (req.method === "POST") {
+			const text = await req.text();
+			if (text.length > 4096) return new Response(JSON.stringify({ error: {
+				code: "payload_too_large",
+				message: "Cuerpo de más de 4 KB"
+			} }), {
+				status: 413,
+				headers: { "Content-Type": "application/json; charset=utf-8" }
+			});
+			try {
+				body = text ? JSON.parse(text) : null;
+			} catch {
+				body = null;
+			}
+		}
+		result = await handleApi(req.method, path, url, req.headers.get("authorization"), deps, body);
 	} catch {
 		result = {
 			status: 500,
