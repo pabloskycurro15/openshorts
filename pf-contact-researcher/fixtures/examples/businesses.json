@@ -1,0 +1,7 @@
+[
+  { "key": "1", "name": "[EJEMPLO] Peluquería Sol de Prueba", "sector": "services", "category": "hairdresser", "city": "Villaficticia", "street": "Calle Inventada", "number": "1", "postcode": "00001", "lat": 10.0, "lon": 10.0, "website": "https://peluqueria-sol.example" },
+  { "key": "2", "name": "[EJEMPLO] Bar La Plaza", "sector": "food_drink", "category": "bar", "city": "Villaficticia", "street": "Plaza Mayor", "number": "3", "postcode": "00001", "lat": 10.001, "lon": 10.001 },
+  { "key": "3", "name": "[EJEMPLO] Café Duplicado", "sector": "food_drink", "category": "cafe", "city": "Villaficticia" },
+  { "key": "4", "name": "[EJEMPLO] Tienda Sin Rastro", "sector": "retail_other", "category": "shop", "city": "Villaficticia", "street": "Calle Olvidada", "number": "9" },
+  { "key": "5", "name": "[EJEMPLO] Floristería Caída", "sector": "retail_other", "category": "florist", "city": "Villaficticia", "website": "https://floristeria-caida.example" }
+]

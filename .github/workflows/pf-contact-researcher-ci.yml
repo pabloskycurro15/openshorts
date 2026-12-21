@@ -1,0 +1,29 @@
+# PF CONTACT RESEARCHER · pruebas automáticas. Sin secretos ni acceso a red real (las pruebas usan una red falsa).
+name: PF Contact Researcher · CI
+
+on:
+  push:
+    paths: ['pf-contact-researcher/**', '.github/workflows/pf-contact-researcher-ci.yml']
+  pull_request:
+    paths: ['pf-contact-researcher/**', '.github/workflows/pf-contact-researcher-ci.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pfcr-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: pf-contact-researcher
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm run check

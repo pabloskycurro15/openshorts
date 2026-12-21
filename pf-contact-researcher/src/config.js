@@ -1,0 +1,37 @@
+// Configuración desde variables de entorno (y .env si existe). Sin valores secretos por defecto.
+import path from 'node:path'
+
+const on = (v, def) => (v === undefined || v === '' ? def : /^(1|on|true|yes|si|sí)$/i.test(v))
+const int = (v, def, min, max) => {
+  const n = Number.parseInt(v ?? '', 10)
+  return Number.isFinite(n) ? Math.min(max, Math.max(min, n)) : def
+}
+
+export function loadConfig(env = process.env) {
+  const host = env.HOST || '127.0.0.1'
+  return {
+    port: int(env.PORT, 8790, 1, 65535),
+    host,
+    loopback: ['127.0.0.1', 'localhost', '::1'].includes(host),
+    agentToken: env.AGENT_TOKEN || '',
+    dataDir: path.resolve(env.DATA_DIR || './data'),
+    citypulse: { url: (env.CITYPULSE_API_URL || '').replace(/\/+$/, ''), key: env.CITYPULSE_API_KEY || '' },
+    sources: {
+      osm: on(env.SOURCE_OSM, true),
+      website: on(env.SOURCE_WEBSITE, true),
+      google: { key: env.GOOGLE_PLACES_API_KEY || '', monthlyLimit: int(env.GOOGLE_PLACES_MONTHLY_LIMIT, 0, 0, 1_000_000) },
+    },
+    fichaTtlDays: int(env.FICHA_TTL_DAYS, 90, 1, 3650),
+    concurrency: int(env.CONCURRENCY, 2, 1, 8),
+    userAgent: env.USER_AGENT || 'PF-Contact-Researcher/0.1',
+    model: { endpoint: env.MODEL_ENDPOINT || '', token: env.MODEL_TOKEN || '' },
+  }
+}
+
+export function loadDotEnv(file = '.env') {
+  try {
+    process.loadEnvFile(file)
+  } catch {
+    /* sin .env: se usan las variables del sistema */
+  }
+}

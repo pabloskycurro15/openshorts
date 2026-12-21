@@ -1,0 +1,7 @@
+[
+  { "id": "dir-1", "name": "Peluquería Sol de Prueba", "address": "Calle Inventada 1, 00001 Villaficticia", "lat": 10.0001, "lon": 10.0001, "phone": "+34 600 000 001", "website": "https://peluqueria-sol.example" },
+  { "id": "dir-2a", "name": "Bar La Plaza", "address": "Plaza Mayor 3, 00001 Villaficticia", "lat": 10.0011, "lon": 10.0009, "phone": "+34 600 000 021", "website": "https://barlaplaza.example" },
+  { "id": "dir-2b", "name": "Bar La Plaza", "address": "Calle Real 50, 00002 Otro Pueblo Ficticio", "lat": 10.3, "lon": 10.3, "phone": "+34 600 000 022" },
+  { "id": "dir-3a", "name": "Café Duplicado", "address": "Calle Uno 1, 00001 Villaficticia", "phone": "+34 600 000 031" },
+  { "id": "dir-3b", "name": "Café Duplicado", "address": "Calle Dos 2, 00001 Villaficticia", "phone": "+34 600 000 032" }
+]

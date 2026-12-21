@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>PF CONTACT RESEARCHER</title>
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <header>
+    <div>
+      <h1>PF <span>CONTACT</span> RESEARCHER</h1>
+      <div class="sub">Agente de PF Digital · datos comerciales públicos verificados, con fuente y fecha</div>
+    </div>
+    <div class="sources" id="sources" aria-label="Fuentes de búsqueda"></div>
+  </header>
+  <nav role="tablist">
+    <button role="tab" data-tab="pendientes" aria-selected="true">Negocios pendientes<span class="count" id="c-pendientes">0</span></button>
+    <button role="tab" data-tab="fichas" aria-selected="false">Fichas investigadas<span class="count" id="c-fichas">0</span></button>
+    <button role="tab" data-tab="historial" aria-selected="false">Historial de tareas<span class="count" id="c-historial">0</span></button>
+  </nav>
+  <main>
+    <div id="active"></div>
+
+    <section id="tab-pendientes">
+      <div class="card">
+        <h2>Importar negocios</h2>
+        <div class="row">
+          <label>Municipios
+            <select id="cp-cities"><option value="nerja,torrox">Nerja y Torrox</option><option value="nerja">Nerja</option><option value="torrox">Torrox</option></select>
+          </label>
+          <label>Cuántos <input id="cp-limit" type="number" min="1" max="100" value="20"></label>
+          <label>Necesidad (hipótesis CITYPULSE)
+            <select id="cp-need">
+              <option value="">Todas</option><option value="citas">Citas</option><option value="socios">Socios</option><option value="restauracion">Restauración</option>
+              <option value="pedidos">Pedidos</option><option value="alojamiento">Alojamiento</option><option value="servicios">Servicios</option><option value="comercio">Comercio</option>
+            </select>
+          </label>
+          <label>Desde la posición <input id="cp-offset" type="number" min="0" value="0"></label>
+          <button class="btn primary" id="btn-import-cp">Importar de CITYPULSE</button>
+          <label class="btn file">Importar CSV<input id="csv-file" type="file" accept=".csv,text/csv" hidden></label>
+          <button class="btn" id="btn-examples">Cargar ejemplos ficticios</button>
+        </div>
+        <p class="small muted" id="cp-hint"></p>
+      </div>
+      <div class="card">
+        <div class="toolbar">
+          <strong class="grow">Pendientes de investigar</strong>
+          <button class="btn" id="btn-select-all">Seleccionar todos</button>
+          <button class="btn primary" id="btn-research">Investigar seleccionados</button>
+          <label class="small"><span><input type="checkbox" id="force"> Volver a investigar aunque haya ficha vigente</span></label>
+        </div>
+        <div id="pending-list"></div>
+      </div>
+    </section>
+
+    <section id="tab-fichas" hidden>
+      <div class="toolbar">
+        <input id="ficha-filter" placeholder="Buscar por nombre o municipio" class="grow">
+        <select id="ficha-status">
+          <option value="">Todas</option><option value="con_contacto">Con algún contacto confirmado</option><option value="contradictorio">Con datos contradictorios</option><option value="ejemplo">Solo ejemplos ficticios</option><option value="reales">Solo reales</option>
+        </select>
+        <button class="btn" id="btn-export-csv">Exportar CSV</button>
+        <button class="btn" id="btn-export-json">Exportar JSON</button>
+      </div>
+      <div id="fichas-list"></div>
+    </section>
+
+    <section id="tab-historial" hidden>
+      <div id="tasks-list"></div>
+    </section>
+  </main>
+  <div id="toast" role="status"></div>
+  <dialog id="token-dialog">
+    <form method="dialog">
+      <p>Este agente pide un token de acceso.</p>
+      <input id="token-input" type="password" autocomplete="off" placeholder="AGENT_TOKEN">
+      <div class="row mt"><button class="btn primary" value="ok">Entrar</button></div>
+    </form>
+  </dialog>
+  <script type="module" src="/app.js"></script>
+</body>
+</html>
