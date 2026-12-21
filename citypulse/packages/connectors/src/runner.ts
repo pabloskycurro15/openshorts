@@ -15,6 +15,8 @@ import { chunk, isoDate } from './util.ts';
 /** Versión del código de conectores (se guarda en cada ejecución para trazabilidad). */
 export const CONNECTORS_VERSION = '1.2.0';
 const BATCH = 400;
+/** Tiempo máximo antes de dejar de pedir años anteriores al IECA (la Edge Function tiene ~150 s). */
+const IECA_TIME_BUDGET_MS = 90_000;
 
 /** `json` es el JSON ya interpretado o, con `responseType: 'text'`, el texto decodificado. */
 export interface FetchedJson { json: unknown; bytes: Uint8Array<ArrayBuffer>; lastModified?: string | null }
@@ -199,6 +201,7 @@ const sepeParo: Connector = async (ctx) => {
 };
 
 const iecaEstablishments: Connector = async (ctx) => {
+  const started = ctx.deps.now().getTime();
   const territory = findIecaMunicipality((await ctx.deps.fetchJson(planIecaTerritory())).json, ctx.city.ineCode);
   ctx.stats.iecaTerritoryId = territory;
   const latestRes = await ctx.deps.fetchJson(planIecaEstablishments(territory));
@@ -207,7 +210,14 @@ const iecaEstablishments: Connector = async (ctx) => {
   const years: IecaYear[] = [latest];
   // Años anteriores comparables (uno por petición: la API no admite varios a la vez).
   const ids = iecaYearIds((await ctx.deps.fetchJson(planIecaYears())).json, IECA_FIRST_YEAR, latest.year - 1);
-  for (const [y, yearId] of [...ids].sort((a, b) => a[0] - b[0])) {
+  // Del más reciente al más antiguo, con presupuesto de tiempo (la API de BADEA es lenta e
+  // irregular): lo que no dé tiempo se avisa y se intenta en la siguiente ejecución.
+  const pending = [...ids].sort((a, b) => b[0] - a[0]);
+  for (const [i, [y, yearId]] of pending.entries()) {
+    if (ctx.deps.now().getTime() - started > IECA_TIME_BUDGET_MS) {
+      ctx.warnings.push(`IECA lento: años ${pending.slice(i).map((p) => p[0]).join(', ')} no cargados en esta ejecución`);
+      break;
+    }
     try {
       const parsed = parseIecaEstablishments((await ctx.deps.fetchJson(planIecaEstablishments(territory, yearId))).json, ctx.city.ineCode);
       if (parsed) years.push(parsed);

@@ -1233,6 +1233,8 @@ function parseOsmExtractBoundary(payload) {
 /** Versión del código de conectores (se guarda en cada ejecución para trazabilidad). */
 const CONNECTORS_VERSION = "1.2.0";
 const BATCH = 400;
+/** Tiempo máximo antes de dejar de pedir años anteriores al IECA (la Edge Function tiene ~150 s). */
+const IECA_TIME_BUDGET_MS = 9e4;
 /** Recuento de elementos OSM clasificados: hecho sobre el CONTENIDO de OSM, no sobre el tejido empresarial. */
 async function osmPoisObservation(ctx, count, sourceUpdatedAt) {
 	const day = isoDate(ctx.deps.now());
@@ -1399,18 +1401,25 @@ const sepeParo = async (ctx) => {
 	if (suppressed > 0) ctx.stats.suppressed = suppressed;
 };
 const iecaEstablishments = async (ctx) => {
+	const started = ctx.deps.now().getTime();
 	const territory = findIecaMunicipality((await ctx.deps.fetchJson(planIecaTerritory())).json, ctx.city.ineCode);
 	ctx.stats.iecaTerritoryId = territory;
 	const latestRes = await ctx.deps.fetchJson(planIecaEstablishments(territory));
 	const latest = parseIecaEstablishments(latestRes.json, ctx.city.ineCode);
 	if (!latest) throw new Error("El IECA no devuelve ningún año publicado para el municipio");
 	const years = [latest];
-	const ids = iecaYearIds((await ctx.deps.fetchJson(planIecaYears())).json, IECA_FIRST_YEAR, latest.year - 1);
-	for (const [y, yearId] of [...ids].sort((a, b) => a[0] - b[0])) try {
-		const parsed = parseIecaEstablishments((await ctx.deps.fetchJson(planIecaEstablishments(territory, yearId))).json, ctx.city.ineCode);
-		if (parsed) years.push(parsed);
-	} catch (e) {
-		ctx.warnings.push(`IECA ${y} no cargado: ${errorMessage(e)}`);
+	const pending = [...iecaYearIds((await ctx.deps.fetchJson(planIecaYears())).json, IECA_FIRST_YEAR, latest.year - 1)].sort((a, b) => b[0] - a[0]);
+	for (const [i, [y, yearId]] of pending.entries()) {
+		if (ctx.deps.now().getTime() - started > IECA_TIME_BUDGET_MS) {
+			ctx.warnings.push(`IECA lento: años ${pending.slice(i).map((p) => p[0]).join(", ")} no cargados en esta ejecución`);
+			break;
+		}
+		try {
+			const parsed = parseIecaEstablishments((await ctx.deps.fetchJson(planIecaEstablishments(territory, yearId))).json, ctx.city.ineCode);
+			if (parsed) years.push(parsed);
+		} catch (e) {
+			ctx.warnings.push(`IECA ${y} no cargado: ${errorMessage(e)}`);
+		}
 	}
 	years.sort((a, b) => a.year - b.year);
 	ctx.stats.latestYear = latest.year;

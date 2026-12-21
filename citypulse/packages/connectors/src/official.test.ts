@@ -180,6 +180,16 @@ describe('runIngestion con las fuentes oficiales', () => {
     const recs = calls.find((c) => c.fn === 'ingest_observations')!.args.p_records as Array<{ periodStart: string; value: number }>;
     expect(recs.map((x) => [x.periodStart, x.value])).toEqual([['2024-01-01', 2511], ['2025-01-01', 2603]]);
   });
+  it('IECA: agotado el presupuesto de tiempo, deja de pedir años y lo avisa', async () => {
+    const r: Record<string, unknown> = { territory: iecaTerritory, latest: iecaLatest, years: iecaYears, 'year-180232': ieca2024 };
+    const { d } = deps(r);
+    let t = Date.parse('2026-12-21T12:00:00Z');
+    d.now = () => new Date((t += 50_000)); // cada consulta del reloj avanza 50 s
+    const s = await runIngestion('ieca.establecimientos', NERJA, d, 'cron');
+    expect(s.status).toBe('partial');
+    expect(s.warnings.join(' ')).toMatch(/IECA lento: años 2023, 2022, 2021 no cargados/);
+    expect(s.stats.years).toEqual([2024, 2025]);
+  });
   it('SEPE: un 404 del año ANTERIOR sí es un fallo', async () => {
     const { d } = deps({ 'paro-2026': sepeCsv }, { 'paro-2025': 404 });
     expect((await runIngestion('sepe.paro', NERJA, d, 'cron')).status).toBe('failed');

@@ -2,20 +2,20 @@
 
 ## 4.1 Fuentes de datos
 
-Estado: **catalogadas** en `seed.sql` con `terms_reviewed = false` y `enabled = false`. Cada una se activa en Fase 4 tras revisar sus condiciones y probar el conector contra la API real.
+Estado a 2026-12-21: las fuentes con conector están **activas** (condiciones revisadas por el asistente, **pendientes de confirmación del administrador**: ver `terms_notes` en el Data Center). El resto sigue catalogado y desactivado.
 
 | Fuente | Qué aporta | Publicación real | Acceso previsto | Notas / verificación pendiente |
 |---|---|---|---|---|
 | OpenStreetMap (Overpass) | Negocios y servicios geolocalizados | Continua | Overpass API (consulta por relación de límite) | ODbL: atribución obligatoria. Cobertura incompleta. Desde el entorno de desarrollo actual Overpass no respondió (bloqueo de red del entorno); a comprobar desde Edge Functions. |
 | OSM (límites) | Geometría municipal | Continua | Relaciones 345092 (Nerja) y 347400 (Torrox), verificadas | — |
 | INE — Padrón continuo | Población oficial | Anual | API JSON `servicios.ine.es/wstempus` (respondió 200 desde este entorno) | Códigos INE 29075 / 29091 verificados. |
-| INE — Atlas de renta (ADRH) | Renta por municipio y sección censal | Anual, con desfase | API INE | — |
-| INE — EOH puntos turísticos | Viajeros y pernoctaciones | Mensual | API INE | Verificar si Nerja/Torrox son punto turístico. |
+| INE — Atlas de renta (ADRH) | Renta neta media por hogar (municipio) | Anual, ~2 años de desfase (renta 2024 publicada en oct. 2026) | Tempus3: municipio por código INE vía Padrón → `SERIE_METADATAOPERACION/ADRH?g1=19:<id>` → `DATOS_SERIE` | ✅ Conector `ine.adrh`. CC BY 4.0. |
+| INE — EOH puntos turísticos | Pernoctaciones hoteleras mensuales | Mensual (~día 23 del mes siguiente; últimos meses provisionales) | Tempus3, tabla 2078 «Viajeros y pernoctaciones por puntos turísticos» | ✅ Conector `ine.eoh`. **Nerja sí es punto turístico; Torrox no**: sin dato municipal, no se estima. Total = residentes en España + extranjero (suma exacta del mismo mes). |
 | IECA — SIMA | Indicadores municipales de Andalucía | Mayoritariamente anual | API/descarga del IECA | Confirmar endpoint actual y licencia. |
-| IECA — Directorio de establecimientos | Recuento oficial por actividad | Anual | Descarga/API IECA | Base para medir la cobertura de OSM por sector. |
+| IECA — Directorio de establecimientos | Establecimientos por sector (10 grandes sectores) y total, a 1 de enero | Anual | API REST de BADEA, consulta 289 (`/intranet/admin/rest/v1.0/consulta/289?D_TERRITORIO_0=<id>`) | ✅ Conector `ieca.establecimientos`. CC BY 4.0. Serie comparable desde 2021. API lenta (8–40 s por consulta): presupuesto de tiempo y reintento. |
 | Junta — Registro de Turismo (RTA) | Alojamientos registrados y plazas | Irregular | Portal de datos abiertos | Excluir datos de personas físicas. |
-| SEPE — Paro registrado | Paro por municipio | Mensual | Datos abiertos | Proxy de estacionalidad. |
-| Seguridad Social — Afiliación | Afiliados por municipio | Mensual | Datos abiertos | Proxy de actividad. |
+| SEPE — Paro registrado | Paro registrado total por municipio | Mensual (primeros días hábiles) | CSV anual `Paro_por_municipios_<año>_csv.csv` (windows-1252) | ✅ Conector `sepe.paro`. No se localizó aviso legal específico: condiciones generales de la Ley 37/2007. `<5` = secreto, no se guarda. |
+| Seguridad Social — Afiliación | Afiliados por municipio (cuenta de cotización) | Mensual | XLSX mensual con enlaces de nombre irregular (`/descarga/es/Muni112026`, `Muni1026`, `Muni0226R`…) | ⛔ **Sin conector, a propósito**: el total municipal de Nerja y Torrox se publica sólo como cota (`>=7.694`, `>=5.156` en nov. 2026) porque un régimen tiene <5 afiliados. No es un dato exacto. Ver informe 4c. |
 | Portales municipales Nerja/Torrox | Licencias, eventos, equipamientos | Desconocida | Por verificar | No hay garantía de datos abiertos reutilizables. |
 
 **Excluidas:** Google Places / Maps, directorios comerciales y redes sociales cuyas condiciones prohíben almacenar o reutilizar datos. Cualquier web pública sólo se usará si su `robots.txt` y sus condiciones lo permiten, y se documentará en `terms_notes`.

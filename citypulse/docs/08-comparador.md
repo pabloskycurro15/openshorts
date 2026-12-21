@@ -22,10 +22,16 @@ Código: `packages/domain/src/comparator.ts` (funciones puras) y `public.city_co
 | | Variación a 5 y 10 años | hecho derivado | (P_t − P_{t−n}) / P_{t−n}. Exige el año exacto t−n de la misma fuente; si falta, «sin datos» (no se interpola). |
 | | Superficie | estimación | área geodésica del límite de OSM (`cities.boundary`, con `boundary_run_id`). No es la cifra oficial del IGN. |
 | | Densidad | estimación | población / superficie |
-| Alojamiento | Plazas registradas, alojamientos reglados, viviendas turísticas | hecho | observaciones del Registro de Turismo |
+| Renta y empleo | Renta neta media por hogar | hecho | observación INE ADRH (año de renta, ~2 años de desfase; la fecha se muestra junto al valor) |
+| | Paro registrado | hecho | observación SEPE, último mes publicado |
+| | Parados por 1.000 residentes | estimación | parados / población × 1.000. **No es la tasa de paro** (no hay población activa municipal). |
+| Alojamiento | Pernoctaciones hoteleras del último mes | hecho | observación INE EOH. Sólo puntos turísticos: «sin datos» en Torrox significa que el INE no lo publica. |
+| | Plazas registradas, alojamientos reglados, viviendas turísticas | hecho | observaciones del Registro de Turismo |
 | | Plazas por 1.000 residentes | estimación | plazas / población × 1.000. Mide capacidad, no ocupación. |
 | | Peso de la vivienda turística | hecho derivado | plazas en viviendas / plazas registradas × 100. Misma fuente y fecha; las plazas registradas incluyen las viviendas. |
-| OSM | Elementos en OSM | hecho **sobre OSM** | observación `business.osm_pois_total` |
+| Actividad | Establecimientos (directorio oficial) | hecho | observación IECA a 1 de enero |
+| | Establecimientos por 1.000 residentes | estimación | establecimientos IECA / población × 1.000 |
+| | Elementos en OSM | hecho **sobre OSM** | observación `business.osm_pois_total` |
 | | Cobertura estimada | estimación | alojamientos reglados con elemento OSM a ≤ 60 m / alojamientos reglados (igual que en el radar) |
 | | Elementos por 1.000 residentes, ajustados | estimación | elementos / cobertura / población × 1.000 |
 | Sectores | Recuento por sector | hecho sobre OSM | elementos activos del sector (0 sólo si hay datos de OSM) |
