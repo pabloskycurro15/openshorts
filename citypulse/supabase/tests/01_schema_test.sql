@@ -106,8 +106,8 @@ do $$ begin
   exception when insufficient_privilege then null;
   end;
   begin
-    perform 1 from public.integration_clients;
-    raise exception 'FALLO: el cliente puede leer integration_clients';
+    perform key_hash from public.integration_clients;
+    raise exception 'FALLO: el cliente puede leer el hash de las claves de integración';
   exception when insufficient_privilege then null;
   end;
   begin

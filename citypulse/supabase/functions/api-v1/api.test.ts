@@ -1,0 +1,122 @@
+import { createHash } from 'node:crypto';
+import { describe, expect, it, vi } from 'vitest';
+import { type ApiDeps, handleApi, RATE_LIMIT_PER_MINUTE, timingSafeEqual } from './api.ts';
+import { OPENAPI } from './openapi.ts';
+
+// Claves y referencias de PRUEBA: no existen en ningún sistema real.
+const KEY = `cp_0a1b2c3d_${'e'.repeat(64)}`;
+const sha = (s: string) => createHash('sha256').update(s).digest('hex');
+const OPP = '33333333-3333-4333-8333-333333333333';
+
+function deps(over: Partial<ApiDeps> & { scopes?: string[]; active?: boolean; calls?: number } = {}) {
+  const audit = vi.fn(async () => undefined);
+  const rpc = vi.fn(async (fn: string, args: Record<string, unknown>) => {
+    if (fn === 'ai_opportunities') return { note: 'n', items: [{ ref: `opp:${OPP}`, category: 'gap' }, { ref: 'opp:x', category: 'saturation' }] };
+    if (fn === 'opportunity_detail') return args.p_id === OPP ? { id: OPP } : null;
+    return { fn, args };
+  });
+  const d: ApiDeps = {
+    lookup: async (p) => (p === '0a1b2c3d' ? { id: 'client-1', keyHash: sha(KEY), scopes: over.scopes ?? ['stats:read', 'opportunities:read'], active: over.active ?? true } : null),
+    recentCalls: async () => over.calls ?? 0,
+    audit, rpc,
+    report: async () => null,
+    sha256Hex: async (t) => sha(t),
+    now: () => new Date('2026-12-21T00:00:00Z'),
+    ...over,
+  };
+  return { d, audit, rpc };
+}
+const call = (d: ApiDeps, method: string, path: string, auth: string | null = `Bearer ${KEY}`, qs = '') =>
+  handleApi(method, path, new URL(`https://x.test/api-v1${path}${qs}`), auth, d);
+
+describe('autenticación', () => {
+  it('rechaza sin clave, con formato erróneo, con prefijo desconocido o secreto incorrecto (sin auditar)', async () => {
+    const { d, audit } = deps();
+    for (const auth of [null, 'Bearer abc', `Bearer ${KEY.replace('0a1b2c3d', 'ffffffff')}`, `Bearer ${KEY.slice(0, -1)}f`, `Basic ${KEY}`]) {
+      const r = await call(d, 'GET', '/v1/stats', auth, '?city=nerja');
+      expect(r.status, auth ?? 'null').toBe(401);
+    }
+    expect(audit).not.toHaveBeenCalled();
+  });
+
+  it('una clave revocada no sirve', async () => {
+    const r = await call(deps({ active: false }).d, 'GET', '/v1/stats', undefined, '?city=nerja');
+    expect(r).toMatchObject({ status: 401, body: { error: { code: 'revoked' } } });
+  });
+
+  it('comparación en tiempo constante correcta', () => {
+    expect(timingSafeEqual('abc', 'abc')).toBe(true);
+    expect(timingSafeEqual('abc', 'abd')).toBe(false);
+    expect(timingSafeEqual('abc', 'abcd')).toBe(false);
+  });
+});
+
+describe('permisos, límites y auditoría', () => {
+  it('sin el scope necesario devuelve 403 y queda auditado', async () => {
+    const { d, audit, rpc } = deps({ scopes: ['stats:read'] });
+    const r = await call(d, 'GET', '/v1/data-status');
+    expect(r.status).toBe(403);
+    expect(rpc).not.toHaveBeenCalled();
+    expect(audit).toHaveBeenCalledWith('client-1', 'GET /v1/data-status', 403);
+  });
+
+  it('limita a 60 llamadas por minuto', async () => {
+    const { d, rpc } = deps({ calls: RATE_LIMIT_PER_MINUTE });
+    const r = await call(d, 'GET', '/v1/stats', undefined, '?city=nerja');
+    expect(r.status).toBe(429);
+    expect(r.headers?.['Retry-After']).toBe('60');
+    expect(rpc).not.toHaveBeenCalled();
+  });
+
+  it('método incorrecto → 405; ruta desconocida → 404 sin autenticar', async () => {
+    expect((await call(deps().d, 'DELETE', '/v1/stats')).status).toBe(405);
+    expect((await call(deps().d, 'GET', '/v1/admin', null)).status).toBe(404);
+  });
+
+  it('los errores internos no filtran detalles', async () => {
+    const { d } = deps({ rpc: async () => { throw new Error('relation "public.secret_table" does not exist') } });
+    const r = await call(d, 'GET', '/v1/stats', undefined, '?city=nerja');
+    expect(r.status).toBe(500);
+    expect(JSON.stringify(r.body)).not.toContain('secret_table');
+  });
+});
+
+describe('endpoints', () => {
+  it('stats valida el municipio y usa las lecturas de sólo lectura', async () => {
+    const { d, rpc } = deps();
+    expect((await call(d, 'GET', '/v1/stats', undefined, "?city=nerja';drop")).status).toBe(400);
+    const r = await call(d, 'GET', '/v1/stats', undefined, '?city=nerja');
+    expect(r.status).toBe(200);
+    expect(rpc).toHaveBeenCalledWith('ai_latest_indicators', { p_city: 'nerja', p_topic: null });
+    expect(r.body).toMatchObject({ meta: { apiVersion: '1' } });
+  });
+
+  it('oportunidades: filtro por categoría, sector validado y ficha 404', async () => {
+    const { d } = deps();
+    const r = await call(d, 'GET', '/v1/opportunities', undefined, '?category=gap');
+    expect((r.body as { data: { items: unknown[] } }).data.items).toHaveLength(1);
+    expect((await call(d, 'GET', '/v1/opportunities', undefined, '?sector=casinos')).status).toBe(400);
+    expect((await call(d, 'GET', `/v1/opportunities/${OPP}`)).status).toBe(200);
+    expect((await call(d, 'GET', '/v1/opportunities/44444444-4444-4444-8444-444444444444')).status).toBe(404);
+    expect((await call(d, 'GET', '/v1/opportunities/no-uuid')).status).toBe(400);
+  });
+
+  it('compare exige 2–6 municipios válidos', async () => {
+    const { d } = deps({ scopes: ['compare:read'] });
+    expect((await call(d, 'GET', '/v1/compare', undefined, '?cities=nerja')).status).toBe(400);
+    expect((await call(d, 'GET', '/v1/compare', undefined, '?a=nerja&b=torrox')).status).toBe(200);
+  });
+
+  it('el análisis bajo demanda responde 501 honestamente', async () => {
+    const r = await call(deps({ scopes: ['analysis:request'] }).d, 'POST', '/v1/analysis');
+    expect(r).toMatchObject({ status: 501, body: { error: { code: 'not_implemented' } } });
+  });
+
+  it('OpenAPI público y coherente con las rutas', async () => {
+    const r = await call(deps().d, 'GET', '/v1/openapi.json', null);
+    expect(r.status).toBe(200);
+    expect(Object.keys(OPENAPI.paths).sort()).toEqual(
+      ['/v1/analysis', '/v1/analysis/{run_id}', '/v1/cities', '/v1/compare', '/v1/data-status', '/v1/opportunities', '/v1/opportunities/{id}', '/v1/reports/{id}', '/v1/stats'],
+    );
+  });
+});

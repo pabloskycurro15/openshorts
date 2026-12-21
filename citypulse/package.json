@@ -18,7 +18,8 @@
     "db:test": "bash supabase/tests/run-local.sh",
     "check": "npm run typecheck && npm run lint && npm run test && npm run build",
     "build:functions": "node scripts/build-functions.mjs",
-    "e2e": "npm run e2e -w web"
+    "e2e": "npm run e2e -w web",
+    "db:restore-test": "bash supabase/tests/restore-test.sh"
   },
   "engines": {
     "node": ">=20"

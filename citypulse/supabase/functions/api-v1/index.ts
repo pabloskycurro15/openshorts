@@ -1,0 +1,783 @@
+// GENERADO por scripts/build-functions.mjs desde main.ts. NO EDITAR A MANO.
+// deno-lint-ignore-file
+// @ts-nocheck
+import { z } from "npm:zod@4.6.7";
+
+// packages/domain/src/taxonomy.ts
+/**
+* Taxonomía sectorial interna (v1). Se mapea desde etiquetas OSM y, más adelante,
+* desde CNAE para cruzar con estadísticas oficiales. Ampliable sin romper datos:
+* los establecimientos guardan también sus etiquetas originales.
+*/
+const Sector = /* @__PURE__ */ z.enum([
+	"food_drink",
+	"accommodation",
+	"retail_food",
+	"retail_other",
+	"health",
+	"education",
+	"personal_services",
+	"professional",
+	"leisure_culture",
+	"sport",
+	"transport",
+	"public_services",
+	"finance",
+	"automotive",
+	"other",
+	"unclassified"
+]);
+const RULES = [
+	{
+		key: "amenity",
+		values: [
+			"restaurant",
+			"cafe",
+			"bar",
+			"pub",
+			"fast_food",
+			"ice_cream",
+			"biergarten"
+		],
+		sector: "food_drink"
+	},
+	{
+		key: "tourism",
+		values: [
+			"hotel",
+			"hostel",
+			"guest_house",
+			"apartment",
+			"motel",
+			"camp_site",
+			"chalet"
+		],
+		sector: "accommodation"
+	},
+	{
+		key: "shop",
+		values: [
+			"supermarket",
+			"convenience",
+			"bakery",
+			"butcher",
+			"greengrocer",
+			"seafood",
+			"deli",
+			"alcohol",
+			"beverages"
+		],
+		sector: "retail_food"
+	},
+	{
+		key: "amenity",
+		values: [
+			"pharmacy",
+			"clinic",
+			"doctors",
+			"dentist",
+			"hospital",
+			"veterinary"
+		],
+		sector: "health"
+	},
+	{
+		key: "healthcare",
+		values: "*",
+		sector: "health"
+	},
+	{
+		key: "amenity",
+		values: [
+			"school",
+			"kindergarten",
+			"college",
+			"university",
+			"language_school",
+			"driving_school"
+		],
+		sector: "education"
+	},
+	{
+		key: "shop",
+		values: [
+			"hairdresser",
+			"beauty",
+			"massage",
+			"tattoo",
+			"laundry",
+			"dry_cleaning"
+		],
+		sector: "personal_services"
+	},
+	{
+		key: "office",
+		values: "*",
+		sector: "professional"
+	},
+	{
+		key: "amenity",
+		values: [
+			"bank",
+			"bureau_de_change",
+			"money_transfer"
+		],
+		sector: "finance"
+	},
+	{
+		key: "amenity",
+		values: [
+			"cinema",
+			"theatre",
+			"arts_centre",
+			"nightclub",
+			"library"
+		],
+		sector: "leisure_culture"
+	},
+	{
+		key: "tourism",
+		values: [
+			"museum",
+			"gallery",
+			"theme_park",
+			"zoo",
+			"aquarium"
+		],
+		sector: "leisure_culture"
+	},
+	{
+		key: "leisure",
+		values: [
+			"fitness_centre",
+			"sports_centre",
+			"golf_course",
+			"dance",
+			"water_park"
+		],
+		sector: "sport"
+	},
+	{
+		key: "amenity",
+		values: [
+			"bus_station",
+			"taxi",
+			"car_rental",
+			"bicycle_rental",
+			"fuel",
+			"charging_station"
+		],
+		sector: "transport"
+	},
+	{
+		key: "amenity",
+		values: [
+			"townhall",
+			"police",
+			"post_office",
+			"fire_station",
+			"courthouse",
+			"social_facility"
+		],
+		sector: "public_services"
+	},
+	{
+		key: "shop",
+		values: [
+			"car",
+			"car_repair",
+			"car_parts",
+			"tyres",
+			"motorcycle"
+		],
+		sector: "automotive"
+	},
+	{
+		key: "shop",
+		values: "*",
+		sector: "retail_other"
+	}
+];
+/**
+* Filtros de etiquetas para la consulta a OSM, derivados de las mismas reglas que
+* clasifican (una sola fuente de verdad). Excluye a propósito lo que no es un
+* establecimiento (cajeros, miradores, bancos de calle, pistas públicas…).
+*/
+const OSM_TAG_FILTERS = (() => {
+	const byKey = /* @__PURE__ */ new Map();
+	for (const r of RULES) {
+		const cur = byKey.get(r.key);
+		if (r.values === "*" || cur === "*") byKey.set(r.key, "*");
+		else byKey.set(r.key, /* @__PURE__ */ new Set([...cur ?? [], ...r.values]));
+	}
+	return [...byKey].map(([key, v]) => ({
+		key,
+		values: v === "*" ? "*" : [...v].sort()
+	}));
+})();
+
+// supabase/functions/api-v1/openapi.ts
+/** Documento OpenAPI 3.1 de la API v1 (servido sin autenticación en GET /v1/openapi.json). */
+const err = (description) => ({
+	description,
+	content: { "application/json": { schema: { $ref: "#/components/schemas/Error" } } }
+});
+const ok = (description) => ({
+	description,
+	content: { "application/json": { schema: { $ref: "#/components/schemas/Envelope" } } }
+});
+const common = {
+	401: err("Clave ausente, no válida o revocada"),
+	403: err("La clave no tiene el permiso necesario"),
+	429: err("Más de 60 llamadas por minuto (cabecera Retry-After)"),
+	500: err("Error interno (sin detalles)")
+};
+const city = {
+	name: "city",
+	in: "query",
+	schema: {
+		type: "string",
+		pattern: "^[a-z0-9-]{1,40}$"
+	},
+	example: "nerja"
+};
+const OPENAPI = {
+	openapi: "3.1.0",
+	info: {
+		title: "CITYPULSE API",
+		version: "1.0.0",
+		description: [
+			"API privada de lectura para integraciones (p. ej. JARVIS).",
+			"Autenticación: `Authorization: Bearer cp_<prefijo>_<secreto>`; la clave la crea el administrador en CITYPULSE (Ajustes) y sólo se muestra una vez.",
+			"Cada valor lleva su naturaleza (`fact`, `estimate`, `hypothesis`), periodo y referencia (`obs:<uuid>`, `src:<id>`…). Las oportunidades son hipótesis de estudio.",
+			"La ausencia de datos no implica ausencia de negocios. Ninguna respuesta incluye claves de Supabase ni acceso a la base de datos."
+		].join("\n\n")
+	},
+	servers: [{
+		url: "/functions/v1/api-v1",
+		description: "Edge Function en el proyecto Supabase de CITYPULSE"
+	}],
+	security: [{ apiKey: [] }],
+	components: {
+		securitySchemes: { apiKey: {
+			type: "http",
+			scheme: "bearer",
+			bearerFormat: "cp_<8 hex>_<64 hex>"
+		} },
+		schemas: {
+			Error: {
+				type: "object",
+				required: ["error"],
+				properties: { error: {
+					type: "object",
+					required: ["code", "message"],
+					properties: {
+						code: { type: "string" },
+						message: { type: "string" }
+					}
+				} }
+			},
+			Envelope: {
+				type: "object",
+				required: ["data", "meta"],
+				properties: {
+					data: { description: "Contenido del recurso" },
+					meta: {
+						type: "object",
+						properties: {
+							apiVersion: { const: "1" },
+							generatedAt: {
+								type: "string",
+								format: "date-time"
+							},
+							notice: { type: "string" }
+						}
+					}
+				}
+			}
+		}
+	},
+	paths: {
+		"/v1/cities": { get: {
+			summary: "Municipios disponibles",
+			"x-scope": "stats:read",
+			responses: {
+				200: ok("Lista de municipios"),
+				...common
+			}
+		} },
+		"/v1/stats": { get: {
+			summary: "Últimos indicadores y oferta registrada por sector de un municipio",
+			"x-scope": "stats:read",
+			parameters: [{
+				...city,
+				required: true
+			}, {
+				name: "topic",
+				in: "query",
+				schema: {
+					type: "string",
+					enum: [
+						"population",
+						"economy",
+						"employment",
+						"tourism",
+						"accommodation",
+						"business",
+						"transport",
+						"services"
+					]
+				}
+			}],
+			responses: {
+				200: ok("Indicadores con procedencia"),
+				400: err("Parámetros no válidos"),
+				...common
+			}
+		} },
+		"/v1/opportunities": { get: {
+			summary: "Oportunidades del radar (hipótesis con puntuaciones versionadas)",
+			"x-scope": "opportunities:read",
+			parameters: [
+				city,
+				{
+					name: "sector",
+					in: "query",
+					schema: { type: "string" }
+				},
+				{
+					name: "category",
+					in: "query",
+					schema: { type: "string" }
+				}
+			],
+			responses: {
+				200: ok("Oportunidades"),
+				400: err("Parámetros no válidos"),
+				...common
+			}
+		} },
+		"/v1/opportunities/{id}": { get: {
+			summary: "Ficha completa de una oportunidad",
+			"x-scope": "opportunities:read",
+			parameters: [{
+				name: "id",
+				in: "path",
+				required: true,
+				schema: {
+					type: "string",
+					format: "uuid"
+				}
+			}],
+			responses: {
+				200: ok("Ficha"),
+				400: err("id no válido"),
+				404: err("Inexistente"),
+				...common
+			}
+		} },
+		"/v1/analysis": { post: {
+			summary: "Solicitar un análisis (NO DISPONIBLE todavía)",
+			"x-scope": "analysis:request",
+			responses: {
+				501: err("Pendiente de implementar"),
+				...common
+			}
+		} },
+		"/v1/analysis/{run_id}": { get: {
+			summary: "Estado de un análisis (NO DISPONIBLE todavía)",
+			"x-scope": "analysis:request",
+			parameters: [{
+				name: "run_id",
+				in: "path",
+				required: true,
+				schema: {
+					type: "string",
+					format: "uuid"
+				}
+			}],
+			responses: {
+				501: err("Pendiente de implementar"),
+				...common
+			}
+		} },
+		"/v1/compare": { get: {
+			summary: "Comparar 2–6 municipios",
+			"x-scope": "compare:read",
+			parameters: [
+				{
+					name: "cities",
+					in: "query",
+					schema: { type: "string" },
+					example: "nerja,torrox"
+				},
+				{
+					name: "a",
+					in: "query",
+					schema: { type: "string" }
+				},
+				{
+					name: "b",
+					in: "query",
+					schema: { type: "string" }
+				},
+				{
+					name: "topic",
+					in: "query",
+					schema: { type: "string" }
+				}
+			],
+			responses: {
+				200: ok("Indicadores por municipio"),
+				400: err("Parámetros no válidos"),
+				...common
+			}
+		} },
+		"/v1/data-status": { get: {
+			summary: "Estado de las fuentes de datos",
+			"x-scope": "data_status:read",
+			responses: {
+				200: ok("Fuentes y última ejecución"),
+				...common
+			}
+		} },
+		"/v1/reports/{id}": { get: {
+			summary: "Metadatos y URL firmada (5 min) de un informe PDF",
+			"x-scope": "reports:read",
+			parameters: [{
+				name: "id",
+				in: "path",
+				required: true,
+				schema: {
+					type: "string",
+					format: "uuid"
+				}
+			}],
+			responses: {
+				200: ok("Informe"),
+				400: err("id no válido"),
+				404: err("Inexistente"),
+				...common
+			}
+		} }
+	}
+};
+
+// supabase/functions/api-v1/api.ts
+/**
+* API v1 de CITYPULSE para integraciones (JARVIS u otros). Lógica pura con dependencias
+* inyectadas: `main.ts` sólo conecta Deno, Supabase y Storage.
+*
+* - Autenticación: `Authorization: Bearer cp_<prefijo 8 hex>_<secreto 64 hex>`. Se busca
+*   el cliente por prefijo y se compara el SHA-256 de la clave en tiempo constante.
+* - Permisos por *scope*; auditoría de cada llamada autenticada; 60 llamadas/minuto.
+* - Las respuestas reutilizan las mismas lecturas que el asistente: cada valor lleva su
+*   naturaleza (hecho/estimación/hipótesis), periodo y referencia (`obs:`, `src:`…).
+* - El cliente nunca recibe claves de Supabase ni acceso a la BD.
+*/
+const RATE_LIMIT_PER_MINUTE = 60;
+const KEY_RE = /^cp_([0-9a-f]{8})_([0-9a-f]{64})$/;
+const CITY_RE = /^[a-z0-9-]{1,40}$/;
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+/** Comparación en tiempo constante (longitudes iguales: ambos son SHA-256 en hex). */
+function timingSafeEqual(a, b) {
+	let diff = a.length ^ b.length;
+	for (let i = 0; i < Math.max(a.length, b.length); i++) diff |= (a.charCodeAt(i) || 0) ^ (b.charCodeAt(i) || 0);
+	return diff === 0;
+}
+const error = (status, code, message, headers) => ({
+	status,
+	body: { error: {
+		code,
+		message
+	} },
+	headers
+});
+const ROUTES = [
+	{
+		method: "GET",
+		pattern: /^\/v1\/cities$/,
+		scope: "stats:read",
+		name: "cities"
+	},
+	{
+		method: "GET",
+		pattern: /^\/v1\/stats$/,
+		scope: "stats:read",
+		name: "stats"
+	},
+	{
+		method: "GET",
+		pattern: /^\/v1\/opportunities$/,
+		scope: "opportunities:read",
+		name: "opportunities"
+	},
+	{
+		method: "GET",
+		pattern: /^\/v1\/opportunities\/([^/]+)$/,
+		scope: "opportunities:read",
+		name: "opportunity"
+	},
+	{
+		method: "POST",
+		pattern: /^\/v1\/analysis$/,
+		scope: "analysis:request",
+		name: "analysis"
+	},
+	{
+		method: "GET",
+		pattern: /^\/v1\/analysis\/([^/]+)$/,
+		scope: "analysis:request",
+		name: "analysis"
+	},
+	{
+		method: "GET",
+		pattern: /^\/v1\/compare$/,
+		scope: "compare:read",
+		name: "compare"
+	},
+	{
+		method: "GET",
+		pattern: /^\/v1\/data-status$/,
+		scope: "data_status:read",
+		name: "data-status"
+	},
+	{
+		method: "GET",
+		pattern: /^\/v1\/reports\/([^/]+)$/,
+		scope: "reports:read",
+		name: "report"
+	}
+];
+const ROUTE_PATHS = ROUTES.map((r) => r.pattern.source);
+async function authenticate(header, deps) {
+	const key = /^Bearer (\S+)$/.exec(header ?? "")?.[1] ?? "";
+	const m = KEY_RE.exec(key);
+	if (!m) return error(401, "unauthorized", "Falta la clave de API o tiene un formato no válido (Bearer cp_…)");
+	const client = await deps.lookup(m[1]);
+	const hash = await deps.sha256Hex(key);
+	if (!client || !timingSafeEqual(hash, client.keyHash)) return error(401, "unauthorized", "Clave de API no válida");
+	if (!client.active) return error(401, "revoked", "Clave de API revocada");
+	return client;
+}
+const envelope = (data, now) => ({
+	data,
+	meta: {
+		apiVersion: "1",
+		generatedAt: now.toISOString(),
+		notice: "Cada valor indica su naturaleza (fact/estimate/hypothesis), periodo y referencia. Las oportunidades son hipótesis de estudio, no recomendaciones de inversión."
+	}
+});
+async function dispatch(route, match, url, deps) {
+	const q = url.searchParams;
+	const city = (name = "city") => {
+		const v = q.get(name);
+		return v && CITY_RE.test(v) ? v : null;
+	};
+	switch (route.name) {
+		case "cities": return {
+			status: 200,
+			body: envelope(await deps.rpc("ai_cities", {}), deps.now())
+		};
+		case "stats": {
+			const c = city();
+			if (!c) return error(400, "bad_request", "Parámetro city obligatorio (p. ej. nerja)");
+			const [indicators, sectors] = await Promise.all([deps.rpc("ai_latest_indicators", {
+				p_city: c,
+				p_topic: q.get("topic")
+			}), deps.rpc("ai_sector_counts", { p_city: c })]);
+			return {
+				status: 200,
+				body: envelope({
+					city: c,
+					indicators,
+					sectors
+				}, deps.now())
+			};
+		}
+		case "opportunities": {
+			const c = q.get("city");
+			if (c !== null && !CITY_RE.test(c)) return error(400, "bad_request", "city no válido");
+			const s = q.get("sector");
+			if (s !== null && !Sector.safeParse(s).success) return error(400, "bad_request", `sector no válido; valores: ${Sector.options.join(", ")}`);
+			const category = q.get("category");
+			const res = await deps.rpc("ai_opportunities", {
+				p_city: c,
+				p_sector: s
+			});
+			const items = (res.items ?? []).filter((o) => !category || o.category === category);
+			return {
+				status: 200,
+				body: envelope({
+					...res,
+					items
+				}, deps.now())
+			};
+		}
+		case "opportunity": {
+			const id = match[1];
+			if (!UUID_RE.test(id)) return error(400, "bad_request", "id no válido");
+			const o = await deps.rpc("opportunity_detail", { p_id: id });
+			return o === null ? error(404, "not_found", "Oportunidad inexistente") : {
+				status: 200,
+				body: envelope(o, deps.now())
+			};
+		}
+		case "analysis": return error(501, "not_implemented", "El análisis bajo demanda se habilitará cuando el asistente esté probado con la API de IA y se conozca el protocolo asíncrono del cliente. Mientras tanto, usa los endpoints de lectura.");
+		case "compare": {
+			const list = (q.get("cities") ?? [q.get("a"), q.get("b")].filter(Boolean).join(",")).split(",").map((x) => x.trim()).filter(Boolean);
+			const unique = [...new Set(list)];
+			if (unique.length < 2 || unique.length > 6 || !unique.every((x) => CITY_RE.test(x))) return error(400, "bad_request", "Indica entre 2 y 6 municipios: cities=nerja,torrox (o a=…&b=…)");
+			const rows = await Promise.all(unique.map(async (c) => ({
+				city: c,
+				indicators: await deps.rpc("ai_latest_indicators", {
+					p_city: c,
+					p_topic: q.get("topic")
+				}),
+				sectors: await deps.rpc("ai_sector_counts", { p_city: c })
+			})));
+			return {
+				status: 200,
+				body: envelope({
+					cities: rows,
+					note: "Valores tal como los publica cada fuente; comprobar periodos antes de comparar."
+				}, deps.now())
+			};
+		}
+		case "data-status": return {
+			status: 200,
+			body: envelope(await deps.rpc("ai_data_status", {}), deps.now())
+		};
+		case "report": {
+			const id = match[1];
+			if (!UUID_RE.test(id)) return error(400, "bad_request", "id no válido");
+			const r = await deps.report(id);
+			return r ? {
+				status: 200,
+				body: envelope(r, deps.now())
+			} : error(404, "not_found", "Informe inexistente");
+		}
+	}
+	return error(404, "not_found", "Ruta desconocida");
+}
+/** Punto de entrada: `path` es la ruta tras el nombre de la función (p. ej. `/v1/stats`). */
+async function handleApi(method, path, url, authorization, deps) {
+	if (method === "GET" && path === "/v1/openapi.json") return {
+		status: 200,
+		body: OPENAPI
+	};
+	const candidates = ROUTES.map((r) => ({
+		r,
+		m: r.pattern.exec(path)
+	})).filter((x) => x.m);
+	if (candidates.length === 0) return error(404, "not_found", "Ruta desconocida. Consulta /v1/openapi.json");
+	const hit = candidates.find((x) => x.r.method === method);
+	const auth = await authenticate(authorization, deps);
+	if (!("keyHash" in auth)) return auth;
+	const endpoint = `${method} ${path}`.slice(0, 200);
+	const finish = async (res) => {
+		await deps.audit(auth.id, endpoint, res.status);
+		return res;
+	};
+	if (await deps.recentCalls(auth.id) >= 60) return finish(error(429, "rate_limited", `Máximo ${60} llamadas por minuto`, { "Retry-After": "60" }));
+	if (!hit) return finish(error(405, "method_not_allowed", "Método no permitido", { Allow: candidates.map((x) => x.r.method).join(", ") }));
+	if (!auth.scopes.includes(hit.r.scope)) return finish(error(403, "forbidden", `La clave no tiene el permiso ${hit.r.scope}`));
+	try {
+		return await finish(await dispatch(hit.r, hit.m, url, deps));
+	} catch {
+		return finish(error(500, "internal_error", "Error interno; inténtalo más tarde"));
+	}
+}
+
+// supabase/functions/api-v1/main.ts
+/**
+* Edge Function `api-v1` (Deno). Fuente: este archivo + api.ts; `index.ts` es el BUNDLE
+* generado con `npm run build:functions`. Se despliega con verify_jwt=false porque NO usa
+* sesiones de Supabase: se autentica con claves `cp_…` (ver api.ts).
+*/
+function env(name) {
+	const v = Deno.env.get(name);
+	if (!v) throw new Error(`Falta la variable de entorno ${name}`);
+	return v;
+}
+const headers = (extra = {}) => ({
+	apikey: env("SUPABASE_SERVICE_ROLE_KEY"),
+	Authorization: `Bearer ${env("SUPABASE_SERVICE_ROLE_KEY")}`,
+	...extra
+});
+async function rpc(fn, args) {
+	const res = await fetch(`${env("SUPABASE_URL")}/rest/v1/rpc/${fn}`, {
+		method: "POST",
+		headers: headers({ "Content-Type": "application/json" }),
+		body: JSON.stringify(args)
+	});
+	const text = await res.text();
+	if (!res.ok) throw new Error(`${fn}: HTTP ${res.status}`);
+	return text ? JSON.parse(text) : null;
+}
+const deps = {
+	async lookup(prefix) {
+		return await rpc("api_lookup", { p_prefix: prefix });
+	},
+	recentCalls: async (id) => Number(await rpc("api_recent_calls", { p_client: id })),
+	audit: async (id, endpoint, status) => {
+		if (id) await rpc("api_audit", {
+			p_client: id,
+			p_endpoint: endpoint,
+			p_status: status
+		});
+	},
+	rpc,
+	async report(id) {
+		const res = await fetch(`${env("SUPABASE_URL")}/rest/v1/reports?id=eq.${id}&select=id,kind,title,data_as_of,sources_cited,storage_path`, { headers: headers() });
+		if (!res.ok) throw new Error(`reports: HTTP ${res.status}`);
+		const row = (await res.json())[0];
+		if (!row) return null;
+		const sign = await fetch(`${env("SUPABASE_URL")}/storage/v1/object/sign/reports/${row.storage_path}`, {
+			method: "POST",
+			headers: headers({ "Content-Type": "application/json" }),
+			body: JSON.stringify({ expiresIn: 300 })
+		});
+		if (!sign.ok) throw new Error(`firma: HTTP ${sign.status}`);
+		const { signedURL } = await sign.json();
+		return {
+			id: row.id,
+			kind: row.kind,
+			title: row.title,
+			dataAsOf: row.data_as_of,
+			sources: row.sources_cited,
+			url: `${env("SUPABASE_URL")}/storage/v1${signedURL}`,
+			expiresIn: 300
+		};
+	},
+	async sha256Hex(text) {
+		const d = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
+		return [...new Uint8Array(d)].map((b) => b.toString(16).padStart(2, "0")).join("");
+	},
+	now: () => /* @__PURE__ */ new Date()
+};
+Deno.serve(async (req) => {
+	const url = new URL(req.url);
+	const path = url.pathname.replace(/^.*?\/api-v1(?=\/|$)/, "") || "/";
+	let result;
+	try {
+		result = await handleApi(req.method, path, url, req.headers.get("authorization"), deps);
+	} catch {
+		result = {
+			status: 500,
+			body: { error: {
+				code: "internal_error",
+				message: "Error interno; inténtalo más tarde"
+			} }
+		};
+	}
+	return new Response(JSON.stringify(result.body), {
+		status: result.status,
+		headers: {
+			"Content-Type": "application/json; charset=utf-8",
+			"Cache-Control": "no-store",
+			"X-Content-Type-Options": "nosniff",
+			...result.headers ?? {}
+		}
+	});
+});

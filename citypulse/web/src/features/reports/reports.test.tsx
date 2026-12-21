@@ -102,3 +102,31 @@ describe('notificaciones', () => {
     expect(screen.getByText(/escaneo diario/)).toBeInTheDocument()
   })
 })
+
+describe('integraciones (API v1)', () => {
+  it('crea una clave, la muestra una sola vez y permite revocar', async () => {
+    const { IntegrationsPanel } = await import('../integrations/IntegrationsPanel')
+    const KEY = `cp_0a1b2c3d_${'e'.repeat(64)}`
+    const create = vi.fn(async (name: string) => ({ id: 'c1', name, prefix: '0a1b2c3d', key: KEY }))
+    const revoke = vi.fn(async () => null)
+    let n = 0
+    const list = async () => ({
+      state: 'ready' as const,
+      data: { clients: ++n > 1 ? [{ id: 'c1', name: 'JARVIS', key_prefix: '0a1b2c3d', scopes: ['stats:read'], active: true, created_at: new Date().toISOString(), revoked_at: null }] : [], callsLast24h: { c1: 3 } },
+    })
+    vi.spyOn(window, 'confirm').mockReturnValue(true)
+    render(<IntegrationsPanel api={{ list, create, revoke }} />)
+    expect(await screen.findByText('No hay claves de integración')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Crear clave' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('Pon un nombre')
+    fireEvent.change(screen.getByLabelText('Nombre del cliente'), { target: { value: 'JARVIS' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Crear clave' }))
+    expect(await screen.findByText(KEY)).toBeInTheDocument()
+    expect(create).toHaveBeenCalledWith('JARVIS', ['stats:read', 'data_status:read'])
+    expect(await screen.findByText(/3 llamadas en 24 h/)).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Ya la he guardado' }))
+    expect(screen.queryByText(KEY)).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Revocar' }))
+    await waitFor(() => expect(revoke).toHaveBeenCalledWith('c1'))
+  })
+})

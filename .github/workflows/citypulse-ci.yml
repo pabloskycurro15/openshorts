@@ -1,0 +1,58 @@
+# CITYPULSE · integración continua: tipos, lint, pruebas unitarias, build, BD (PostgreSQL 16 +
+# PostGIS efímero), prueba de restauración de copias y E2E (Playwright) con Supabase falso.
+# No usa secretos ni toca el proyecto Supabase real.
+name: CityPulse · CI
+
+on:
+  push:
+    paths: ['citypulse/**', '.github/workflows/citypulse-ci.yml']
+  pull_request:
+    paths: ['citypulse/**', '.github/workflows/citypulse-ci.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: citypulse-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    working-directory: citypulse
+
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24, cache: npm, cache-dependency-path: citypulse/package-lock.json }
+      - run: npm ci
+      - run: npm run check
+
+  database:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: PostgreSQL 16 + PostGIS
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q postgresql-16 postgresql-16-postgis-3
+          sudo systemctl stop postgresql || true
+      - run: bash supabase/tests/run-local.sh | tee db-test.log; ! grep -q 'FALLO' db-test.log
+      - run: bash supabase/tests/restore-test.sh
+
+  e2e:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24, cache: npm, cache-dependency-path: citypulse/package-lock.json }
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+        working-directory: citypulse/web
+      - run: npm run e2e
