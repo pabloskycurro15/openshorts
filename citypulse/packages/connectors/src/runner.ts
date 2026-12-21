@@ -3,6 +3,10 @@ import { findMunicipalityValueId, findProvinceTable, parsePadron, planIneSeries,
 import { ADRH_YEARS, adrhUpdatedAt, findAdrhSeries, parseAdrh, planAdrhSeriesSearch, planAdrhTables } from './ine-adrh.ts';
 import { EOH_MONTHS, findEohSeries, findEohTable, parseEoh, planEohLatest, planEohTables } from './ine-eoh.ts';
 import { httpDateToIso, parseSepeParo, planSepeParo } from './sepe.ts';
+import {
+  findIecaMunicipality, IECA_FIRST_YEAR, iecaObservation, iecaYearIds, parseIecaEstablishments, planIecaEstablishments,
+  planIecaTerritory, planIecaYears, type IecaYear,
+} from './ieca.ts';
 import { parseBoundary, parsePois, planOverpass } from './overpass.ts';
 import { parseRta, parseRtaUpdated, planRta } from './rta.ts';
 import type { ConnectorCity, EstablishmentRecord, ObservationRecord, PlannedRequest } from './types.ts';
@@ -194,12 +198,38 @@ const sepeParo: Connector = async (ctx) => {
   if (suppressed > 0) ctx.stats.suppressed = suppressed;
 };
 
+const iecaEstablishments: Connector = async (ctx) => {
+  const territory = findIecaMunicipality((await ctx.deps.fetchJson(planIecaTerritory())).json, ctx.city.ineCode);
+  ctx.stats.iecaTerritoryId = territory;
+  const latestRes = await ctx.deps.fetchJson(planIecaEstablishments(territory));
+  const latest = parseIecaEstablishments(latestRes.json, ctx.city.ineCode);
+  if (!latest) throw new Error('El IECA no devuelve ningún año publicado para el municipio');
+  const years: IecaYear[] = [latest];
+  // Años anteriores comparables (uno por petición: la API no admite varios a la vez).
+  const ids = iecaYearIds((await ctx.deps.fetchJson(planIecaYears())).json, IECA_FIRST_YEAR, latest.year - 1);
+  for (const [y, yearId] of [...ids].sort((a, b) => a[0] - b[0])) {
+    try {
+      const parsed = parseIecaEstablishments((await ctx.deps.fetchJson(planIecaEstablishments(territory, yearId))).json, ctx.city.ineCode);
+      if (parsed) years.push(parsed);
+    } catch (e) {
+      ctx.warnings.push(`IECA ${y} no cargado: ${errorMessage(e)}`);
+    }
+  }
+  years.sort((a, b) => a.year - b.year);
+  ctx.stats.latestYear = latest.year;
+  ctx.stats.years = years.map((y) => y.year);
+  // Instantánea con el desglose sectorial (público y sin datos personales).
+  await ctx.snapshot('establishments', encoder.encode(JSON.stringify({ query: 289, ineCode: ctx.city.ineCode, years })));
+  await ctx.observations(years.map((y) => iecaObservation(y, ctx.city.ineCode)));
+};
+
 export const CONNECTORS: Readonly<Record<string, Connector>> = {
   'osm.overpass': osm,
   'ine.padron': inePadron,
   'ine.adrh': ineAdrh,
   'ine.eoh': ineEoh,
   'sepe.paro': sepeParo,
+  'ieca.establecimientos': iecaEstablishments,
   'junta.rta': rta,
   'osm.geofabrik': osmGeofabrik,
 };

@@ -8,9 +8,14 @@ import eohLatest from './fixtures/ine-eoh-2078-latest-extract.json' with { type:
 import eot2765 from './fixtures/ine-eot2765-extract.json' with { type: 'json' };
 import eot2766 from './fixtures/ine-eot2766-extract.json' with { type: 'json' };
 import sepeFixture from './fixtures/sepe-paro-extract.json' with { type: 'json' };
+import iecaTerritory from './fixtures/ieca-territorio-extract.json' with { type: 'json' };
+import iecaYears from './fixtures/ieca-temporal-extract.json' with { type: 'json' };
+import iecaLatest from './fixtures/ieca-289-nerja-latest.json' with { type: 'json' };
+import ieca2024 from './fixtures/ieca-289-nerja-2024.json' with { type: 'json' };
+import iecaEmpty from './fixtures/ieca-289-torrox-2026-empty.json' with { type: 'json' };
 import {
   findAdrhSeries, findEohSeries, findEohTable, findMunicipalityValueId, parseAdrh, parseEoh, parseSepeParo,
-  planAdrhSeriesSearch, planIneSeries, planSepeParo, runIngestion, httpDateToIso, type IngestDeps, type PlannedRequest,
+  planAdrhSeriesSearch, planIneSeries, findIecaMunicipality, iecaYearIds, parseIecaEstablishments, planIecaEstablishments, planSepeParo, runIngestion, httpDateToIso, type IngestDeps, type PlannedRequest,
 } from './index.ts';
 
 const NERJA = { id: 'nerja', name: 'Nerja', ineCode: '29075', province: 'Málaga', osmRelationId: 345092 };
@@ -92,6 +97,31 @@ describe('SEPE paro registrado', () => {
   });
 });
 
+describe('IECA directorio de establecimientos', () => {
+  it('municipio por código INE en la jerarquía territorial', () => {
+    expect(findIecaMunicipality(iecaTerritory, '29075')).toBe(2986);
+    expect(findIecaMunicipality(iecaTerritory, '29091')).toBe(3003);
+    expect(() => findIecaMunicipality(iecaTerritory, '29')).toThrow(/hay 0/);
+  });
+  it('identificadores de años', () => {
+    expect([...iecaYearIds(iecaYears, 2021, 2024)]).toEqual(expect.arrayContaining([[2021, 180175], [2024, 180232]]));
+    expect(iecaYearIds(iecaYears, 2021, 2024).size).toBe(4);
+  });
+  it('total y sectores, que deben sumar el total', () => {
+    const y = parseIecaEstablishments(iecaLatest, '29075')!;
+    expect(y).toMatchObject({ year: 2025, total: 2603 });
+    expect(y.sectors['Hostelería']).toBe(455);
+    expect(parseIecaEstablishments(ieca2024, '29075')).toMatchObject({ year: 2024, total: 2511 });
+    const broken = { data: iecaLatest.data.map((r) => r[0]!.des === 'Hostelería' ? [r[0], r[1], r[2], { val: '1.0', format: '1' }] : r) };
+    expect(() => parseIecaEstablishments(broken, '29075')).toThrow(/no suman/);
+  });
+  it('año no publicado ⇒ null (no cero); fila de otro municipio ⇒ error', () => {
+    expect(parseIecaEstablishments(iecaEmpty, '29091')).toBeNull();
+    expect(() => parseIecaEstablishments(iecaLatest, '29091')).toThrow(/otro municipio/);
+    expect(planIecaEstablishments(2986, 180232).url).toMatch(/consulta\/289\?D_TERRITORIO_0=2986&D_TEMPORAL_0=180232$/);
+  });
+});
+
 function deps(responses: Record<string, unknown>, statuses: Record<string, number> = {}) {
   const calls: Array<{ fn: string; args: Record<string, unknown> }> = [];
   const d: IngestDeps = {
@@ -139,6 +169,16 @@ describe('runIngestion con las fuentes oficiales', () => {
     const s = await runIngestion('sepe.paro', NERJA, d, 'cron');
     expect(s.status).toBe('succeeded');
     expect(s.stats.file2026).toBe('no publicado todavía');
+  });
+  it('IECA: último año + años anteriores comparables, cada uno una observación a 1 de enero', async () => {
+    const r: Record<string, unknown> = { territory: iecaTerritory, latest: iecaLatest, years: iecaYears, 'year-180232': ieca2024 };
+    const { d, calls } = deps(r);
+    const s = await runIngestion('ieca.establecimientos', NERJA, d, 'cron');
+    // 2021-2023 no están en las respuestas simuladas: avisos, ejecución parcial, nada inventado.
+    expect(s.status).toBe('partial');
+    expect(s.stats).toMatchObject({ iecaTerritoryId: 2986, latestYear: 2025, years: [2024, 2025] });
+    const recs = calls.find((c) => c.fn === 'ingest_observations')!.args.p_records as Array<{ periodStart: string; value: number }>;
+    expect(recs.map((x) => [x.periodStart, x.value])).toEqual([['2024-01-01', 2511], ['2025-01-01', 2603]]);
   });
   it('SEPE: un 404 del año ANTERIOR sí es un fallo', async () => {
     const { d } = deps({ 'paro-2026': sepeCsv }, { 'paro-2025': 404 });

@@ -47,7 +47,7 @@ export type MetricResult =
   | { status: 'ok'; value: number; nature: DataNature; refs: string[]; formula: string | null; date: string | null }
   | { status: 'missing'; missing: string[] };
 
-export type MetricGroup = 'population' | 'tourism' | 'business';
+export type MetricGroup = 'population' | 'economy' | 'tourism' | 'business';
 export interface MetricDef {
   id: string;
   label: string;
@@ -61,8 +61,9 @@ export interface MetricDef {
 
 export const GROUP_LABEL: Record<MetricGroup, string> = {
   population: 'Población y territorio',
+  economy: 'Renta y empleo',
   tourism: 'Alojamiento turístico',
-  business: 'Actividad (OpenStreetMap)',
+  business: 'Actividad económica',
 };
 
 export const obsRef = (id: string) => `indicator_observations:${id}`;
@@ -129,6 +130,18 @@ export const COMPARATOR_METRICS: readonly MetricDef[] = [
       if (!p || !c.area || c.area.km2 <= 0) return missing(...(!p ? ['population.total'] : []), ...(!c.area ? ['límite municipal'] : []));
       return ok(p.value / c.area.km2, 'estimate', [obsRef(p.id), runRef(c.area.runId)], 'población / superficie (límite OSM)', p.periodEnd);
     } },
+  { id: 'household_income', label: 'Renta neta media por hogar', unit: '€', group: 'economy', decimals: 0,
+    description: 'INE, Atlas de Distribución de Renta de los Hogares. Se publica con unos dos años de desfase: mira la fecha del dato.',
+    compute: observed('economy.household_income_mean') },
+  { id: 'registered_unemployed', label: 'Paro registrado', unit: 'personas', group: 'economy', decimals: 0,
+    description: 'SEPE, demandantes parados al último día del mes. Es estacional: compara el mismo mes.',
+    compute: observed('employment.registered_unemployed') },
+  { id: 'unemployed_per_1000', label: 'Parados registrados por 1.000 residentes', unit: 'personas', group: 'economy', decimals: 1,
+    description: 'NO es la tasa de paro (no hay población activa municipal publicada). Mezcla dos fuentes y fechas: estimación.',
+    compute: perThousand('employment.registered_unemployed', 'parados registrados') },
+  { id: 'hotel_overnight_stays', label: 'Pernoctaciones hoteleras del último mes publicado', unit: 'pernoctaciones', group: 'tourism', decimals: 0,
+    description: 'INE, Encuesta de Ocupación Hotelera: sólo existe para los municipios que el INE publica como punto turístico. Sin dato = el INE no lo publica, no que no haya hoteles.',
+    compute: observed('tourism.hotel_overnight_stays') },
   { id: 'registered_places', label: 'Plazas turísticas registradas', unit: 'plazas', group: 'tourism', decimals: 0,
     description: 'Registro de Turismo de Andalucía, incluidas las viviendas turísticas. Capacidad declarada, no ocupación.',
     compute: observed('accommodation.registered_places') },
@@ -148,6 +161,12 @@ export const COMPARATOR_METRICS: readonly MetricDef[] = [
       return ok((v.value / t.value) * 100, derivedNature([v, t], v.periodEnd === t.periodEnd), [obsRef(v.id), obsRef(t.id)],
         'plazas en viviendas turísticas / plazas registradas × 100', v.periodEnd);
     } },
+  { id: 'establishments_official', label: 'Establecimientos con actividad (directorio oficial)', unit: 'establecimientos', group: 'business', decimals: 0,
+    description: 'IECA, Directorio de Empresas y Establecimientos, a 1 de enero. Recuento oficial de todos los sectores.',
+    compute: observed('business.establishments_total') },
+  { id: 'establishments_per_1000', label: 'Establecimientos por 1.000 residentes (directorio oficial)', unit: 'establecimientos', group: 'business', decimals: 1,
+    description: 'Directorio del IECA / población empadronada. Mezcla dos fuentes y fechas: estimación.',
+    compute: perThousand('business.establishments_total', 'establecimientos (IECA)') },
   { id: 'osm_total', label: 'Elementos de actividad en OSM', unit: 'elementos', group: 'business', decimals: 0,
     description: 'Hecho sobre OpenStreetMap, no censo de negocios: OSM depende de quién lo mapea.', compute: observed('business.osm_pois_total') },
   { id: 'osm_coverage', label: 'Cobertura estimada de OSM', unit: '%', group: 'business', decimals: 0,

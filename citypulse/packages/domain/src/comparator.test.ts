@@ -19,6 +19,8 @@ const full: ComparatorCity = {
     obs('vu', 'accommodation.vut_units', 900),
     obs('re', 'accommodation.registered_establishments', 50),
     obs('osm', 'business.osm_pois_total', 400, '2026-12-01', 'osm.geofabrik'),
+    obs('inc', 'economy.household_income_mean', 30000, '2024-12-31', 'ine.adrh'),
+    obs('par', 'employment.registered_unemployed', 1000, '2026-11-30', 'sepe.paro'),
   ],
   population: [pop('p16', 2016, 16000), pop('p21', 2021, 19000), pop('p26', 2026, 20000)],
   establishments: [{ sourceId: 'osm.geofabrik', runId: 'run-o', total: 400, sectors: { health: 10, food_drink: 0 } }],
@@ -48,6 +50,13 @@ describe('comparador v1', () => {
     expect(byId(rows, 'population_change_5y').values.a).toMatchObject({ value: (1000 / 19000) * 100, nature: 'fact', refs: ['indicator_observations:p26', 'indicator_observations:p21'] });
     expect(byId(rows, 'population_change_10y').values.a).toMatchObject({ value: 25 });
     expect(populationChange({ ...full, population: [pop('x', 2026, 1), pop('y', 2020, 1)] }, 5)).toEqual({ status: 'missing', missing: ['population.total 2021'] });
+  });
+
+  it('renta y paro: hechos con su fecha; parados por 1.000 es estimación (no es tasa de paro)', () => {
+    expect(byId(rows, 'household_income').values.a).toMatchObject({ status: 'ok', value: 30000, nature: 'fact', date: '2024-12-31' });
+    expect(byId(rows, 'unemployed_per_1000').values.a).toMatchObject({ status: 'ok', value: 50, nature: 'estimate', date: '2026-11-30' });
+    // Sin punto turístico de la EOH: falta el dato, no es cero.
+    expect(byId(rows, 'hotel_overnight_stays').values.a).toEqual({ status: 'missing', missing: ['tourism.hotel_overnight_stays'] });
   });
 
   it('cobertura y densidad ajustada de OSM son estimaciones con todas sus referencias', () => {

@@ -19,11 +19,15 @@ import { ProvenanceSheet } from './ProvenanceSheet'
 import { SectorCompareChart } from './SectorCompareChart'
 
 const defaultLoad = () => fetchCityComparison(supabase)
-const GROUPS: MetricGroup[] = ['population', 'tourism', 'business']
+const GROUPS: MetricGroup[] = ['population', 'economy', 'tourism', 'business']
+/** Indicadores con desfase de publicación o estacionalidad: la fecha va junto al valor. */
+const DATED_METRICS = new Set(['establishments_official', 'household_income', 'registered_unemployed', 'unemployed_per_1000', 'hotel_overnight_stays'])
 
 /** Celda con valor: siempre es un botón que abre su procedencia (también cuando falta el dato). */
-function ValueButton({ result, unit, decimals, label, onOpen }: {
+function ValueButton({ result, unit, decimals, label, onOpen, showDate = false }: {
   result: MetricResult | undefined; unit: string; decimals: number; label: string; onOpen: () => void
+  /** Muestra la fecha de referencia junto al valor (fuentes con desfase o estacionales). */
+  showDate?: boolean
 }) {
   const ok = result?.status === 'ok' ? result : null
   const text = ok ? formatMetric(ok.value, unit, decimals) : 'sin datos'
@@ -33,6 +37,7 @@ function ValueButton({ result, unit, decimals, label, onOpen }: {
       className={`cp-press inline-flex items-center gap-1.5 rounded-md px-1.5 py-0.5 tabular-nums transition-colors hover:bg-ink-800 ${ok ? 'text-ink-100' : 'text-ink-500'}`}>
       {text}
       {ok && <span aria-hidden title={NATURE_LABEL[ok.nature]} className={ok.nature === 'fact' ? 'text-ink-300' : 'text-pulse-400'}>{NATURE_GLYPH[ok.nature]}</span>}
+      {ok?.date && showDate && <span className="text-[10px] text-ink-500">{formatDate(ok.date)}</span>}
     </button>
   )
 }
@@ -125,7 +130,8 @@ export function ComparePage({ load = defaultLoad }: { load?: () => Promise<Loade
                         {selected.map((c) => (
                           <td key={c.id} className="py-1 pr-2">
                             <ValueButton result={r.values[c.id]} unit={r.metric.unit} decimals={r.metric.decimals}
-                              label={`${c.name}, ${r.metric.label}`} onOpen={() => open(r.metric, c.id, r.values[c.id]!)} />
+                              label={`${c.name}, ${r.metric.label}`} onOpen={() => open(r.metric, c.id, r.values[c.id]!)}
+                              showDate={DATED_METRICS.has(r.metric.id)} />
                           </td>
                         ))}
                       </tr>

@@ -5,6 +5,7 @@ export * from './ine.ts';
 export * from './ine-adrh.ts';
 export * from './ine-eoh.ts';
 export * from './sepe.ts';
+export * from './ieca.ts';
 export * from './rta.ts';
 export * from './geofabrik.ts';
 export * from './runner.ts';

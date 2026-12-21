@@ -26,7 +26,8 @@ insert into public.sources (id, name, publisher, kind, homepage, license, attrib
   ('ieca.sima', 'SIMA — Sistema de Información Multiterritorial de Andalucía', 'IECA (Junta de Andalucía)', 'official_statistics',
    'https://www.juntadeandalucia.es/institutodeestadisticaycartografia', 'Reutilización con cita (verificar)', 'Fuente: IECA', 'annual', null),
   ('ieca.establecimientos', 'Directorio de establecimientos con actividad económica en Andalucía (agregados municipales)', 'IECA (Junta de Andalucía)', 'official_statistics',
-   'https://www.juntadeandalucia.es/institutodeestadisticaycartografia', 'Reutilización con cita (verificar)', 'Fuente: IECA', 'annual', null),
+   'https://www.juntadeandalucia.es/institutodeestadisticaycartografia', 'CC BY 4.0', 'Fuente: Instituto de Estadística y Cartografía de Andalucía (IECA)', 'annual',
+   'API REST de BADEA, consulta 289 (establecimientos por sector y municipio, a 1 de enero). Serie comparable desde 2021.'),
   ('junta.rta', 'Registro de Turismo de Andalucía (OpenRTA)', 'Junta de Andalucía', 'public_registry',
    'https://www.juntadeandalucia.es/datosabiertos/portal/dataset/openrta', 'CC BY 4.0', 'Fuente: Junta de Andalucía', 'irregular',
    'Contiene datos de titulares (personas físicas): NO se almacenan. Viviendas turísticas/rurales sólo agregadas; guías de turismo excluidos.'),
@@ -67,5 +68,7 @@ insert into public.ingestion_schedules (source_id, city_id, cron, enabled, descr
   ('ine.eoh',       'nerja',  '19 6 26 * *', true, 'Mensual (día 26, 06:19 UTC): el INE publica la EOH hacia el día 23 del mes siguiente al de referencia.', 'pg_cron'),
   ('ine.eoh',       'torrox', '49 6 26 * *', true, 'Mensual (día 26). Torrox no es punto turístico: sólo comprueba si el INE lo incorpora.', 'pg_cron'),
   ('sepe.paro',     'nerja',  '29 6 7 * *', true,  'Mensual (día 7, 06:29 UTC): el SEPE publica el paro del mes anterior en los primeros días hábiles.', 'pg_cron'),
-  ('sepe.paro',     'torrox', '59 6 7 * *', true,  'Mensual (día 7, 06:59 UTC).', 'pg_cron')
+  ('sepe.paro',     'torrox', '59 6 7 * *', true,  'Mensual (día 7, 06:59 UTC).', 'pg_cron'),
+  ('ieca.establecimientos', 'nerja',  '17 5 5 * *', true, 'Mensual (día 5, 05:17 UTC). El IECA publica UNA vez al año (datos a 1 de enero); la comprobación mensual sólo detecta antes la publicación.', 'pg_cron'),
+  ('ieca.establecimientos', 'torrox', '47 5 5 * *', true, 'Mensual (día 5, 05:47 UTC).', 'pg_cron')
 on conflict (source_id, city_id) do nothing;
