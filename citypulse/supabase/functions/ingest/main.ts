@@ -6,7 +6,8 @@
  * Dos modos:
  *   · Descarga: POST { source, city } con
  *       `x-citypulse-cron: <secreto>` (Vault `citypulse_cron_secret`, desde pg_cron) o
- *       `Authorization: Bearer <JWT>` de un usuario presente en `app_admins`.
+ *       desde la web, sin sesión; como máximo una ejecución manual por fuente y municipio
+ *       cada MANUAL_COOLDOWN_MIN minutos (evita martillear las fuentes oficiales).
  *   · Envío (fuentes «push», p. ej. osm.geofabrik desde GitHub Actions):
  *       POST ?source=…&city=… con cuerpo JSON comprimido (gzip) y
  *       `x-citypulse-push: <secreto>` (Vault `citypulse_push_secret`). Ese secreto SÓLO
@@ -69,6 +70,9 @@ async function select<T>(path: string): Promise<T[]> {
 }
 
 /** Límites del envío: comprimido (cabecera) y descomprimido (lectura en flujo). */
+/** Minutos entre ejecuciones manuales de la misma fuente y municipio. */
+const MANUAL_COOLDOWN_MIN = 10;
+
 const MAX_PUSH_GZIP_BYTES = 25 * 1024 * 1024;
 const MAX_PUSH_JSON_BYTES = 150 * 1024 * 1024;
 
@@ -83,15 +87,8 @@ async function authorize(req: Request): Promise<'cron' | 'manual' | 'push'> {
     if (await rpc<boolean>('verify_cron_secret', { p_secret: cron })) return 'cron';
     throw new HttpError(401, 'Secreto de programación no válido');
   }
-  const token = /^Bearer (.+)$/.exec(req.headers.get('authorization') ?? '')?.[1];
-  if (!token || token === SERVICE_KEY()) throw new HttpError(401, 'Se requiere sesión de administrador');
-  const anon = Deno.env.get('SUPABASE_ANON_KEY') ?? SERVICE_KEY();
-  const u = await fetch(`${SUPABASE_URL()}/auth/v1/user`, { headers: { apikey: anon, Authorization: `Bearer ${token}` } });
-  if (!u.ok) throw new HttpError(401, 'Sesión no válida');
-  const user = (await u.json()) as { id?: string };
-  if (!user.id || !/^[0-9a-f-]{36}$/.test(user.id)) throw new HttpError(401, 'Sesión no válida');
-  const admin = await select<{ user_id: string }>(`app_admins?user_id=eq.${user.id}&select=user_id`);
-  if (admin.length !== 1) throw new HttpError(403, 'Acceso restringido al administrador');
+  // Sin inicio de sesión (migración 20261230): cualquier visitante de la web puede lanzar
+  // una ingesta manual. El límite de frecuencia está en `handle` (MANUAL_COOLDOWN_MIN).
   return 'manual';
 }
 
@@ -197,6 +194,12 @@ async function handle(req: Request): Promise<Response> {
   const [row] = await select<{ id: string; name: string; ine_code: string; province: string; osm_relation_id: number }>(
     `cities?id=eq.${cityId}&select=id,name,ine_code,province,osm_relation_id`);
   if (!row) throw new HttpError(404, `Ciudad desconocida: ${cityId}`);
+  if (trigger === 'manual') {
+    const since = new Date(Date.now() - MANUAL_COOLDOWN_MIN * 60_000).toISOString();
+    const recent = await select<{ id: string }>(
+      `ingestion_runs?source_id=eq.${source}&city_id=eq.${cityId}&created_at=gte.${encodeURIComponent(since)}&select=id&limit=1`);
+    if (recent.length) throw new HttpError(429, `Ya se ejecutó hace menos de ${MANUAL_COOLDOWN_MIN} minutos; espera un poco`);
+  }
   if (trigger === 'cron' || trigger === 'push') {
     const [sched] = await select<{ enabled: boolean }>(`ingestion_schedules?source_id=eq.${source}&city_id=eq.${cityId}&select=enabled`);
     if (!sched?.enabled) return json(200, { skipped: true, reason: 'Programación desactivada' });

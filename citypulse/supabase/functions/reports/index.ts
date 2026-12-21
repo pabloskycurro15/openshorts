@@ -264,159 +264,18 @@ const OSM_TAG_FILTERS = (() => {
 	}));
 })();
 
-// packages/domain/src/scoring.ts
+// packages/domain/src/refs.ts
 /**
-* Puntuaciones de oportunidad (requisito §8).
-* IMPORTANTE: son índices ordinales 0–100 calculados de forma DETERMINISTA por código
-* versionado a partir de datos almacenados. NO son probabilidades y NO los genera la IA.
-* La IA puede explicarlos, nunca inventarlos.
+* Referencias citables a registros de la base de datos. Las usan los informes PDF y la
+* API v1 para que toda cifra apunte a su observación, establecimiento, oportunidad,
+* ejecución de ingesta o fuente.
 */
-const ScoreKind = z.enum([
-	"demand",
-	"competition",
-	"potential",
-	"evidence_quality"
-]);
-const ScoreInput = z.object({
-	name: z.string().min(1),
-	value: z.number().finite(),
-	/** Referencia a la observación/registro usado (p. ej. `indicator_observations:<uuid>`). */
-	ref: z.string().min(1)
-}).strict();
-const Score = z.discriminatedUnion("status", [z.object({
-	status: z.literal("computed"),
-	kind: ScoreKind,
-	value: z.number().int().min(0).max(100),
-	methodVersion: z.string().min(1),
-	inputs: z.array(ScoreInput).min(1),
-	/** Entradas opcionales que faltaban: el valor es calculable pero menos robusto. */
-	missingInputs: z.array(z.string())
-}).strict(), z.object({
-	status: z.literal("insufficient_data"),
-	kind: ScoreKind,
-	value: z.null(),
-	methodVersion: z.string().min(1),
-	inputs: z.array(ScoreInput),
-	/** Entradas obligatorias ausentes: motivo por el que NO se calcula. */
-	missingInputs: z.array(z.string()).min(1)
-}).strict()]);
-const OpportunityCategory = z.enum([
-	"high",
-	"medium",
-	"low",
-	"insufficient_evidence"
-]);
-
-// packages/domain/src/opportunity.ts
-/** Afirmación con su naturaleza explícita: hechos, estimaciones e hipótesis no se mezclan. */
-const Claim = z.object({
-	text: z.string().min(1),
-	nature: DataNature,
-	/** Referencias a registros que la respaldan. Un `fact` sin referencias no es válido. */
-	refs: z.array(z.string().min(1))
-}).strict().refine((c) => c.nature !== "fact" || c.refs.length > 0, {
-	message: "Un hecho debe citar al menos un registro",
-	path: ["refs"]
-});
-const OpportunityType = z.enum([
-	"service_gap",
-	"underserved_segment",
-	"seasonal",
-	"quality_gap",
-	"location_gap",
-	"trend"
-]);
-/** Ficha de oportunidad: los 13 campos del requisito §5 + puntuaciones §8. */
-const Opportunity = z.object({
-	id: z.uuid(),
-	name: z.string().min(1),
-	description: z.string().min(1),
-	cityId: z.string().min(1),
-	zoneId: z.uuid().nullable(),
-	sector: Sector,
-	type: OpportunityType,
-	detectedNeed: Claim,
-	evidence: z.array(Claim).min(1),
-	dataUsed: z.array(z.string().min(1)).min(1),
-	competitors: z.array(z.uuid()),
-	advantages: z.array(Claim),
-	risks: z.array(Claim),
-	barriers: z.array(Claim),
-	recommendations: z.array(Claim),
-	analyzedAt: z.iso.datetime({ offset: true }),
-	scores: z.object({
-		demand: Score,
-		competition: Score,
-		potential: Score,
-		evidenceQuality: Score
-	}).strict().refine((s) => s.demand.kind === "demand" && s.competition.kind === "competition" && s.potential.kind === "potential" && s.evidenceQuality.kind === "evidence_quality", { message: "Cada puntuación debe corresponder a su tipo" }),
-	category: OpportunityCategory,
-	/** Aviso fijo: una oportunidad es una hipótesis de estudio, no un negocio garantizado. */
-	disclaimer: z.literal("hypothesis_for_study")
-}).strict();
-
-// packages/domain/src/agents.ts
-/** Los seis agentes especializados (requisito §7). */
-const AgentId = z.enum([
-	"business_intelligence",
-	"need_detector",
-	"tourism_intelligence",
-	"competitor_analyst",
-	"geo_intelligence",
-	"trend_analyst"
-]);
-/** Petición del orquestador a un agente: alcance acotado para evitar trabajo duplicado. */
-const AgentTask = z.object({
-	taskId: z.uuid(),
-	runId: z.uuid(),
-	agent: AgentId,
-	question: z.string().min(1),
-	cityIds: z.array(z.string().min(1)).min(1),
-	sectors: z.array(z.string()).default([]),
-	/** Resultados previos de otros agentes que este puede reutilizar (por taskId). */
-	dependsOn: z.array(z.uuid()).default([])
-}).strict();
-/** Resultado estructurado y verificable de un agente. */
-const AgentResult = z.object({
-	taskId: z.uuid(),
-	agent: AgentId,
-	findings: z.array(Claim),
-	/** Datos que el agente necesitaba y no encontró. */
-	dataGaps: z.array(z.string()),
-	/** Herramientas invocadas (para auditoría y reproducibilidad). */
-	toolCalls: z.array(z.object({
-		tool: z.string(),
-		argsHash: z.string()
-	}).strict()),
-	status: z.enum([
-		"ok",
-		"partial",
-		"failed"
-	])
-}).strict();
-
-// packages/domain/src/assistant.ts
-/**
-* IA central (Fase 7): orquestador + 6 agentes con herramientas de SÓLO LECTURA.
-*
-* Este módulo es puro (sin SDK ni E/S): define las referencias citables, las herramientas,
-* los esquemas de salida y el bucle de orquestación con dependencias inyectadas
-* (`AIProvider`, `ToolExecutor`, `RefResolver`). La Edge Function `assistant` aporta las
-* implementaciones reales (SDK oficial de Anthropic + RPC de Supabase); las pruebas usan
-* dobles deterministas. Reglas:
-*  - la IA no calcula puntuaciones ni inventa cifras: sólo puede citar registros que las
-*    herramientas devolvieron y que existen en la BD (se comprueba antes de responder);
-*  - toda afirmación lleva naturaleza (hecho / estimación / hipótesis);
-*  - ausencia de datos ≠ ausencia de negocios (se indica en las instrucciones y en las
-*    respuestas de las herramientas).
-*/
-const REF_BODY = `(?:(?:obs|est|opp|run):[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|src:[a-z0-9_.-]{2,40})`;
-/** Una referencia aislada (p. ej. en `refs` de un hallazgo). */
-const REF_PATTERN = new RegExp(`^${REF_BODY}$`);
-/** Citas en el texto de la respuesta: `[obs:…]`, admite varias separadas por comas: `[obs:…, src:ine.padron]`. */
-const CITATION_GROUP = new RegExp(`\\[((?:${REF_BODY})(?:\\s*,\\s*${REF_BODY})*)\\]`, "g");
+const UUID = "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}";
+const SOURCE_ID = "[a-z0-9_.-]{2,40}";
+/** Una referencia aislada, p. ej. `obs:<uuid>` o `src:ine.padron`. */
+const REF_PATTERN = new RegExp(`^(?:(?:obs|est|opp|run):${UUID}|src:${SOURCE_ID})$`);
 const Ref = z.string().regex(REF_PATTERN, "Referencia no válida");
-/** Referencias que aparecen en cualquier valor (resultado de herramienta), recorriendo el JSON. */
+/** Referencias que aparecen en cualquier valor, recorriendo el JSON. */
 function collectRefs(value, into = /* @__PURE__ */ new Set()) {
 	if (typeof value === "string") {
 		if (REF_PATTERN.test(value)) into.add(value);
@@ -424,204 +283,6 @@ function collectRefs(value, into = /* @__PURE__ */ new Set()) {
 	else if (value && typeof value === "object") for (const v of Object.values(value)) collectRefs(v, into);
 	return into;
 }
-const Finding = z.object({
-	text: z.string().min(1).max(1200),
-	nature: DataNature,
-	refs: z.array(z.string()).max(20)
-}).strict();
-const AgentFindings = z.object({
-	findings: z.array(Finding).max(15),
-	dataGaps: z.array(z.string().max(400)).max(15)
-}).strict();
-const CityId$1 = z.string().regex(/^[a-z0-9-]{2,40}$/);
-const Topic = z.enum([
-	"population",
-	"economy",
-	"employment",
-	"tourism",
-	"accommodation",
-	"business",
-	"transport",
-	"services"
-]);
-const IndicatorCode = z.string().regex(/^[a-z0-9_.]{3,80}$/);
-const TOOL_INPUTS = {
-	list_cities: z.object({}).strict(),
-	latest_indicators: z.object({
-		city: CityId$1,
-		topic: Topic.nullable()
-	}).strict(),
-	indicator_series: z.object({
-		city: CityId$1,
-		code: IndicatorCode,
-		limit: z.number().int().min(1).max(120)
-	}).strict(),
-	sector_counts: z.object({ city: CityId$1 }).strict(),
-	search_establishments: z.object({
-		city: CityId$1,
-		sector: Sector.nullable(),
-		query: z.string().max(60).nullable(),
-		limit: z.number().int().min(1).max(50)
-	}).strict(),
-	list_opportunities: z.object({
-		city: CityId$1.nullable(),
-		sector: Sector.nullable()
-	}).strict(),
-	data_status: z.object({}).strict()
-};
-const TOOL_NAMES = Object.keys(TOOL_INPUTS);
-const nullable = (schema) => ({ anyOf: [schema, { type: "null" }] });
-const sectorEnum = {
-	type: "string",
-	enum: [...Sector.options]
-};
-/** Definiciones enviadas al modelo (`strict: true` lo añade el proveedor). Orden fijo: favorece la caché. */
-const TOOL_DEFINITIONS = {
-	list_cities: {
-		name: "list_cities",
-		description: "Municipios disponibles (id, nombre, código INE). Úsala si no sabes el id de un municipio.",
-		input_schema: {
-			type: "object",
-			properties: {},
-			required: [],
-			additionalProperties: false
-		}
-	},
-	latest_indicators: {
-		name: "latest_indicators",
-		description: "Último valor de cada indicador de un municipio (población, renta, paro, pernoctaciones, establecimientos…), con periodo, naturaleza, fuente y referencia obs:… para citar. topic filtra por tema; null = todos.",
-		input_schema: {
-			type: "object",
-			properties: {
-				city: { type: "string" },
-				topic: nullable({
-					type: "string",
-					enum: [...Topic.options]
-				})
-			},
-			required: ["city", "topic"],
-			additionalProperties: false
-		}
-	},
-	indicator_series: {
-		name: "indicator_series",
-		description: "Serie histórica (más reciente primero) de un indicador en un municipio. Cada punto trae su referencia obs:…",
-		input_schema: {
-			type: "object",
-			properties: {
-				city: { type: "string" },
-				code: { type: "string" },
-				limit: {
-					type: "integer",
-					minimum: 1,
-					maximum: 120
-				}
-			},
-			required: [
-				"city",
-				"code",
-				"limit"
-			],
-			additionalProperties: false
-		}
-	},
-	sector_counts: {
-		name: "sector_counts",
-		description: "Establecimientos registrados por sector en un municipio según las fuentes cargadas (OSM, registros de turismo). Cuenta lo REGISTRADO, no el total real: un recuento bajo puede ser falta de datos.",
-		input_schema: {
-			type: "object",
-			properties: { city: { type: "string" } },
-			required: ["city"],
-			additionalProperties: false
-		}
-	},
-	search_establishments: {
-		name: "search_establishments",
-		description: "Busca establecimientos registrados de un municipio por sector y/o texto en el nombre. Devuelve referencias est:… y la fuente de cada uno.",
-		input_schema: {
-			type: "object",
-			properties: {
-				city: { type: "string" },
-				sector: nullable(sectorEnum),
-				query: nullable({ type: "string" }),
-				limit: {
-					type: "integer",
-					minimum: 1,
-					maximum: 50
-				}
-			},
-			required: [
-				"city",
-				"sector",
-				"query",
-				"limit"
-			],
-			additionalProperties: false
-		}
-	},
-	list_opportunities: {
-		name: "list_opportunities",
-		description: "Oportunidades del Opportunity Radar (generadas por reglas deterministas) con sus puntuaciones versionadas y referencia opp:… Las puntuaciones NO se recalculan ni se modifican.",
-		input_schema: {
-			type: "object",
-			properties: {
-				city: nullable({ type: "string" }),
-				sector: nullable(sectorEnum)
-			},
-			required: ["city", "sector"],
-			additionalProperties: false
-		}
-	},
-	data_status: {
-		name: "data_status",
-		description: "Estado de las fuentes: activas, frecuencia de publicación, última ejecución (referencia run:…) y referencia src:… de cada fuente.",
-		input_schema: {
-			type: "object",
-			properties: {},
-			required: [],
-			additionalProperties: false
-		}
-	}
-};
-const MAX_AGENTS_PER_RUN = 4;
-const OrchestratorPlan = z.object({
-	tasks: z.array(z.object({
-		agent: AgentId,
-		question: z.string().min(1).max(600)
-	}).strict()).min(1).max(4),
-	cities: z.array(CityId$1).max(10)
-}).strict();
-const ORCHESTRATOR_JSON_SCHEMA = {
-	type: "object",
-	additionalProperties: false,
-	required: ["tasks", "cities"],
-	properties: {
-		tasks: {
-			type: "array",
-			description: `Entre 1 y ${4} tareas, una por agente, sin repetir agente.`,
-			items: {
-				type: "object",
-				additionalProperties: false,
-				required: ["agent", "question"],
-				properties: {
-					agent: {
-						type: "string",
-						enum: [...AgentId.options]
-					},
-					question: {
-						type: "string",
-						description: "Subpregunta concreta para ese agente."
-					}
-				}
-			}
-		},
-		cities: {
-			type: "array",
-			items: { type: "string" },
-			description: "Ids de municipio implicados (de la lista dada)."
-		}
-	}
-};
 
 // packages/domain/src/report.ts
 /**
@@ -635,8 +296,7 @@ const ReportKind = z.enum([
 	"opportunity",
 	"comparison",
 	"sector",
-	"territorial",
-	"research"
+	"territorial"
 ]);
 const CityId = z.string().regex(/^[a-z0-9-]{2,40}$/);
 const Uuid = z.uuid();
@@ -658,10 +318,6 @@ const ReportRequest = z.discriminatedUnion("kind", [
 	z.object({
 		kind: z.literal("opportunity"),
 		opportunityId: Uuid
-	}).strict(),
-	z.object({
-		kind: z.literal("research"),
-		runId: Uuid
 	}).strict()
 ]);
 const DISCLAIMER = "Informe generado por CITYPULSE con datos almacenados de fuentes públicas. Cada cifra cita su registro; las estimaciones y las hipótesis se señalan como tales. La ausencia de registros no implica ausencia de negocios. Las oportunidades son hipótesis de estudio, no negocios garantizados.";
@@ -763,27 +419,6 @@ const OpportunityDetailIn = z.object({
 		ref: z.string(),
 		retrievedAt: z.string().nullable().optional()
 	}).passthrough())
-});
-const ResearchIn = z.object({
-	runId: z.string(),
-	question: z.string(),
-	model: z.string(),
-	status: z.string(),
-	startedAt: z.string(),
-	finishedAt: z.string().nullable(),
-	answer: z.object({
-		text: z.string(),
-		refs: z.array(z.object({
-			ref: z.string(),
-			label: z.string()
-		}))
-	}).nullable(),
-	findings: z.array(z.object({
-		agent: z.string(),
-		status: z.string(),
-		findings: z.array(ClaimIn),
-		dataGaps: z.array(z.string())
-	}))
 });
 function formatNumber(v, unit = "") {
 	const digits = Math.abs(v) >= 100 || Number.isInteger(v) ? 0 : Math.abs(v) >= 10 ? 1 : 2;
@@ -1198,63 +833,6 @@ function buildOpportunityReport(o, now) {
 		dataAsOf: maxDate(o.sources.map((s) => s.retrievedAt ?? null), o.analyzedAt),
 		blocks
 	}, o.sources.map((s) => normalizeRadarRef(s.ref)));
-}
-function buildResearchReport(r, now) {
-	const blocks = [
-		{
-			type: "heading",
-			text: "Pregunta"
-		},
-		{
-			type: "paragraph",
-			text: r.question
-		},
-		{
-			type: "heading",
-			text: "Respuesta del asistente"
-		}
-	];
-	if (r.answer) for (const para of r.answer.text.split(/\n+/).map((s) => s.trim()).filter(Boolean)) blocks.push({
-		type: "paragraph",
-		text: para.replace(/^#+\s*/, "")
-	});
-	else blocks.push({
-		type: "paragraph",
-		text: "La ejecución no produjo respuesta.",
-		muted: true
-	});
-	for (const f of r.findings) {
-		blocks.push({
-			type: "heading",
-			text: `Agente ${f.agent} (${f.status})`
-		});
-		blocks.push(f.findings.length ? {
-			type: "claims",
-			items: f.findings
-		} : {
-			type: "paragraph",
-			text: "Sin hallazgos verificados.",
-			muted: true
-		});
-		if (f.dataGaps.length) blocks.push({
-			type: "paragraph",
-			text: `Lagunas de datos: ${f.dataGaps.join(" · ")}`,
-			muted: true
-		});
-	}
-	blocks.push({
-		type: "paragraph",
-		text: `Modelo ${r.model}; ejecución ${r.runId} (${r.status}).`,
-		muted: true
-	});
-	return finish({
-		kind: "research",
-		title: "Informe de investigación",
-		subtitle: r.question.slice(0, 120),
-		generatedAt: now,
-		dataAsOf: r.finishedAt ?? r.startedAt,
-		blocks
-	}, r.answer?.refs.map((x) => x.ref) ?? []);
 }
 
 // supabase/functions/reports/pdf.ts
@@ -1695,12 +1273,11 @@ async function renderReportPdf(doc, sources) {
 * Edge Function `reports` (Deno): informes PDF. Fuente: este archivo; `index.ts` es el
 * BUNDLE generado con `npm run build:functions`.
 *
-* POST, sólo con `Authorization: Bearer <JWT>` de un usuario presente en `app_admins`.
+* POST desde la web, sin sesión (migración 20261230). Máximo MAX_REPORTS_PER_DAY informes en 24 h.
 *   { "action": "create", "request": ReportRequest } → { id, title, storagePath, sources, bytes }
 *   { "action": "download", "id": "<uuid>" }         → { url } (URL firmada de 5 minutos)
 *
-* Datos: RPC de sólo lectura (las mismas `ai_*` del asistente, `opportunity_detail` y
-* `report_research`). Construcción del documento: `packages/domain/src/report.ts` (puro).
+* Datos: RPC de sólo lectura (`ai_*`, compartidas con la API v1, y `opportunity_detail`). Construcción del documento: `packages/domain/src/report.ts` (puro).
 * PDF: `pdf.ts`. Almacenamiento: bucket PRIVADO `reports`; registro en `public.reports`.
 * La IA no interviene: todo lo que aparece en el informe está almacenado y citado.
 */
@@ -1757,20 +1334,16 @@ async function rpc(fn, args, schema) {
 	if (!parsed.success) throw new Error(`${fn}: respuesta con formato inesperado (${parsed.error.issues[0]?.message ?? ""})`);
 	return parsed.data;
 }
-async function authorizeAdmin(req) {
-	const token = /^Bearer (.+)$/.exec(req.headers.get("authorization") ?? "")?.[1];
-	if (!token || token === SERVICE_KEY()) throw new HttpError(401, "Se requiere sesión de administrador");
-	const anon = Deno.env.get("SUPABASE_ANON_KEY") ?? SERVICE_KEY();
-	const u = await fetch(`${SUPABASE_URL()}/auth/v1/user`, { headers: {
-		apikey: anon,
-		Authorization: `Bearer ${token}`
-	} });
-	if (!u.ok) throw new HttpError(401, "Sesión no válida");
-	const user = await u.json();
-	if (!user.id || !UUID_RE.test(user.id)) throw new HttpError(401, "Sesión no válida");
-	const res = await fetch(`${SUPABASE_URL()}/rest/v1/app_admins?user_id=eq.${user.id}&select=user_id`, { headers: serviceHeaders() });
-	if (!res.ok) throw new Error(`Consulta app_admins: HTTP ${res.status}`);
-	if ((await res.json()).length !== 1) throw new HttpError(403, "Acceso restringido al administrador");
+/** Máximo de informes generados en 24 h (acceso sin sesión: protege Storage y la CPU). */
+const MAX_REPORTS_PER_DAY = 30;
+async function checkDailyLimit() {
+	const since = (/* @__PURE__ */ new Date(Date.now() - 864e5)).toISOString();
+	const res = await fetch(`${SUPABASE_URL()}/rest/v1/reports?created_at=gte.${encodeURIComponent(since)}&select=id`, { headers: serviceHeaders({
+		Prefer: "count=exact",
+		Range: "0-0"
+	}) });
+	if (!res.ok) throw new Error(`Consulta reports: HTTP ${res.status}`);
+	if (Number(res.headers.get("content-range")?.split("/")[1] ?? "0") >= MAX_REPORTS_PER_DAY) throw new HttpError(429, `Límite de ${MAX_REPORTS_PER_DAY} informes en 24 horas alcanzado`);
 }
 async function cityById(id) {
 	const c = (await rpc("ai_cities", {}, z.array(CityRow))).find((x) => x.id === id);
@@ -1852,18 +1425,12 @@ async function buildDoc(r, now) {
 			if (!o.success) throw new Error("opportunity_detail: formato inesperado");
 			return buildOpportunityReport(o.data, now);
 		}
-		case "research": {
-			const raw = await rpc("report_research", { p_run_id: r.runId });
-			if (raw === null) throw new HttpError(404, "Ejecución del asistente inexistente");
-			const x = ResearchIn.safeParse(raw);
-			if (!x.success) throw new Error("report_research: formato inesperado");
-			return buildResearchReport(x.data, now);
-		}
 	}
 }
 async function create(request) {
 	const parsed = ReportRequest.safeParse(request);
 	if (!parsed.success) throw new HttpError(400, `Petición de informe no válida: ${parsed.error.issues.map((i) => `${i.path.join(".")}: ${i.message}`).join("; ")}`);
+	await checkDailyLimit();
 	const now = (/* @__PURE__ */ new Date()).toISOString();
 	const doc = await buildDoc(parsed.data, now);
 	const resolved = doc.refs.length ? await rpc("ai_resolve_refs", { p_refs: doc.refs }) : {};
@@ -1922,7 +1489,6 @@ async function download(id) {
 async function handle(req) {
 	if (req.method === "OPTIONS") return new Response(null, { headers: CORS });
 	if (req.method !== "POST") throw new HttpError(405, "Método no permitido");
-	await authorizeAdmin(req);
 	const body = await req.json().catch(() => ({}));
 	if (body.action === "create") return create(body.request);
 	if (body.action === "download") return download(body.id);

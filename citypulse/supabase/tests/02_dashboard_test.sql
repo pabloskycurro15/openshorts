@@ -28,20 +28,12 @@ begin
   raise notice 'OK 8a: el administrador recibe la instantánea con procedencia';
 end $$;
 
-select set_config('request.jwt.claim.sub', '22222222-2222-2222-2222-222222222222', false) \g /dev/null
-do $$ begin
-  if jsonb_array_length(public.dashboard_snapshot()->'cities') <> 0 then raise exception 'FALLO: no admin ve datos'; end if;
-  raise notice 'OK 8b: la instantánea respeta RLS (no admin no ve nada)';
-end $$;
 reset role;
 
 set role anon;
 do $$ begin
-  begin
-    perform public.dashboard_snapshot();
-    raise exception 'FALLO: anon puede ejecutar dashboard_snapshot';
-  exception when insufficient_privilege then raise notice 'OK 8c: anon no puede ejecutarla';
-  end;
+  if jsonb_array_length(public.dashboard_snapshot()->'cities') <> 2 then raise exception 'FALLO: el visitante no ve la instantánea'; end if;
+  raise notice 'OK 8b: el visitante sin sesión recibe la instantánea';
 end $$;
 reset role;
 \echo 'OK: pruebas del dashboard superadas'

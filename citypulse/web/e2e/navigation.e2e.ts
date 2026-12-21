@@ -1,8 +1,8 @@
 import { expect, test } from '@playwright/test'
-import { installFakeSupabase, login } from './fake-supabase'
+import { installFakeSupabase } from './fake-supabase'
 
 // Rutas reales de la app (registro de módulos).
-const ROUTES = ['/', '/mapa', '/radar', '/comparar', '/asistente', '/datos', '/informes', '/avisos', '/ajustes']
+const ROUTES = ['/', '/mapa', '/radar', '/comparar', '/datos', '/informes', '/avisos', '/ajustes']
 
 test('cada módulo carga sin errores de JavaScript ni desbordamiento horizontal', async ({ page }) => {
   const errors: string[] = []
@@ -13,8 +13,6 @@ test('cada módulo carga sin errores de JavaScript ni desbordamiento horizontal'
       notifications: [{ id: 'n1', kind: 'update_error', title: 'Error al actualizar: prueba', body: 'Detalle de prueba', link: '/datos', occurrences: 2, read_at: null, created_at: '2026-12-20T00:00:00Z', last_seen_at: '2026-12-20T00:00:00Z' }],
     },
   })
-  await login(page)
-  await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
   for (const path of ROUTES) {
     await page.goto(path)
     await expect(page.getByRole('heading', { level: 1 }).first(), path).toBeVisible()
@@ -29,7 +27,6 @@ test('avisos: el contador aparece y desaparece al marcar como leído', async ({ 
   await installFakeSupabase(page, {
     tables: { notifications: [{ id: 'n1', kind: 'update_error', title: 'Error al actualizar: prueba', body: null, link: '/datos', occurrences: 1, read_at: null, created_at: '2026-12-20T00:00:00Z', last_seen_at: '2026-12-20T00:00:00Z' }] },
   })
-  await login(page)
   await page.goto('/avisos')
   await expect(page.getByText('Error al actualizar: prueba')).toBeVisible()
   await expect(page.getByLabel(/sin leer/).first()).toBeAttached()
@@ -40,7 +37,7 @@ test.describe('móvil', () => {
   test.skip(({ isMobile }) => !isMobile, 'sólo móvil')
   test('barra inferior fija con 5 accesos y panel «Más» con el resto', async ({ page }) => {
     await installFakeSupabase(page)
-    await login(page)
+    await page.goto('/')
     const bar = page.getByRole('navigation', { name: 'Navegación móvil' })
     await expect(bar).toBeVisible()
     await expect(bar.getByRole('link')).toHaveCount(4)

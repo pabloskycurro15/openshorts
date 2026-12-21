@@ -16,8 +16,6 @@ export const IntegrationClient = z.object({
   created_at: z.string(), revoked_at: z.string().nullable(),
 })
 export type IntegrationClient = z.infer<typeof IntegrationClient>
-export const CreatedClient = z.object({ id: z.string(), name: z.string(), prefix: z.string(), key: z.string().regex(/^cp_[0-9a-f]{8}_[0-9a-f]{64}$/) })
-export type CreatedClient = z.infer<typeof CreatedClient>
 
 export async function listIntegrationClients(client: SupabaseClient | null): Promise<Loaded<{ clients: IntegrationClient[]; callsLast24h: Record<string, number> }>> {
   if (!client) return { state: 'unconfigured' }
@@ -33,19 +31,4 @@ export async function listIntegrationClients(client: SupabaseClient | null): Pro
   const callsLast24h: Record<string, number> = {}
   for (const row of (a.data ?? []) as { client_id: string | null }[]) if (row.client_id) callsLast24h[row.client_id] = (callsLast24h[row.client_id] ?? 0) + 1
   return { state: 'ready', data: { clients: parsed.data, callsLast24h } }
-}
-
-export async function createIntegrationClient(client: SupabaseClient | null, name: string, scopes: string[]): Promise<CreatedClient> {
-  if (!client) throw new Error('Supabase no está configurado')
-  const { data, error } = await client.rpc('api_client_create', { p_name: name, p_scopes: scopes })
-  if (error) throw new Error(error.message)
-  const r = CreatedClient.safeParse(data)
-  if (!r.success) throw new Error('Respuesta con formato inesperado')
-  return r.data
-}
-
-export async function revokeIntegrationClient(client: SupabaseClient | null, id: string): Promise<string | null> {
-  if (!client) return 'Supabase no está configurado'
-  const { error } = await client.rpc('api_client_revoke', { p_id: id })
-  return error ? error.message : null
 }

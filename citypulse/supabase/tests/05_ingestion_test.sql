@@ -219,12 +219,24 @@ begin
   exception when insufficient_privilege then null; end;
   raise notice 'OK 11i: permisos de ingesta, lectura del mapa, cobertura y Data Center';
 end $$;
-select set_config('request.jwt.claim.sub', '22222222-2222-2222-2222-222222222222', false) \g /dev/null
+reset role;
+set role anon;
 do $$ begin
-  if public.map_features('nerja') is not null or jsonb_array_length(public.data_center()->'sources') <> 0 then
-    raise exception 'FALLO: un no admin ve datos del mapa';
+  if public.map_features('nerja') is null or jsonb_array_length(public.data_center()->'sources') <> 10 then
+    raise exception 'FALLO: el visitante no ve el mapa o el Data Center';
   end if;
-  raise notice 'OK 11j: un no admin no ve el mapa ni el Data Center';
+  begin perform public.ingest_begin('osm.geofabrik', 'nerja'); raise exception 'FALLO: el visitante inicia ingestas';
+  exception when insufficient_privilege then null; end;
+  begin
+    update public.ingestion_schedules set cron = '* * * * *' where source_id = 'ine.padron';
+    raise exception 'FALLO: el visitante cambia la programación';
+  exception when insufficient_privilege then null; end;
+  update public.ingestion_schedules set enabled = true where source_id = 'ine.padron' and city_id = 'torrox';
+  if not (select enabled from public.ingestion_schedules where source_id = 'ine.padron' and city_id = 'torrox') then
+    raise exception 'FALLO: el visitante no activa programaciones';
+  end if;
+  update public.ingestion_schedules set enabled = false where source_id = 'ine.padron' and city_id = 'torrox';
+  raise notice 'OK 11j: el visitante ve el mapa y el Data Center y sólo activa o pausa programaciones';
 end $$;
 reset role;
 \echo 'OK: pruebas de ingesta superadas'

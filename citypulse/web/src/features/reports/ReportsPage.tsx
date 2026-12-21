@@ -25,13 +25,12 @@ const defaultApi: ReportsApi = {
   downloadUrl: (id) => reportDownloadUrl(supabase, id),
 }
 
-const KINDS: ReportKind[] = ['territorial', 'comparison', 'sector', 'opportunity', 'research']
+const KINDS: ReportKind[] = ['territorial', 'comparison', 'sector', 'opportunity']
 const KIND_HELP: Record<ReportKind, string> = {
   territorial: 'Indicadores vigentes, evolución de la población, oferta registrada por sector y oportunidades del municipio.',
   comparison: 'Los mismos indicadores y sectores, lado a lado, para 2–6 municipios.',
   sector: 'Establecimientos registrados de un sector y oportunidades relacionadas en los municipios elegidos.',
   opportunity: 'La ficha completa de una oportunidad del radar: necesidad, evidencias, riesgos y puntuaciones.',
-  research: 'Una respuesta del asistente con sus hallazgos por agente y las fuentes verificadas.',
 }
 const SECTORS = Sector.options.filter((s) => s !== 'unclassified' && s !== 'other')
 
@@ -43,13 +42,12 @@ function NewReport({ options, api, onCreated }: { options: ReportOptions; api: R
   const [cities, setCities] = useState<string[]>(options.cities.map((c) => c.id).slice(0, 6))
   const [sector, setSector] = useState<string>('food_drink')
   const [opportunityId, setOpportunityId] = useState('')
-  const [runId, setRunId] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const cityName = (id: string) => options.cities.find((c) => c.id === id)?.name ?? id
 
   const submit = async () => {
-    const req = buildRequest(kind, { city, cities, sector, opportunityId, runId })
+    const req = buildRequest(kind, { city, cities, sector, opportunityId })
     if (typeof req === 'string') { setError(req); return }
     setBusy(true); setError(null)
     try { onCreated(await api.create(req)) } catch (e) { setError(e instanceof Error ? e.message : String(e)) } finally { setBusy(false) }
@@ -104,22 +102,13 @@ function NewReport({ options, api, onCreated }: { options: ReportOptions; api: R
             </select>
           </label>
         ) : <EmptyState compact title="No hay oportunidades abiertas">El radar todavía no ha detectado ninguna, o todas están descartadas o archivadas.</EmptyState>)}
-        {kind === 'research' && (options.runs.length ? (
-          <label className="block text-xs text-ink-300">Consulta del asistente
-            <select className={`${field} mt-1`} value={runId} onChange={(e) => setRunId(e.target.value)}>
-              <option value="">— Elegir —</option>
-              {options.runs.map((r) => <option key={r.id} value={r.id}>{r.question.slice(0, 90)} · {relativeTime(r.started_at)}</option>)}
-            </select>
-          </label>
-        ) : <EmptyState compact title="Sin consultas completadas">Haz una pregunta en el asistente IA para poder convertirla en informe.</EmptyState>)}
-
         {error && <p role="alert" className="text-xs text-red-300">{error}</p>}
         <div className="flex items-center gap-3">
           <button type="button" onClick={() => void submit()} disabled={busy}
             className="rounded-lg bg-pulse-500 px-4 py-2 text-sm font-medium text-ink-950 transition-colors hover:bg-pulse-400 disabled:opacity-50">
             {busy ? 'Generando PDF…' : 'Generar PDF'}
           </button>
-          <p className="text-[11px] text-ink-500">Sólo datos almacenados con su fuente. Sin IA en la redacción (salvo el informe de investigación, que reproduce una respuesta ya verificada).</p>
+          <p className="text-[11px] text-ink-500">Sólo datos almacenados con su fuente. Sin IA en la redacción.</p>
         </div>
       </div>
     </Panel>

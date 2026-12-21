@@ -13,9 +13,8 @@ const REP = '44444444-4444-4444-8444-444444444444'
 const options = {
   cities: [{ id: 'nerja', name: 'Nerja' }, { id: 'torrox', name: 'Torrox' }],
   opportunities: [{ id: OPP, name: 'Oportunidad de prueba', city_id: 'nerja' }],
-  runs: [],
 }
-const blank = { city: '', cities: [], sector: '', opportunityId: '', runId: '' }
+const blank = { city: '', cities: [], sector: '', opportunityId: '' }
 
 function reportsApi(over: Partial<ReportsApi> = {}): ReportsApi {
   return {
@@ -34,10 +33,9 @@ describe('formulario de informes', () => {
     expect(buildRequest('comparison', { ...blank, cities: ['nerja'] })).toBe('Elige entre 2 y 6 municipios')
     expect(buildRequest('sector', { ...blank, cities: ['nerja'], sector: 'inventado' })).toBe('Elige un sector')
     expect(buildRequest('sector', { ...blank, cities: ['nerja'], sector: 'health' })).toEqual({ kind: 'sector', sector: 'health', cities: ['nerja'] })
-    expect(buildRequest('research', blank)).toBe('Elige una consulta del asistente')
   })
 
-  it('genera un informe, recarga la lista y explica cuando no hay consultas', async () => {
+  it('genera un informe y recarga la lista', async () => {
     const create = vi.fn(reportsApi().create)
     let calls = 0
     const list: ReportsApi['list'] = async () => (++calls > 1
@@ -49,14 +47,12 @@ describe('formulario de informes', () => {
     await waitFor(() => expect(create).toHaveBeenCalledWith({ kind: 'territorial', city: 'nerja' }))
     expect(await screen.findByRole('status')).toHaveTextContent('3 fuentes citadas')
     expect(await screen.findByRole('button', { name: 'Descargar PDF' })).toBeInTheDocument()
-    fireEvent.click(screen.getByRole('radio', { name: 'Informe de investigación' }))
-    expect(screen.getByText('Sin consultas completadas')).toBeInTheDocument()
   })
 
   it('muestra el error del servidor sin inventar un informe', async () => {
-    render(<MemoryRouter><ReportsPage api={reportsApi({ create: async () => { throw new Error('Se requiere sesión de administrador') } })} /></MemoryRouter>)
+    render(<MemoryRouter><ReportsPage api={reportsApi({ create: async () => { throw new Error('Límite de 30 informes en 24 horas alcanzado') } })} /></MemoryRouter>)
     fireEvent.click(await screen.findByRole('button', { name: 'Generar PDF' }))
-    expect(await screen.findByRole('alert')).toHaveTextContent('Se requiere sesión de administrador')
+    expect(await screen.findByRole('alert')).toHaveTextContent('Límite de 30 informes en 24 horas alcanzado')
     expect(screen.queryByRole('status')).toBeNull()
   })
 })
@@ -104,29 +100,15 @@ describe('notificaciones', () => {
 })
 
 describe('integraciones (API v1)', () => {
-  it('crea una clave, la muestra una sola vez y permite revocar', async () => {
+  it('lista las claves en sólo lectura, sin crear ni revocar desde la web', async () => {
     const { IntegrationsPanel } = await import('../integrations/IntegrationsPanel')
-    const KEY = `cp_0a1b2c3d_${'e'.repeat(64)}`
-    const create = vi.fn(async (name: string) => ({ id: 'c1', name, prefix: '0a1b2c3d', key: KEY }))
-    const revoke = vi.fn(async () => null)
-    let n = 0
     const list = async () => ({
       state: 'ready' as const,
-      data: { clients: ++n > 1 ? [{ id: 'c1', name: 'JARVIS', key_prefix: '0a1b2c3d', scopes: ['stats:read'], active: true, created_at: new Date().toISOString(), revoked_at: null }] : [], callsLast24h: { c1: 3 } },
+      data: { clients: [{ id: 'c1', name: 'JARVIS', key_prefix: '0a1b2c3d', scopes: ['stats:read'], active: true, created_at: new Date().toISOString(), revoked_at: null }], callsLast24h: { c1: 3 } },
     })
-    vi.spyOn(window, 'confirm').mockReturnValue(true)
-    render(<IntegrationsPanel api={{ list, create, revoke }} />)
-    expect(await screen.findByText('No hay claves de integración')).toBeInTheDocument()
-    fireEvent.click(screen.getByRole('button', { name: 'Crear clave' }))
-    expect(await screen.findByRole('alert')).toHaveTextContent('Pon un nombre')
-    fireEvent.change(screen.getByLabelText('Nombre del cliente'), { target: { value: 'JARVIS' } })
-    fireEvent.click(screen.getByRole('button', { name: 'Crear clave' }))
-    expect(await screen.findByText(KEY)).toBeInTheDocument()
-    expect(create).toHaveBeenCalledWith('JARVIS', ['stats:read', 'data_status:read'])
+    render(<IntegrationsPanel api={{ list }} />)
     expect(await screen.findByText(/3 llamadas en 24 h/)).toBeInTheDocument()
-    fireEvent.click(screen.getByRole('button', { name: 'Ya la he guardado' }))
-    expect(screen.queryByText(KEY)).toBeNull()
-    fireEvent.click(screen.getByRole('button', { name: 'Revocar' }))
-    await waitFor(() => expect(revoke).toHaveBeenCalledWith('c1'))
+    expect(screen.getByText(/cp_0a1b2c3d_…/)).toBeInTheDocument()
+    expect(screen.queryByRole('button')).toBeNull()
   })
 })

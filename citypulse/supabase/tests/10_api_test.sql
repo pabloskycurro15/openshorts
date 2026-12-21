@@ -2,11 +2,10 @@
 -- API v1 (Fase 10): claves, permisos, auditoría.
 
 create temporary table t_api (k text primary key, v jsonb);
-grant all on t_api to authenticated, service_role;
+grant all on t_api to anon, authenticated, service_role;
 
--- a) El administrador crea una clave: formato, hash y una sola vez
-set role authenticated;
-select set_config('request.jwt.claim.sub', '11111111-1111-1111-1111-111111111111', false) \g /dev/null
+-- a) Las claves se crean sólo en servidor (service_role / editor SQL): formato, hash y una sola vez
+set role service_role;
 insert into t_api values ('c', public.api_client_create('JARVIS pruebas', array['stats:read', 'opportunities:read', 'stats:read']));
 do $$
 declare c jsonb := (select v from t_api where k = 'c');
@@ -16,33 +15,50 @@ begin
     raise exception 'FALLO: scopes no normalizados';
   end if;
   begin
-    perform key_hash from public.integration_clients;
-    raise exception 'FALLO: el cliente web puede leer el hash de la clave';
-  exception when insufficient_privilege then null;
-  end;
-  begin
     perform public.api_client_create('x', array['admin:all']);
     raise exception 'FALLO: scope inexistente aceptado';
   exception when check_violation then null;
   end;
-  begin
-    perform public.api_lookup((c->>'prefix'));
-    raise exception 'FALLO: authenticated usa api_lookup';
-  exception when insufficient_privilege then null;
-  end;
-  raise notice 'OK 16a: clave cp_ generada, sólo hash almacenado, scopes validados';
+  raise notice 'OK 16a: clave cp_ generada en servidor, sólo hash almacenado, scopes validados';
 end $$;
--- un usuario no admin no crea claves
-select set_config('request.jwt.claim.sub', '22222222-2222-2222-2222-222222222222', false) \g /dev/null
+reset role;
+
+-- b) Desde el navegador (con o sin sesión) no se crean, revocan ni leen hashes de claves
+set role anon;
 do $$
+declare c jsonb := (select v from t_api where k = 'c');
 begin
   begin
     perform public.api_client_create('intruso', array['stats:read']);
-    raise exception 'FALLO: un no admin crea claves';
+    raise exception 'FALLO: el visitante crea claves';
   exception when insufficient_privilege then null;
   end;
-  if (select count(*) from public.integration_clients) <> 0 then raise exception 'FALLO: un no admin ve clientes'; end if;
-  raise notice 'OK 16b: un no admin no crea ni ve clientes';
+  begin
+    perform public.api_client_revoke((c->>'id')::uuid);
+    raise exception 'FALLO: el visitante revoca claves';
+  exception when insufficient_privilege then null;
+  end;
+  begin
+    perform key_hash from public.integration_clients;
+    raise exception 'FALLO: el visitante lee el hash de la clave';
+  exception when insufficient_privilege then null;
+  end;
+  begin
+    perform public.api_lookup((c->>'prefix'));
+    raise exception 'FALLO: el visitante usa api_lookup';
+  exception when insufficient_privilege then null;
+  end;
+  if (select count(*) from public.integration_clients) <> 1 then raise exception 'FALLO: el visitante no ve el listado de clientes'; end if;
+  raise notice 'OK 16b: el navegador sólo ve el listado de clientes, sin hash ni gestión';
+end $$;
+reset role;
+set role authenticated;
+do $$ begin
+  begin
+    perform public.api_client_create('intruso', array['stats:read']);
+    raise exception 'FALLO: una sesión crea claves';
+  exception when insufficient_privilege then null;
+  end;
 end $$;
 reset role;
 
@@ -60,13 +76,16 @@ begin
   raise notice 'OK 16c: búsqueda por prefijo, hash y auditoría con recuento';
 end $$;
 reset role;
-set role authenticated;
-select set_config('request.jwt.claim.sub', '11111111-1111-1111-1111-111111111111', false) \g /dev/null
+set role service_role;
 do $$
 declare c jsonb := (select v from t_api where k = 'c');
 begin
   perform public.api_client_revoke((c->>'id')::uuid);
-  if (select count(*) from public.integration_audit_log) <> 2 then raise exception 'FALLO: el admin no ve la auditoría'; end if;
+end $$;
+reset role;
+set role anon;
+do $$ begin
+  if (select count(*) from public.integration_audit_log) <> 2 then raise exception 'FALLO: el visitante no ve la auditoría'; end if;
   begin
     update public.integration_audit_log set status_code = 500;
     raise exception 'FALLO: auditoría modificable';
@@ -84,5 +103,5 @@ begin
   exception when others then
     if sqlerrm like 'FALLO%' then raise; end if;
   end;
-  raise notice 'OK 16d: revocación efectiva; auditoría visible para el admin e inmutable';
+  raise notice 'OK 16d: revocación efectiva; auditoría visible e inmutable';
 end $$;

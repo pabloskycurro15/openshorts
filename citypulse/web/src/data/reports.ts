@@ -8,7 +8,7 @@ import type { Loaded } from './geo'
 // ---------------------------------------------------------------------------
 
 export const StoredReport = z.object({
-  id: z.string(), kind: z.enum(['territorial', 'comparison', 'sector', 'opportunity', 'research']), title: z.string(),
+  id: z.string(), kind: z.enum(['territorial', 'comparison', 'sector', 'opportunity']), title: z.string(),
   sources_cited: z.array(z.string()), data_as_of: z.string(), created_at: z.string(),
 })
 export type StoredReport = z.infer<typeof StoredReport>
@@ -16,7 +16,6 @@ export type StoredReport = z.infer<typeof StoredReport>
 export const ReportOptions = z.object({
   cities: z.array(z.object({ id: z.string(), name: z.string() })),
   opportunities: z.array(z.object({ id: z.string(), name: z.string(), city_id: z.string() })),
-  runs: z.array(z.object({ id: z.string(), question: z.string(), started_at: z.string() })),
 })
 export type ReportOptions = z.infer<typeof ReportOptions>
 
@@ -36,19 +35,16 @@ export async function listReports(client: SupabaseClient | null): Promise<Loaded
     z.array(StoredReport), 'Informes')
 }
 
-/** Opciones reales para el formulario: municipios, oportunidades abiertas y ejecuciones del asistente con respuesta. */
+/** Opciones reales para el formulario: municipios y oportunidades abiertas. */
 export async function loadReportOptions(client: SupabaseClient | null): Promise<Loaded<ReportOptions>> {
   if (!client) return { state: 'unconfigured' }
-  const [cities, opportunities, runs] = await Promise.all([
+  const [cities, opportunities] = await Promise.all([
     parse(client.from('cities').select('id,name').order('name'), ReportOptions.shape.cities, 'Municipios'),
     parse(client.from('opportunities').select('id,name,city_id').eq('status', 'open').order('name').limit(200), ReportOptions.shape.opportunities, 'Oportunidades'),
-    parse(client.from('agent_runs').select('id,question,started_at').eq('trigger', 'assistant').in('status', ['succeeded', 'partial']).order('started_at', { ascending: false }).limit(30),
-      ReportOptions.shape.runs, 'Ejecuciones'),
   ])
   if (cities.state !== 'ready') return cities
   if (opportunities.state !== 'ready') return opportunities
-  if (runs.state !== 'ready') return runs
-  return { state: 'ready', data: { cities: cities.data, opportunities: opportunities.data, runs: runs.data } }
+  return { state: 'ready', data: { cities: cities.data, opportunities: opportunities.data } }
 }
 
 async function invokeReports<T>(client: SupabaseClient | null, body: Record<string, unknown>, schema: z.ZodType<T>): Promise<T> {

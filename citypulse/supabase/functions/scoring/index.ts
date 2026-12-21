@@ -730,7 +730,7 @@ function buildCandidate(a) {
 *
 * POST sin cuerpo, autorizado con:
 *   `x-citypulse-cron: <secreto>` (Vault `citypulse_cron_secret`, desde pg_cron) o
-*   `Authorization: Bearer <JWT>` de un usuario presente en `app_admins`.
+*   desde la web, sin sesión (un recálculo manual cada MANUAL_COOLDOWN_MIN minutos).
 *
 * Lee el contexto (`radar_context`), genera los candidatos con las reglas deterministas
 * del dominio, los valida con el contrato `Opportunity` y los aplica (`radar_apply`).
@@ -796,25 +796,18 @@ async function rpc(fn, args) {
 	}
 	return text ? JSON.parse(text) : null;
 }
+/** Minutos entre recálculos manuales. */
+const MANUAL_COOLDOWN_MIN = 5;
 async function authorize(req) {
 	const cron = req.headers.get("x-citypulse-cron");
 	if (cron) {
 		if (await rpc("verify_cron_secret", { p_secret: cron })) return "cron";
 		throw new HttpError(401, "Secreto de programación no válido");
 	}
-	const token = /^Bearer (.+)$/.exec(req.headers.get("authorization") ?? "")?.[1];
-	if (!token || token === SERVICE_KEY()) throw new HttpError(401, "Se requiere sesión de administrador");
-	const anon = Deno.env.get("SUPABASE_ANON_KEY") ?? SERVICE_KEY();
-	const u = await fetch(`${SUPABASE_URL()}/auth/v1/user`, { headers: {
-		apikey: anon,
-		Authorization: `Bearer ${token}`
-	} });
-	if (!u.ok) throw new HttpError(401, "Sesión no válida");
-	const user = await u.json();
-	if (!user.id || !/^[0-9a-f-]{36}$/.test(user.id)) throw new HttpError(401, "Sesión no válida");
-	const res = await fetch(`${SUPABASE_URL()}/rest/v1/app_admins?user_id=eq.${user.id}&select=user_id`, { headers: serviceHeaders() });
-	if (!res.ok) throw new Error(`Consulta app_admins: HTTP ${res.status}`);
-	if ((await res.json()).length !== 1) throw new HttpError(403, "Acceso restringido al administrador");
+	const since = (/* @__PURE__ */ new Date(Date.now() - MANUAL_COOLDOWN_MIN * 6e4)).toISOString();
+	const res = await fetch(`${SUPABASE_URL()}/rest/v1/scoring_runs?trigger=eq.manual&started_at=gte.${encodeURIComponent(since)}&select=id&limit=1`, { headers: serviceHeaders() });
+	if (!res.ok) throw new Error(`Consulta scoring_runs: HTTP ${res.status}`);
+	if ((await res.json()).length) throw new HttpError(429, `Ya se recalculó hace menos de ${MANUAL_COOLDOWN_MIN} minutos`);
 	return "manual";
 }
 const CandidateContract = Opportunity.omit({ id: true });

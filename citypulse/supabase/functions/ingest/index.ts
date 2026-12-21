@@ -1580,7 +1580,8 @@ async function runIngestion(sourceId, city, deps, trigger, payload) {
 * Dos modos:
 *   · Descarga: POST { source, city } con
 *       `x-citypulse-cron: <secreto>` (Vault `citypulse_cron_secret`, desde pg_cron) o
-*       `Authorization: Bearer <JWT>` de un usuario presente en `app_admins`.
+*       desde la web, sin sesión; como máximo una ejecución manual por fuente y municipio
+*       cada MANUAL_COOLDOWN_MIN minutos (evita martillear las fuentes oficiales).
 *   · Envío (fuentes «push», p. ej. osm.geofabrik desde GitHub Actions):
 *       POST ?source=…&city=… con cuerpo JSON comprimido (gzip) y
 *       `x-citypulse-push: <secreto>` (Vault `citypulse_push_secret`). Ese secreto SÓLO
@@ -1647,6 +1648,8 @@ async function select(path) {
 	return await res.json();
 }
 /** Límites del envío: comprimido (cabecera) y descomprimido (lectura en flujo). */
+/** Minutos entre ejecuciones manuales de la misma fuente y municipio. */
+const MANUAL_COOLDOWN_MIN = 10;
 const MAX_PUSH_GZIP_BYTES = 26214400;
 const MAX_PUSH_JSON_BYTES = 0x9600000;
 async function authorize(req) {
@@ -1660,17 +1663,6 @@ async function authorize(req) {
 		if (await rpc("verify_cron_secret", { p_secret: cron })) return "cron";
 		throw new HttpError(401, "Secreto de programación no válido");
 	}
-	const token = /^Bearer (.+)$/.exec(req.headers.get("authorization") ?? "")?.[1];
-	if (!token || token === SERVICE_KEY()) throw new HttpError(401, "Se requiere sesión de administrador");
-	const anon = Deno.env.get("SUPABASE_ANON_KEY") ?? SERVICE_KEY();
-	const u = await fetch(`${SUPABASE_URL()}/auth/v1/user`, { headers: {
-		apikey: anon,
-		Authorization: `Bearer ${token}`
-	} });
-	if (!u.ok) throw new HttpError(401, "Sesión no válida");
-	const user = await u.json();
-	if (!user.id || !/^[0-9a-f-]{36}$/.test(user.id)) throw new HttpError(401, "Sesión no válida");
-	if ((await select(`app_admins?user_id=eq.${user.id}&select=user_id`)).length !== 1) throw new HttpError(403, "Acceso restringido al administrador");
 	return "manual";
 }
 async function fetchJson(req) {
@@ -1794,6 +1786,10 @@ async function handle(req) {
 	if (trigger === "push" !== PUSH_SOURCES.has(source)) throw new HttpError(400, trigger === "push" ? `${source} no admite datos enviados` : `${source} sólo recibe datos enviados (se ejecuta desde GitHub Actions)`);
 	const [row] = await select(`cities?id=eq.${cityId}&select=id,name,ine_code,province,osm_relation_id`);
 	if (!row) throw new HttpError(404, `Ciudad desconocida: ${cityId}`);
+	if (trigger === "manual") {
+		const since = (/* @__PURE__ */ new Date(Date.now() - MANUAL_COOLDOWN_MIN * 6e4)).toISOString();
+		if ((await select(`ingestion_runs?source_id=eq.${source}&city_id=eq.${cityId}&created_at=gte.${encodeURIComponent(since)}&select=id&limit=1`)).length) throw new HttpError(429, `Ya se ejecutó hace menos de ${MANUAL_COOLDOWN_MIN} minutos; espera un poco`);
+	}
 	if (trigger === "cron" || trigger === "push") {
 		const [sched] = await select(`ingestion_schedules?source_id=eq.${source}&city_id=eq.${cityId}&select=enabled`);
 		if (!sched?.enabled) return json(200, {

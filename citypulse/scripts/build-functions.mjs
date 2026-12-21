@@ -3,9 +3,9 @@
 import { rolldown } from 'rolldown';
 import { readFileSync, writeFileSync } from 'node:fs';
 
-const FUNCTIONS = ['ingest', 'scoring', 'assistant', 'reports', 'api-v1'];
+const FUNCTIONS = ['ingest', 'scoring', 'reports', 'api-v1'];
 // Dependencias npm no empaquetadas: Deno las importa de npm con la misma versión que el monorepo.
-const EXTERNAL = ['zod', '@anthropic-ai/sdk', 'pdf-lib'];
+const EXTERNAL = ['zod', 'pdf-lib'];
 const version = (pkg) => JSON.parse(readFileSync(`node_modules/${pkg}/package.json`, 'utf8')).version;
 const isExternal = (id) => EXTERNAL.some((p) => id === p || id.startsWith(`${p}/`));
 for (const name of FUNCTIONS) {

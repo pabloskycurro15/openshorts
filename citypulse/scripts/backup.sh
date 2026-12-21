@@ -7,7 +7,8 @@
 #   - SUPABASE_DB_URL: cadena de conexión (Supabase → Project Settings → Database →
 #     Connection string, «Session pooler»). Es un SECRETO: no la guardes en el repo.
 #   - Si CITYPULSE_BACKUP_RECIPIENT tiene una clave pública de `age`, la copia se cifra.
-# NUNCA subas la copia a un repositorio ni a artefactos públicos de CI.
+# Copia COMPLETA (incluye hashes de claves de la API): no la subas al repositorio. La copia
+# pública diaria es otra: scripts/backup-json.sh (rama `citypulse-backups`).
 set -euo pipefail
 : "${SUPABASE_DB_URL:?Define SUPABASE_DB_URL (secreto, fuera del repositorio)}"
 DIR="${1:-./backups}"
@@ -23,4 +24,4 @@ if [ -n "${CITYPULSE_BACKUP_RECIPIENT:-}" ]; then
 fi
 sha256sum "$OUT" > "$OUT.sha256"
 echo "Copia creada: $OUT ($(du -h "$OUT" | cut -f1))"
-echo "No incluye: usuarios de Auth (recrear el admin), PDFs de Storage (regenerables) ni secretos (Vault)."
+echo "No incluye: usuarios de Auth (no se usan), PDFs de Storage (regenerables) ni secretos (Vault)."

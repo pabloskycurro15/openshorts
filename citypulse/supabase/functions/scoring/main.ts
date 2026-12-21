@@ -4,7 +4,7 @@
  *
  * POST sin cuerpo, autorizado con:
  *   `x-citypulse-cron: <secreto>` (Vault `citypulse_cron_secret`, desde pg_cron) o
- *   `Authorization: Bearer <JWT>` de un usuario presente en `app_admins`.
+ *   desde la web, sin sesión (un recálculo manual cada MANUAL_COOLDOWN_MIN minutos).
  *
  * Lee el contexto (`radar_context`), genera los candidatos con las reglas deterministas
  * del dominio, los valida con el contrato `Opportunity` y los aplica (`radar_apply`).
@@ -59,22 +59,21 @@ async function rpc<T>(fn: string, args: Record<string, unknown>): Promise<T> {
   return (text ? JSON.parse(text) : null) as T;
 }
 
+/** Minutos entre recálculos manuales. */
+const MANUAL_COOLDOWN_MIN = 5;
+
 async function authorize(req: Request): Promise<'cron' | 'manual'> {
   const cron = req.headers.get('x-citypulse-cron');
   if (cron) {
     if (await rpc<boolean>('verify_cron_secret', { p_secret: cron })) return 'cron';
     throw new HttpError(401, 'Secreto de programación no válido');
   }
-  const token = /^Bearer (.+)$/.exec(req.headers.get('authorization') ?? '')?.[1];
-  if (!token || token === SERVICE_KEY()) throw new HttpError(401, 'Se requiere sesión de administrador');
-  const anon = Deno.env.get('SUPABASE_ANON_KEY') ?? SERVICE_KEY();
-  const u = await fetch(`${SUPABASE_URL()}/auth/v1/user`, { headers: { apikey: anon, Authorization: `Bearer ${token}` } });
-  if (!u.ok) throw new HttpError(401, 'Sesión no válida');
-  const user = (await u.json()) as { id?: string };
-  if (!user.id || !/^[0-9a-f-]{36}$/.test(user.id)) throw new HttpError(401, 'Sesión no válida');
-  const res = await fetch(`${SUPABASE_URL()}/rest/v1/app_admins?user_id=eq.${user.id}&select=user_id`, { headers: serviceHeaders() });
-  if (!res.ok) throw new Error(`Consulta app_admins: HTTP ${res.status}`);
-  if (((await res.json()) as unknown[]).length !== 1) throw new HttpError(403, 'Acceso restringido al administrador');
+  // Sin inicio de sesión (migración 20261230): como máximo un recálculo manual cada
+  // MANUAL_COOLDOWN_MIN minutos.
+  const since = new Date(Date.now() - MANUAL_COOLDOWN_MIN * 60_000).toISOString();
+  const res = await fetch(`${SUPABASE_URL()}/rest/v1/scoring_runs?trigger=eq.manual&started_at=gte.${encodeURIComponent(since)}&select=id&limit=1`, { headers: serviceHeaders() });
+  if (!res.ok) throw new Error(`Consulta scoring_runs: HTTP ${res.status}`);
+  if (((await res.json()) as unknown[]).length) throw new HttpError(429, `Ya se recalculó hace menos de ${MANUAL_COOLDOWN_MIN} minutos`);
   return 'manual';
 }
 

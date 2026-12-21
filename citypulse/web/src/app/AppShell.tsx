@@ -1,6 +1,5 @@
 import { useEffect, useState } from 'react'
 import { NavLink, Outlet, useLocation } from 'react-router-dom'
-import { useAuth } from '../auth/context'
 import { countUnreadNotifications } from '../data/reports'
 import { supabase } from '../lib/supabase'
 import { MODULES } from '../modules/registry'
@@ -32,8 +31,7 @@ function Badge({ n }: { n: number }) {
 export function AppShell() {
   const primary = MODULES.filter((m) => m.primary)
   const secondary = MODULES.filter((m) => !m.primary)
-  const { state, backend } = useAuth()
-  const unread = useUnread(state.status === 'admin')
+  const unread = useUnread(supabase !== null)
   const { pathname } = useLocation()
   // El panel queda abierto sólo en la ruta donde se abrió: navegar lo cierra sin efectos.
   const [openAt, setOpenAt] = useState<string | null>(null)
@@ -58,13 +56,7 @@ export function AppShell() {
           ))}
         </nav>
         <div className="mt-auto space-y-2 px-2 text-xs text-ink-500">
-          {state.status === 'admin' && (
-            <div className="flex items-center justify-between gap-2">
-              <span className="truncate" title={state.user.email ?? ''}>{state.user.email}</span>
-              <button type="button" onClick={() => void backend?.signOut()} className="shrink-0 text-ink-300 hover:text-pulse-400">Salir</button>
-            </div>
-          )}
-          <p>Uso privado · Nerja · Torrox</p>
+          <p>Nerja · Torrox</p>
         </div>
       </aside>
 
@@ -88,9 +80,6 @@ export function AppShell() {
                 </li>
               ))}
             </ul>
-            {state.status === 'admin' && (
-              <button type="button" onClick={() => void backend?.signOut()} className="mt-3 w-full rounded-xl border border-ink-800 py-2 text-xs text-ink-500">Cerrar sesión</button>
-            )}
           </nav>
         </div>
       )}

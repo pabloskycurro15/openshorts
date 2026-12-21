@@ -79,26 +79,39 @@ do $$ begin
   end;
 end $$;
 
--- 7. RLS: anon sin acceso, usuario no admin no ve nada, admin ve datos
+-- 7. RLS (acceso sin sesión, migración 20261230): el visitante anónimo lee, sólo escribe
+--    las columnas permitidas y nunca datos, credenciales ni la tabla app_admins.
 set role anon;
 do $$ begin
+  if (select count(*) from public.cities) <> 2 then raise exception 'FALLO: el visitante no ve cities'; end if;
   begin
-    perform 1 from public.cities;
-    raise exception 'FALLO: anon puede leer cities';
-  exception when insufficient_privilege then raise notice 'OK 7a: anon sin privilegios';
+    perform 1 from public.app_admins;
+    raise exception 'FALLO: el visitante lee app_admins';
+  exception when insufficient_privilege then null;
   end;
+  begin
+    perform key_hash from public.integration_clients;
+    raise exception 'FALLO: el visitante lee el hash de las claves de integración';
+  exception when insufficient_privilege then null;
+  end;
+  begin
+    insert into public.integration_clients (name, key_prefix, key_hash, scopes) values ('x', 'aaaaaaaa', repeat('a', 64), '{stats:read}');
+    raise exception 'FALLO: el visitante crea clientes de integración';
+  exception when insufficient_privilege then null;
+  end;
+  begin
+    update public.cities set name = 'x';
+    raise exception 'FALLO: el visitante modifica ciudades';
+  exception when insufficient_privilege then null;
+  end;
+  raise notice 'OK 7a: el visitante sin sesión lee datos; credenciales y escrituras de datos vetadas';
 end $$;
 reset role;
 
 set role authenticated;
-select set_config('request.jwt.claim.sub', '22222222-2222-2222-2222-222222222222', false) \g /dev/null
-do $$ begin
-  if (select count(*) from public.cities) <> 0 then raise exception 'FALLO: no admin ve cities'; end if;
-  raise notice 'OK 7b: usuario autenticado no admin no ve datos';
-end $$;
 select set_config('request.jwt.claim.sub', '11111111-1111-1111-1111-111111111111', false) \g /dev/null
 do $$ begin
-  if (select count(*) from public.cities) <> 2 then raise exception 'FALLO: admin no ve cities'; end if;
+  if (select count(*) from public.cities) <> 2 then raise exception 'FALLO: una sesión no ve cities'; end if;
   begin
     insert into public.indicator_observations (indicator_code, city_id, period_start, period_end, value, nature, source_id, retrieved_at)
     values ('population.total', 'nerja', '2026-01-01', '2026-01-01', 1, 'fact', 'ine.padron', now());
@@ -120,7 +133,7 @@ do $$ begin
   if (select count(*) from public.opportunity_versions) <> 2 then raise exception 'FALLO: el cambio de estado no versionó'; end if;
   update public.opportunities set status = 'open' where id = 'cccccccc-0000-4000-8000-000000000001';
   if (select count(*) from public.opportunity_versions) <> 2 then raise exception 'FALLO: una actualización sin cambios versionó'; end if;
-  raise notice 'OK 7c: admin lee; escrituras de datos, columnas no permitidas y credenciales de integración vetadas al cliente';
+  raise notice 'OK 7c: una sesión lee; escrituras de datos, columnas no permitidas y credenciales de integración vetadas al cliente';
 end $$;
 reset role;
 \echo 'OK: pruebas de esquema superadas'

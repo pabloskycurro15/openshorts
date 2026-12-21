@@ -8,12 +8,13 @@ begin
   then raise exception 'FALLO: estado para admin %', s; end if;
   raise notice 'OK 9a: el admin ve el estado completo';
 end $$;
-select set_config('request.jwt.claim.sub', '22222222-2222-2222-2222-222222222222', false) \g /dev/null
+reset role;
+set role anon;
 do $$
 declare s jsonb := public.system_status();
 begin
-  if (s->>'isAdmin')::boolean or s ? 'counts' then raise exception 'FALLO: no admin ve detalles'; end if;
-  raise notice 'OK 9b: un no admin sólo sabe que no es admin';
+  if (s->'counts'->>'cities')::int <> 2 or s->>'schemaVersion' <> '20261230000000' then raise exception 'FALLO: estado para el visitante %', s; end if;
+  raise notice 'OK 9b: el visitante sin sesión ve el estado';
 end $$;
 reset role;
 \echo 'OK: pruebas de estado del sistema superadas'

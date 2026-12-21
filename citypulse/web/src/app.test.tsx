@@ -44,6 +44,13 @@ describe('rutas', () => {
     expect(screen.queryByRole('dialog')).toBeNull()
   })
 
+  it('no hay inicio de sesión: /login lleva al inicio y no existe el asistente', () => {
+    render(<MemoryRouter initialEntries={['/login']}><App /></MemoryRouter>)
+    expect(screen.queryByLabelText(/contraseña/i)).toBeNull()
+    expect(screen.getAllByRole('link', { name: /Centro de control/ })[0]).toHaveAttribute('href', '/')
+    expect(MODULES.some((m) => m.path === '/asistente')).toBe(false)
+  })
+
   it('la página de ajustes muestra el estado real de Supabase', () => {
     render(<MemoryRouter initialEntries={['/ajustes']}><App /></MemoryRouter>)
     expect(screen.getByText(/Faltan variables|Configurado/)).toBeInTheDocument()

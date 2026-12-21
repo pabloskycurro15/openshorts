@@ -57,17 +57,11 @@ begin
 end $$;
 
 -- c) Un usuario autenticado que no es admin no recibe nada
-select set_config('request.jwt.claim.sub', '22222222-2222-2222-2222-222222222222', false) \g /dev/null
-do $$ begin
-  if public.city_comparison() is not null then raise exception 'FALLO: un no admin ve el comparador'; end if;
-  raise notice 'OK 13c: un no admin no ve el comparador';
-end $$;
 reset role;
 set role anon;
 do $$ begin
-  begin perform public.city_comparison(); raise exception 'FALLO: anon ejecuta el comparador';
-  exception when insufficient_privilege then null; end;
-  raise notice 'OK 13d: anon no puede ejecutar el comparador';
+  if public.city_comparison() is null then raise exception 'FALLO: el visitante no ve el comparador'; end if;
+  raise notice 'OK 13c: el visitante sin sesión ve el comparador';
 end $$;
 reset role;
 \echo 'OK: pruebas del comparador superadas'

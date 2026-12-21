@@ -1,7 +1,5 @@
 import { useEffect, useState } from 'react'
 import { env, envDetail } from '../config/env'
-import { type AssistantStatus, fetchAssistantStatus } from '../data/assistant'
-import type { Loaded } from '../data/geo'
 import { fetchSystemStatus, type SystemStatusResult } from '../data/systemStatus'
 import { IntegrationsPanel } from '../features/integrations/IntegrationsPanel'
 import { dbRows } from './systemStatusRows'
@@ -24,16 +22,9 @@ function Row({ label, ok, detail }: { label: string; ok: boolean | null; detail:
 
 // Referencia estable: una función nueva en cada render relanzaría el efecto sin fin.
 const defaultLoad = () => fetchSystemStatus(supabase)
-const defaultLoadAi = () => fetchAssistantStatus(supabase)
 
-export function SystemStatus({ load = defaultLoad, loadAi = defaultLoadAi }: { load?: () => Promise<SystemStatusResult>; loadAi?: () => Promise<Loaded<AssistantStatus>> }) {
+export function SystemStatus({ load = defaultLoad }: { load?: () => Promise<SystemStatusResult> }) {
   const [db, setDb] = useState<SystemStatusResult | null>(null)
-  const [ai, setAi] = useState<Loaded<AssistantStatus> | null>(null)
-  useEffect(() => {
-    let cancelled = false
-    loadAi().then((r) => { if (!cancelled) setAi(r) }, (e: unknown) => { if (!cancelled) setAi({ state: 'error', message: String(e) }) })
-    return () => { cancelled = true }
-  }, [loadAi])
   useEffect(() => {
     let cancelled = false
     load().then((r) => { if (!cancelled) setDb(r) }, (e: unknown) => { if (!cancelled) setDb({ state: 'error', message: String(e) }) })
@@ -47,10 +38,6 @@ export function SystemStatus({ load = defaultLoad, loadAi = defaultLoadAi }: { l
       <ul className="mt-6 divide-y divide-ink-800 rounded-2xl border border-ink-700 bg-ink-900 px-5">
         <Row label="Configuración de Supabase (frontend)" ok={env.state === 'configured'} detail={envDetail(env)} />
         {dbRows(db).map((r) => <Row key={r.label} {...r} />)}
-        <Row label="IA (Claude)" ok={ai === null ? null : ai.state === 'ready' ? ai.data.configured : false}
-          detail={ai === null ? 'Comprobando…' : ai.state === 'ready'
-            ? (ai.data.configured ? `Clave configurada en Supabase · modelo ${ai.data.model}` : 'Falta el secreto ANTHROPIC_API_KEY en Supabase → Edge Functions → Secrets')
-            : ai.state === 'unconfigured' ? 'Sin conexión a Supabase' : `No se pudo comprobar: ${ai.message}`} />
       </ul>
       <h2 className="mt-10 text-lg font-semibold">Integraciones (API v1)</h2>
       <IntegrationsPanel />

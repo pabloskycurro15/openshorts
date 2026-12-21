@@ -136,7 +136,7 @@ export function DashboardView({ result, onRetry }: { result: DashboardResult | {
       <nav aria-label="Accesos rápidos" className="grid gap-3 sm:grid-cols-3">
         <QuickAction to="/mapa" icon="⌖" title="City Map" subtitle="Negocios, servicios y capas" />
         <QuickAction to="/radar" icon="◎" title="Opportunity Radar" subtitle="Oportunidades y evidencias" />
-        <QuickAction to="/asistente" icon="✦" title="Asistente IA" subtitle="Pregunta sobre los datos" />
+        <QuickAction to="/comparar" icon="⇄" title="City Comparator" subtitle="Municipios lado a lado" />
       </nav>
 
       {result.state === 'loading' ? (

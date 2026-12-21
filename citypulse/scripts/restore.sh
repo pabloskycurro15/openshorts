@@ -17,4 +17,4 @@ if [[ "$FILE" == *.age ]]; then
 fi
 pg_restore --data-only --no-owner --no-privileges -f - "$FILE" \
   | PGOPTIONS="-c session_replication_role=replica" psql "$TARGET_DB_URL" -v ON_ERROR_STOP=1 -q --single-transaction -o /dev/null
-echo "Restauración completada. Recrea el usuario administrador y ejecuta supabase/scripts/grant-admin.sql."
+echo "Restauración completada. Recrea las claves de la API con supabase/scripts/api-client.sql."

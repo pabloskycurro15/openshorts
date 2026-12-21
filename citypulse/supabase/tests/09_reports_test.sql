@@ -56,10 +56,9 @@ begin
   raise notice 'OK 15b: fuentes sin datos recientes notificadas y agrupadas';
 end $$;
 
--- c) Registro de informes e investigación (service_role)
+-- c) Registro de informes (service_role)
 set role service_role;
 do $$
-declare v_run uuid; r jsonb; b jsonb;
 begin
   perform public.report_record('00000000-0000-4000-8000-0000000000aa', 'territorial', 'Informe territorial: Nerja',
     '{"kind":"territorial","city":"nerja"}', '2026/territorial/00000000-0000-4000-8000-0000000000aa.pdf', array['src:ine.padron'], now());
@@ -74,19 +73,13 @@ begin
     raise exception 'FALLO: tipo de informe desconocido aceptado';
   exception when check_violation then null;
   end;
-  b := public.ai_begin(null, '¿Qué falta en Nerja?', 'test-model');
-  v_run := (b->>'runId')::uuid;
-  perform public.ai_record_result(v_run, '00000000-0000-4000-8000-0000000000b1', 'need_detector', '{"question":"x"}',
-    '{"findings":[{"text":"Hecho de prueba","nature":"fact","refs":["src:ine.padron"]}],"dataGaps":["Sin datos de empleo"]}', 'ok', '[]', null);
-  perform public.ai_finish(v_run, 'succeeded', '{"tasks":[]}', '{}', null, '{"text":"Respuesta [src:ine.padron]","refs":[{"ref":"src:ine.padron","label":"INE"}]}');
-  r := public.report_research(v_run);
-  if r->>'question' <> '¿Qué falta en Nerja?' or r->'answer'->>'text' <> 'Respuesta [src:ine.padron]'
-     or jsonb_array_length(r->'findings') <> 1 or r->'findings'->0->'dataGaps'->>0 <> 'Sin datos de empleo' then
-    raise exception 'FALLO: report_research %', r;
-  end if;
-  if public.report_research('99999999-9999-4999-8999-999999999999') is not null then raise exception 'FALLO: ejecución inexistente'; end if;
+  begin
+    perform public.report_record(gen_random_uuid(), 'research', 'x', '{}', '2026/research/00000000-0000-4000-8000-0000000000ad.pdf', '{}', now());
+    raise exception 'FALLO: informe de investigación aceptado tras retirar el asistente';
+  exception when check_violation then null;
+  end;
   if public.opportunity_detail((select id from public.opportunities limit 1)) is null then raise exception 'FALLO: opportunity_detail para service_role'; end if;
-  raise notice 'OK 15c: informes registrados con ruta validada; investigación reconstruida desde la BD';
+  raise notice 'OK 15c: informes registrados con ruta y tipo validados';
 end $$;
 reset role;
 
@@ -115,12 +108,19 @@ begin
   end;
   raise notice 'OK 15d: lectura y marcado para el admin; escritura sólo en servidor';
 end $$;
-select set_config('request.jwt.claim.sub', '22222222-2222-2222-2222-222222222222', false) \g /dev/null
+reset role;
+set role anon;
 do $$
 begin
-  if (select count(*) from public.reports) <> 0 or (select count(*) from public.notifications) <> 0 then
-    raise exception 'FALLO: un usuario no admin ve informes o avisos';
+  if (select count(*) from public.reports) < 1 or (select count(*) from public.notifications) < 1 then
+    raise exception 'FALLO: el visitante no ve informes o avisos';
   end if;
-  raise notice 'OK 15e: un usuario no admin no ve informes ni avisos';
+  update public.notifications set read_at = null where false;
+  begin
+    perform public.report_record(gen_random_uuid(), 'territorial', 'x', '{}', '2026/territorial/00000000-0000-4000-8000-0000000000ae.pdf', '{}', now());
+    raise exception 'FALLO: el visitante registra informes';
+  exception when insufficient_privilege then null;
+  end;
+  raise notice 'OK 15e: el visitante ve informes y avisos; registrar informes sólo en servidor';
 end $$;
 reset role;

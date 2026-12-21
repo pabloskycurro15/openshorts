@@ -6,11 +6,11 @@
  * exactamente las referencias usadas (resueltas en la BD antes de pintar).
  */
 import { z } from 'zod';
-import { collectRefs } from './assistant.ts';
+import { collectRefs } from './refs.ts';
 import { DataNature } from './provenance.ts';
 import { SECTOR_LABEL, Sector } from './taxonomy.ts';
 
-export const ReportKind = z.enum(['opportunity', 'comparison', 'sector', 'territorial', 'research']);
+export const ReportKind = z.enum(['opportunity', 'comparison', 'sector', 'territorial']);
 export type ReportKind = z.infer<typeof ReportKind>;
 
 export const REPORT_KIND_LABEL: Record<ReportKind, string> = {
@@ -18,7 +18,6 @@ export const REPORT_KIND_LABEL: Record<ReportKind, string> = {
   comparison: 'Comparación de municipios',
   sector: 'Análisis sectorial',
   territorial: 'Informe territorial',
-  research: 'Informe de investigación',
 };
 
 const CityId = z.string().regex(/^[a-z0-9-]{2,40}$/);
@@ -30,7 +29,6 @@ export const ReportRequest = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('comparison'), cities: z.array(CityId).min(2).max(6) }).strict(),
   z.object({ kind: z.literal('sector'), sector: Sector, cities: z.array(CityId).min(1).max(6) }).strict(),
   z.object({ kind: z.literal('opportunity'), opportunityId: Uuid }).strict(),
-  z.object({ kind: z.literal('research'), runId: Uuid }).strict(),
 ]);
 export type ReportRequest = z.infer<typeof ReportRequest>;
 
@@ -64,7 +62,7 @@ const DISCLAIMER = 'Informe generado por CITYPULSE con datos almacenados de fuen
   + 'Las oportunidades son hipótesis de estudio, no negocios garantizados.';
 
 // ---------------------------------------------------------------------------
-// Entradas (forma de las RPC ai_* / opportunity_detail / report_research)
+// Entradas (forma de las RPC ai_* / opportunity_detail)
 // ---------------------------------------------------------------------------
 
 const Src = z.object({ ref: z.string(), name: z.string(), publisher: z.string() });
@@ -101,12 +99,6 @@ export const OpportunityDetailIn = z.object({
 });
 export type OpportunityDetailIn = z.infer<typeof OpportunityDetailIn>;
 
-export const ResearchIn = z.object({
-  runId: z.string(), question: z.string(), model: z.string(), status: z.string(), startedAt: z.string(), finishedAt: z.string().nullable(),
-  answer: z.object({ text: z.string(), refs: z.array(z.object({ ref: z.string(), label: z.string() })) }).nullable(),
-  findings: z.array(z.object({ agent: z.string(), status: z.string(), findings: z.array(ClaimIn), dataGaps: z.array(z.string()) })),
-});
-export type ResearchIn = z.infer<typeof ResearchIn>;
 
 // ---------------------------------------------------------------------------
 // Formato (es-ES, determinista)
@@ -298,25 +290,4 @@ export function buildOpportunityReport(o: OpportunityDetailIn, now: string): Rep
     kind: 'opportunity', title: o.name, subtitle: `Informe de oportunidad · ${o.cityName} · análisis ${o.analyzedAt.slice(0, 10)}`,
     generatedAt: now, dataAsOf: maxDate(o.sources.map((s) => s.retrievedAt ?? null), o.analyzedAt), blocks,
   }, o.sources.map((s) => normalizeRadarRef(s.ref)));
-}
-
-export function buildResearchReport(r: ResearchIn, now: string): ReportDoc {
-  const blocks: ReportBlock[] = [
-    { type: 'heading', text: 'Pregunta' },
-    { type: 'paragraph', text: r.question },
-    { type: 'heading', text: 'Respuesta del asistente' },
-  ];
-  if (r.answer) {
-    for (const para of r.answer.text.split(/\n+/).map((s) => s.trim()).filter(Boolean)) blocks.push({ type: 'paragraph', text: para.replace(/^#+\s*/, '') });
-  } else blocks.push({ type: 'paragraph', text: 'La ejecución no produjo respuesta.', muted: true });
-  for (const f of r.findings) {
-    blocks.push({ type: 'heading', text: `Agente ${f.agent} (${f.status})` });
-    blocks.push(f.findings.length ? { type: 'claims', items: f.findings } : { type: 'paragraph', text: 'Sin hallazgos verificados.', muted: true });
-    if (f.dataGaps.length) blocks.push({ type: 'paragraph', text: `Lagunas de datos: ${f.dataGaps.join(' · ')}`, muted: true });
-  }
-  blocks.push({ type: 'paragraph', text: `Modelo ${r.model}; ejecución ${r.runId} (${r.status}).`, muted: true });
-  return finish({
-    kind: 'research', title: 'Informe de investigación', subtitle: r.question.slice(0, 120),
-    generatedAt: now, dataAsOf: r.finishedAt ?? r.startedAt, blocks,
-  }, r.answer?.refs.map((x) => x.ref) ?? []);
 }

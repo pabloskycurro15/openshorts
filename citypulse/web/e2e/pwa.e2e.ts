@@ -6,7 +6,7 @@ test.skip(({ isMobile }) => isMobile, 'una sola vez, en escritorio')
 
 test('manifest válido y aplicación instalable según Chromium', async ({ page, context }) => {
   await installFakeSupabase(page)
-  await page.goto('/login')
+  await page.goto('/')
   const manifestHref = await page.locator('link[rel="manifest"]').getAttribute('href')
   const manifest = await (await page.request.get(manifestHref!)).json()
   expect(manifest).toMatchObject({ display: 'standalone', start_url: '/', lang: 'es' })
@@ -22,7 +22,7 @@ test('manifest válido y aplicación instalable según Chromium', async ({ page,
 
 test('sin conexión la app abre su carcasa y no se guardan datos de Supabase en caché', async ({ page, context }) => {
   // Sin page.route: la intercepción de Playwright hace que Chromium salte el service worker.
-  await page.goto('/login')
+  await page.goto('/')
   await page.waitForFunction(async () => (await navigator.serviceWorker.getRegistration())?.active?.state === 'activated')
   await page.reload()
   await expect.poll(() => page.evaluate(() => Boolean(navigator.serviceWorker.controller))).toBe(true)
@@ -30,7 +30,7 @@ test('sin conexión la app abre su carcasa y no se guardan datos de Supabase en 
   await context.setOffline(true)
   await page.reload()
   await expect(page).toHaveTitle('CITYPULSE')
-  await expect(page.getByRole('button', { name: 'Entrar' })).toBeVisible()
+  await expect(page.getByRole('heading', { level: 1, name: 'Nerja · Torrox' })).toBeVisible()
   const cached = await page.evaluate(async () => {
     const urls: string[] = []
     for (const k of await caches.keys()) for (const r of await (await caches.open(k)).keys()) urls.push(r.url)

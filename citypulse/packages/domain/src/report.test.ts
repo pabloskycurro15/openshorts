@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  ReportRequest, buildComparisonReport, buildOpportunityReport, buildResearchReport, buildSectorReport, buildTerritorialReport,
+  ReportRequest, buildComparisonReport, buildOpportunityReport, buildSectorReport, buildTerritorialReport,
   formatNumber, formatPeriodLabel, normalizeRadarRef, type ReportDoc,
 } from './report.ts';
 
@@ -86,12 +86,5 @@ describe('informes', () => {
     const bars = d.blocks.find((b) => b.type === 'bars');
     expect(bars && bars.type === 'bars' && bars.items).toEqual([{ label: 'demand', value: 60 }]);
 
-    const r = buildResearchReport({
-      runId: 'r', question: '¿?', model: 'm', status: 'succeeded', startedAt: 's', finishedAt: 'f',
-      answer: { text: `## Título\nTexto [${O1}]`, refs: [{ ref: O1, label: 'l' }] },
-      findings: [{ agent: 'trend_analyst', status: 'ok', findings: [{ text: 'h', nature: 'estimate', refs: [O2] }], dataGaps: ['g'] }],
-    }, 'now');
-    expect(r.refs).toEqual([O1, O2]);
-    expect(r.dataAsOf).toBe('f');
   });
 });

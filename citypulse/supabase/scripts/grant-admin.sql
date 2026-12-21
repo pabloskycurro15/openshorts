@@ -1,7 +1,3 @@
--- Concede acceso de administrador a un usuario YA creado en Supabase Auth.
--- Ejecutar en el SQL Editor del proyecto (rol postgres), sustituyendo el email.
--- Es la única forma de obtener acceso: no hay registro público.
-insert into public.app_admins (user_id)
-select id from auth.users where email = 'TU_EMAIL_AQUI'
-on conflict do nothing
-returning user_id;
+-- OBSOLETO desde la migración 20261230000000_public_access: la aplicación se usa sin
+-- inicio de sesión y citypulse.is_admin() devuelve siempre true. La tabla app_admins se
+-- conserva vacía por si en el futuro se vuelve a exigir sesión (ver esa migración).

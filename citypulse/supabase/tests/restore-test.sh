@@ -59,3 +59,26 @@ psqlq restored -c "do \$\$ begin
   end if;
 end \$\$;"
 echo "OK: RLS activa e histórico inmutable en la BD restaurada"
+
+echo "→ copia JSON como la diaria de GitHub (rol anon → scripts/backup-json.sh)"
+psqlq postgres -At -c "set role anon" -c "select public.backup_export()" > "$WORK/export.json"
+CITYPULSE_EXPORT_FILE="$WORK/export.json" bash "$ROOT/../scripts/backup-json.sh" "$WORK/json"
+if grep -rqE 'key_hash|app_admins' "$WORK/json"; then echo "FALLO: la copia pública incluye credenciales o administradores"; exit 1; fi
+
+echo "→ destino JSON: BD nueva con migraciones y seed (la restauración debe sustituirlo)"
+psqlq postgres -c "create database restored_json"
+schema restored_json
+psqlq restored_json -f "$ROOT/seed.sql"
+"${RUNAS[@]}" env PATH="$PATH" TARGET_DB_URL="postgresql://postgres@/restored_json?host=$WORK&port=$PORT" bash "$ROOT/../scripts/restore-json.sh" "$WORK/json" >/dev/null
+FP_JSON="$(printf '%s' "$FINGERPRINT" | sed "s/from pg_tables where schemaname in ('public','citypulse')/& and tablename = any (citypulse.backup_tables())/")"
+A="$(psqlq postgres -At -c "$FP_JSON")"
+B="$(psqlq restored_json -At -c "$FP_JSON")"
+if [ "$A" != "$B" ]; then echo "FALLO: la copia JSON restaurada difiere"; diff <(echo "$A") <(echo "$B") || true; exit 1; fi
+TABLES=$(echo "$A" | wc -l); ROWS=$(echo "$A" | sed -E 's/.*=([0-9]+):.*/\1/' | paste -sd+ | bc)
+echo "OK: copia JSON → $TABLES tablas y $ROWS filas idénticas (recuento y huella MD5)"
+psqlq restored_json -c "do \$\$ begin
+  begin update public.indicator_observations set value = value + 1 where true; raise exception 'FALLO: histórico mutable tras restaurar JSON';
+  exception when others then if sqlerrm like 'FALLO%' then raise; end if; end;
+  insert into public.notifications (kind, title, dedupe_key) values ('update_error', 'tras restaurar', 'restore-json-test');
+end \$\$;"
+echo "OK: tras restaurar JSON los disparadores vuelven a actuar y las secuencias siguen"

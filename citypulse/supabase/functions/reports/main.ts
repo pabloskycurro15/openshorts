@@ -2,18 +2,17 @@
  * Edge Function `reports` (Deno): informes PDF. Fuente: este archivo; `index.ts` es el
  * BUNDLE generado con `npm run build:functions`.
  *
- * POST, sólo con `Authorization: Bearer <JWT>` de un usuario presente en `app_admins`.
+ * POST desde la web, sin sesión (migración 20261230). Máximo MAX_REPORTS_PER_DAY informes en 24 h.
  *   { "action": "create", "request": ReportRequest } → { id, title, storagePath, sources, bytes }
  *   { "action": "download", "id": "<uuid>" }         → { url } (URL firmada de 5 minutos)
  *
- * Datos: RPC de sólo lectura (las mismas `ai_*` del asistente, `opportunity_detail` y
- * `report_research`). Construcción del documento: `packages/domain/src/report.ts` (puro).
+ * Datos: RPC de sólo lectura (`ai_*`, compartidas con la API v1, y `opportunity_detail`). Construcción del documento: `packages/domain/src/report.ts` (puro).
  * PDF: `pdf.ts`. Almacenamiento: bucket PRIVADO `reports`; registro en `public.reports`.
  * La IA no interviene: todo lo que aparece en el informe está almacenado y citado.
  */
 import {
-  CityRow, LatestIndicators, OpportunityDetailIn, Opportunities, ReportRequest, ResearchIn, SectorCounts, Series,
-  buildComparisonReport, buildOpportunityReport, buildResearchReport, buildSectorReport, buildTerritorialReport,
+  CityRow, LatestIndicators, OpportunityDetailIn, Opportunities, ReportRequest, SectorCounts, Series,
+  buildComparisonReport, buildOpportunityReport, buildSectorReport, buildTerritorialReport,
   type ReportDoc,
 } from '../../../packages/domain/src/index.ts';
 import { z } from 'zod';
@@ -63,17 +62,17 @@ async function rpc<T>(fn: string, args: Record<string, unknown>, schema?: z.ZodT
   return parsed.data;
 }
 
-async function authorizeAdmin(req: Request): Promise<void> {
-  const token = /^Bearer (.+)$/.exec(req.headers.get('authorization') ?? '')?.[1];
-  if (!token || token === SERVICE_KEY()) throw new HttpError(401, 'Se requiere sesión de administrador');
-  const anon = Deno.env.get('SUPABASE_ANON_KEY') ?? SERVICE_KEY();
-  const u = await fetch(`${SUPABASE_URL()}/auth/v1/user`, { headers: { apikey: anon, Authorization: `Bearer ${token}` } });
-  if (!u.ok) throw new HttpError(401, 'Sesión no válida');
-  const user = (await u.json()) as { id?: string };
-  if (!user.id || !UUID_RE.test(user.id)) throw new HttpError(401, 'Sesión no válida');
-  const res = await fetch(`${SUPABASE_URL()}/rest/v1/app_admins?user_id=eq.${user.id}&select=user_id`, { headers: serviceHeaders() });
-  if (!res.ok) throw new Error(`Consulta app_admins: HTTP ${res.status}`);
-  if (((await res.json()) as unknown[]).length !== 1) throw new HttpError(403, 'Acceso restringido al administrador');
+/** Máximo de informes generados en 24 h (acceso sin sesión: protege Storage y la CPU). */
+const MAX_REPORTS_PER_DAY = 30;
+
+async function checkDailyLimit(): Promise<void> {
+  const since = new Date(Date.now() - 24 * 3600_000).toISOString();
+  const res = await fetch(`${SUPABASE_URL()}/rest/v1/reports?created_at=gte.${encodeURIComponent(since)}&select=id`, {
+    headers: serviceHeaders({ Prefer: 'count=exact', Range: '0-0' }),
+  });
+  if (!res.ok) throw new Error(`Consulta reports: HTTP ${res.status}`);
+  const total = Number(res.headers.get('content-range')?.split('/')[1] ?? '0');
+  if (total >= MAX_REPORTS_PER_DAY) throw new HttpError(429, `Límite de ${MAX_REPORTS_PER_DAY} informes en 24 horas alcanzado`);
 }
 
 async function cityById(id: string): Promise<z.infer<typeof CityRow>> {
@@ -122,19 +121,13 @@ async function buildDoc(r: ReportRequest, now: string): Promise<ReportDoc> {
       if (!o.success) throw new Error('opportunity_detail: formato inesperado');
       return buildOpportunityReport(o.data, now);
     }
-    case 'research': {
-      const raw = await rpc<unknown>('report_research', { p_run_id: r.runId });
-      if (raw === null) throw new HttpError(404, 'Ejecución del asistente inexistente');
-      const x = ResearchIn.safeParse(raw);
-      if (!x.success) throw new Error('report_research: formato inesperado');
-      return buildResearchReport(x.data, now);
-    }
   }
 }
 
 async function create(request: unknown): Promise<Response> {
   const parsed = ReportRequest.safeParse(request);
   if (!parsed.success) throw new HttpError(400, `Petición de informe no válida: ${parsed.error.issues.map((i) => `${i.path.join('.')}: ${i.message}`).join('; ')}`);
+  await checkDailyLimit();
   const now = new Date().toISOString();
   const doc = await buildDoc(parsed.data, now);
   // Sólo se imprimen como fuentes las referencias que existen en la BD.
@@ -171,7 +164,6 @@ async function download(id: unknown): Promise<Response> {
 async function handle(req: Request): Promise<Response> {
   if (req.method === 'OPTIONS') return new Response(null, { headers: CORS });
   if (req.method !== 'POST') throw new HttpError(405, 'Método no permitido');
-  await authorizeAdmin(req);
   const body = (await req.json().catch(() => ({}))) as { action?: unknown; request?: unknown; id?: unknown };
   if (body.action === 'create') return create(body.request);
   if (body.action === 'download') return download(body.id);

@@ -158,14 +158,16 @@ begin
   exception when insufficient_privilege then null; end;
   raise notice 'OK 12e: el admin lee radar y ficha con fuentes resueltas; escrituras internas vetadas';
 end $$;
-select set_config('request.jwt.claim.sub', '22222222-2222-2222-2222-222222222222', false) \g /dev/null
+reset role;
+set role anon;
 do $$ begin
-  if jsonb_array_length(public.radar_overview()->'opportunities') <> 0
-     or public.opportunity_detail((select id from public.opportunities limit 1)) is not null
-     or public.radar_overview()->'lastRun' <> 'null'::jsonb then
-    raise exception 'FALLO: un no admin ve el radar';
+  if jsonb_array_length(public.radar_overview()->'opportunities') = 0
+     or public.opportunity_detail((select id from public.opportunities limit 1)) is null then
+    raise exception 'FALLO: el visitante no ve el radar';
   end if;
-  raise notice 'OK 12f: un no admin no ve el radar';
+  begin update public.opportunities set stale_since = null; raise exception 'FALLO: el visitante cambia la vigencia';
+  exception when insufficient_privilege then null; end;
+  raise notice 'OK 12f: el visitante ve el radar; escrituras internas vetadas';
 end $$;
 reset role;
 \echo 'OK: pruebas del radar superadas'
