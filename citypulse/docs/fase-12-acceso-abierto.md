@@ -47,3 +47,10 @@ Para volver a exigir sesión, basta una migración que restaure `citypulse.is_ad
   - la lectura de ciudades y el estado responden 200;
   - el hash de las claves, `app_admins`, crear claves, escribir observaciones y `backup_import` devuelven 401;
   - la copia real tiene 1.742 filas en 20 tablas y ningún `key_hash`.
+- **Funciones desplegadas** (`ingest`, `scoring` y `reports`, fijadas al *commit* `cde643b`), probadas sin sesión en producción:
+  - el informe territorial de Nerja se generó con 48 fuentes citadas y se descargó el PDF; queda guardado en Informes;
+  - el tipo `research` se rechaza con 400;
+  - el recálculo funciona y uno repetido devuelve 429;
+  - la ingesta manual de INE padrón en Nerja funciona (30 observaciones sin cambios) y una repetida devuelve 429.
+- **Función `assistant`:** no se pudo borrar desde aquí (la API de gestión no aceptó la credencial). Se sustituyó por un *stub* que responde 410 «retirado», sin código de IA ni acceso a datos. Se puede borrar a mano en Supabase → Edge Functions.
+- Asesores de seguridad de Supabase: 0 avisos.
