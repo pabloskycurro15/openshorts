@@ -1,0 +1,187 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>PF MARKETING</title>
+  <link rel="stylesheet" href="/style.css">
+  <link rel="stylesheet" href="/mk.css">
+</head>
+<body>
+  <header>
+    <h1>PF <span>MARKETING</span></h1>
+    <span class="sub">Prepara estrategias y campañas · no publica, no envía y no gasta sin autorización</span>
+    <div class="sources"><span class="chip" id="agentChip"><span class="dot"></span><span>…</span></span></div>
+  </header>
+  <nav role="tablist">
+    <button role="tab" data-tab="panel" aria-selected="true">Panel</button>
+    <button role="tab" data-tab="clientes" aria-selected="false">Clientes</button>
+    <button role="tab" data-tab="campanas" aria-selected="false">Campañas</button>
+    <button role="tab" data-tab="campana" aria-selected="false" hidden id="campTab">Campaña</button>
+    <button role="tab" data-tab="calendario" aria-selected="false">Calendario editorial</button>
+    <button role="tab" data-tab="borradores" aria-selected="false">Borradores</button>
+    <button role="tab" data-tab="metricas" aria-selected="false">Métricas y objetivos</button>
+    <button role="tab" data-tab="encargos" aria-selected="false">Encargos <span class="count" id="cHand">0</span></button>
+    <button role="tab" data-tab="autorizaciones" aria-selected="false">Aprobaciones <span class="count" id="cAuth">0</span></button>
+    <button role="tab" data-tab="costes" aria-selected="false">Costes e integraciones</button>
+  </nav>
+  <main>
+    <section id="tab-panel">
+      <div class="kpis" id="kpis"></div>
+      <div class="card">
+        <div class="toolbar"><h2 class="grow">Campañas</h2>
+          <button class="btn" id="expJson">Exportar JSON</button>
+          <button class="btn" id="expCsv">Campañas CSV</button>
+          <button class="btn" id="expDrafts">Borradores CSV</button>
+          <button class="btn" id="expCal">Calendario CSV</button>
+          <button class="btn" id="expMetrics">Métricas CSV</button>
+        </div>
+        <div id="campaignsPanel"></div>
+        <p class="muted small">¿Panel vacío? <button class="btn btn-small" id="demoBtn">Cargar ejemplos FICTICIOS [DEMO]</button></p>
+      </div>
+      <div class="grid2">
+        <div class="card"><h2>Pendiente de tu aprobación</h2><div id="pendingAuth"></div></div>
+        <div class="card"><h2>Próximos 7 días del calendario</h2><div id="upcoming"></div></div>
+      </div>
+      <div class="grid2">
+        <div class="card"><h2>Borradores por estado</h2><div id="draftBars"></div></div>
+        <div class="card"><h2>Indicadores por debajo del objetivo</h2><div id="behind"></div></div>
+      </div>
+    </section>
+
+    <section id="tab-clientes" hidden>
+      <div class="grid2">
+        <div class="card stack">
+          <h2>Nuevo cliente</h2>
+          <p class="muted small">Solo datos del negocio. No guardes emails, teléfonos ni datos de personas.</p>
+          <div class="form-grid">
+            <label>Nombre<input id="clName" autocomplete="off"></label>
+            <label>Sector<input id="clSector" placeholder="peluquería, restaurante…"></label>
+            <label>Zona<input id="clLocation" placeholder="Getafe"></label>
+            <label>Web<input id="clWeb" placeholder="https://…"></label>
+          </div>
+          <label>Notas<textarea id="clNotes" rows="2"></textarea></label>
+          <div><button class="btn primary" id="clCreate">Crear cliente</button></div>
+        </div>
+        <div class="card stack">
+          <h2>Importar desde PF COMMERCE</h2>
+          <p class="muted small">Trae nombre, sector y municipio de una oportunidad (GET /v1/opportunities). Requiere COMMERCE_URL.</p>
+          <label>Id de la oportunidad<input id="imId" placeholder="opp_…"></label>
+          <label>Nombre (para buscarla)<input id="imName"></label>
+          <div><button class="btn" id="imBtn">Importar</button></div>
+        </div>
+      </div>
+      <div class="card"><h2>Clientes</h2><div id="clients"></div></div>
+    </section>
+
+    <section id="tab-campanas" hidden>
+      <div class="card stack">
+        <h2>Nueva campaña a partir de un briefing</h2>
+        <p class="muted small">Se deducen objetivo, público, zona, canales, presupuesto, fechas y objetivos numéricos. Lo que falta se convierte en preguntas: no se inventa.</p>
+        <div class="form-grid">
+          <label>Cliente<select id="cpClient"></select></label>
+          <label>Inicio<input type="date" id="cpStart"></label>
+          <label>Fin<input type="date" id="cpEnd"></label>
+          <label>Presupuesto de publicidad (€)<input type="number" min="0" step="1" id="cpBudget"></label>
+          <label>Borradores iniciales<input type="number" min="0" max="30" value="8" id="cpDrafts"></label>
+        </div>
+        <label>Briefing<textarea id="cpBrief" rows="5" placeholder="Peluquería en Getafe. Queremos conseguir 40 reservas nuevas en 6 semanas. Público: mujeres de 25 a 45 años de la zona. Servicios: corte, color y mechas. Instagram y anuncios en Google Ads."></textarea></label>
+        <div><button class="btn primary" id="cpCreate">Preparar campaña</button></div>
+      </div>
+      <div class="card"><div class="toolbar"><h2 class="grow">Campañas</h2><select id="cpFilter"><option value="">Todas</option></select></div><div id="campaigns"></div></div>
+    </section>
+
+    <section id="tab-campana" hidden><div id="campaign"></div></section>
+
+    <section id="tab-calendario" hidden>
+      <div class="card">
+        <div class="toolbar"><button class="btn btn-small" id="calPrev">‹</button><h2 id="calTitle"></h2><button class="btn btn-small" id="calNext">›</button><span class="grow"></span>
+          <select id="calCampaign"><option value="">Todas las campañas</option></select></div>
+        <div class="cal" id="cal"></div>
+        <p class="muted small">Pulsa una publicación para ver su borrador o generarlo.</p>
+      </div>
+    </section>
+
+    <section id="tab-borradores" hidden>
+      <div class="card">
+        <div class="toolbar"><h2 class="grow">Borradores</h2>
+          <select id="drCampaign"><option value="">Todas las campañas</option></select>
+          <select id="drStatus"><option value="">Todos los estados</option></select>
+        </div>
+        <div id="drafts" class="draft-grid"></div>
+      </div>
+    </section>
+
+    <section id="tab-metricas" hidden>
+      <div class="card">
+        <div class="toolbar"><h2 class="grow">Métricas y objetivos</h2><select id="mtCampaign"></select></div>
+        <p class="muted small">Solo métricas aportadas por ti (de las plataformas o informes). Los derivados (CTR, CPC, coste por resultado…) se calculan con ellas; las proyecciones son estimaciones.</p>
+        <div id="results"></div>
+      </div>
+      <div class="grid2">
+        <div class="card stack"><h2>Añadir una métrica</h2>
+          <div class="form-grid">
+            <label>Fecha<input type="date" id="mtDate"></label>
+            <label>Canal<select id="mtChannel"></select></label>
+            <label>Métrica<select id="mtMetric"></select></label>
+            <label>Valor<input type="number" min="0" step="any" id="mtValue"></label>
+          </div>
+          <label>Fuente (plataforma o informe)<input id="mtSource" placeholder="Meta Ads · informe semanal"></label>
+          <div><button class="btn primary" id="mtAdd">Añadir</button></div>
+        </div>
+        <div class="card stack"><h2>Importar CSV</h2>
+          <p class="muted small">Columnas: <code>fecha;canal;metrica;valor;fuente</code> (también con comas). Métricas: <span id="mtList"></span>.</p>
+          <input type="file" id="mtFile" accept=".csv,text/csv">
+          <div><button class="btn" id="mtImport">Importar</button></div>
+        </div>
+      </div>
+    </section>
+
+    <section id="tab-encargos" hidden>
+      <div class="card"><h2>Encargos para otros agentes</h2>
+        <p class="muted small">PF DESIGN y el agente de Investigación aún no existen: JARVIS repartirá estos encargos (GET /v1/handoffs). Mientras, puedes completarlos a mano.</p>
+        <div id="handoffs"></div>
+      </div>
+    </section>
+
+    <section id="tab-autorizaciones" hidden>
+      <div class="card"><h2>Publicaciones, envíos y gastos</h2>
+        <p class="muted small">Nada se publica, envía ni gasta sin la clave de la persona responsable (npm run autorizador en el servidor). Aprobar no publica: deja el contenido listo para que una persona (o JARVIS con permiso) lo haga.</p>
+        <div id="auths"></div>
+      </div>
+    </section>
+
+    <section id="tab-costes" hidden>
+      <div class="grid2">
+        <div class="card"><h2>Modelos de IA</h2><div id="models"></div></div>
+        <div class="card"><h2>Cómo trabaja</h2><ul class="alert-list small">
+          <li>Plantillas deterministas por defecto (coste 0). Un modelo solo se usa si USE_MODELS=true y hay presupuesto.</li>
+          <li>Las salidas del modelo pasan las mismas comprobaciones: límites, afirmaciones prohibidas, testimonios, cifras sin fuente.</li>
+          <li>Competidores: solo datos aportados o la página pública indicada, si su robots.txt lo permite.</li>
+          <li>Hechos, estimaciones e hipótesis se guardan y muestran por separado.</li>
+        </ul></div>
+      </div>
+      <div class="card"><div class="toolbar"><h2 class="grow">Integraciones</h2><button class="btn btn-small" id="probe">Comprobar conexión</button></div><div id="integrations"></div></div>
+      <div class="card"><h2>Registro</h2><pre class="log" id="logs"></pre></div>
+    </section>
+  </main>
+  <dialog id="token-dialog">
+    <form method="dialog">
+      <p>Este agente pide un token de acceso (AGENT_TOKEN).</p>
+      <input id="token-input" type="password" autocomplete="off" aria-label="Token">
+      <button class="btn primary">Entrar</button>
+    </form>
+  </dialog>
+  <dialog id="pass-dialog">
+    <form method="dialog" class="stack">
+      <p id="pass-title"></p>
+      <div id="pass-extra"></div>
+      <label>Clave de la persona responsable<input id="pass-input" type="password" autocomplete="off"></label>
+      <label>Nota (opcional)<input id="pass-note" autocomplete="off"></label>
+      <div class="row"><button class="btn primary" value="ok">Confirmar</button><button class="btn" value="cancel">Cancelar</button></div>
+    </form>
+  </dialog>
+  <div id="toast" role="status"></div>
+  <script src="/app.js"></script>
+</body>
+</html>

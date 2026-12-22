@@ -1,0 +1,29 @@
+# PF MARKETING · pruebas automáticas. Con agentes y modelos falsos: sin secretos ni gasto real.
+name: PF Marketing · CI
+
+on:
+  push:
+    paths: ['pf-marketing/**', '.github/workflows/pf-marketing-ci.yml']
+  pull_request:
+    paths: ['pf-marketing/**', '.github/workflows/pf-marketing-ci.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pfmk-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: pf-marketing
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm run check

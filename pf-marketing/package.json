@@ -1,0 +1,17 @@
+{
+  "name": "pf-marketing",
+  "version": "0.1.0",
+  "private": true,
+  "description": "PF MARKETING: departamento de marketing de PF Digital (briefing, estrategia, SEO local, calendario editorial, textos, KPI, métricas e informes). Prepara; no publica, no envía y no gasta.",
+  "type": "module",
+  "engines": { "node": ">=22.5" },
+  "scripts": {
+    "start": "node --disable-warning=ExperimentalWarning src/server.js",
+    "autorizador": "node --disable-warning=ExperimentalWarning src/cli.js autorizador",
+    "test": "node --disable-warning=ExperimentalWarning --test --test-concurrency=1 \"test/*.test.js\"",
+    "check": "node --check src/server.js && node --check src/cli.js && node --check public/app.js && npm test"
+  },
+  "optionalDependencies": {
+    "@anthropic-ai/sdk": "^1.24.0"
+  }
+}
