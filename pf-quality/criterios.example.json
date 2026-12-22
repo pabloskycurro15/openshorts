@@ -1,0 +1,104 @@
+{
+ "_instrucciones": "Opcional. Copia a criterios.json para cambiar el peso de cada criterio por tipo de trabajo (cada tipo debería sumar 100; 0 = no se aplica). Criterios: cumplimiento, exactitud, funcionalidad, claridad, integridad, utilidad, presentacion.",
+ "weights": {
+  "web": {
+   "cumplimiento": 25,
+   "exactitud": 10,
+   "funcionalidad": 25,
+   "claridad": 5,
+   "integridad": 15,
+   "utilidad": 5,
+   "presentacion": 15
+  },
+  "app": {
+   "cumplimiento": 25,
+   "exactitud": 10,
+   "funcionalidad": 35,
+   "claridad": 0,
+   "integridad": 15,
+   "utilidad": 5,
+   "presentacion": 10
+  },
+  "documento": {
+   "cumplimiento": 25,
+   "exactitud": 20,
+   "funcionalidad": 0,
+   "claridad": 20,
+   "integridad": 15,
+   "utilidad": 10,
+   "presentacion": 10
+  },
+  "email": {
+   "cumplimiento": 25,
+   "exactitud": 20,
+   "funcionalidad": 0,
+   "claridad": 15,
+   "integridad": 10,
+   "utilidad": 15,
+   "presentacion": 15
+  },
+  "propuesta": {
+   "cumplimiento": 25,
+   "exactitud": 20,
+   "funcionalidad": 0,
+   "claridad": 15,
+   "integridad": 15,
+   "utilidad": 15,
+   "presentacion": 10
+  },
+  "presupuesto": {
+   "cumplimiento": 25,
+   "exactitud": 40,
+   "funcionalidad": 0,
+   "claridad": 10,
+   "integridad": 20,
+   "utilidad": 5,
+   "presentacion": 0
+  },
+  "investigacion": {
+   "cumplimiento": 25,
+   "exactitud": 30,
+   "funcionalidad": 0,
+   "claridad": 5,
+   "integridad": 25,
+   "utilidad": 10,
+   "presentacion": 5
+  },
+  "analisis": {
+   "cumplimiento": 20,
+   "exactitud": 35,
+   "funcionalidad": 0,
+   "claridad": 15,
+   "integridad": 15,
+   "utilidad": 10,
+   "presentacion": 5
+  },
+  "diseno": {
+   "cumplimiento": 25,
+   "exactitud": 5,
+   "funcionalidad": 10,
+   "claridad": 15,
+   "integridad": 10,
+   "utilidad": 10,
+   "presentacion": 25
+  },
+  "automatizacion": {
+   "cumplimiento": 25,
+   "exactitud": 10,
+   "funcionalidad": 35,
+   "claridad": 0,
+   "integridad": 20,
+   "utilidad": 5,
+   "presentacion": 5
+  },
+  "generico": {
+   "cumplimiento": 30,
+   "exactitud": 20,
+   "funcionalidad": 10,
+   "claridad": 10,
+   "integridad": 15,
+   "utilidad": 10,
+   "presentacion": 5
+  }
+ }
+}

@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>PF QUALITY</title>
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <header>
+    <h1>PF <span>QUALITY</span></h1>
+    <span class="sub">Control de calidad de JARVIS</span>
+    <div class="sources"><span class="chip" id="agentChip"><span class="dot"></span><span>…</span></span></div>
+  </header>
+  <nav role="tablist">
+    <button role="tab" data-tab="panel" aria-selected="true">Panel</button>
+    <button role="tab" data-tab="revisiones" aria-selected="false">Revisiones <span class="count" id="cRev">0</span></button>
+    <button role="tab" data-tab="ficha" aria-selected="false" hidden id="fichaTab">Ficha</button>
+    <button role="tab" data-tab="nueva" aria-selected="false">Nueva revisión</button>
+    <button role="tab" data-tab="costes" aria-selected="false">Costes e integraciones</button>
+  </nav>
+  <main>
+    <section id="tab-panel">
+      <div class="kpis" id="kpis"></div>
+      <div class="grid2">
+        <div class="card"><h2>Problemas detectados por gravedad</h2><div id="sevBars"></div></div>
+        <div class="card"><h2>Decisiones</h2><div id="decBars"></div></div>
+      </div>
+      <div class="grid2">
+        <div class="card"><h2>Esperan una decisión tuya</h2><div id="humanList"></div></div>
+        <div class="card"><h2>Calidad por agente</h2><div id="byAgent"></div></div>
+      </div>
+      <div class="card"><h2>Actividad reciente</h2><div id="recent"></div>
+        <p class="muted small">¿Panel vacío? <button class="btn btn-small" id="demoBtn">Cargar ejemplos FICTICIOS (A–E)</button></p>
+      </div>
+    </section>
+
+    <section id="tab-revisiones" hidden>
+      <div class="card">
+        <div class="toolbar">
+          <select id="fAgent"><option value="">Todos los agentes</option></select>
+          <select id="fProject"><option value="">Todos los proyectos</option></select>
+          <select id="fChain"><option value="">Todos los estados</option></select>
+          <select id="fDecision"><option value="">Todas las decisiones</option></select>
+          <input id="fQ" placeholder="Buscar">
+          <span class="grow"></span>
+          <a class="btn" href="/v1/export/reviews.json" id="expJson">Exportar JSON</a>
+          <a class="btn" href="/v1/export/reviews.csv" id="expCsv">Exportar CSV</a>
+        </div>
+        <div id="revTable"></div>
+      </div>
+    </section>
+
+    <section id="tab-ficha" hidden><div id="ficha"></div></section>
+
+    <section id="tab-nueva" hidden>
+      <div class="card stack">
+        <h2>Enviar un trabajo a revisión</h2>
+        <p class="muted small">Normalmente lo hace JARVIS por la API (POST /v1/reviews). Aquí puedes probarlo a mano.</p>
+        <div class="form-grid">
+          <label>Agente que hizo el trabajo<select id="nAgent"></select></label>
+          <label>Tipo de trabajo<select id="nType"></select></label>
+          <label>Proyecto<input id="nProject" placeholder="Opcional"></label>
+          <label>Profundidad<select id="nDepth"><option value="basica">Básica (solo comprobaciones automáticas)</option><option value="estandar">Estándar (modelo solo si hace falta)</option><option value="profunda">Profunda (modelo + segunda opinión)</option></select></label>
+        </div>
+        <label>Encargo original<textarea id="nRequest" rows="3" placeholder="Lo que se pidió, con sus requisitos y restricciones"></textarea></label>
+        <label>Resultado entregado (texto, HTML o JSON)<textarea id="nResult" class="code"></textarea></label>
+        <div><button class="btn primary" id="nGo">Revisar</button></div>
+      </div>
+    </section>
+
+    <section id="tab-costes" hidden>
+      <div class="card"><h2>Modelos de IA y gasto</h2><div id="models"></div></div>
+      <div class="card"><h2>Agentes conectados</h2><div id="integrations"></div></div>
+      <div class="card"><h2>Criterios de puntuación por tipo de trabajo</h2><div id="weights"></div></div>
+    </section>
+  </main>
+  <dialog id="token-dialog">
+    <form method="dialog">
+      <p>Este agente pide un token de acceso (AGENT_TOKEN).</p>
+      <input id="token-input" type="password" autocomplete="off" aria-label="Token">
+      <button class="btn primary">Entrar</button>
+    </form>
+  </dialog>
+  <div id="toast" role="status"></div>
+  <script src="/app.js"></script>
+</body>
+</html>

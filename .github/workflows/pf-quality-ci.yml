@@ -1,0 +1,29 @@
+# PF QUALITY · pruebas automáticas. Con agentes y modelos falsos: sin secretos ni gasto real.
+name: PF Quality · CI
+
+on:
+  push:
+    paths: ['pf-quality/**', '.github/workflows/pf-quality-ci.yml']
+  pull_request:
+    paths: ['pf-quality/**', '.github/workflows/pf-quality-ci.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pfq-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: pf-quality
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm run check

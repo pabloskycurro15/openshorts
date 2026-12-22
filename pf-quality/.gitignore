@@ -1,0 +1,6 @@
+data/
+.env
+node_modules/
+*.zip
+criterios.json
+modelos.json
