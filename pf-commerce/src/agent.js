@@ -7,12 +7,13 @@ import { dedupeKeys, parseInput } from './business.js'
 import { SERVICES, estimateBudget } from './catalog.js'
 import { tx } from './db.js'
 import { IntegrationError } from './integrations/http.js'
+import { Proposals } from './pfproposals.js'
 import { buildProposal } from './proposals.js'
 import { normalizeRequest, parseRequest } from './request.js'
 import { scoreBusiness } from './scoring.js'
 
 export const AGENT_ID = 'pf-commerce'
-export const AGENT_VERSION = '0.1.0'
+export const AGENT_VERSION = '0.2.0'
 export const OPP_STATUS = ['nuevo', 'investigado', 'cualificado', 'pendiente_contacto', 'contactado', 'interesado', 'propuesta_enviada', 'ganado', 'descartado']
 export const OPP_LABEL = { nuevo: 'Nuevo', investigado: 'Investigado', cualificado: 'Cualificado', pendiente_contacto: 'Pendiente de contacto', contactado: 'Contactado', interesado: 'Interesado', propuesta_enviada: 'Propuesta enviada', ganado: 'Ganado', descartado: 'Descartado' }
 export const AGENT_STATUS = ['disponible', 'trabajando', 'esperando', 'completado', 'error']
@@ -42,6 +43,9 @@ export class TaskError extends Error {
 export class Agent {
   constructor({ db, config, research, integrations, models, pricing = null, now = () => new Date().toISOString() }) {
     Object.assign(this, { db, config, research, integrations, models, pricing, now })
+    this.TaskError = TaskError
+    // PF PROPOSALS: propuestas formales (módulo de PF COMMERCE).
+    this.proposals = new Proposals(this)
     this.listeners = new Set()
     this.running = null
     this.queue = Promise.resolve()
@@ -58,6 +62,7 @@ export class Agent {
     if (this.running) return 'trabajando'
     const last = this.db.prepare('select status from tasks order by created_at desc limit 1').get()
     if (this.db.prepare("select 1 from actions where status = 'pendiente_autorizacion' limit 1").get()) return 'esperando'
+    if (this.db.prepare("select 1 from proposal_state where status = 'pendiente_aprobacion' limit 1").get()) return 'esperando'
     if (!last) return 'disponible'
     if (last.status === 'error') return 'error'
     if (last.status === 'completado') return 'completado'
@@ -176,6 +181,14 @@ export class Agent {
     return s
   }
 
+  oppLabel(status) {
+    return OPP_LABEL[status] ?? status
+  }
+
+  scoringOf(id) {
+    return this.requireOpp(id).score_json
+  }
+
   setStatus(id, status, actor = 'interfaz', reason = null) {
     if (!OPP_STATUS.includes(status)) throw new TaskError(400, `Estado no válido. Usa: ${OPP_STATUS.join(', ')}`)
     const o = this.requireOpp(id)
@@ -206,7 +219,7 @@ export class Agent {
   forget(id) {
     this.requireOpp(id)
     tx(this.db, () => {
-      for (const t of ['opportunity_keys', 'notes', 'status_history', 'proposals', 'actions']) this.db.prepare(`delete from ${t} where opportunity_id = ?`).run(id)
+      for (const t of ['opportunity_keys', 'notes', 'status_history', 'proposals', 'actions', 'needs', 'proposal_state', 'proposal_history']) this.db.prepare(`delete from ${t} where opportunity_id = ?`).run(id)
       this.db.prepare('delete from opportunities where id = ?').run(id)
     })
     this.log(null, 'info', `Oportunidad ${id} borrada`)
@@ -217,7 +230,7 @@ export class Agent {
     const o = this.requireOpp(id)
     const b = JSON.parse(o.business_json)
     delete b.raw
-    const proposals = this.db.prepare('select * from proposals where opportunity_id = ? order by version desc').all(id).map(rowProposal)
+    const proposals = this.db.prepare('select * from proposals where opportunity_id = ? and doc_json is null order by version desc').all(id).map(rowProposal)
     return {
       id: o.id, agent: AGENT_ID, name: o.name, municipality: o.municipality, sector: o.sector, example: Boolean(o.example), source: o.source, sourceRef: o.source_ref,
       status: o.status, statusLabel: OPP_LABEL[o.status], score: o.score, scoring: o.score_json ? JSON.parse(o.score_json) : null,
@@ -248,7 +261,7 @@ export class Agent {
         id: o.id, name: o.name, municipality: o.municipality, sector: o.sector, example: Boolean(o.example), status: o.status, statusLabel: OPP_LABEL[o.status],
         score: o.score, band: s?.band ?? null, service: o.service, serviceName: SERVICES[o.service]?.name ?? null,
         contacts: { web: b.contacts.web.status, email: b.contacts.email.status, phone: b.contacts.phone.status },
-        hasProposal: Boolean(this.db.prepare('select 1 from proposals where opportunity_id = ?').get(o.id)),
+        hasProposal: Boolean(this.db.prepare('select 1 from proposals where opportunity_id = ? and doc_json is null').get(o.id)),
         nextStep: o.next_step, nextStepAt: o.next_step_at, updatedAt: o.updated_at,
       }
     })
@@ -273,7 +286,7 @@ export class Agent {
         generator = r.modelId
       } else if (r.tried.length) content.warnings.push(`Sin modelo disponible (${r.tried.map((t) => `${t.id}: ${t.skipped ?? t.error}`).join('; ')}): se usó la plantilla`)
     }
-    const version = (this.db.prepare('select max(version) v from proposals where opportunity_id = ?').get(id).v ?? 0) + 1
+    const version = (this.db.prepare('select max(version) v from proposals where opportunity_id = ? and doc_json is null').get(id).v ?? 0) + 1
     const pid = `prop_${crypto.randomUUID()}`
     this.db.prepare('insert into proposals (id, opportunity_id, version, service, content_json, generator, created_at) values (?, ?, ?, ?, ?, ?, ?)').run(pid, id, version, content.service, JSON.stringify(content), generator, this.now())
     return rowProposal(this.db.prepare('select * from proposals where id = ?').get(pid))
@@ -281,7 +294,7 @@ export class Agent {
 
   listProposals() {
     return this.db.prepare(`select p.*, o.name, o.status opp_status, o.score from proposals p join opportunities o on o.id = p.opportunity_id
-      where p.version = (select max(version) from proposals p2 where p2.opportunity_id = p.opportunity_id) order by p.created_at desc limit 500`).all()
+      where p.doc_json is null and p.version = (select max(version) from proposals p2 where p2.opportunity_id = p.opportunity_id and p2.doc_json is null) order by p.created_at desc limit 500`).all()
       .map((p) => ({ ...rowProposal(p), opportunityName: p.name, opportunityStatus: p.opp_status, score: p.score }))
   }
 
@@ -290,6 +303,13 @@ export class Agent {
     if (!ACTION_TYPES[type]) throw new TaskError(400, `type debe ser ${Object.keys(ACTION_TYPES).join(', ')}`)
     const o = this.requireOpp(oppId)
     if (o.status === 'descartado') throw new TaskError(409, 'La oportunidad está descartada')
+    // Enviar la propuesta exige una propuesta formal (PF PROPOSALS) aprobada por una persona.
+    if (type === 'propuesta') {
+      const ps = this.db.prepare('select status, approved_version, approved_hash from proposal_state where opportunity_id = ?').get(oppId)
+      if (!ps) throw new TaskError(409, 'Prepara primero la propuesta formal (PF PROPOSALS) y apruébala')
+      if (ps.status !== 'aprobada') throw new TaskError(409, `La propuesta formal está «${ps.status}»: solo se pide el envío de una propuesta aprobada`)
+      detail = `Propuesta formal v${ps.approved_version} aprobada (${ps.approved_hash.slice(0, 12)})${detail ? ` · ${detail}` : ''}`
+    }
     const id = `act_${crypto.randomUUID()}`
     this.db.prepare("insert into actions (id, opportunity_id, type, detail, status, requested_by, created_at, updated_at) values (?, ?, ?, ?, 'pendiente_autorizacion', ?, ?, ?)")
       .run(id, oppId, type, detail ? String(detail).slice(0, 500) : null, String(requestedBy).slice(0, 80), this.now(), this.now())
@@ -399,6 +419,10 @@ export class Agent {
   retryTask(id) {
     const t = this.requireTask(id)
     if (t.status !== 'error') throw new TaskError(409, 'Solo se reintentan encargos con error')
+    if (t.type === 'preparar_propuesta') {
+      const r = JSON.parse(t.request_json).proposal
+      return this.proposals.createTask({ ...r, taskId: t.external_ref, requestedBy: t.requested_by })
+    }
     if (t.attempts >= 1 + this.config.retries) throw new TaskError(409, `Se alcanzó el máximo de ${1 + this.config.retries} intentos`)
     const steps = STEPS.map(([key, label, weight]) => ({ key, label, weight, status: 'pendiente', fraction: 0, detail: null, startedAt: null, finishedAt: null }))
     this.db.prepare("update tasks set status = 'pendiente', steps_json = ?, progress = 0, error = null, report_json = null, finished_at = null, updated_at = ? where id = ?").run(JSON.stringify(steps), this.now(), id)
@@ -577,7 +601,7 @@ export class Agent {
   listTasks(limit = 100) {
     return this.db.prepare('select id from tasks order by created_at desc limit ?').all(Math.min(limit, 1000)).map((r) => {
       const t = this.getTask(r.id)
-      return { ...t, report: t.report ? { counts: t.report.counts, source: t.report.source, example: t.report.example } : null, logs: undefined }
+      return { ...t, report: t.report ? (t.report.module === 'pf-proposals' ? { module: t.report.module, opportunityId: t.report.opportunityId, version: t.report.version, status: t.report.status, budget: t.report.budget, example: t.report.example } : { counts: t.report.counts, source: t.report.source, example: t.report.example }) : null, logs: undefined }
     })
   }
 
@@ -620,8 +644,9 @@ export class Agent {
       avgScore: this.db.prepare('select round(avg(score)) a from opportunities where score is not null').get().a,
       examples: this.db.prepare('select count(*) n from opportunities where example = 1').get().n,
       tasks: Object.fromEntries(this.db.prepare('select status, count(*) n from tasks group by status').all().map((r) => [r.status, r.n])),
-      proposals: this.db.prepare('select count(distinct opportunity_id) n from proposals').get().n,
+      proposals: this.db.prepare('select count(distinct opportunity_id) n from proposals where doc_json is null').get().n,
       actionsPending: this.db.prepare("select count(*) n from actions where status = 'pendiente_autorizacion'").get().n,
+      formalProposals: this.proposals.stats(),
       modelCostUsd: this.db.prepare('select coalesce(sum(cost_usd),0) c from model_usage').get().c,
     }
   }

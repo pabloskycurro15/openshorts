@@ -14,6 +14,9 @@ import { createResearchSource } from './integrations/research.js'
 import { manifest } from './manifest.js'
 import { ModelRouter } from './models/router.js'
 import { openapi } from './openapi.js'
+import { PROPOSAL_STATUS } from './pfproposals.js'
+import { NEED_SOURCES } from './proposal-doc.js'
+import { pdfStatus } from './pdf.js'
 
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..')
 const PUBLIC = path.join(ROOT, 'public')
@@ -98,6 +101,8 @@ export function createServer(agent, config) {
       agent: agent.currentStatus(), research: { id: agent.research.id, label: agent.research.label, configured: agent.research.configured() },
       pricing: agent.pricingInfo, authorizer: agent.authorizer(), integrations: await integrationsStatus(agent.integrations, { probe: q.get('probe') === '1' }),
       models: agent.models.status(), services: Object.entries(SERVICES).map(([id, s]) => ({ id, name: s.name })), actionTypes: ACTION_TYPES, statusLabels: OPP_LABEL,
+      proposalStatuses: PROPOSAL_STATUS, needSources: NEED_SOURCES, pdf: pdfStatus(config),
+      pricingTerms: agent.pricing?.terms ?? null, optionalItems: Object.fromEntries(Object.entries(agent.pricing?.services ?? {}).map(([id, p]) => [id, p.scope?.items ?? []])),
     })],
     ['GET', r('/v1/status/events'), (req, m, q) => ({ current: agent.currentStatus(), items: agent.statusEvents({ sinceId: Number(q.get('since')) || 0 }) })],
     ['GET', r('/v1/status/stream'), (req, m, q, res) => {
@@ -115,6 +120,8 @@ export function createServer(agent, config) {
 
     ['POST', r('/v1/tasks'), async (req) => {
       const b = await readBody(req)
+      // JARVIS: {type: 'preparar_propuesta', opportunityId, services?, taskId?} prepara una propuesta formal (PF PROPOSALS).
+      if (b.type === 'preparar_propuesta') return [202, agent.proposals.createTask({ opportunityId: b.opportunityId, services: b.services, overrides: b.overrides, intro: b.intro, requestQuality: b.requestQuality, taskId: b.taskId ?? b.task_id ?? null, requestedBy: actor(req, b) })]
       return [202, agent.createTask({ request: b.request, fichas: b.fichas, requestedBy: actor(req, b) })]
     }],
     ['GET', r('/v1/tasks'), () => ({ items: agent.listTasks() })],
@@ -153,6 +160,47 @@ export function createServer(agent, config) {
       return [201, agent.requestAction(m[1], { type: b.type, detail: b.detail }, actor(req, b))]
     }],
     ['GET', r('/v1/proposals'), () => ({ items: agent.listProposals() })],
+    // ---------- PF PROPOSALS ----------
+    ['GET', r('/v1/formal-proposals'), (req, m, q) => ({ items: agent.proposals.list({ status: q.get('status') || undefined, q: q.get('q') || undefined }), stats: agent.proposals.stats() })],
+    ['GET', r(`/v1/opportunities/${O}/needs`), (req, m) => ({ items: agent.proposals.listNeeds(m[1]) })],
+    ['POST', r(`/v1/opportunities/${O}/needs`), async (req, m) => {
+      const b = await readBody(req)
+      return [201, { items: agent.proposals.addNeed(m[1], b, actor(req, b)) }]
+    }],
+    ['POST', r('/v1/needs/(need_[\\w-]+)/verify'), async (req, m) => ({ items: agent.proposals.verifyNeed(m[1], await readBody(req)) })],
+    ['DELETE', r('/v1/needs/(need_[\\w-]+)'), (req, m) => ({ items: agent.proposals.deleteNeed(m[1]) })],
+    ['GET', r(`/v1/opportunities/${O}/proposal/recommendation`), (req, m) => ({ items: agent.proposals.recommend(m[1]) })],
+    ['POST', r(`/v1/opportunities/${O}/proposal`), async (req, m) => {
+      const b = await readBody(req)
+      const out = await agent.proposals.generate(m[1], b, actor(req, b))
+      return [out.changed ? 201 : 200, out]
+    }],
+    ['GET', r(`/v1/opportunities/${O}/proposal`), (req, m, q) => agent.proposals.get(m[1], { version: q.get('version') || undefined })],
+    ['GET', r(`/v1/opportunities/${O}/proposal/versions`), (req, m) => ({ items: agent.proposals.versions(m[1]) })],
+    ['GET', r(`/v1/opportunities/${O}/proposal/history`), (req, m) => ({ items: agent.proposals.historyOf(m[1]) })],
+    ['POST', r(`/v1/opportunities/${O}/proposal/quality`), async (req, m) => agent.proposals.requestQuality(m[1], actor(req, await readBody(req)))],
+    ['POST', r(`/v1/opportunities/${O}/proposal/quality/refresh`), async (req, m) => agent.proposals.refreshQuality(m[1])],
+    ['POST', r(`/v1/opportunities/${O}/proposal/request-approval`), async (req, m) => agent.proposals.requestApproval(m[1], actor(req, await readBody(req)))],
+    ['POST', r(`/v1/opportunities/${O}/proposal/approve`), async (req, m) => agent.proposals.approve(m[1], await readBody(req))],
+    ['POST', r(`/v1/opportunities/${O}/proposal/back-to-draft`), async (req, m) => {
+      const b = await readBody(req)
+      return agent.proposals.backToDraft(m[1], b, actor(req, b))
+    }],
+    ['POST', r(`/v1/opportunities/${O}/proposal/sent`), async (req, m) => agent.proposals.markSent(m[1], await readBody(req))],
+    ['POST', r(`/v1/opportunities/${O}/proposal/decision`), async (req, m) => agent.proposals.recordDecision(m[1], await readBody(req))],
+    ['POST', r(`/v1/opportunities/${O}/proposal/withdraw`), async (req, m) => {
+      const b = await readBody(req)
+      return agent.proposals.withdraw(m[1], b, actor(req, b))
+    }],
+    ['POST', r(`/v1/opportunities/${O}/proposal/pm-project`), async (req, m) => agent.proposals.createPmProject(m[1], await readBody(req))],
+    ['GET', r(`/v1/opportunities/${O}/proposal/(export\\.(md|json|html|pdf)|deliverable)`), async (req, m, q, res) => {
+      const deliverable = m[2] === 'deliverable'
+      const format = deliverable ? q.get('format') || 'md' : m[3]
+      const out = await agent.proposals.render(m[1], format, { version: q.get('version') || undefined, variant: q.get('variant') || 'detallada', deliverable })
+      const extra = q.get('inline') === '1' ? {} : attach(out.name)
+      if (out.type.startsWith('text/html')) extra['content-security-policy'] = "default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'self'"
+      send(res, 200, out.body, out.type, extra)
+    }],
     ['GET', r('/v1/actions'), (req, m, q) => ({ items: agent.listActions({ status: q.get('status') || undefined }) })],
     ['POST', r('/v1/actions/(act_[\\w-]+)/authorize'), async (req, m) => agent.authorizeAction(m[1], (await readBody(req)).passphrase)],
     ['POST', r('/v1/actions/(act_[\\w-]+)/reject'), async (req, m) => agent.rejectAction(m[1], actor(req, await readBody(req)))],
@@ -191,12 +239,12 @@ export function createServer(agent, config) {
       const file = path.join(PUBLIC, url.pathname === '/' ? 'index.html' : path.normalize(url.pathname).replace(/^(\.\.[/\\])+/, ''))
       if (!file.startsWith(PUBLIC) || !fs.existsSync(file) || !fs.statSync(file).isFile()) return send(res, 404, { error: { code: 'not_found', message: 'No encontrado' } })
       send(res, 200, fs.readFileSync(file), MIME[path.extname(file)] ?? 'application/octet-stream', {
-        'content-security-policy': "default-src 'self'; img-src 'self' data:; style-src 'self'; script-src 'self'; connect-src 'self'; frame-ancestors 'none'",
+        'content-security-policy': "default-src 'self'; img-src 'self' data:; style-src 'self'; script-src 'self'; connect-src 'self'; frame-src 'self'; frame-ancestors 'none'",
         'referrer-policy': 'no-referrer',
       })
     } catch (e) {
       if (e instanceof TaskError) {
-        const code = { 403: 'forbidden', 404: 'not_found', 409: 'conflict', 413: 'too_large', 429: 'locked' }[e.status] ?? 'bad_request'
+        const code = { 403: 'forbidden', 404: 'not_found', 409: 'conflict', 413: 'too_large', 429: 'locked', 501: 'not_implemented', 502: 'bad_gateway' }[e.status] ?? 'bad_request'
         return send(res, e.status, { error: { code, message: e.message } })
       }
       console.error(e?.name ?? 'Error', e?.message ? String(e.message).slice(0, 200) : '')
@@ -222,7 +270,11 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === path.resolve(process.a
     console.log(`  · Precios: ${agent.pricingInfo.source ?? (agent.pricingInfo.error ? `ERROR: ${agent.pricingInfo.error}` : 'sin configurar (no habrá presupuestos)')}`)
     console.log(`  · Modelos de IA: presupuesto diario ${config.models.budgetDailyUsd} USD; disponibles: ${agent.models.status().models.filter((m) => m.available).map((m) => m.id).join(', ') || 'ninguno (se usan reglas)'}`)
     console.log(`  · Autorizador: ${agent.authorizer().configured ? agent.authorizer().name : 'SIN CONFIGURAR (npm run autorizador)'}`)
+    console.log(`  · PF PROPOSALS: PF QUALITY ${agent.integrations.quality.configured() ? 'conectado' : 'sin conectar'} · PF PROJECT MANAGER ${agent.integrations.projectManager.configured() ? 'conectado' : 'sin conectar'} · PDF ${pdfStatus(config).available ? 'disponible' : 'no disponible'}. No envía propuestas.`)
   })
+  // Consulta de las revisiones de PF QUALITY en curso (solo GET; no hace nada si no hay revisiones pendientes).
+  const qTimer = config.qualitySyncSeconds ? setInterval(() => agent.proposals.tick().catch(() => {}), config.qualitySyncSeconds * 1000) : null
+  qTimer?.unref()
   const shutdown = () => {
     server.close()
     db.close()

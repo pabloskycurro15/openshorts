@@ -17,6 +17,7 @@
     <button role="tab" data-tab="oportunidades" aria-selected="false">Oportunidades <span class="count" id="cOpp">0</span></button>
     <button role="tab" data-tab="ficha" aria-selected="false" hidden id="fichaTab">Ficha</button>
     <button role="tab" data-tab="propuestas" aria-selected="false">Propuestas</button>
+    <button role="tab" data-tab="formal" aria-selected="false" hidden id="formalTab">Propuesta formal</button>
     <button role="tab" data-tab="tareas" aria-selected="false">Tareas</button>
     <button role="tab" data-tab="costes" aria-selected="false">Costes e integraciones</button>
     <button role="tab" data-tab="estadisticas" aria-selected="false">Estadísticas</button>
@@ -55,7 +56,17 @@
 
     <section id="tab-ficha" hidden><div id="ficha"></div></section>
 
-    <section id="tab-propuestas" hidden><div id="propList"></div></section>
+    <section id="tab-propuestas" hidden>
+      <div class="card">
+        <div class="toolbar"><h2 class="grow">PF PROPOSALS · propuestas formales</h2><select id="fpStatus"><option value="">Todos los estados</option></select></div>
+        <p class="muted small">Se preparan desde la ficha de una oportunidad cualificada. Ninguna se envía sola: una persona la aprueba con su clave, la envía ella y registra el envío.</p>
+        <div id="formalList"></div>
+      </div>
+      <h2 class="section">Propuestas rápidas (kit comercial)</h2>
+      <div id="propList"></div>
+    </section>
+
+    <section id="tab-formal" hidden><div id="formal"></div></section>
 
     <section id="tab-tareas" hidden><div id="taskList"></div></section>
 
@@ -72,6 +83,15 @@
       <p>Este agente pide un token de acceso (AGENT_TOKEN).</p>
       <input id="token-input" type="password" autocomplete="off" aria-label="Token">
       <button class="btn primary">Entrar</button>
+    </form>
+  </dialog>
+  <dialog id="pass-dialog">
+    <form method="dialog">
+      <h3 id="pass-title">Autorizar</h3>
+      <div id="pass-extra"></div>
+      <label>Clave personal del autorizador<input id="pass-input" type="password" autocomplete="off"></label>
+      <div class="row mt"><button class="btn" value="cancel">Cancelar</button><button class="btn primary" value="ok">Confirmar</button></div>
+      <p class="muted small">La clave no se guarda en el navegador.</p>
     </form>
   </dialog>
   <div id="toast" role="status"></div>

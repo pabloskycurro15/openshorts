@@ -10,6 +10,8 @@ export const INTEGRATIONS = {
   research: { name: 'Agente de Investigación', role: 'Recopila información', env: 'RESEARCH_AGENT_URL / RESEARCH_AGENT_TOKEN', implemented: false },
   analysis: { name: 'Agente de Análisis', role: 'Analiza oportunidades', env: 'ANALYSIS_AGENT_URL / ANALYSIS_AGENT_TOKEN', implemented: false },
   automation: { name: 'Agente de Automatización', role: 'Ejecuta tareas autorizadas', env: 'AUTOMATION_AGENT_URL / AUTOMATION_AGENT_TOKEN', implemented: false },
+  quality: { name: 'PF QUALITY', role: 'Revisa las propuestas formales (PF PROPOSALS) antes de la aprobación humana', env: 'QUALITY_URL / QUALITY_TOKEN', implemented: true },
+  projectManager: { name: 'PF PROJECT MANAGER', role: 'Recibe el proyecto cuando el cliente acepta una propuesta (con autorización)', env: 'PM_URL / PM_TOKEN', implemented: true },
   jarvis: { name: 'JARVIS', role: 'Coordina los encargos y recibe los resultados (también puede leer /v1/status/events)', env: 'JARVIS_URL / JARVIS_TOKEN', implemented: false },
 }
 

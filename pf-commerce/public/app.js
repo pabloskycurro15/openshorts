@@ -4,6 +4,9 @@ let token = sessionStorage.getItem('pfc-token') || ''
 let tab = 'panel'
 let status = null
 let currentOpp = null
+let currentFormal = null
+let formalVersion = null
+let formalVariant = 'detallada'
 const AGENT_LABEL = { disponible: 'Disponible', trabajando: 'Trabajando', esperando: 'Esperando', completado: 'Completado', error: 'Error' }
 const TASK_LABEL = { pendiente: 'Pendiente', en_curso: 'En curso', completado: 'Completado', error: 'Error', omitido: 'Omitido' }
 const ACTION_LABEL = { pendiente_autorizacion: 'Pendiente de autorización', autorizada: 'Autorizada', entregada: 'Entregada', rechazada: 'Rechazada', error: 'Error' }
@@ -107,11 +110,16 @@ function taskView(t, compact = false) {
     h('div', { class: 'progress' }, bar), h('p', { class: 'small muted' }, `${t.progress}% · ${t.current ?? ''}`), steps,
   ]
   if (t.error) out.push(h('div', { class: 'notice bad' }, t.error), h('button', { class: 'btn', onclick: run(async () => { await api(`/v1/tasks/${t.id}/retry`, { method: 'POST', body: {} }); toast('Reintentando'); load() }) }, 'Reintentar'))
+  if (t.report?.module === 'pf-proposals') {
+    out.push(h('p', { class: 'small' }, `Propuesta v${t.report.version} · ${PROP_LABEL(t.report.status)} · ${t.report.budget}`), h('button', { class: 'btn btn-small', onclick: () => openFormal(t.report.opportunityId) }, 'Abrir propuesta'))
+    if (!compact) for (const w of t.report.warnings ?? []) out.push(h('div', { class: 'notice small' }, w))
+    return out
+  }
   if (t.report && !compact) {
     for (const w of t.report.warnings ?? []) out.push(h('div', { class: 'notice' }, w))
     out.push(h('p', { class: 'small' }, `Recibidas ${t.report.counts.received} · duplicadas ${t.report.counts.duplicatesInBatch} · ya conocidas ${t.report.counts.alreadyKnown} · nuevas ${t.report.counts.new} · propuestas ${t.report.counts.proposals} · coste IA ${usd(t.cost?.c)}`))
     out.push(oppTable(t.report.opportunities.map((o) => ({ ...o, serviceName: o.serviceName }))))
-  } else if (t.report) out.push(h('p', { class: 'small' }, `${t.report.counts.scored} oportunidad(es) · ${t.report.counts.proposals} propuesta(s)`))
+  } else if (t.report?.counts) out.push(h('p', { class: 'small' }, `${t.report.counts.scored} oportunidad(es) · ${t.report.counts.proposals} propuesta(s)`))
   return out
 }
 
@@ -200,6 +208,7 @@ async function loadFicha() {
         h('h3', {}, 'Guion de llamada'), h('ol', {}, p.callScript.map((s) => h('li', { class: 'small' }, s))),
       ) : h('p', { class: 'muted' }, 'Sin propuesta todavía.'),
     ),
+    await needsCard(o),
     h('div', { class: 'grid2' },
       h('div', { class: 'card' }, h('h2', {}, 'Seguimiento'),
         h('div', { class: 'row' }, sel, reason, h('button', { class: 'btn primary', onclick: run(async () => { await api(`/v1/opportunities/${o.id}/status`, { method: 'POST', body: { status: sel.value, reason: reason.value || undefined, actor: 'interfaz' } }); toast('Estado actualizado'); loadFicha() }) }, 'Cambiar estado')),
@@ -218,8 +227,195 @@ async function loadFicha() {
   )
 }
 
+// ---------- PF PROPOSALS ----------
+// La clave del autorizador nunca se guarda en el navegador.
+function askPass(title, extra = null) {
+  return new Promise((resolve) => {
+    const d = $('#pass-dialog')
+    $('#pass-title').textContent = title
+    $('#pass-extra').replaceChildren(...(extra ? [extra] : []))
+    $('#pass-input').value = ''
+    d.addEventListener('close', () => resolve(d.returnValue === 'ok' ? $('#pass-input').value : null), { once: true })
+    d.showModal()
+  })
+}
+const PROP_LABEL = (k) => status.proposalStatuses?.[k] ?? k
+const QUALIFIED = ['cualificado', 'pendiente_contacto', 'contactado', 'interesado', 'propuesta_enviada']
+
+async function needsCard(o) {
+  const [needs, rec] = await Promise.all([api(`/v1/opportunities/${o.id}/needs`), api(`/v1/opportunities/${o.id}/proposal/recommendation`)])
+  const formal = await api(`/v1/opportunities/${o.id}/proposal`).catch(() => null)
+  const text = h('input', { class: 'wide', placeholder: 'Necesidad tal como la contó el negocio (sin datos personales)' })
+  const src = h('select', { 'aria-label': 'Fuente' }, Object.entries(status.needSources).map(([k, v]) => h('option', { value: k }, v)))
+  const svc = h('select', { 'aria-label': 'Servicio' }, h('option', { value: '' }, 'Servicio (auto)'), status.services.map((x) => h('option', { value: x.id }, x.name)))
+  const ver = h('input', { type: 'checkbox' })
+  const by = h('input', { placeholder: 'Quién lo confirmó' })
+  const checks = status.services.map((x) => {
+    const r = rec.items.find((y) => y.id === x.id)
+    return h('label', { class: 'check', title: r ? r.reasons.map((z) => z.text).join(' · ') : '' }, h('input', { type: 'checkbox', value: x.id, checked: r && (r.fromNeeds || !rec.items.some((y) => y.fromNeeds)) ? true : null }), x.name, r ? [' ', badge(r.fromNeeds ? 'verificada' : 'estimacion', r.fromNeeds ? 'necesidad confirmada' : 'recomendado por puntuación')] : '')
+  })
+  const qualified = QUALIFIED.includes(o.status)
+  return h('div', { class: 'card' },
+    h('div', { class: 'toolbar' }, h('h2', { class: 'grow' }, 'PF PROPOSALS · necesidades y propuesta formal'), formal ? [badge(formal.status, formal.statusLabel), ' ', h('button', { class: 'btn btn-small', onclick: () => openFormal(o.id) }, `Abrir propuesta v${formal.version}`)] : ''),
+    h('p', { class: 'small muted' }, 'Solo las necesidades confirmadas por el propio negocio entran en la propuesta. Lo que sale de la investigación pública queda «pendiente» hasta confirmarlo.'),
+    needs.items.length ? h('ul', { class: 'plain' }, needs.items.map((n) => h('li', {}, badge(n.status, n.status === 'verificada' ? 'confirmada' : 'sin confirmar'), ' ', n.text, h('span', { class: 'muted small' }, ` · ${n.sourceLabel}${n.serviceName ? ` · ${n.serviceName}` : ''}${n.verifiedBy ? ` · confirmada por ${n.verifiedBy} el ${fmt(n.verifiedAt)}` : ''} `),
+      n.status !== 'verificada' ? h('button', { class: 'btn btn-small', onclick: run(async () => {
+        const who = prompt('¿Quién lo confirmó con el negocio?')
+        if (!who) return
+        const how = prompt('¿Cómo? (cliente_llamada, cliente_reunion, cliente_escrito, formulario)', 'cliente_llamada')
+        if (!how) return
+        await api(`/v1/needs/${n.id}/verify`, { method: 'POST', body: { verifiedBy: who, source: how } })
+        loadFicha()
+      }) }, 'Confirmar') : '', ' ', h('button', { class: 'btn btn-small btn-danger', onclick: run(async () => { await api(`/v1/needs/${n.id}`, { method: 'DELETE' }); loadFicha() }) }, 'Quitar')))) : h('p', { class: 'muted small' }, 'Sin necesidades registradas.'),
+    h('div', { class: 'row mt' }, text, src, svc, h('label', { class: 'check' }, ver, 'Confirmada por el negocio'), by,
+      h('button', { class: 'btn', onclick: run(async () => { await api(`/v1/opportunities/${o.id}/needs`, { method: 'POST', body: { text: text.value, source: src.value, service: svc.value || undefined, verified: ver.checked, verifiedBy: by.value || undefined, actor: 'interfaz' } }); loadFicha() }) }, 'Añadir necesidad')),
+    h('h3', {}, 'Servicios de la propuesta'), h('div', { class: 'row' }, checks),
+    qualified ? h('button', { class: 'btn primary mt', onclick: run(async () => {
+      const services = checks.map((c) => c.querySelector('input')).filter((i) => i.checked).map((i) => i.value)
+      if (!services.length) return toast('Elige al menos un servicio', true)
+      const out = await api(`/v1/opportunities/${o.id}/proposal`, { method: 'POST', body: { services, actor: 'interfaz' } })
+      toast(out.changed ? `Propuesta formal v${out.proposal.version} preparada (borrador)` : 'Sin cambios: se mantiene la versión actual')
+      openFormal(o.id)
+    }) }, formal ? 'Preparar nueva versión con estos servicios' : 'Preparar propuesta formal') : h('p', { class: 'notice' }, `La oportunidad está «${o.statusLabel}». PF PROPOSALS solo prepara propuestas de oportunidades cualificadas.`),
+  )
+}
+
+function openFormal(id, version = null) {
+  currentFormal = id
+  formalVersion = version
+  $('#formalTab').hidden = false
+  switchTab('formal')
+}
+
+function docView(d, variant) {
+  const list = (a) => h('ul', {}, a.map((x) => h('li', {}, x)))
+  const out = [h('h2', {}, d.title), h('p', {}, d.summary)]
+  if (d.intro) out.push(h('p', {}, d.intro))
+  if (variant === 'breve') {
+    out.push(h('h3', {}, 'Qué os proponemos'), h('ul', {}, d.services.map((s) => h('li', {}, h('b', {}, s.name), `: ${s.pitch}. Plazo orientativo: ${s.scope.weeksText}. ${s.scope.revisionsText}.`))))
+    out.push(h('h3', {}, 'Presupuesto orientativo'), h('p', {}, d.budget.text), h('h3', {}, 'Próximo paso'), h('p', {}, d.nextSteps[0]), h('p', { class: 'muted small' }, `${d.disclaimers[0]} ${d.disclaimers[1]}`))
+    return out
+  }
+  out.push(h('h3', {}, 'Diagnóstico de la situación actual'))
+  if (d.needs.length) out.push(h('h4', {}, 'Lo que nos habéis contado'), h('ul', {}, d.needs.map((n) => h('li', {}, n.text, h('span', { class: 'muted small' }, ` (${n.sourceLabel}, ${fmt(n.verifiedAt)})`)))))
+  if (d.context.length) out.push(h('h4', {}, 'Lo que hemos visto en información pública'), list(d.context))
+  if (!d.needs.length && !d.context.length) out.push(h('p', { class: 'muted' }, 'Todavía no hay datos confirmados para un diagnóstico.'))
+  out.push(h('h3', {}, 'Servicios y alcance'))
+  for (const s of d.services) out.push(h('h4', {}, s.name, ' ', badge(s.scope.deliverablesOrigin === 'plantilla' ? 'pendiente' : 'verificada', `entregables: ${s.scope.deliverablesOrigin}`)), h('p', { class: 'small' }, s.reasons.map((r) => r.text).join(' · ')),
+    h('p', { class: 'small muted' }, 'Objetivos (no son resultados garantizados):'), list(s.objectives), h('p', { class: 'small muted' }, 'Entregables:'), list(s.scope.deliverables),
+    h('p', {}, h('b', {}, 'Plazo orientativo: '), s.scope.weeksText, ' · ', h('b', {}, 'Revisiones: '), s.scope.revisionsText), s.scope.excluded.length ? h('p', { class: 'small' }, `No incluye: ${s.scope.excluded.join('; ')}`) : '')
+  out.push(h('h3', {}, 'Presupuesto orientativo'))
+  if (d.budget.lines.length) out.push(h('table', {}, h('tbody', {}, d.budget.lines.map((l) => h('tr', {}, h('td', {}, l.label, l.origin === 'persona' ? ' (ajustado)' : l.origin === 'ejemplo' ? ' [ejemplo]' : ''), h('td', { class: 'n' }, l.text))), d.budget.totals.map((t) => h('tr', {}, h('td', {}, h('b', {}, `Total por ${t.unit}`)), h('td', { class: 'n' }, h('b', {}, t.text)))))))
+  out.push(h('p', {}, d.budget.text), h('h3', {}, 'Condiciones'), list([`Validez: ${d.terms.validity}`, `Impuestos: ${d.terms.tax}`, `Forma de pago: ${d.terms.payment}`]))
+  if (d.assumptions.length) out.push(h('h3', {}, 'Supuestos (por confirmar)'), list(d.assumptions))
+  out.push(h('h3', {}, 'Próximos pasos'), h('ol', {}, d.nextSteps.map((x) => h('li', {}, x))), h('div', { class: 'muted small' }, d.disclaimers.map((x) => h('p', {}, x))))
+  return out
+}
+
+function editForm(p) {
+  const d = p.doc
+  const forms = d.services.map((s) => {
+    const opt = status.optionalItems?.[s.id] ?? []
+    const f = {
+      id: s.id, deliverables: h('textarea', {}, s.scope.deliverables.join('\n')), wmin: h('input', { class: 'num', type: 'number', min: 1, value: s.scope.weeks?.min ?? '' }), wmax: h('input', { class: 'num', type: 'number', min: 1, value: s.scope.weeks?.max ?? '' }),
+      rev: h('input', { class: 'num', type: 'number', min: 0, value: s.scope.revisions ?? '' }), pmin: h('input', { class: 'num', type: 'number', min: 0, placeholder: 'mín' }), pmax: h('input', { class: 'num', type: 'number', min: 0, placeholder: 'máx' }), preason: h('input', { placeholder: 'Motivo del ajuste de precio' }),
+      items: opt.map((it) => h('input', { type: 'checkbox', value: it.id, checked: s.lines.some((l) => l.label.endsWith(`· ${it.label}`)) ? true : null })),
+    }
+    f.el = h('div', { class: 'svc-edit' }, h('b', {}, s.name), h('label', {}, 'Entregables (uno por línea)', f.deliverables),
+      h('div', { class: 'row' }, h('label', {}, 'Semanas mín.', f.wmin), h('label', {}, 'Semanas máx.', f.wmax), h('label', {}, 'Revisiones', f.rev), h('label', {}, 'Precio mín.', f.pmin), h('label', {}, 'Precio máx.', f.pmax), h('label', { class: 'grow' }, 'Motivo', f.preason)),
+      opt.length ? h('div', { class: 'row' }, opt.map((it, i) => h('label', { class: 'check' }, f.items[i], `${it.label} (${it.min}–${it.max} ${it.unit})`))) : '')
+    return f
+  })
+  const intro = h('textarea', { placeholder: 'Introducción personalizada (opcional; sin promesas de resultados)' }, d.intro ?? '')
+  return h('details', { class: 'mt' }, h('summary', {}, 'Ajustar alcance, plazos, revisiones o precio (crea una versión nueva)'),
+    h('div', { class: 'svc-edit' }, h('label', {}, 'Introducción', intro)), forms.map((f) => f.el),
+    h('button', { class: 'btn primary', onclick: run(async () => {
+      const overrides = {}
+      for (const f of forms) {
+        const o = { deliverables: f.deliverables.value.split('\n').map((x) => x.trim()).filter(Boolean), items: f.items.filter((i) => i.checked).map((i) => i.value) }
+        if (f.wmin.value) o.weeks = { min: Number(f.wmin.value), max: Number(f.wmax.value || f.wmin.value) }
+        if (f.rev.value !== '') o.revisions = Number(f.rev.value)
+        if (f.pmin.value) o.price = { min: Number(f.pmin.value), max: Number(f.pmax.value || f.pmin.value), reason: f.preason.value }
+        overrides[f.id] = o
+      }
+      const out = await api(`/v1/opportunities/${p.opportunityId}/proposal`, { method: 'POST', body: { services: d.services.map((s) => s.id), overrides, intro: intro.value || undefined, actor: 'interfaz' } })
+      toast(out.changed ? `Versión ${out.proposal.version} creada` : 'Sin cambios')
+      openFormal(p.opportunityId)
+    }) }, 'Crear versión nueva'))
+}
+
+async function loadFormal() {
+  if (!currentFormal) return
+  const id = currentFormal
+  const p = await api(`/v1/opportunities/${id}/proposal${formalVersion ? `?version=${formalVersion}` : ''}`)
+  const [vs, hs] = await Promise.all([api(`/v1/opportunities/${id}/proposal/versions`), api(`/v1/opportunities/${id}/proposal/history`)])
+  const base = `/v1/opportunities/${id}/proposal`
+  const isCur = p.shownVersion === p.version
+  const vq = isCur ? '' : `&version=${p.shownVersion}`
+  const act = (label, fn, cls = 'btn') => h('button', { class: cls, onclick: run(async () => { await fn(); openFormal(id, formalVersion) }) }, label)
+  const fname = (ext) => `propuesta-v${p.shownVersion}-${formalVariant}${p.approvedShown ? '' : '-borrador'}.${ext}`
+  const can = (...st) => isCur && st.includes(p.status)
+  const q = p.quality?.last
+  $('#formal').replaceChildren(
+    h('div', { class: 'card' },
+      h('div', { class: 'toolbar' }, h('h2', { class: 'grow' }, p.opportunityName), p.example ? badge('ejemplo', 'FICTICIO') : null, badge(p.status, p.statusLabel), h('button', { class: 'btn btn-small', onclick: () => openOpp(id) }, 'Ficha')),
+      h('p', { class: 'muted small' }, `Versión mostrada ${p.shownVersion} de ${p.version}${p.approvedVersion ? ` · aprobada la v${p.approvedVersion} por ${p.approvedBy} (${fmt(p.approvedAt)})` : ' · sin aprobar'}${p.sent ? ` · enviada por ${p.sent.by} (${p.sent.channel}, ${fmt(p.sent.at)})` : ''}${p.pmProject ? ` · proyecto ${p.pmProject.projectId} en PF PROJECT MANAGER` : ''}`),
+      !p.approvedShown ? h('div', { class: 'notice' }, `BORRADOR · la versión ${p.shownVersion} no está aprobada. No se debe enviar.`) : null,
+      ...p.checks.blocking.map((b) => h('div', { class: 'notice bad' }, b)),
+      p.checks.warnings.length ? h('details', {}, h('summary', { class: 'small' }, `${p.checks.warnings.length} aviso(s) para revisar antes de aprobar`), h('ul', {}, p.checks.warnings.map((w) => h('li', { class: 'small' }, w)))) : null,
+      q ? h('p', { class: 'small' }, `PF QUALITY (v${q.version}): ${q.decision ?? q.chainStatus}${q.score !== null ? ` · ${q.score}/100` : ''}${q.corrections.length ? ` · ${q.corrections.length} corrección(es): ${q.corrections.map((c) => c.description).join('; ')}` : ''}`) : null,
+      h('div', { class: 'actions' },
+        can('borrador', 'revisada', 'pendiente_aprobacion') ? act('Pedir revisión a PF QUALITY', () => api(`${base}/quality`, { method: 'POST', body: { actor: 'interfaz' } }).then(() => toast('Enviada a PF QUALITY'))) : null,
+        p.status === 'en_revision' ? act('Consultar revisión', () => api(`${base}/quality/refresh`, { method: 'POST', body: {} }).then((r) => toast(r.done ? 'Revisión recibida' : 'PF QUALITY todavía está revisando'))) : null,
+        can('borrador', 'revisada', 'en_revision') ? act('Pedir aprobación', () => api(`${base}/request-approval`, { method: 'POST', body: { actor: 'interfaz' } })) : null,
+        can('borrador', 'revisada', 'pendiente_aprobacion', 'en_revision') && !p.checks.blocking.length ? act(`Aprobar v${p.version}`, async () => {
+          const ack = h('input', { type: 'checkbox' })
+          const extra = p.checks.warnings.length ? h('div', {}, h('ul', {}, p.checks.warnings.map((w) => h('li', { class: 'small' }, w))), h('label', { class: 'check' }, ack, 'He revisado los avisos y apruebo esta versión')) : h('p', { class: 'small' }, 'Aprobar no envía nada.')
+          const pass = await askPass(`Aprobar la propuesta v${p.version} de ${p.opportunityName}`, extra)
+          if (pass === null) return
+          await api(`${base}/approve`, { method: 'POST', body: { passphrase: pass, version: p.version, acknowledgeWarnings: p.checks.warnings.length ? ack.checked : undefined } })
+          toast('Propuesta aprobada. No se ha enviado nada.')
+        }, 'btn primary') : null,
+        can('revisada', 'pendiente_aprobacion', 'aprobada', 'en_revision') ? act('Devolver a borrador', async () => { const r = prompt('Motivo'); if (r) await api(`${base}/back-to-draft`, { method: 'POST', body: { reason: r, actor: 'interfaz' } }) }) : null,
+        p.status === 'aprobada' ? act('Registrar que la he enviado', async () => {
+          const ch = h('select', {}, [['correo', 'Por correo'], ['en_persona', 'En persona'], ['otro', 'Otro']].map(([k, v]) => h('option', { value: k }, v)))
+          const pass = await askPass(`Registrar el envío de la v${p.approvedVersion} (la enviaste tú)`, h('label', {}, 'Canal', ch))
+          if (pass === null) return
+          await api(`${base}/sent`, { method: 'POST', body: { passphrase: pass, version: p.approvedVersion, channel: ch.value } })
+        }) : null,
+        p.status === 'enviada' ? ['aceptada', 'rechazada'].map((dec) => act(dec === 'aceptada' ? 'El cliente la aceptó' : 'El cliente la rechazó', async () => {
+          const note = h('input', { placeholder: 'Nota (opcional)' })
+          const pass = await askPass(dec === 'aceptada' ? 'Registrar la ACEPTACIÓN del cliente' : 'Registrar el rechazo del cliente', h('label', {}, 'Nota', note))
+          if (pass === null) return
+          await api(`${base}/decision`, { method: 'POST', body: { passphrase: pass, decision: dec, note: note.value || undefined } })
+        }, dec === 'aceptada' ? 'btn primary' : 'btn')) : null,
+        p.status === 'aceptada' && !p.pmProject ? act('Crear proyecto en PF PROJECT MANAGER', async () => {
+          const pass = await askPass('Crear el proyecto en PF PROJECT MANAGER')
+          if (pass !== null) await api(`${base}/pm-project`, { method: 'POST', body: { passphrase: pass } })
+        }) : null,
+        !['aceptada', 'retirada'].includes(p.status) ? act('Retirar', async () => { const r = prompt('Motivo de la retirada'); if (r) await api(`${base}/withdraw`, { method: 'POST', body: { reason: r, actor: 'interfaz' } }) }, 'btn btn-danger') : null),
+      h('div', { class: 'actions' }, h('span', { class: 'muted small' }, 'Ver:'),
+        ['breve', 'detallada'].map((v) => h('button', { class: `btn btn-small${formalVariant === v ? ' primary' : ''}`, onclick: () => { formalVariant = v; loadFormal() } }, v === 'breve' ? 'Versión breve' : 'Versión detallada')),
+        h('span', { class: 'muted small' }, ' Exportar:'),
+        ['md', 'json', 'html'].map((f) => h('button', { class: 'btn btn-small', onclick: run(() => download(`${base}/export.${f}?variant=${formalVariant}${vq}`, fname(f))) }, f.toUpperCase())),
+        status.pdf?.available ? h('button', { class: 'btn btn-small', onclick: run(() => download(`${base}/export.pdf?variant=${formalVariant}${vq}`, fname('pdf'))) }, 'PDF') : h('span', { class: 'muted small', title: status.pdf?.note }, 'PDF no disponible (exporta HTML e imprímelo)')),
+      isCur && !['enviada', 'aceptada'].includes(p.status) ? editForm(p) : null),
+    h('div', { class: 'grid-formal' },
+      h('div', { class: 'card doc' }, docView(p.doc, formalVariant)),
+      h('div', {},
+        h('div', { class: 'card' }, h('h2', {}, 'Versiones'), h('ul', { class: 'plain' }, vs.items.map((v) => h('li', {}, h('b', {}, `v${v.version}`), v.version === p.approvedVersion ? [' ', badge('aprobada', 'aprobada')] : '', ` · ${fmt(v.createdAt)} · ${v.generatedBy}`, h('div', { class: 'muted small' }, `${v.services.join(', ')} · ${v.budget}`), v.version !== p.shownVersion ? h('button', { class: 'btn btn-small', onclick: () => openFormal(id, v.version) }, 'Ver') : '')))),
+        h('div', { class: 'card' }, h('h2', {}, 'Historial'), h('ul', { class: 'plain' }, hs.items.map((x) => h('li', {}, h('b', {}, x.action.replace(/_/g, ' ')), x.version ? ` v${x.version}` : '', ` · ${x.actor} · ${fmt(x.at)}`, x.detail ? h('div', { class: 'muted small' }, x.detail) : '')))),
+        h('div', { class: 'card' }, h('h2', {}, 'Uso interno (no va al cliente)'), h('ul', {}, [...p.doc.internal.warnings, ...p.doc.internal.edits, ...p.doc.internal.pendingNeeds.map((n) => `Sin confirmar: ${n.text}`)].map((w) => h('li', { class: 'small' }, w))))),
+    ),
+  )
+}
+
 // ---------- propuestas, tareas, costes, estadísticas ----------
 async function loadProposals() {
+  const fq = $('#fpStatus').value
+  const formal = await api(`/v1/formal-proposals${fq ? `?status=${fq}` : ''}`)
+  $('#formalList').replaceChildren(formal.items.length ? h('table', {}, h('thead', {}, h('tr', {}, ['Negocio', 'Servicios', 'Presupuesto orientativo', 'Estado', 'Versión', 'PF QUALITY', 'Actualizada'].map((x) => h('th', {}, x)))),
+    h('tbody', {}, formal.items.map((p) => h('tr', { class: 'clickable', onclick: () => openFormal(p.opportunityId) }, h('td', {}, p.name, p.example ? [' ', badge('ejemplo', 'FICTICIO')] : ''), h('td', { class: 'small' }, p.services.join(', ')), h('td', { class: 'small' }, p.budget), h('td', {}, badge(p.status, p.statusLabel)), h('td', {}, `v${p.version}${p.approvedVersion ? ` (aprobada v${p.approvedVersion})` : ''}`), h('td', { class: 'small' }, p.quality ? `${p.quality.decision ?? p.quality.chainStatus}${p.quality.score !== null ? ` · ${p.quality.score}/100` : ''}` : '—'), h('td', { class: 'small' }, fmt(p.updatedAt)))))) : h('p', { class: 'muted' }, 'Sin propuestas formales con este filtro.'))
   const { items } = await api('/v1/proposals')
   $('#propList').replaceChildren(...(items.length ? items.map((p) => h('div', { class: 'card' },
     h('div', { class: 'toolbar' }, h('strong', { class: 'grow' }, p.content.title), p.content.example ? badge('ejemplo', 'Ficticio') : null, scoreEl(p.score), badge(p.opportunityStatus, statusLabel(p.opportunityStatus)), h('button', { class: 'btn btn-small', onclick: () => openOpp(p.opportunityId) }, 'Abrir ficha')),
@@ -295,7 +491,8 @@ async function load() {
     for (const s of status.services) $('#fService').append(h('option', { value: s.id }, s.name))
   }
   api('/v1/opportunities').then(({ items }) => ($('#cOpp').textContent = items.length)).catch(() => {})
-  await ({ panel: loadPanel, oportunidades: loadOpps, ficha: loadFicha, propuestas: loadProposals, tareas: loadTasks, costes: loadCosts, estadisticas: loadStats }[tab])()
+  if ($('#fpStatus').options.length === 1) for (const [k, v] of Object.entries(status.proposalStatuses ?? {})) $('#fpStatus').append(h('option', { value: k }, v))
+  await ({ panel: loadPanel, oportunidades: loadOpps, ficha: loadFicha, propuestas: loadProposals, formal: loadFormal, tareas: loadTasks, costes: loadCosts, estadisticas: loadStats }[tab])()
 }
 
 for (const b of document.querySelectorAll('nav button')) b.addEventListener('click', () => switchTab(b.dataset.tab))
@@ -305,6 +502,7 @@ $('#reqGo').addEventListener('click', run(async () => {
   poll()
 }))
 for (const id of ['#fStatus', '#fService']) $(id).addEventListener('change', run(loadOpps))
+$('#fpStatus').addEventListener('change', run(loadProposals))
 $('#fQ').addEventListener('input', run(loadOpps))
 $('#expJson').addEventListener('click', run(async (e) => { e.preventDefault(); await download('/v1/export/opportunities.json', `oportunidades-${new Date().toISOString().slice(0, 10)}.json`) }))
 $('#expCsv').addEventListener('click', run(async (e) => { e.preventDefault(); await download('/v1/export/opportunities.csv', `oportunidades-${new Date().toISOString().slice(0, 10)}.csv`) }))

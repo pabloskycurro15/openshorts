@@ -119,9 +119,135 @@ Copia `servicios.example.json` a `servicios.json` y escribe **tus** precios mín
 | PF CONTACT RESEARCHER | `CR_URL` | Investigar negocios |
 | PF EMAIL WRITER | `WRITER_URL` | Recibe la ficha cuando autorizas una acción de correo o propuesta y prepara un **borrador**; no envía nada |
 | PF PROMPT, Investigación, Análisis, Automatización | `PF_PROMPT_URL`, `RESEARCH_AGENT_URL`, `ANALYSIS_AGENT_URL`, `AUTOMATION_AGENT_URL` | Adaptadores preparados para cuando existan |
+| PF QUALITY | `QUALITY_URL` | Revisa las propuestas formales (PF PROPOSALS) |
+| PF PROJECT MANAGER | `PM_URL` | Recibe el proyecto cuando el cliente acepta, sin el precio de venta |
 | JARVIS | `JARVIS_URL` | Recibe el informe al terminar cada encargo |
 
 Sin URL, un agente aparece como «No conectado» y PF COMMERCE sigue funcionando.
+
+## PF PROPOSALS: propuestas comerciales formales
+
+Es un módulo dentro de PF COMMERCE, no un agente aparte. Usa la misma base de datos, el mismo panel, el mismo token y el mismo autorizador. Convierte una oportunidad **cualificada** en una propuesta personalizada que una persona revisa y aprueba.
+
+**Qué reutiliza y qué añade.**
+
+- Reutiliza de PF COMMERCE:
+  - la puntuación y el servicio recomendado;
+  - el catálogo de servicios (beneficios y objeciones);
+  - `servicios.json` y `estimateBudget`;
+  - `buildProposal`, del que salen el diagnóstico y los hechos;
+  - la tabla `proposals`, las tareas, los eventos, el autorizador y la cola.
+- Añade:
+  - necesidades verificadas;
+  - varios servicios por propuesta;
+  - alcance, entregables, plazos y revisiones;
+  - presupuesto desglosado con totales por unidad;
+  - versiones con hash e historial;
+  - estados;
+  - revisión de PF QUALITY;
+  - aprobación ligada a una versión;
+  - exportación a MD, JSON, HTML y PDF;
+  - proyecto en PF PROJECT MANAGER.
+
+La «propuesta rápida» del kit comercial sigue igual y se numera por separado.
+
+### Flujo
+
+1. **Necesidades** (ficha → «PF PROPOSALS»): apunta lo que el negocio te contó.
+   - Solo entra en la propuesta lo **confirmado por el propio negocio**: en llamada, en reunión, por escrito o en formulario, y siempre indicando quién lo confirmó.
+   - Lo deducido de la investigación pública queda «sin confirmar» y no se usa.
+   - Correos, teléfonos, IBAN y DNI se ocultan automáticamente.
+2. **Servicios**: el módulo recomienda primero los servicios de las necesidades confirmadas y después el de la puntuación. Tú eliges (máximo 4).
+3. **Preparar propuesta formal**: crea la versión 1 en estado *borrador*.
+   - Si generas otra vez con los mismos datos, no se crea una versión nueva.
+   - Cada cambio crea una versión nueva y queda en el historial.
+4. **Ajustes** (opcional): entregables, semanas, revisiones, extras y una introducción.
+   - Un precio distinto del de la tarifa exige un motivo, que queda registrado como uso interno.
+5. **PF QUALITY** (opcional, recomendado): «Pedir revisión».
+   - Envía la versión breve y la detallada con requisitos esenciales: sin resultados garantizados, sin datos inventados y presupuesto orientativo.
+   - La respuesta se consulta sola cada `QUALITY_SYNC_SECONDS`.
+   - Las rondas siguientes van por la misma cadena de revisión.
+6. **Aprobar** (la persona autorizadora, con su clave):
+   - La aprobación vale solo para la versión que estás viendo. Si cambias algo después, vuelve a *borrador*.
+   - Una promesa de resultados («garantizamos», «primer puesto», «100 %»…) **bloquea** la aprobación.
+   - Los avisos (precios de ejemplo, entregables de plantilla, plazos sin configurar, falta de revisión de Quality…) hay que confirmarlos marcando la casilla.
+7. **Enviar: lo haces tú.** PF PROPOSALS no envía nada.
+   - Descarga el entregable aprobado (`/proposal/deliverable`) y envíalo.
+   - Después, «Registrar que la he enviado», con tu clave. La oportunidad pasa a *propuesta enviada*.
+   - Si prefieres que PF EMAIL WRITER prepare el correo de acompañamiento: la acción «propuesta» de la ficha ahora **exige una propuesta formal aprobada**.
+   - El Writer no tiene un campo para adjuntar el documento, así que se adjunta a mano.
+8. **Respuesta del cliente**: «aceptada» o «rechazada», con tu clave. Si la acepta, la oportunidad pasa a *ganado*.
+   - Nada se da por aceptado automáticamente.
+9. **PF PROJECT MANAGER** (si el cliente aceptó): «Crear proyecto», con tu clave.
+   - Envía el alcance y los plazos.
+   - **No envía el precio de venta**: `budgetEur` es el presupuesto de coste del PM y no se rellena con lo que paga el cliente.
+
+Estados: `borrador → en_revision → revisada → pendiente_aprobacion → aprobada → enviada → aceptada | rechazada`, y `retirada` en cualquier momento.
+
+### Tarifas, alcance y condiciones (`servicios.json`)
+
+Copia `servicios.example.json` y rellena por servicio:
+
+| Campo | Qué es |
+|---|---|
+| `min`, `max`, `unit` | Precio orientativo y unidad (proyecto, mes…) |
+| `deliverables` | Entregables |
+| `weeks` | Plazo orientativo, `{ "min": 3, "max": 5 }` |
+| `revisions` | Rondas de revisión incluidas |
+| `excluded` | Lo que no incluye |
+| `items` | Extras opcionales, `[{ "id": "blog", "label": "Blog", "min": 150, "max": 200 }]` |
+
+Las condiciones generales van aparte: `taxNote` (por ejemplo «IVA no incluido»), `validDays` y `paymentTerms`.
+
+Lo que dejes vacío no se inventa:
+
+- el plazo sale como «A concretar»;
+- los entregables salen de una plantilla genérica y se marcan para revisar;
+- si no hay tarifa, el presupuesto queda «a concretar».
+
+Los totales se suman **por unidad**: un pago único y una cuota mensual nunca se mezclan. Con `RESEARCH_SOURCE=demo` se usan precios de ejemplo y todo se marca «[PRECIO DE EJEMPLO]».
+
+### Exportación
+
+`GET /v1/opportunities/{id}/proposal/export.(md|json|html|pdf)?variant=breve|detallada&version=N`
+
+- Si la versión no está aprobada, el documento lleva la marca **BORRADOR** y el nombre del archivo termina en `-borrador`.
+- `…/proposal/deliverable?format=…` solo funciona con la versión aprobada y no incluye notas internas.
+- El PDF necesita Chromium (`PDF_BROWSER`). Si no lo hay, la respuesta es 501: exporta el HTML e imprímelo desde el navegador.
+
+### Encargos de JARVIS
+
+```json
+POST /v1/tasks
+{ "type": "preparar_propuesta", "opportunityId": "opp_…", "services": ["web"], "requestQuality": true, "taskId": "jarvis-123", "requestedBy": "jarvis" }
+```
+
+- La tarea recorre 8 pasos: recibir, necesidades, servicios, alcance, presupuesto, documento, calidad y entregar.
+- Publica eventos con `agent_id, task_id` (el de JARVIS si lo manda), `status, current_activity, progress, started_at, updated_at`.
+- Termina con la propuesta en *pendiente de aprobación* (o en revisión de Quality), y JARVIS HQ ve el agente como «esperando».
+- **JARVIS no puede aprobar, registrar envíos ni aceptar compromisos**: todo eso exige la clave personal.
+
+### API de PF PROPOSALS
+
+| Método | Ruta | Qué hace |
+|---|---|---|
+| GET/POST | `/v1/opportunities/{id}/needs` | Listar o añadir necesidades |
+| POST, DELETE | `/v1/needs/{id}/verify`, `/v1/needs/{id}` | Confirmar o quitar |
+| GET | `/v1/opportunities/{id}/proposal/recommendation` | Servicios recomendados y por qué |
+| POST, GET | `/v1/opportunities/{id}/proposal` | Generar una versión o verla (`?version=`) |
+| GET | `…/proposal/versions`, `…/proposal/history` | Versiones e historial |
+| POST | `…/proposal/quality`, `…/quality/refresh` | Pedir o consultar la revisión de PF QUALITY |
+| POST | `…/proposal/request-approval`, `…/approve`, `…/back-to-draft` | Aprobación (`approve` pide `passphrase`, `version` y `acknowledgeWarnings`) |
+| POST | `…/proposal/sent`, `…/decision`, `…/withdraw` | Registros humanos (con clave, salvo retirar) |
+| POST | `…/proposal/pm-project` | Proyecto en PF PROJECT MANAGER (con clave) |
+| GET | `/v1/formal-proposals?status=` | Todas las propuestas formales |
+
+### Límites conocidos
+
+- Los textos salen de reglas y del catálogo. Revisa siempre el resultado antes de aprobarlo.
+- PF QUALITY marca «el total no coincide» con las propuestas que llevan una cuota mensual. Su comprobación suma todos los importes del texto. Es un falso positivo y no se ha cambiado PF QUALITY.
+- PF EMAIL WRITER no puede adjuntar la propuesta. Para que pueda, habría que modificar el Writer, y eso requiere tu autorización.
+- La detección de promesas es por patrones. No sustituye una lectura humana.
 
 ## Conexión con JARVIS
 

@@ -38,7 +38,7 @@ test('API: manifiesto, token, panel con CSP', async () => {
     assert.match(page.headers.get('content-security-policy'), /script-src 'self'/)
     const st = (await t.call('/v1/status')).json
     assert.equal(st.agent.status, 'disponible')
-    assert.equal(st.integrations.length, 7)
+    assert.equal(st.integrations.length, 9)
     assert.equal(st.pricing.configured, false)
   } finally {
     await t.close()

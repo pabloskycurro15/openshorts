@@ -39,7 +39,13 @@ export function loadConfig(env = process.env) {
       analysis: { url: url(env.ANALYSIS_AGENT_URL), token: env.ANALYSIS_AGENT_TOKEN || '' },
       automation: { url: url(env.AUTOMATION_AGENT_URL), token: env.AUTOMATION_AGENT_TOKEN || '' },
       jarvis: { url: url(env.JARVIS_URL), token: env.JARVIS_TOKEN || '' },
+      quality: { url: url(env.QUALITY_URL), token: env.QUALITY_TOKEN || '' },
+      projectManager: { url: url(env.PM_URL), token: env.PM_TOKEN || '' },
     },
+    // PF PROPOSALS: consulta periódica de las revisiones de PF QUALITY (0 = solo con el botón «Consultar revisión»).
+    qualitySyncSeconds: int(env.QUALITY_SYNC_SECONDS, 60, 0, 3600),
+    pdfBrowser: (env.PDF_BROWSER || '').trim(),
+    pdfTimeoutMs: int(env.PDF_TIMEOUT_S, 60, 5, 600) * 1000,
     models: {
       // Por defecto no se gasta nada: con presupuesto 0 solo se usan modelos gratuitos/locales (Ollama) o reglas.
       budgetDailyUsd: num(env.MODEL_BUDGET_DAILY_USD, 0, 0, 10000),

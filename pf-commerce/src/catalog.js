@@ -79,7 +79,13 @@ export function validatePricing(data) {
     const min = Number(p.min)
     const max = Number(p.max ?? p.min)
     if (!Number.isFinite(min) || !Number.isFinite(max) || min < 0 || max < min) throw new Error(`servicios.json: precio no válido para «${id}»`)
-    out.services[id] = { min, max, unit: String(p.unit || 'proyecto').slice(0, 40), note: p.note ? String(p.note).slice(0, 200) : null }
+    out.services[id] = { min, max, unit: String(p.unit || 'proyecto').slice(0, 40), note: p.note ? String(p.note).slice(0, 200) : null, scope: validateScope(id, p) }
+  }
+  // Condiciones generales de las propuestas (PF PROPOSALS). Si faltan, la propuesta dice «a concretar».
+  out.terms = {
+    taxNote: data.taxNote ? String(data.taxNote).slice(0, 200) : null,
+    validDays: data.validDays === undefined || data.validDays === null ? null : intIn(data.validDays, 1, 365, 'validDays'),
+    paymentTerms: data.paymentTerms ? String(data.paymentTerms).slice(0, 300) : null,
   }
   return out
 }
@@ -89,4 +95,36 @@ export function estimateBudget(pricing, serviceId) {
   if (!p) return { configured: false, text: 'Presupuesto sin configurar: añade los precios de este servicio en servicios.json' }
   const range = p.min === p.max ? `${p.min} ${pricing.currency}` : `${p.min}–${p.max} ${pricing.currency}`
   return { configured: true, example: pricing.ejemplo, min: p.min, max: p.max, currency: pricing.currency, unit: p.unit, text: `${pricing.ejemplo ? '[PRECIO DE EJEMPLO] ' : ''}Orientativo: ${range} por ${p.unit}${p.note ? ` (${p.note})` : ''}. Presupuesto final tras hablar con el negocio.` }
+}
+
+const intIn = (v, min, max, label) => {
+  const n = Number(v)
+  if (!Number.isInteger(n) || n < min || n > max) throw new Error(`servicios.json: ${label} debe ser un entero entre ${min} y ${max}`)
+  return n
+}
+const strList = (v, label, max = 20) => {
+  if (v === undefined || v === null) return null
+  if (!Array.isArray(v)) throw new Error(`servicios.json: ${label} debe ser una lista de textos`)
+  return v.filter((x) => typeof x === 'string' && x.trim()).slice(0, max).map((x) => x.trim().slice(0, 200))
+}
+
+// Alcance configurable por servicio (PF PROPOSALS): entregables, plazo orientativo en semanas, revisiones incluidas,
+// exclusiones y partidas opcionales con precio. Todo es opcional: lo que no se configure, la propuesta no lo promete.
+export function validateScope(id, p) {
+  const weeks = p.weeks === undefined || p.weeks === null ? null : { min: intIn(p.weeks.min ?? p.weeks, 1, 104, `${id}.weeks.min`), max: intIn(p.weeks.max ?? p.weeks.min ?? p.weeks, 1, 104, `${id}.weeks.max`) }
+  if (weeks && weeks.max < weeks.min) throw new Error(`servicios.json: ${id}.weeks.max menor que weeks.min`)
+  const items = (p.items ?? []).map((it, i) => {
+    if (!/^[a-z0-9_-]{1,40}$/.test(String(it?.id ?? ''))) throw new Error(`servicios.json: ${id}.items[${i}].id no válido`)
+    const min = Number(it.min)
+    const max = Number(it.max ?? it.min)
+    if (!Number.isFinite(min) || !Number.isFinite(max) || min < 0 || max < min) throw new Error(`servicios.json: precio no válido en ${id}.items[${i}]`)
+    return { id: it.id, label: String(it.label || it.id).slice(0, 120), min, max, unit: String(it.unit || p.unit || 'proyecto').slice(0, 40) }
+  })
+  return {
+    deliverables: strList(p.deliverables, `${id}.deliverables`),
+    excluded: strList(p.excluded, `${id}.excluded`),
+    weeks,
+    revisions: p.revisions === undefined || p.revisions === null ? null : intIn(p.revisions, 0, 20, `${id}.revisions`),
+    items,
+  }
 }

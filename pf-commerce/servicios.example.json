@@ -1,43 +1,76 @@
 {
- "_instrucciones": "Copia este archivo a servicios.json y escribe TUS precios orientativos (min y max). Borra los servicios que no quieras presupuestar: un servicio con precio vacío da error para que no salga un presupuesto a 0.",
+ "_instrucciones": "Copia este archivo a servicios.json y escribe TUS precios orientativos (min y max). Borra los servicios que no quieras presupuestar: un servicio con precio vacío da error para que no salga un presupuesto a 0. PF PROPOSALS (opcional): deliverables (entregables), weeks {min,max} (plazo en semanas), revisions (rondas de revisión incluidas), excluded (lo que no incluye) e items (extras opcionales con su precio). Lo que dejes vacío sale como «A concretar» o con entregables de plantilla marcados para revisar. taxNote, validDays y paymentTerms son las condiciones generales.",
  "currency": "EUR",
  "ejemplo": false,
+ "taxNote": null,
+ "validDays": null,
+ "paymentTerms": null,
  "services": {
   "web": {
    "min": null,
    "max": null,
    "unit": "proyecto",
-   "note": null
+   "note": null,
+   "deliverables": [],
+   "weeks": null,
+   "revisions": null,
+   "excluded": [],
+   "items": []
   },
   "reservas": {
    "min": null,
    "max": null,
    "unit": "mes",
-   "note": null
+   "note": null,
+   "deliverables": [],
+   "weeks": null,
+   "revisions": null,
+   "excluded": [],
+   "items": []
   },
   "app": {
    "min": null,
    "max": null,
    "unit": "proyecto",
-   "note": null
+   "note": null,
+   "deliverables": [],
+   "weeks": null,
+   "revisions": null,
+   "excluded": [],
+   "items": []
   },
   "automatizacion": {
    "min": null,
    "max": null,
    "unit": "proyecto",
-   "note": null
+   "note": null,
+   "deliverables": [],
+   "weeks": null,
+   "revisions": null,
+   "excluded": [],
+   "items": []
   },
   "asistente": {
    "min": null,
    "max": null,
    "unit": "mes",
-   "note": null
+   "note": null,
+   "deliverables": [],
+   "weeks": null,
+   "revisions": null,
+   "excluded": [],
+   "items": []
   },
   "digitalizacion": {
    "min": null,
    "max": null,
    "unit": "proyecto",
-   "note": null
+   "note": null,
+   "deliverables": [],
+   "weeks": null,
+   "revisions": null,
+   "excluded": [],
+   "items": []
   }
  }
 }
