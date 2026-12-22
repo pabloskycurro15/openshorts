@@ -1,0 +1,43 @@
+{
+ "_aviso": "PRECIOS DE EJEMPLO para la demostración. No son precios reales de PF Digital: copia servicios.example.json a servicios.json y pon los tuyos.",
+ "currency": "EUR",
+ "ejemplo": true,
+ "services": {
+  "web": {
+   "min": 100,
+   "max": 200,
+   "unit": "proyecto",
+   "note": "ejemplo"
+  },
+  "reservas": {
+   "min": 10,
+   "max": 20,
+   "unit": "mes",
+   "note": "ejemplo"
+  },
+  "asistente": {
+   "min": 10,
+   "max": 20,
+   "unit": "mes",
+   "note": "ejemplo"
+  },
+  "automatizacion": {
+   "min": 100,
+   "max": 200,
+   "unit": "proyecto",
+   "note": "ejemplo"
+  },
+  "app": {
+   "min": 100,
+   "max": 200,
+   "unit": "proyecto",
+   "note": "ejemplo"
+  },
+  "digitalizacion": {
+   "min": 100,
+   "max": 200,
+   "unit": "proyecto",
+   "note": "ejemplo"
+  }
+ }
+}

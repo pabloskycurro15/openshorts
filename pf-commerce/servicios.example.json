@@ -1,0 +1,43 @@
+{
+ "_instrucciones": "Copia este archivo a servicios.json y escribe TUS precios orientativos (min y max). Borra los servicios que no quieras presupuestar: un servicio con precio vacío da error para que no salga un presupuesto a 0.",
+ "currency": "EUR",
+ "ejemplo": false,
+ "services": {
+  "web": {
+   "min": null,
+   "max": null,
+   "unit": "proyecto",
+   "note": null
+  },
+  "reservas": {
+   "min": null,
+   "max": null,
+   "unit": "mes",
+   "note": null
+  },
+  "app": {
+   "min": null,
+   "max": null,
+   "unit": "proyecto",
+   "note": null
+  },
+  "automatizacion": {
+   "min": null,
+   "max": null,
+   "unit": "proyecto",
+   "note": null
+  },
+  "asistente": {
+   "min": null,
+   "max": null,
+   "unit": "mes",
+   "note": null
+  },
+  "digitalizacion": {
+   "min": null,
+   "max": null,
+   "unit": "proyecto",
+   "note": null
+  }
+ }
+}

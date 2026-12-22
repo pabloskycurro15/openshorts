@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>PF COMMERCE</title>
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <header>
+    <h1>PF <span>COMMERCE</span></h1>
+    <span class="sub">Departamento comercial de PF Digital</span>
+    <div class="sources"><span class="chip" id="agentChip"><span class="dot"></span><span>…</span></span></div>
+  </header>
+  <nav role="tablist">
+    <button role="tab" data-tab="panel" aria-selected="true">Panel</button>
+    <button role="tab" data-tab="oportunidades" aria-selected="false">Oportunidades <span class="count" id="cOpp">0</span></button>
+    <button role="tab" data-tab="ficha" aria-selected="false" hidden id="fichaTab">Ficha</button>
+    <button role="tab" data-tab="propuestas" aria-selected="false">Propuestas</button>
+    <button role="tab" data-tab="tareas" aria-selected="false">Tareas</button>
+    <button role="tab" data-tab="costes" aria-selected="false">Costes e integraciones</button>
+    <button role="tab" data-tab="estadisticas" aria-selected="false">Estadísticas</button>
+  </nav>
+  <main>
+    <section id="tab-panel">
+      <div class="card">
+        <h2>Nuevo encargo</h2>
+        <div class="row">
+          <label class="grow">Qué buscar<input id="reqText" class="wide" value="Busca 20 peluquerías de Nerja que puedan necesitar una web"></label>
+          <button class="btn primary" id="reqGo">Encargar</button>
+        </div>
+        <p class="muted small" id="sourceInfo"></p>
+      </div>
+      <div class="kpis" id="kpis"></div>
+      <div class="grid2">
+        <div class="card"><h2>Encargo en curso</h2><div id="liveTask" class="muted">Sin encargos.</div></div>
+        <div class="card"><h2>Esperando tu autorización</h2><div id="pendingActions"></div></div>
+      </div>
+      <div class="card"><h2>Resumen del día</h2><pre class="prop" id="daily"></pre></div>
+    </section>
+
+    <section id="tab-oportunidades" hidden>
+      <div class="card">
+        <div class="toolbar">
+          <select id="fStatus"><option value="">Todos los estados</option></select>
+          <select id="fService"><option value="">Todos los servicios</option></select>
+          <input id="fQ" placeholder="Buscar nombre, municipio o sector">
+          <span class="grow"></span>
+          <a class="btn" href="/v1/export/opportunities.json" id="expJson">Exportar JSON</a>
+          <a class="btn" href="/v1/export/opportunities.csv" id="expCsv">Exportar CSV</a>
+        </div>
+        <div id="oppTable"></div>
+      </div>
+    </section>
+
+    <section id="tab-ficha" hidden><div id="ficha"></div></section>
+
+    <section id="tab-propuestas" hidden><div id="propList"></div></section>
+
+    <section id="tab-tareas" hidden><div id="taskList"></div></section>
+
+    <section id="tab-costes" hidden>
+      <div class="card"><h2>Modelos de IA y gasto</h2><div id="models"></div></div>
+      <div class="card"><h2>Integraciones con otros agentes</h2><div id="integrations"></div></div>
+      <div class="card"><h2>Configuración</h2><dl class="kv" id="config"></dl></div>
+    </section>
+
+    <section id="tab-estadisticas" hidden><div id="stats"></div></section>
+  </main>
+  <dialog id="token-dialog">
+    <form method="dialog">
+      <p>Este agente pide un token de acceso (AGENT_TOKEN).</p>
+      <input id="token-input" type="password" autocomplete="off" aria-label="Token">
+      <button class="btn primary">Entrar</button>
+    </form>
+  </dialog>
+  <div id="toast" role="status"></div>
+  <script src="/app.js"></script>
+</body>
+</html>

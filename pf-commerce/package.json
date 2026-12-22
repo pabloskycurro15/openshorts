@@ -1,0 +1,17 @@
+{
+  "name": "pf-commerce",
+  "version": "0.1.0",
+  "private": true,
+  "description": "PF COMMERCE: departamento comercial de PF Digital (oportunidades, puntuación, propuestas y seguimiento).",
+  "type": "module",
+  "engines": { "node": ">=22.5" },
+  "scripts": {
+    "start": "node --disable-warning=ExperimentalWarning src/server.js",
+    "autorizador": "node --disable-warning=ExperimentalWarning src/cli.js autorizador",
+    "test": "node --disable-warning=ExperimentalWarning --test --test-concurrency=1 \"test/*.test.js\"",
+    "check": "node --check src/server.js && node --check public/app.js && node --check src/cli.js && npm test"
+  },
+  "optionalDependencies": {
+    "@anthropic-ai/sdk": "^1.24.0"
+  }
+}

@@ -1,0 +1,1051 @@
+{
+ "_aviso": "NEGOCIOS FICTICIOS de demostración en el municipio inventado «Villaficticia». Ninguno existe. Formato de ficha de PF CONTACT RESEARCHER.",
+ "fichas": [
+  {
+   "agent": "pf-contact-researcher",
+   "businessId": "demo:1",
+   "example": true,
+   "input": {
+    "name": "[DEMO] Peluquería Aurora",
+    "city": "Villaficticia",
+    "sector": "Peluquería",
+    "context": {
+     "need": {
+      "label": "Reserva de citas online",
+      "nature": "hipótesis de CITYPULSE"
+     }
+    }
+   },
+   "researchedAt": "2026-12-15T10:00:00.000Z",
+   "expiresAt": "2027-03-15T10:00:00.000Z",
+   "identity": {
+    "status": "confirmado",
+    "reasons": [
+     "Ejemplo ficticio"
+    ]
+   },
+   "fields": {
+    "nombre": {
+     "status": "confirmado",
+     "sources": [
+      {
+       "provider": "ejemplo",
+       "url": null,
+       "checkedAt": "2026-12-15T10:00:00.000Z",
+       "official": false
+      }
+     ],
+     "value": "[DEMO] Peluquería Aurora",
+     "display": "[DEMO] Peluquería Aurora"
+    },
+    "sector": {
+     "status": "pendiente",
+     "sources": [
+      {
+       "provider": "ejemplo",
+       "url": null,
+       "checkedAt": "2026-12-15T10:00:00.000Z",
+       "official": false
+      }
+     ],
+     "value": "Peluquería",
+     "display": "Peluquería"
+    },
+    "municipio": {
+     "status": "confirmado",
+     "sources": [
+      {
+       "provider": "ejemplo",
+       "url": null,
+       "checkedAt": "2026-12-15T10:00:00.000Z",
+       "official": false
+      }
+     ],
+     "value": "Villaficticia",
+     "display": "Villaficticia"
+    },
+    "direccion": {
+     "status": "no_encontrado",
+     "sources": [
+      {
+       "provider": "ejemplo",
+       "url": null,
+       "checkedAt": "2026-12-15T10:00:00.000Z",
+       "official": false
+      }
+     ]
+    },
+    "telefono": {
+     "status": "confirmado",
+     "sources": [
+      {
+       "provider": "ejemplo",
+       "url": null,
+       "checkedAt": "2026-12-15T10:00:00.000Z",
+       "official": false
+      }
+     ],
+     "value": "+34 600 000 001",
+     "display": "+34 600 000 001"
+    },
+    "email": {
+     "status": "no_encontrado",
+     "sources": [
+      {
+       "provider": "ejemplo",
+       "url": null,
+       "checkedAt": "2026-12-15T10:00:00.000Z",
+       "official": false
+      }
+     ]
+    },
+    "web": {
+     "status": "no_encontrado",
+     "sources": [
+      {
+       "provider": "ejemplo",
+       "url": null,
+       "checkedAt": "2026-12-15T10:00:00.000Z",
+       "official": false
+      }
+     ]
+    },
+    "formulario": {
+     "status": "no_encontrado",
+     "sources": [
+      {
+       "provider": "ejemplo",
+       "url": null,
+       "checkedAt": "2026-12-15T10:00:00.000Z",
+       "official": false
+      }
+     ]
+    },
+    "redes": {
+     "status": "confirmado",
+     "items": [
+      {
+       "network": "instagram",
+       "status": "confirmado",
+       "sources": [
+        {
+         "provider": "ejemplo",
+         "url": null,
+         "checkedAt": "2026-12-15T10:00:00.000Z",
+         "official": false
+        }
+       ],
+       "value": "https://www.instagram.com/demo_peluqueria_aurora",
+       "display": "https://www.instagram.com/demo_peluqueria_aurora"
+      }
+     ]
+    }
+   },
+   "evidences": []
+  },
+  {
+   "agent": "pf-contact-researcher",
+   "businessId": "demo:2",
+   "example": true,
+   "input": {
+    "name": "[DEMO] Barbería El Puerto",
+    "city": "Villaficticia",
+    "sector": "Peluquería y barbería",
+    "context": {}
+   },
+   "researchedAt": "2026-12-15T10:00:00.000Z",
+   "expiresAt": "2027-03-15T10:00:00.000Z",
+   "identity": {
+    "status": "confirmado",
+    "reasons": [
+     "Ejemplo ficticio"
+    ]
+   },
+   "fields": {
+    "nombre": {
+     "status": "confirmado",
+     "sources": [
+      {
+       "provider": "ejemplo",
+       "url": null,
+       "checkedAt": "2026-12-15T10:00:00.000Z",
+       "official": false
+      }
+     ],
+     "value": "[DEMO] Barbería El Puerto",
+     "display": "[DEMO] Barbería El Puerto"
+    },
+    "sector": {
+     "status": "pendiente",
+     "sources": [
+      {
+       "provider": "ejemplo",
+       "url": null,
+       "checkedAt": "2026-12-15T10:00:00.000Z",
+       "official": false
+      }
+     ],
+     "value": "Peluquería y barbería",
+     "display": "Peluquería y barbería"
+    },
+    "municipio": {
+     "status": "confirmado",
+     "sources": [
+      {
+       "provider": "ejemplo",
+       "url": null,
+       "checkedAt": "2026-12-15T10:00:00.000Z",
+       "official": false
+      }
+     ],
+     "value": "Villaficticia",
+     "display": "Villaficticia"
+    },
+    "direccion": {
+     "status": "no_encontrado",
+     "sources": [
+      {
+       "provider": "ejemplo",
+       "url": null,
+       "checkedAt": "2026-12-15T10:00:00.000Z",
+       "official": false
+      }
+     ]
+    },
+    "telefono": {
+     "status": "confirmado",
+     "sources": [
+      {
+       "provider": "ejemplo",
+       "url": null,
+       "checkedAt": "2026-12-15T10:00:00.000Z",
+       "official": false
+      }
+     ],
+     "value": "+34 600 000 002",
+     "display": "+34 600 000 002"
+    },
+    "email": {
+     "status": "confirmado",
+     "sources": [
+      {
+       "provider": "ejemplo",
+       "url": null,
+       "checkedAt": "2026-12-15T10:00:00.000Z",
+       "official": false
+      }
+     ],
+     "value": "hola@barberia-el-puerto.example",
+     "display": "hola@barberia-el-puerto.example"
+    },
+    "web": {
+     "status": "confirmado",
+     "sources": [
+      {
+       "provider": "ejemplo",
+       "url": null,
+       "checkedAt": "2026-12-15T10:00:00.000Z",
+       "official": false
+      }
+     ],
+     "value": "https://barberia-el-puerto.example",
+     "display": "https://barberia-el-puerto.example"
+    },
+    "formulario": {
+     "status": "no_encontrado",
+     "sources": [
+      {
+       "provider": "ejemplo",
+       "url": null,
+       "checkedAt": "2026-12-15T10:00:00.000Z",
+       "official": false
+      }
+     ]
+    },
+    "redes": {
+     "status": "no_encontrado",
+     "items": []
+    }
+   },
+   "evidences": [
+    {
+     "text": "la web no permite pedir cita online",
+     "verified": true,
+     "source": "Revisión manual de https://barberia-el-puerto.example (demo)"
+    }
+   ]
+  },
+  {
+   "agent": "pf-contact-researcher",
+   "businessId": "demo:3",
+   "example": true,
+   "input": {
+    "name": "[DEMO] Estilistas Marina",
+    "city": "Villaficticia",
+    "sector": "Peluquería",
+    "context": {}
+   },
+   "researchedAt": "2026-12-15T10:00:00.000Z",
+   "expiresAt": "2027-03-15T10:00:00.000Z",
+   "identity": {
+    "status": "confirmado",
+    "reasons": [
+     "Ejemplo ficticio"
+    ]
+   },
+   "fields": {
+    "nombre": {
+     "status": "confirmado",
+     "sources": [
+      {
+       "provider": "ejemplo",
+       "url": null,
+       "checkedAt": "2026-12-15T10:00:00.000Z",
+       "official": false
+      }
+     ],
+     "value": "[DEMO] Estilistas Marina",
+     "display": "[DEMO] Estilistas Marina"
+    },
+    "sector": {
+     "status": "pendiente",
+     "sources": [
+      {
+       "provider": "ejemplo",
+       "url": null,
+       "checkedAt": "2026-12-15T10:00:00.000Z",
+       "official": false
+      }
+     ],
+     "value": "Peluquería",
+     "display": "Peluquería"
+    },
+    "municipio": {
+     "status": "confirmado",
+     "sources": [
+      {
+       "provider": "ejemplo",
+       "url": null,
+       "checkedAt": "2026-12-15T10:00:00.000Z",
+       "official": false
+      }
+     ],
+     "value": "Villaficticia",
+     "display": "Villaficticia"
+    },
+    "direccion": {
+     "status": "no_encontrado",
+     "sources": [
+      {
+       "provider": "ejemplo",
+       "url": null,
+       "checkedAt": "2026-12-15T10:00:00.000Z",
+       "official": false
+      }
+     ]
+    },
+    "telefono": {
+     "status": "confirmado",
+     "sources": [
+      {
+       "provider": "ejemplo",
+       "url": null,
+       "checkedAt": "2026-12-15T10:00:00.000Z",
+       "official": false
+      }
+     ],
+     "value": "+34 600 000 003",
+     "display": "+34 600 000 003"
+    },
+    "email": {
+     "status": "confirmado",
+     "sources": [
+      {
+       "provider": "ejemplo",
+       "url": null,
+       "checkedAt": "2026-12-15T10:00:00.000Z",
+       "official": false
+      }
+     ],
+     "value": "citas@estilistas-marina.example",
+     "display": "citas@estilistas-marina.example"
+    },
+    "web": {
+     "status": "confirmado",
+     "sources": [
+      {
+       "provider": "ejemplo",
+       "url": null,
+       "checkedAt": "2026-12-15T10:00:00.000Z",
+       "official": false
+      }
+     ],
+     "value": "https://estilistas-marina.example",
+     "display": "https://estilistas-marina.example"
+    },
+    "formulario": {
+     "status": "confirmado",
+     "sources": [
+      {
+       "provider": "ejemplo",
+       "url": null,
+       "checkedAt": "2026-12-15T10:00:00.000Z",
+       "official": false
+      }
+     ],
+     "value": "https://estilistas-marina.example/contacto",
+     "display": "https://estilistas-marina.example/contacto"
+    },
+    "redes": {
+     "status": "confirmado",
+     "items": [
+      {
+       "network": "instagram",
+       "status": "confirmado",
+       "sources": [
+        {
+         "provider": "ejemplo",
+         "url": null,
+         "checkedAt": "2026-12-15T10:00:00.000Z",
+         "official": false
+        }
+       ],
+       "value": "https://www.instagram.com/demo_estilistas_marina",
+       "display": "https://www.instagram.com/demo_estilistas_marina"
+      }
+     ]
+    }
+   },
+   "evidences": []
+  },
+  {
+   "agent": "pf-contact-researcher",
+   "businessId": "demo:4",
+   "example": true,
+   "input": {
+    "name": "[DEMO] Peluquería Aurora Villaficticia",
+    "city": "Villaficticia",
+    "sector": "Peluquería",
+    "context": {}
+   },
+   "researchedAt": "2026-12-15T10:00:00.000Z",
+   "expiresAt": "2027-03-15T10:00:00.000Z",
+   "identity": {
+    "status": "confirmado",
+    "reasons": [
+     "Ejemplo ficticio"
+    ]
+   },
+   "fields": {
+    "nombre": {
+     "status": "confirmado",
+     "sources": [
+      {
+       "provider": "ejemplo",
+       "url": null,
+       "checkedAt": "2026-12-15T10:00:00.000Z",
+       "official": false
+      }
+     ],
+     "value": "[DEMO] Peluquería Aurora Villaficticia",
+     "display": "[DEMO] Peluquería Aurora Villaficticia"
+    },
+    "sector": {
+     "status": "pendiente",
+     "sources": [
+      {
+       "provider": "ejemplo",
+       "url": null,
+       "checkedAt": "2026-12-15T10:00:00.000Z",
+       "official": false
+      }
+     ],
+     "value": "Peluquería",
+     "display": "Peluquería"
+    },
+    "municipio": {
+     "status": "confirmado",
+     "sources": [
+      {
+       "provider": "ejemplo",
+       "url": null,
+       "checkedAt": "2026-12-15T10:00:00.000Z",
+       "official": false
+      }
+     ],
+     "value": "Villaficticia",
+     "display": "Villaficticia"
+    },
+    "direccion": {
+     "status": "no_encontrado",
+     "sources": [
+      {
+       "provider": "ejemplo",
+       "url": null,
+       "checkedAt": "2026-12-15T10:00:00.000Z",
+       "official": false
+      }
+     ]
+    },
+    "telefono": {
+     "status": "confirmado",
+     "sources": [
+      {
+       "provider": "ejemplo",
+       "url": null,
+       "checkedAt": "2026-12-15T10:00:00.000Z",
+       "official": false
+      }
+     ],
+     "value": "600 000 001",
+     "display": "600 000 001"
+    },
+    "email": {
+     "status": "no_encontrado",
+     "sources": [
+      {
+       "provider": "ejemplo",
+       "url": null,
+       "checkedAt": "2026-12-15T10:00:00.000Z",
+       "official": false
+      }
+     ]
+    },
+    "web": {
+     "status": "no_encontrado",
+     "sources": [
+      {
+       "provider": "ejemplo",
+       "url": null,
+       "checkedAt": "2026-12-15T10:00:00.000Z",
+       "official": false
+      }
+     ]
+    },
+    "formulario": {
+     "status": "no_encontrado",
+     "sources": [
+      {
+       "provider": "ejemplo",
+       "url": null,
+       "checkedAt": "2026-12-15T10:00:00.000Z",
+       "official": false
+      }
+     ]
+    },
+    "redes": {
+     "status": "no_encontrado",
+     "items": []
+    }
+   },
+   "evidences": []
+  },
+  {
+   "agent": "pf-contact-researcher",
+   "businessId": "demo:5",
+   "example": true,
+   "input": {
+    "name": "[DEMO] Peluquería Sin Rastro",
+    "city": "Villaficticia",
+    "sector": "Peluquería",
+    "context": {}
+   },
+   "researchedAt": "2026-12-15T10:00:00.000Z",
+   "expiresAt": "2027-03-15T10:00:00.000Z",
+   "identity": {
+    "status": "pendiente",
+    "reasons": [
+     "Ejemplo ficticio"
+    ]
+   },
+   "fields": {
+    "nombre": {
+     "status": "confirmado",
+     "sources": [
+      {
+       "provider": "ejemplo",
+       "url": null,
+       "checkedAt": "2026-12-15T10:00:00.000Z",
+       "official": false
+      }
+     ],
+     "value": "[DEMO] Peluquería Sin Rastro",
+     "display": "[DEMO] Peluquería Sin Rastro"
+    },
+    "sector": {
+     "status": "pendiente",
+     "sources": [
+      {
+       "provider": "ejemplo",
+       "url": null,
+       "checkedAt": "2026-12-15T10:00:00.000Z",
+       "official": false
+      }
+     ],
+     "value": "Peluquería",
+     "display": "Peluquería"
+    },
+    "municipio": {
+     "status": "confirmado",
+     "sources": [
+      {
+       "provider": "ejemplo",
+       "url": null,
+       "checkedAt": "2026-12-15T10:00:00.000Z",
+       "official": false
+      }
+     ],
+     "value": "Villaficticia",
+     "display": "Villaficticia"
+    },
+    "direccion": {
+     "status": "no_encontrado",
+     "sources": [
+      {
+       "provider": "ejemplo",
+       "url": null,
+       "checkedAt": "2026-12-15T10:00:00.000Z",
+       "official": false
+      }
+     ]
+    },
+    "telefono": {
+     "status": "no_encontrado",
+     "sources": [
+      {
+       "provider": "ejemplo",
+       "url": null,
+       "checkedAt": "2026-12-15T10:00:00.000Z",
+       "official": false
+      }
+     ]
+    },
+    "email": {
+     "status": "no_encontrado",
+     "sources": [
+      {
+       "provider": "ejemplo",
+       "url": null,
+       "checkedAt": "2026-12-15T10:00:00.000Z",
+       "official": false
+      }
+     ]
+    },
+    "web": {
+     "status": "no_encontrado",
+     "sources": [
+      {
+       "provider": "ejemplo",
+       "url": null,
+       "checkedAt": "2026-12-15T10:00:00.000Z",
+       "official": false
+      }
+     ]
+    },
+    "formulario": {
+     "status": "no_encontrado",
+     "sources": [
+      {
+       "provider": "ejemplo",
+       "url": null,
+       "checkedAt": "2026-12-15T10:00:00.000Z",
+       "official": false
+      }
+     ]
+    },
+    "redes": {
+     "status": "no_encontrado",
+     "items": []
+    }
+   },
+   "evidences": []
+  },
+  {
+   "agent": "pf-contact-researcher",
+   "businessId": "demo:6",
+   "example": true,
+   "input": {
+    "name": "[DEMO] Restaurante La Brisa",
+    "city": "Villaficticia",
+    "sector": "Restaurante",
+    "context": {}
+   },
+   "researchedAt": "2026-12-15T10:00:00.000Z",
+   "expiresAt": "2027-03-15T10:00:00.000Z",
+   "identity": {
+    "status": "confirmado",
+    "reasons": [
+     "Ejemplo ficticio"
+    ]
+   },
+   "fields": {
+    "nombre": {
+     "status": "confirmado",
+     "sources": [
+      {
+       "provider": "ejemplo",
+       "url": null,
+       "checkedAt": "2026-12-15T10:00:00.000Z",
+       "official": false
+      }
+     ],
+     "value": "[DEMO] Restaurante La Brisa",
+     "display": "[DEMO] Restaurante La Brisa"
+    },
+    "sector": {
+     "status": "pendiente",
+     "sources": [
+      {
+       "provider": "ejemplo",
+       "url": null,
+       "checkedAt": "2026-12-15T10:00:00.000Z",
+       "official": false
+      }
+     ],
+     "value": "Restaurante",
+     "display": "Restaurante"
+    },
+    "municipio": {
+     "status": "confirmado",
+     "sources": [
+      {
+       "provider": "ejemplo",
+       "url": null,
+       "checkedAt": "2026-12-15T10:00:00.000Z",
+       "official": false
+      }
+     ],
+     "value": "Villaficticia",
+     "display": "Villaficticia"
+    },
+    "direccion": {
+     "status": "no_encontrado",
+     "sources": [
+      {
+       "provider": "ejemplo",
+       "url": null,
+       "checkedAt": "2026-12-15T10:00:00.000Z",
+       "official": false
+      }
+     ]
+    },
+    "telefono": {
+     "status": "pendiente",
+     "sources": [
+      {
+       "provider": "ejemplo",
+       "url": null,
+       "checkedAt": "2026-12-15T10:00:00.000Z",
+       "official": false
+      }
+     ],
+     "value": "+34 600 000 006",
+     "display": "+34 600 000 006"
+    },
+    "email": {
+     "status": "confirmado",
+     "sources": [
+      {
+       "provider": "ejemplo",
+       "url": null,
+       "checkedAt": "2026-12-15T10:00:00.000Z",
+       "official": false
+      }
+     ],
+     "value": "reservas@la-brisa.example",
+     "display": "reservas@la-brisa.example"
+    },
+    "web": {
+     "status": "no_encontrado",
+     "sources": [
+      {
+       "provider": "ejemplo",
+       "url": null,
+       "checkedAt": "2026-12-15T10:00:00.000Z",
+       "official": false
+      }
+     ]
+    },
+    "formulario": {
+     "status": "no_encontrado",
+     "sources": [
+      {
+       "provider": "ejemplo",
+       "url": null,
+       "checkedAt": "2026-12-15T10:00:00.000Z",
+       "official": false
+      }
+     ]
+    },
+    "redes": {
+     "status": "confirmado",
+     "items": [
+      {
+       "network": "instagram",
+       "status": "confirmado",
+       "sources": [
+        {
+         "provider": "ejemplo",
+         "url": null,
+         "checkedAt": "2026-12-15T10:00:00.000Z",
+         "official": false
+        }
+       ],
+       "value": "https://www.instagram.com/demo_la_brisa",
+       "display": "https://www.instagram.com/demo_la_brisa"
+      }
+     ]
+    }
+   },
+   "evidences": []
+  },
+  {
+   "agent": "pf-contact-researcher",
+   "businessId": "demo:7",
+   "example": true,
+   "input": {
+    "name": "[DEMO] Clínica Dental Sonrisa",
+    "city": "Villaficticia",
+    "sector": "Clínica dental",
+    "context": {}
+   },
+   "researchedAt": "2026-12-15T10:00:00.000Z",
+   "expiresAt": "2027-03-15T10:00:00.000Z",
+   "identity": {
+    "status": "confirmado",
+    "reasons": [
+     "Ejemplo ficticio"
+    ]
+   },
+   "fields": {
+    "nombre": {
+     "status": "confirmado",
+     "sources": [
+      {
+       "provider": "ejemplo",
+       "url": null,
+       "checkedAt": "2026-12-15T10:00:00.000Z",
+       "official": false
+      }
+     ],
+     "value": "[DEMO] Clínica Dental Sonrisa",
+     "display": "[DEMO] Clínica Dental Sonrisa"
+    },
+    "sector": {
+     "status": "pendiente",
+     "sources": [
+      {
+       "provider": "ejemplo",
+       "url": null,
+       "checkedAt": "2026-12-15T10:00:00.000Z",
+       "official": false
+      }
+     ],
+     "value": "Clínica dental",
+     "display": "Clínica dental"
+    },
+    "municipio": {
+     "status": "confirmado",
+     "sources": [
+      {
+       "provider": "ejemplo",
+       "url": null,
+       "checkedAt": "2026-12-15T10:00:00.000Z",
+       "official": false
+      }
+     ],
+     "value": "Villaficticia",
+     "display": "Villaficticia"
+    },
+    "direccion": {
+     "status": "no_encontrado",
+     "sources": [
+      {
+       "provider": "ejemplo",
+       "url": null,
+       "checkedAt": "2026-12-15T10:00:00.000Z",
+       "official": false
+      }
+     ]
+    },
+    "telefono": {
+     "status": "confirmado",
+     "sources": [
+      {
+       "provider": "ejemplo",
+       "url": null,
+       "checkedAt": "2026-12-15T10:00:00.000Z",
+       "official": false
+      }
+     ],
+     "value": "+34 600 000 007",
+     "display": "+34 600 000 007"
+    },
+    "email": {
+     "status": "no_encontrado",
+     "sources": [
+      {
+       "provider": "ejemplo",
+       "url": null,
+       "checkedAt": "2026-12-15T10:00:00.000Z",
+       "official": false
+      }
+     ]
+    },
+    "web": {
+     "status": "confirmado",
+     "sources": [
+      {
+       "provider": "ejemplo",
+       "url": null,
+       "checkedAt": "2026-12-15T10:00:00.000Z",
+       "official": false
+      }
+     ],
+     "value": "https://dental-sonrisa.example",
+     "display": "https://dental-sonrisa.example"
+    },
+    "formulario": {
+     "status": "no_encontrado",
+     "sources": [
+      {
+       "provider": "ejemplo",
+       "url": null,
+       "checkedAt": "2026-12-15T10:00:00.000Z",
+       "official": false
+      }
+     ]
+    },
+    "redes": {
+     "status": "no_encontrado",
+     "items": []
+    }
+   },
+   "evidences": []
+  },
+  {
+   "agent": "pf-contact-researcher",
+   "businessId": "demo:8",
+   "example": true,
+   "input": {
+    "name": "[DEMO] Taller Hermanos Ruiz",
+    "city": "Villaficticia",
+    "sector": "Taller mecánico",
+    "context": {}
+   },
+   "researchedAt": "2026-12-15T10:00:00.000Z",
+   "expiresAt": "2027-03-15T10:00:00.000Z",
+   "identity": {
+    "status": "confirmado",
+    "reasons": [
+     "Ejemplo ficticio"
+    ]
+   },
+   "fields": {
+    "nombre": {
+     "status": "confirmado",
+     "sources": [
+      {
+       "provider": "ejemplo",
+       "url": null,
+       "checkedAt": "2026-12-15T10:00:00.000Z",
+       "official": false
+      }
+     ],
+     "value": "[DEMO] Taller Hermanos Ruiz",
+     "display": "[DEMO] Taller Hermanos Ruiz"
+    },
+    "sector": {
+     "status": "pendiente",
+     "sources": [
+      {
+       "provider": "ejemplo",
+       "url": null,
+       "checkedAt": "2026-12-15T10:00:00.000Z",
+       "official": false
+      }
+     ],
+     "value": "Taller mecánico",
+     "display": "Taller mecánico"
+    },
+    "municipio": {
+     "status": "confirmado",
+     "sources": [
+      {
+       "provider": "ejemplo",
+       "url": null,
+       "checkedAt": "2026-12-15T10:00:00.000Z",
+       "official": false
+      }
+     ],
+     "value": "Villaficticia",
+     "display": "Villaficticia"
+    },
+    "direccion": {
+     "status": "no_encontrado",
+     "sources": [
+      {
+       "provider": "ejemplo",
+       "url": null,
+       "checkedAt": "2026-12-15T10:00:00.000Z",
+       "official": false
+      }
+     ]
+    },
+    "telefono": {
+     "status": "confirmado",
+     "sources": [
+      {
+       "provider": "ejemplo",
+       "url": null,
+       "checkedAt": "2026-12-15T10:00:00.000Z",
+       "official": false
+      }
+     ],
+     "value": "+34 600 000 008",
+     "display": "+34 600 000 008"
+    },
+    "email": {
+     "status": "no_encontrado",
+     "sources": [
+      {
+       "provider": "ejemplo",
+       "url": null,
+       "checkedAt": "2026-12-15T10:00:00.000Z",
+       "official": false
+      }
+     ]
+    },
+    "web": {
+     "status": "pendiente",
+     "sources": [
+      {
+       "provider": "ejemplo",
+       "url": null,
+       "checkedAt": "2026-12-15T10:00:00.000Z",
+       "official": false
+      }
+     ],
+     "value": "https://talleres-ruiz.example",
+     "display": "https://talleres-ruiz.example"
+    },
+    "formulario": {
+     "status": "no_encontrado",
+     "sources": [
+      {
+       "provider": "ejemplo",
+       "url": null,
+       "checkedAt": "2026-12-15T10:00:00.000Z",
+       "official": false
+      }
+     ]
+    },
+    "redes": {
+     "status": "no_encontrado",
+     "items": []
+    }
+   },
+   "evidences": []
+  }
+ ]
+}
