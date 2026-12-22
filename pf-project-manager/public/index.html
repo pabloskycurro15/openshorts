@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>PF PROJECT MANAGER</title>
+  <link rel="stylesheet" href="/style.css">
+  <link rel="stylesheet" href="/pm.css">
+</head>
+<body>
+  <header>
+    <h1>PF <span>PROJECT MANAGER</span></h1>
+    <span class="sub">Planificación y seguimiento de proyectos · JARVIS sigue siendo el coordinador</span>
+    <div class="sources"><span class="chip" id="agentChip"><span class="dot"></span><span>…</span></span></div>
+  </header>
+  <nav role="tablist">
+    <button role="tab" data-tab="panel" aria-selected="true">Panel</button>
+    <button role="tab" data-tab="kanban" aria-selected="false">Kanban</button>
+    <button role="tab" data-tab="calendario" aria-selected="false">Calendario</button>
+    <button role="tab" data-tab="proyecto" aria-selected="false" hidden id="projTab">Proyecto</button>
+    <button role="tab" data-tab="nuevo" aria-selected="false">Nuevo encargo</button>
+    <button role="tab" data-tab="responsables" aria-selected="false">Responsables</button>
+    <button role="tab" data-tab="autorizaciones" aria-selected="false">Autorizaciones <span class="count" id="cAuth">0</span></button>
+    <button role="tab" data-tab="costes" aria-selected="false">Costes e integraciones</button>
+  </nav>
+  <main>
+    <section id="tab-panel">
+      <div class="kpis" id="kpis"></div>
+      <div class="card">
+        <div class="toolbar"><h2 class="grow">Proyectos activos</h2>
+          <button class="btn" id="expJson">Exportar JSON</button>
+          <button class="btn" id="expCsv">Proyectos CSV</button>
+          <button class="btn" id="expTasks">Tareas CSV</button>
+        </div>
+        <div id="projects"></div>
+        <p class="muted small">¿Panel vacío? <button class="btn btn-small" id="demoBtn">Cargar proyectos FICTICIOS [DEMO]</button></p>
+      </div>
+      <div class="grid2">
+        <div class="card"><h2>Bloqueos y alertas</h2><div id="alerts"></div></div>
+        <div class="card"><h2>Pendiente de tu autorización</h2><div id="pendingAuth"></div></div>
+      </div>
+      <div class="grid2">
+        <div class="card"><h2>Tareas por estado</h2><div id="statusBars"></div></div>
+        <div class="card"><h2>Tareas listas para JARVIS</h2><p class="muted small">JARVIS las reparte a cada agente (GET /v1/assignments).</p><div id="assignments"></div></div>
+      </div>
+      <div class="card"><h2>Completados y cancelados</h2><div id="closed"></div></div>
+    </section>
+
+    <section id="tab-kanban" hidden>
+      <div class="card">
+        <div class="toolbar">
+          <select id="kProject"><option value="">Todos los proyectos activos</option></select>
+          <select id="kAgent"><option value="">Todos los responsables</option></select>
+          <label class="check"><input type="checkbox" id="kSub"> Mostrar subtareas</label>
+        </div>
+      </div>
+      <div class="kanban" id="kanban"></div>
+    </section>
+
+    <section id="tab-calendario" hidden>
+      <div class="card">
+        <div class="toolbar"><button class="btn btn-small" id="calPrev">‹</button><h2 id="calTitle"></h2><button class="btn btn-small" id="calNext">›</button><span class="grow"></span><span class="muted small">Fechas previstas (días laborables, <span id="hpd"></span> h/día). Son estimaciones, no compromisos.</span></div>
+        <div class="cal" id="cal"></div>
+      </div>
+    </section>
+
+    <section id="tab-proyecto" hidden><div id="project"></div></section>
+
+    <section id="tab-nuevo" hidden>
+      <div class="card stack">
+        <h2>Crear un proyecto a partir de un encargo</h2>
+        <p class="muted small">Normalmente lo envía JARVIS (POST /v1/projects). Se deducen tipo, cliente, fecha límite, presupuesto y requisitos del texto; lo deducido queda marcado como tal.</p>
+        <label>Encargo<textarea id="nReq" rows="5" placeholder="Desarrolla una web para una peluquería con inicio, servicios, galería y contacto. Fecha límite 30 de enero. Presupuesto máximo 600 €."></textarea></label>
+        <div class="form-grid">
+          <label>Tipo<select id="nType"><option value="">Detectar automáticamente</option></select></label>
+          <label>Fecha límite<input type="date" id="nDeadline"></label>
+          <label>Presupuesto máximo (€)<input type="number" min="0" step="1" id="nBudget"></label>
+          <label>Prioridad<select id="nPriority"><option value="">Automática</option></select></label>
+          <label>Planificación<select id="nPlanner"><option value="">Según configuración</option><option value="plantilla">Plantilla</option><option value="modelo">Modelo de IA (validado)</option></select></label>
+        </div>
+        <div><button class="btn primary" id="nCreate">Crear proyecto</button></div>
+      </div>
+    </section>
+
+    <section id="tab-responsables" hidden><div class="card"><h2>Carga de trabajo por responsable</h2><div id="agents"></div></div></section>
+
+    <section id="tab-autorizaciones" hidden>
+      <div class="card"><h2>Gastos, publicaciones y acciones externas</h2>
+        <p class="muted small">Nada de esto se hace sin la clave de la persona responsable (npm run autorizador en el servidor). Un gasto no se aprueba si supera el presupuesto del proyecto.</p>
+        <div id="auths"></div>
+      </div>
+    </section>
+
+    <section id="tab-costes" hidden>
+      <div class="grid2">
+        <div class="card"><h2>Costes estimados</h2><div id="costs"></div></div>
+        <div class="card"><h2>Modelos de IA</h2><div id="models"></div></div>
+      </div>
+      <div class="card"><div class="toolbar"><h2 class="grow">Integraciones</h2><button class="btn btn-small" id="probe">Comprobar conexión</button></div><div id="integrations"></div></div>
+      <div class="card"><h2>Registro</h2><pre class="log" id="logs"></pre></div>
+    </section>
+  </main>
+  <dialog id="token-dialog">
+    <form method="dialog">
+      <p>Este agente pide un token de acceso (AGENT_TOKEN).</p>
+      <input id="token-input" type="password" autocomplete="off" aria-label="Token">
+      <button class="btn primary">Entrar</button>
+    </form>
+  </dialog>
+  <dialog id="pass-dialog">
+    <form method="dialog" class="stack">
+      <p id="pass-title"></p>
+      <div id="pass-extra"></div>
+      <label>Clave de la persona responsable<input id="pass-input" type="password" autocomplete="off"></label>
+      <label>Nota (opcional)<input id="pass-note" autocomplete="off"></label>
+      <div class="row"><button class="btn primary" value="ok">Confirmar</button><button class="btn" value="cancel">Cancelar</button></div>
+    </form>
+  </dialog>
+  <div id="toast" role="status"></div>
+  <script src="/app.js"></script>
+</body>
+</html>

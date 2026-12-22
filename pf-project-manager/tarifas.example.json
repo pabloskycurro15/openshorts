@@ -1,0 +1,22 @@
+{
+  "_nota": "Copia a tarifas.json y pon TUS tarifas reales. null = sin tarifa: el coste se muestra como «sin estimar», nunca se inventa.",
+  "hourly": {
+    "research-agent": null,
+    "programming-agent": null,
+    "documents-agent": null,
+    "analysis-agent": null,
+    "automation-agent": null,
+    "integrations-agent": null,
+    "pf-commerce": null,
+    "pf-contact-researcher": null,
+    "pf-email-writer": null,
+    "pf-email-sender": null,
+    "pf-quality": null,
+    "citypulse": null
+  },
+  "external": {
+    "dominio_alojamiento": null,
+    "publicacion_app": null,
+    "servicio_externo": null
+  }
+}

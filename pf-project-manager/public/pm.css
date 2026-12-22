@@ -1,0 +1,32 @@
+/* Estilos propios de PF PROJECT MANAGER (kanban, calendario, árbol de tareas). */
+.kanban { display: grid; grid-template-columns: repeat(6, minmax(165px, 1fr)); gap: 12px; overflow-x: auto; padding-bottom: 8px; }
+.kcol { background: var(--panel, #15171c); border: 1px solid var(--line, #2a2d35); border-radius: 10px; padding: 10px; min-height: 200px; }
+.kcol h3 { margin: 0 0 8px; font-size: 13px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted, #9aa0aa); display: flex; justify-content: space-between; }
+.kcard { background: #1d2027; border: 1px solid var(--line, #2a2d35); border-left: 3px solid var(--accent, #ff7a1a); border-radius: 8px; padding: 8px; margin-bottom: 8px; cursor: pointer; font-size: 13px; }
+.kcard:hover { border-color: var(--accent, #ff7a1a); }
+.kcard.sub { margin-left: 10px; border-left-color: #555; }
+.kcard.late { border-left-color: #e5484d; }
+.kcard .meta { color: var(--muted, #9aa0aa); font-size: 12px; margin-top: 4px; display: flex; gap: 6px; flex-wrap: wrap; }
+.cal { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; }
+.cal .dow { font-size: 12px; color: var(--muted, #9aa0aa); text-align: center; padding: 4px; }
+.cal .day { min-height: 92px; background: #1a1c22; border: 1px solid var(--line, #2a2d35); border-radius: 6px; padding: 4px; font-size: 11px; overflow: hidden; }
+.cal .day.off { opacity: .45; }
+.cal .day.today { border-color: var(--accent, #ff7a1a); }
+.cal .day .n { color: var(--muted, #9aa0aa); font-size: 11px; }
+.cal .ev { display: block; background: #2a2016; border-left: 2px solid var(--accent, #ff7a1a); padding: 1px 4px; margin-top: 2px; border-radius: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer; }
+.cal .ev.deadline { background: #3a1517; border-left-color: #e5484d; font-weight: 600; }
+.cal .ev.late { border-left-color: #e5484d; }
+.tree td.sub { padding-left: 28px; }
+.tree tr.crit td:first-child { box-shadow: inset 3px 0 0 var(--accent, #ff7a1a); }
+.health { font-weight: 600; }
+.h-al_dia { color: #46a758; } .h-en_riesgo, .h-esperando_autorizacion { color: #f5a524; } .h-retrasado, .h-bloqueado { color: #e5484d; } .h-terminado { color: #9aa0aa; }
+.b-lista, .b-asignada { background: #1f2a3a; color: #8ab4f8; }
+.b-esperando_autorizacion { background: #3a2c12; color: #f5a524; }
+.b-bloqueada { background: #3a1517; color: #ff8589; }
+.b-cancelada { background: #24262b; color: #8b8f98; }
+.b-urgente { background: #3a1517; color: #ff8589; }
+.alert-list { list-style: none; padding: 0; margin: 0; }
+.alert-list li { padding: 6px 0; border-bottom: 1px solid var(--line, #2a2d35); font-size: 13px; }
+.mini-progress { display: inline-block; width: 90px; height: 6px; background: #2a2d35; border-radius: 3px; vertical-align: middle; margin-right: 6px; }
+.mini-progress > div { height: 100%; background: var(--accent, #ff7a1a); border-radius: 3px; }
+.deps { font-size: 11px; color: var(--muted, #9aa0aa); }

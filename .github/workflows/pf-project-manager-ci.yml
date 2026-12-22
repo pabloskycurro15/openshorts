@@ -1,0 +1,29 @@
+# PF PROJECT MANAGER · pruebas automáticas. Con agentes y modelos falsos: sin secretos ni gasto real.
+name: PF Project Manager · CI
+
+on:
+  push:
+    paths: ['pf-project-manager/**', '.github/workflows/pf-project-manager-ci.yml']
+  pull_request:
+    paths: ['pf-project-manager/**', '.github/workflows/pf-project-manager-ci.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pfpm-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: pf-project-manager
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm run check
