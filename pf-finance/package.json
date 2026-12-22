@@ -1,0 +1,14 @@
+{
+  "name": "pf-finance",
+  "version": "0.1.0",
+  "private": true,
+  "description": "PF FINANCE: control financiero interno de PF Digital (ingresos, gastos, márgenes por proyecto, costes de IA y herramientas, presupuestos, duplicados, informes). Registra y analiza; no mueve dinero.",
+  "type": "module",
+  "engines": { "node": ">=22.5" },
+  "scripts": {
+    "start": "node --disable-warning=ExperimentalWarning src/server.js",
+    "autorizador": "node --disable-warning=ExperimentalWarning src/cli.js autorizador",
+    "test": "node --disable-warning=ExperimentalWarning --test --test-concurrency=1 \"test/*.test.js\"",
+    "check": "node --check src/server.js && node --check src/cli.js && node --check public/app.js && npm test"
+  }
+}

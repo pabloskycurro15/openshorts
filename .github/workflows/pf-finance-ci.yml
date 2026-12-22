@@ -1,0 +1,29 @@
+# PF FINANCE · pruebas automáticas. Con agentes falsos: sin secretos ni datos reales.
+name: PF Finance · CI
+
+on:
+  push:
+    paths: ['pf-finance/**', '.github/workflows/pf-finance-ci.yml']
+  pull_request:
+    paths: ['pf-finance/**', '.github/workflows/pf-finance-ci.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pffin-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: pf-finance
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm run check

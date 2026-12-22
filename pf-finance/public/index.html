@@ -1,0 +1,196 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>PF FINANCE</title>
+  <link rel="stylesheet" href="/style.css">
+  <link rel="stylesheet" href="/fin.css">
+</head>
+<body>
+  <header>
+    <h1>PF <span>FINANCE</span></h1>
+    <span class="sub">Control financiero interno · registra y analiza; no mueve dinero, no paga y no se conecta a bancos</span>
+    <div class="sources"><span class="chip" id="agentChip"><span class="dot"></span><span>…</span></span></div>
+  </header>
+  <nav role="tablist">
+    <button role="tab" data-tab="resumen" aria-selected="true">Resumen</button>
+    <button role="tab" data-tab="movimientos" aria-selected="false">Movimientos</button>
+    <button role="tab" data-tab="proyectos" aria-selected="false">Proyectos</button>
+    <button role="tab" data-tab="proyecto" aria-selected="false" hidden id="prjTab">Proyecto</button>
+    <button role="tab" data-tab="clientes" aria-selected="false">Clientes</button>
+    <button role="tab" data-tab="presupuestos" aria-selected="false">Presupuestos</button>
+    <button role="tab" data-tab="ia" aria-selected="false">IA y herramientas</button>
+    <button role="tab" data-tab="evolucion" aria-selected="false">Evolución</button>
+    <button role="tab" data-tab="revision" aria-selected="false">Avisos <span class="count" id="cAlerts">0</span></button>
+    <button role="tab" data-tab="informes" aria-selected="false">Informes <span class="count" id="cReports">0</span></button>
+    <button role="tab" data-tab="ajustes" aria-selected="false">Cierres y conexiones</button>
+  </nav>
+  <main>
+    <section id="tab-resumen">
+      <div class="notice" id="demoNotice" hidden>Hay datos FICTICIOS de demostración ([DEMO]): sus importes son inventados.</div>
+      <h2 class="section-title">Hechos <span class="ftype ft-hecho">hecho</span> <span class="muted small">(cobrado y pagado registrados)</span></h2>
+      <div class="kpis" id="kpisFacts"></div>
+      <h2 class="section-title">Pendiente, previsiones y estimaciones <span class="ftype ft-estimacion">estimación</span></h2>
+      <div class="kpis" id="kpisForecast"></div>
+      <div class="grid2">
+        <div class="card"><h2>Evolución mensual (caja)</h2><div id="chart"></div><p class="muted small">Cobrado y pagado por mes de cobro/pago. Los meses sin movimientos aparecen vacíos, no a cero.</p></div>
+        <div class="card"><h2>Avisos</h2><ul class="alert-list" id="alertsMini"></ul></div>
+      </div>
+      <div class="grid2">
+        <div class="card"><h2>Proyectos abiertos</h2><div id="projectsMini"></div></div>
+        <div class="card"><h2>Últimos movimientos</h2><div id="movementsMini"></div></div>
+      </div>
+      <div class="card"><div class="toolbar"><h2 class="grow">Exportar</h2>
+        <button class="btn" data-exp="/v1/export/all.json|pf-finance.json">Todo (JSON)</button>
+        <button class="btn" data-exp="/v1/export/movements.csv|movimientos.csv">Movimientos CSV</button>
+        <button class="btn" data-exp="/v1/export/movements.json|movimientos.json">Movimientos JSON</button>
+        <button class="btn" data-exp="/v1/export/projects.csv|proyectos.csv">Proyectos CSV</button>
+        <button class="btn" data-exp="/v1/export/monthly.csv|evolucion-mensual.csv">Evolución CSV</button>
+        <button class="btn" data-exp="/v1/export/ai-usage.csv|consumo-ia.csv">Consumo IA CSV</button>
+      </div>
+      <p class="muted small">¿Panel vacío? <button class="btn btn-small" id="demoBtn">Cargar datos FICTICIOS [DEMO]</button></p></div>
+    </section>
+
+    <section id="tab-movimientos" hidden>
+      <div class="card">
+        <h2>Registrar movimiento</h2>
+        <div class="row">
+          <label>Tipo<select id="mvKind"><option value="ingreso">Ingreso</option><option value="gasto">Gasto</option></select></label>
+          <label>Estado<select id="mvStatus"></select></label>
+          <label>Importe (base, sin IVA)<input id="mvAmount" placeholder="1.234,56" size="10"></label>
+          <label>IVA<select id="mvVat"><option value="">—</option><option value="21">21 %</option><option value="10">10 %</option><option value="4">4 %</option><option value="0">0 %</option></select></label>
+          <label>Fecha<input id="mvDate" type="date"></label>
+          <label>Vencimiento<input id="mvDue" type="date"></label>
+          <label>Fecha de cobro/pago<input id="mvPaid" type="date"></label>
+        </div>
+        <div class="row mt">
+          <label class="grow">Concepto<input id="mvConcept" placeholder="Qué es"></label>
+          <label>Contraparte (empresa)<input id="mvCp" placeholder="Cliente o proveedor"></label>
+          <label>Categoría<select id="mvCat"></select></label>
+          <label>Nº factura<input id="mvInv" size="12"></label>
+          <label>Proyecto<select id="mvProject"><option value="">— sin proyecto —</option></select></label>
+        </div>
+        <div class="row mt">
+          <label class="check"><input type="checkbox" id="mvEst"> Importe estimado (solo previsto)</label>
+          <label class="grow">Base de la estimación<input id="mvBasis" placeholder="De dónde sale la cifra" disabled></label>
+          <button class="btn primary" id="mvCreate">Registrar</button>
+        </div>
+        <p class="muted small">Importes en euros. Sin datos personales (emails, teléfonos, DNI, IBAN). Si coincide con otro movimiento, se avisa como posible duplicado; no se borra nada solo.</p>
+      </div>
+      <div class="card">
+        <div class="toolbar"><h2 class="grow">Movimientos</h2>
+          <input id="fQ" placeholder="Buscar" size="14">
+          <select id="fKind"><option value="">Ingresos y gastos</option><option value="ingreso">Ingresos</option><option value="gasto">Gastos</option></select>
+          <select id="fStatus"><option value="">Todos los estados</option><option value="previsto">Previsto</option><option value="facturado">Facturado</option><option value="cobrado">Cobrado</option><option value="pagado">Pagado</option></select>
+          <select id="fProject"><option value="">Todos los proyectos</option><option value="none">Sin proyecto</option></select>
+          <input id="fMonth" type="month" title="Mes contable">
+          <label class="check"><input type="checkbox" id="fVoided"> Ver anulados</label>
+        </div>
+        <div id="movements"></div>
+      </div>
+      <div class="card"><h2>Importar CSV</h2>
+        <p class="muted small">Columnas: <span class="mono">fecha;tipo;estado;importe;iva;concepto;contraparte;categoria;factura;vencimiento;fecha_pago;proyecto;estimado;base_estimacion</span>. Las filas idénticas a un movimiento existente se omiten; las demás coincidencias se señalan como posibles duplicados.</p>
+        <div class="row"><input type="file" id="csvFile" accept=".csv,text/csv"><button class="btn" id="csvImport">Importar</button></div>
+      </div>
+    </section>
+
+    <section id="tab-proyectos" hidden>
+      <div class="card"><h2>Nuevo proyecto</h2>
+        <div class="row">
+          <label class="grow">Nombre<input id="pjName"></label>
+          <label>Cliente<select id="pjClient"><option value="">—</option></select></label>
+          <label>Presupuesto de venta<input id="pjIncome" placeholder="opcional" size="10"></label>
+          <label>Presupuesto de coste<input id="pjCost" placeholder="opcional" size="10"></label>
+          <label>Inicio<input id="pjStart" type="date"></label>
+          <button class="btn primary" id="pjCreate">Crear</button>
+          <button class="btn" id="pjImport">Importar de PF PROJECT MANAGER</button>
+        </div>
+      </div>
+      <div class="card"><h2>Proyectos: resultado y presupuesto</h2><div id="projects"></div>
+        <p class="muted small">Caja = cobrado − pagado (hechos). Previsión = todo lo previsto y estimado (estimación). Uso del presupuesto = pagado / presupuesto de coste.</p></div>
+    </section>
+    <section id="tab-proyecto" hidden><div id="project"></div></section>
+
+    <section id="tab-clientes" hidden>
+      <div class="card"><h2>Nuevo cliente</h2>
+        <div class="row"><label class="grow">Nombre del negocio<input id="clName"></label><label>Sector<input id="clSector"></label><label>Municipio<input id="clLocation"></label>
+          <button class="btn primary" id="clCreate">Crear</button><button class="btn" id="clImport">Importar ganados de PF COMMERCE</button></div>
+        <p class="muted small">Solo datos del negocio. Las notas con emails, teléfonos, DNI o IBAN se rechazan.</p></div>
+      <div class="card"><h2>Clientes</h2><div id="clients"></div></div>
+    </section>
+
+    <section id="tab-presupuestos" hidden>
+      <div class="card"><h2>Presupuesto mensual por categoría de gasto</h2>
+        <div class="row"><label>Categoría<select id="bgCat"></select></label><label>Mes<input id="bgMonth" type="month"></label><label>Importe<input id="bgAmount" size="10"></label><button class="btn primary" id="bgSave">Guardar</button></div></div>
+      <div class="card"><h2>Por categoría: presupuesto frente a real</h2><div id="budgetCats"></div></div>
+      <div class="card"><h2>Por proyecto: presupuesto frente a real</h2><div id="budgetProjects"></div></div>
+    </section>
+
+    <section id="tab-ia" hidden>
+      <div class="toolbar"><input id="aiMonth" type="month" title="Mes"><button class="btn" id="aiSync">Leer consumo de los agentes</button></div>
+      <div class="notice" id="aiRate"></div>
+      <div class="grid2">
+        <div class="card"><h2>Estimaciones por consumo <span class="ftype ft-estimacion">estimación</span></h2><div id="aiEst"></div></div>
+        <div class="card"><h2>Gastos reales de IA, herramientas y hosting <span class="ftype ft-hecho">hecho</span></h2><div id="aiReal"></div></div>
+      </div>
+      <div class="card"><h2>Consumo por agente y modelo</h2><div id="aiAgents"></div></div>
+    </section>
+
+    <section id="tab-evolucion" hidden>
+      <div class="card"><div class="toolbar"><h2 class="grow">Evolución mensual</h2><label>Desde<input id="evFrom" type="month"></label><label>Hasta<input id="evTo" type="month"></label></div>
+        <div id="chartBig"></div><div id="monthly"></div></div>
+    </section>
+
+    <section id="tab-revision" hidden>
+      <div class="card"><h2>Desviaciones y avisos</h2><ul class="alert-list" id="alerts"></ul></div>
+      <div class="card"><h2>Posibles duplicados</h2><p class="muted small">Se señalan, nunca se borran solos. Anula el que sobre o márcalo como «no es duplicado».</p><div id="dups"></div></div>
+    </section>
+
+    <section id="tab-informes" hidden>
+      <div class="card"><h2>Generar informe para revisión humana</h2>
+        <div class="row"><label>Periodo<input id="rpPeriod" placeholder="AAAA-MM, AAAA o vacío" size="16"></label><label>Proyecto<select id="rpProject"><option value="">General</option></select></label><button class="btn primary" id="rpCreate">Generar</button></div>
+        <p class="muted small">Cada informe guarda una huella SHA-256. Lo revisa la persona responsable con su clave; queda constancia de quién y cuándo.</p></div>
+      <div class="card"><h2>Informes</h2><div id="reports"></div></div>
+      <div class="card" id="reportView" hidden></div>
+    </section>
+
+    <section id="tab-ajustes" hidden>
+      <div class="grid2">
+        <div class="card"><h2>Cierre de mes</h2>
+          <p class="muted small">Un mes cerrado no admite cambios en sus movimientos. Cerrar y reabrir exigen la clave de la persona responsable.</p>
+          <div class="row"><label>Mes<input id="cmMonth" type="month"></label><button class="btn primary" id="cmClose">Cerrar mes</button></div>
+          <div id="closed"></div></div>
+        <div class="card"><h2>Límites</h2><ul class="alert-list small">
+          <li>No realiza pagos, cobros, compras ni inversiones.</li>
+          <li>No presenta impuestos ni se conecta a bancos. El IVA es informativo.</li>
+          <li>Cálculos deterministas en céntimos; ningún modelo de IA hace cuentas.</li>
+          <li>No inventa importes: sin movimientos se muestra «sin datos».</li>
+          <li>Costes de IA por consumo = estimaciones; la factura real del proveedor las sustituye.</li>
+        </ul></div>
+      </div>
+      <div class="card"><div class="toolbar"><h2 class="grow">Integraciones</h2><button class="btn btn-small" id="probe">Comprobar conexión</button></div><div id="integrations"></div></div>
+      <div class="card"><h2>Historial de cambios</h2><div id="changes"></div></div>
+      <div class="card"><h2>Registro</h2><pre class="log" id="logs"></pre></div>
+    </section>
+  </main>
+  <dialog id="token-dialog">
+    <form method="dialog">
+      <p>Este agente pide un token de acceso (AGENT_TOKEN).</p>
+      <input id="token-input" type="password" autocomplete="off" aria-label="Token">
+      <button class="btn primary">Entrar</button>
+    </form>
+  </dialog>
+  <dialog id="pass-dialog">
+    <form method="dialog" class="stack">
+      <p id="pass-title"></p>
+      <div id="pass-extra"></div>
+      <label>Clave de la persona responsable<input id="pass-input" type="password" autocomplete="off"></label>
+      <label>Nota o motivo<input id="pass-note" autocomplete="off"></label>
+      <div class="row"><button class="btn primary" value="ok">Confirmar</button><button class="btn" value="cancel">Cancelar</button></div>
+    </form>
+  </dialog>
+  <div id="toast" role="status"></div>
+  <script src="/app.js"></script>
+</body>
+</html>
