@@ -1,0 +1,14 @@
+{
+  "name": "pf-reports",
+  "version": "0.1.0",
+  "private": true,
+  "description": "PF REPORTS: informes de PF Digital. Reúne resultados estructurados de otros agentes y genera informes verificables (diarios, semanales y por proyecto) con fuentes, fechas y agentes responsables. No publica ni envía nada sin aprobación humana.",
+  "type": "module",
+  "engines": { "node": ">=22.5" },
+  "scripts": {
+    "start": "node --disable-warning=ExperimentalWarning src/server.js",
+    "autorizador": "node --disable-warning=ExperimentalWarning src/cli.js autorizador",
+    "test": "node --disable-warning=ExperimentalWarning --test --test-concurrency=1 \"test/*.test.js\"",
+    "check": "node --check src/server.js && node --check src/cli.js && node --check public/app.js && npm test"
+  }
+}

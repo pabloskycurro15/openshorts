@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>PF REPORTS</title>
+  <link rel="stylesheet" href="/style.css">
+  <link rel="stylesheet" href="/reports.css">
+</head>
+<body>
+  <header>
+    <h1>PF <span>REPORTS</span></h1>
+    <span class="sub">Informes de PF Digital · reúne resultados de los agentes; no publica ni envía nada sin aprobación humana</span>
+    <div class="sources"><span class="chip" id="agentChip"><span class="dot"></span><span>…</span></span></div>
+  </header>
+  <nav role="tablist">
+    <button role="tab" data-tab="informes" aria-selected="true">Informes <span class="count" id="cReports">0</span></button>
+    <button role="tab" data-tab="informe" aria-selected="false" hidden id="repTab">Vista previa</button>
+    <button role="tab" data-tab="proyectos" aria-selected="false">Proyectos <span class="count" id="cProjects">0</span></button>
+    <button role="tab" data-tab="resultados" aria-selected="false">Resultados recibidos <span class="count" id="cResults">0</span></button>
+    <button role="tab" data-tab="plantillas" aria-selected="false">Plantillas</button>
+    <button role="tab" data-tab="ajustes" aria-selected="false">Conexiones y registro</button>
+  </nav>
+  <main>
+    <section id="tab-informes">
+      <div class="notice" id="demoNotice" hidden>Hay datos FICTICIOS de demostración ([DEMO]). Bórralos en «Conexiones y registro» antes de usar datos reales.</div>
+      <div class="kpis" id="kpis"></div>
+      <div class="card">
+        <h2>Nuevo informe</h2>
+        <div class="row">
+          <label>Tipo<select id="nType"></select></label>
+          <label>Proyecto<select id="nProject"></select></label>
+          <label id="nDateL">Fecha<input id="nDate" type="date"></label>
+          <label id="nFromL" hidden>Desde<input id="nFrom" type="date"></label>
+          <label id="nToL" hidden>Hasta<input id="nTo" type="date"></label>
+          <label>Plantilla<select id="nTpl"></select></label>
+          <button class="btn primary" id="nGo">Generar borrador</button>
+        </div>
+        <p class="muted small">Se genera con los resultados guardados. Para traer lo último de los agentes, pulsa antes «Leer agentes ahora» en Conexiones. Si los datos no han cambiado, no se crea otra versión.</p>
+      </div>
+      <div class="card">
+        <div class="toolbar">
+          <h2 class="grow">Informes disponibles</h2>
+          <select id="fType" aria-label="Tipo"><option value="">Todos los tipos</option></select>
+          <select id="fProject" aria-label="Proyecto"><option value="">Todos los proyectos</option></select>
+          <select id="fStatus" aria-label="Estado"><option value="">Todos los estados</option></select>
+          <label class="inline">Desde<input id="fFrom" type="date"></label>
+          <label class="inline">Hasta<input id="fTo" type="date"></label>
+          <input id="fQ" placeholder="Buscar en el título" aria-label="Buscar">
+          <button class="btn" data-exp="/v1/export/reports.csv|informes.csv">Lista (CSV)</button>
+        </div>
+        <div id="reportList"></div>
+      </div>
+    </section>
+
+    <section id="tab-informe" hidden>
+      <div class="card" id="repHead"></div>
+      <div class="grid-rep">
+        <div class="card preview" id="repPreview"></div>
+        <aside class="stack">
+          <div class="card"><h2>Versiones</h2><div id="repVersions"></div></div>
+          <div class="card"><h2>Historial</h2><div id="repHistory"></div></div>
+        </aside>
+      </div>
+    </section>
+
+    <section id="tab-proyectos" hidden>
+      <div class="card"><h2>Resultados sin proyecto</h2><p class="muted small">No se asignan solos si el nombre no coincide exactamente: elige a qué proyecto pertenecen.</p><div id="unassigned"></div></div>
+      <div id="projectList"></div>
+    </section>
+
+    <section id="tab-resultados" hidden>
+      <div class="card">
+        <div class="toolbar"><h2 class="grow">Resultados vigentes</h2><select id="rAgent" aria-label="Agente"><option value="">Todos los agentes</option></select></div>
+        <p class="muted small">Lo que han enviado o devuelto los agentes, tal cual. Cada dato lleva su base (hecho, estimación o hipótesis) y su fuente.</p>
+        <div id="resultList"></div>
+      </div>
+    </section>
+
+    <section id="tab-plantillas" hidden>
+      <div id="templateList"></div>
+    </section>
+
+    <section id="tab-ajustes" hidden>
+      <div class="card"><div class="toolbar"><h2 class="grow">Conexiones (solo lectura)</h2><button class="btn" id="probe">Comprobar conexión</button><button class="btn primary" id="syncNow">Leer agentes ahora</button></div><div id="integrations"></div></div>
+      <div class="card"><h2>Últimas lecturas</h2><div id="syncRuns"></div></div>
+      <div class="card"><h2>PDF</h2><p id="pdfInfo" class="muted"></p></div>
+      <div class="card"><div class="toolbar"><h2 class="grow">Demostración</h2><button class="btn" id="demoLoad">Cargar datos ficticios</button><button class="btn btn-danger" id="demoClear">Borrar datos ficticios</button></div><p class="muted small">Los datos de demostración llevan [DEMO] y se marcan como FICTICIOS en todos los informes y exportaciones.</p></div>
+      <div class="card"><h2>Persona responsable</h2><p id="authInfo" class="muted"></p></div>
+      <div class="card"><h2>Registro</h2><pre class="log" id="logs"></pre></div>
+    </section>
+  </main>
+  <dialog id="token-dialog">
+    <form method="dialog">
+      <p>Este agente pide un token de acceso (AGENT_TOKEN).</p>
+      <input id="token-input" type="password" autocomplete="off" aria-label="Token">
+      <button class="btn primary">Entrar</button>
+    </form>
+  </dialog>
+  <dialog id="pass-dialog">
+    <form method="dialog" class="stack">
+      <p id="pass-title"></p>
+      <div id="pass-extra"></div>
+      <label>Clave de la persona responsable<input id="pass-input" type="password" autocomplete="off"></label>
+      <label>Nota o motivo<input id="pass-note" autocomplete="off"></label>
+      <div class="row"><button class="btn primary" value="ok">Confirmar</button><button class="btn" value="cancel">Cancelar</button></div>
+    </form>
+  </dialog>
+  <div id="toast" role="status"></div>
+  <script src="/app.js"></script>
+</body>
+</html>

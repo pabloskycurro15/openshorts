@@ -1,0 +1,29 @@
+# PF REPORTS · pruebas automáticas. Con agentes falsos: sin secretos, envíos ni gasto real.
+name: PF Reports · CI
+
+on:
+  push:
+    paths: ['pf-reports/**', '.github/workflows/pf-reports-ci.yml']
+  pull_request:
+    paths: ['pf-reports/**', '.github/workflows/pf-reports-ci.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pfrep-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: pf-reports
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm run check
