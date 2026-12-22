@@ -517,6 +517,7 @@ export class Agent {
       id: d.id, ticketId: d.ticket_id, clientId: d.client_id, version: d.version, body: d.body, generator: d.generator, sources: J(d.sources_json, []), missing: J(d.missing_json, []),
       warnings: J(d.warnings_json, []), status: d.status, statusLabel: DRAFT_STATUS[d.status], hash: d.hash, quality: J(d.quality_json), approvedBy: d.approved_by, approvedAt: d.approved_at,
       decisionNote: d.decision_note, sentBy: d.sent_by, sentAt: d.sent_at, createdBy: d.created_by, createdAt: d.created_at, updatedAt: d.updated_at,
+      emailSubject: d.email_subject ?? null, writer: J(d.writer_json),
       intact: d.status === 'aprobada' || d.status === 'enviada' ? d.approved_hash === sha(d.body) : null,
     }
   }
@@ -693,6 +694,37 @@ export class Agent {
   }
 
   // ---------- PF QUALITY (opcional; no sustituye la aprobación humana) ----------
+  // PF EMAIL WRITER (modo soporte) da forma de correo al borrador: asunto «Re: …» y firma de la agencia.
+  // El resultado entra como una versión nueva del borrador y pasa por los mismos controles; la aprobación sigue aquí.
+  async emailWithWriter(id, { useModel = false, by = 'api' } = {}) {
+    const d = this.requireDraft(id)
+    if (!['borrador', 'pendiente_aprobacion', 'rechazada'].includes(d.status)) throw new TaskError(409, `El borrador está ${DRAFT_STATUS[d.status].toLowerCase()}`)
+    if (!this.integrations?.configured('pf-email-writer')) throw new TaskError(409, 'PF EMAIL WRITER no está conectado (WRITER_URL)')
+    const t = this.requireTicket(d.ticket_id)
+    const ctx = this.draftContext(t)
+    const payload = {
+      sourceAgent: AGENT_ID, ref: d.id, language: 'es', ticketSubject: t.subject, reply: d.body,
+      client: { name: ctx.client.name, contactName: ctx.client.contact_name ?? undefined },
+      sources: [...ctx.matches.map((m) => ({ type: 'documento', title: m.title, text: m.excerpt })), ...ctx.confirmed.map((c) => ({ type: 'confirmacion', title: c.author, text: c.text }))],
+      otherClientNames: ctx.otherClientNames, generator: useModel ? 'modelo' : 'plantilla', example: Boolean(t.example),
+    }
+    let r
+    try {
+      r = await this.integrations.writerSupportEmail(payload)
+    } catch (e) {
+      throw new TaskError(502, e.message)
+    }
+    if (typeof r?.body !== 'string' || typeof r?.subject !== 'string') throw new TaskError(502, 'PF EMAIL WRITER no devolvió asunto y texto')
+    const out = this.editDraft(id, { body: r.body, reason: `Correo preparado por PF EMAIL WRITER (${r.generator ?? 'plantilla'})` }, by)
+    const writer = { id: r.id ?? null, generator: r.generator ?? null, checks: Array.isArray(r.checks) ? r.checks : [], notes: Array.isArray(r.notes) ? r.notes : [], version: out.version, at: this.now() }
+    // Lo que el Writer bloquea también bloquea aquí la aprobación, hasta que una persona corrija el texto.
+    const writerBlocks = writer.checks.filter((c) => c.level === 'bloqueo').map((c) => ({ code: `writer_${c.code}`, label: `PF EMAIL WRITER: ${c.message}`, text: '', blocking: true }))
+    const warnings = [...out.warnings, ...writerBlocks.filter((w) => !out.warnings.some((x) => x.code === w.code.replace('writer_', '')))]
+    this.db.prepare('update drafts set email_subject = ?, writer_json = ?, generator = ?, warnings_json = ? where id = ?').run(str(r.subject, 200), JSON.stringify(writer), `pf-email-writer${String(r.generator ?? '').startsWith('modelo') ? ' (IA)' : ''}`, JSON.stringify(warnings), id)
+    this.history(t.id, t.client_id, 'correo_writer', `PF EMAIL WRITER preparó el correo «${str(r.subject, 120)}»${writer.checks.length ? ` · ${writer.checks.length} aviso(s) del Writer` : ''}`, by)
+    return this.getDraft(id)
+  }
+
   async submitQuality(id, by = 'api') {
     const d = this.requireDraft(id)
     if (!['borrador', 'pendiente_aprobacion'].includes(d.status)) throw new TaskError(409, `El borrador está ${DRAFT_STATUS[d.status].toLowerCase()}`)

@@ -142,6 +142,10 @@ export function openDb(dataDir) {
   const db = new DatabaseSync(memory ? ':memory:' : path.join(dataDir, 'pf-client-support.sqlite'))
   db.exec('pragma journal_mode = wal; pragma foreign_keys = on; pragma busy_timeout = 5000;')
   db.exec(SCHEMA)
+  // Columnas añadidas después de la v0.1 (correo preparado por PF EMAIL WRITER).
+  const cols = db.prepare('pragma table_info(drafts)').all().map((c) => c.name)
+  if (!cols.includes('email_subject')) db.exec('alter table drafts add column email_subject text')
+  if (!cols.includes('writer_json')) db.exec('alter table drafts add column writer_json text')
   return db
 }
 

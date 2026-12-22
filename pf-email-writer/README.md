@@ -2,7 +2,7 @@
 
 Agente de PF Digital (id `pf-email-writer`). Recibe las fichas de PF CONTACT RESEARCHER y el servicio que queremos ofrecer, y redacta un borrador de correo (asunto y cuerpo). Una persona lo revisa, lo edita si quiere y lo aprueba. Después se exporta en JSON.
 
-**Nunca envía correos.** Tampoco hace llamadas, no busca contactos privados, no toca CITYPULSE y no contrata servicios de pago. El envío será trabajo de PF EMAIL SENDER.
+**Nunca envía correos.** También da forma de correo a las respuestas de PF CLIENT SUPPORT (modo soporte, ver abajo). Tampoco hace llamadas, no busca contactos privados, no toca CITYPULSE y no contrata servicios de pago. El envío será trabajo de PF EMAIL SENDER.
 
 Usa Node 22 y no tiene dependencias externas. Los datos se guardan en un archivo SQLite dentro de `DATA_DIR`.
 
@@ -95,7 +95,7 @@ Authorization: Bearer <token>        (si se configuró)
 
 ## Cómo probarlo
 
-- **Pruebas automáticas:** `npm run check` (18 pruebas). No necesitan red ni claves; el modelo de IA de las pruebas es falso.
+- **Pruebas automáticas:** `npm run check` (21 pruebas). No necesitan red ni claves; el modelo de IA de las pruebas es falso.
 - **A mano:**
   1. «Cargar ejemplos ficticios».
   2. Selecciona los negocios, elige servicio y pulsa «Redactar seleccionados».
@@ -124,12 +124,35 @@ Autenticación: `Authorization: Bearer <AGENT_TOKEN>`. Especificación completa:
 | GET | `/v1/drafts/{id}/versions/{n}` | Una versión antigua |
 | GET | `/v1/history` | Registro de acciones |
 | GET · PUT · DELETE | `/v1/models` · `/v1/models/{id}` · `/v1/models/default` | Modelos de IA |
+| POST · GET | `/v1/support/emails` · `/v1/support/emails?ref=` · `/v1/support/emails/{id}` | Modo soporte (ver abajo) |
 
 Estados de un borrador:
 - `borrador`: redactado a mano o reabierto.
 - `pendiente_revision`: generado o modificado.
 - `aprobado`.
 - `descartado`.
+
+## Modo soporte (para PF CLIENT SUPPORT)
+
+Añadido el 22/12/2026 con autorización del usuario. Está separado del circuito comercial.
+
+- **Qué hace.** PF CLIENT SUPPORT le pasa:
+  - el texto de su borrador de respuesta;
+  - el asunto de la consulta;
+  - el nombre del cliente;
+  - las fuentes: documentación autorizada y lo confirmado por el responsable.
+
+  El Writer devuelve un correo con asunto `Re: …` y la firma de `agencia.json`. Puede usar dos formas:
+  - **Plantilla** (por defecto): mantiene el texto y cambia la despedida genérica por la firma de la agencia.
+  - **Modelo** (`generator: 'modelo'`): reescribe el texto con el contrato HTTP de siempre, pero con `task: 'write_support_email'`.
+- **Sin compromisos inventados.** Bloquea el correo si incluye plazos, promesas, precios o afirmaciones de solución que no estén en las fuentes. También si menciona a otro cliente, pide una contraseña, deja huecos o suena a oferta comercial. Si el texto del modelo tiene un bloqueo, se descarta y se usa la plantilla.
+- **No es publicidad.** Una respuesta a la consulta de un cliente no lleva «Publi:» ni texto de baja. Por eso tampoco puede ofrecer servicios: eso sería una comunicación comercial (art. 21 LSSI).
+- **Ni destinatario ni aprobación aquí.**
+  - No se acepta un campo `recipient`.
+  - La aprobación la hace una persona con su clave en PF CLIENT SUPPORT. Allí se vuelve a comprobar el texto.
+  - El envío lo hace una persona desde su correo.
+- **PF EMAIL SENDER no los ve.** Se guardan en una tabla aparte (`support_emails`) y nunca aparecen en `/v1/drafts` ni en `/v1/drafts/export`. Siempre llevan `readyToSend: false`.
+- En el panel, la pestaña «Soporte» los muestra solo para consulta.
 
 ## Conexión futura con JARVIS (sin modificar JARVIS)
 

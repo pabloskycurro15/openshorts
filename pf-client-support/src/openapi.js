@@ -58,6 +58,7 @@ export function openapi() {
       '/v1/outbox': { get: op('Respuestas aprobadas que una persona tiene que enviar') },
       '/v1/drafts/{id}': { get: op('Borrador con versiones', { parameters: D }), patch: op('Editar borrador (anula una aprobación previa)', { parameters: D, requestBody: body({ type: 'object', required: ['body'], properties: { body: { type: 'string' }, reason: { type: 'string' }, version: { type: 'integer' } } }) }) },
       '/v1/drafts/{id}/request-approval': { post: op('Pedir aprobación humana', { parameters: D }) },
+      '/v1/drafts/{id}/writer': { post: op('Dar forma de correo con PF EMAIL WRITER (modo soporte): asunto «Re: …» y firma; entra como versión nueva y anula una aprobación previa', { parameters: D, requestBody: body({ type: 'object', properties: { useModel: { type: 'boolean', description: 'Que el Writer reescriba con su modelo (si lo tiene); si añade compromisos, se descarta' } } }) }) },
       '/v1/drafts/{id}/quality': { post: op('Enviar a PF QUALITY (opcional)', { parameters: D }) },
       '/v1/drafts/{id}/approve': { post: op('Aprobar con la clave (no envía nada)', { parameters: D, requestBody: body('Approve') }) },
       '/v1/drafts/{id}/reject': { post: op('Rechazar con la clave y una nota', { parameters: D, requestBody: body({ ...pass, required: ['passphrase', 'note'], properties: { ...pass.properties, note: { type: 'string' } } }) }) },

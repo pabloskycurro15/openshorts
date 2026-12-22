@@ -18,6 +18,7 @@
   <nav role="tablist">
     <button role="tab" data-tab="negocios" aria-selected="true">Negocios recibidos<span class="count" id="c-negocios">0</span></button>
     <button role="tab" data-tab="borradores" aria-selected="false">Borradores<span class="count" id="c-borradores">0</span></button>
+    <button role="tab" data-tab="soporte" aria-selected="false">Soporte<span class="count" id="c-soporte">0</span></button>
     <button role="tab" data-tab="historial" aria-selected="false">Historial<span class="count" id="c-historial">0</span></button>
   </nav>
   <main>
@@ -75,6 +76,14 @@
         </div>
       </div>
       <div id="drafts"></div>
+    </section>
+
+    <section id="tab-soporte" hidden>
+      <div class="card">
+        <h2>Correos de soporte para PF CLIENT SUPPORT</h2>
+        <p class="small muted">Respuestas a consultas de clientes. Llegan desde PF CLIENT SUPPORT, que es donde una persona las aprueba con su clave y desde donde se envían a mano. Aquí no se aprueban ni se envían, no tienen destinatario y PF EMAIL SENDER no las ve. No llevan «Publi:» ni baja porque no son publicidad, y por eso no pueden ofrecer servicios.</p>
+      </div>
+      <div id="support"></div>
     </section>
 
     <section id="tab-historial" hidden>

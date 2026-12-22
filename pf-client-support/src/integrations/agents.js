@@ -1,8 +1,8 @@
 // Conexiones de v0.1 (APIs reales, comprobadas en el código de cada agente):
 //  · PF PROJECT MANAGER: importar proyectos (GET /v1/projects). Solo lectura.
 //  · PF QUALITY: revisar un borrador de respuesta (POST /v1/reviews, GET /v1/reviews/{id}). Opcional; no sustituye la aprobación humana.
-//  · PF EMAIL WRITER: solo se comprueba que responde. Su API actual redacta emails comerciales a negocios
-//    (POST /v1/tasks con businessIds) y no tiene una entrada para respuestas de soporte, así que no se le envía nada.
+//  · PF EMAIL WRITER: modo soporte (POST /v1/support/emails). Da forma de correo (asunto «Re: …» y firma de la
+//    agencia) al borrador. Sin destinatario: el correo del cliente nunca sale de aquí. No aprueba ni envía.
 //  · JARVIS: avisos (POST /v1/agent-results). SUPOSICIÓN hasta conocer su API.
 // Los agentes responsables de cada proyecto reciben sus asignaciones por GET /v1/assignments (vía JARVIS) y
 // devuelven lo que confirmen con POST /v1/tickets/{id}/updates. PF CLIENT SUPPORT no escribe en otros agentes.
@@ -12,7 +12,7 @@ export const AGENT_NAMES = { 'pf-project-manager': 'PF PROJECT MANAGER', 'pf-qua
 export const AGENT_NOTES = {
   'pf-project-manager': 'Importa proyectos y sus agentes (lectura).',
   'pf-quality': 'Revisa borradores antes de la aprobación humana (opcional).',
-  'pf-email-writer': 'Sin envío de datos: su API actual es para emails comerciales, no para respuestas de soporte.',
+  'pf-email-writer': 'Modo soporte: da forma de correo (asunto y firma) al borrador. No aprueba ni envía; sin destinatario.',
   jarvis: 'Avisos de borradores pendientes de aprobación (suposición hasta conocer su API).',
 }
 // Agentes y personas a los que se puede asignar una consulta. Los que no existen todavía se marcan.
@@ -54,6 +54,10 @@ export class Integrations {
     const r = await this.req('pf-quality', `/v1/reviews/${encodeURIComponent(id)}`)
     if (r.status !== 'completada') return { done: false, status: r.status, error: r.error ?? null }
     return { done: true, decision: r.review?.decision ?? r.decision, score: r.review?.score ?? r.score ?? null, issues: (r.review?.issues ?? []).map((i) => ({ severity: i.severity, description: i.description, fix: i.fix ?? null })), chainId: r.chainId }
+  }
+
+  writerSupportEmail(body) {
+    return this.req('pf-email-writer', '/v1/support/emails', { method: 'POST', body })
   }
 
   async notifyJarvis(body) {

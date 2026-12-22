@@ -12,6 +12,7 @@ import { openDb } from './db.js'
 import { exampleFichas, fetchFromContactResearcher, parseInput } from './importers.js'
 import { manifest } from './manifest.js'
 import { openapi } from './openapi.js'
+import { SupportWriter } from './support.js'
 
 const PUBLIC = path.join(path.dirname(fileURLToPath(import.meta.url)), '../public')
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml' }
@@ -75,6 +76,7 @@ export function createServer(agent, config, { fetchImpl = globalThis.fetch } = {
     }
   }
   const actor = (req, body) => String(body?.actor ?? body?.requestedBy ?? req.headers['x-requested-by'] ?? 'api').slice(0, 80)
+  const support = new SupportWriter(agent)
   const D = 'draft_[\\w-]+'
   const r = (s) => new RegExp(`^${s}$`)
 
@@ -145,6 +147,13 @@ export function createServer(agent, config, { fetchImpl = globalThis.fetch } = {
       return agent.discard(m[1], { reason: b.reason, actor: actor(req, b) })
     }],
     ['POST', r(`/v1/drafts/(${D})/reopen`), async (req, m) => agent.reopen(m[1], actor(req, await readBody(req)))],
+    // Modo soporte (PF CLIENT SUPPORT): sin destinatario, sin aprobación aquí y fuera de /v1/drafts/export.
+    ['POST', r('/v1/support/emails'), async (req) => {
+      const b = await readBody(req)
+      return [201, await support.write(b, actor(req, b))]
+    }],
+    ['GET', r('/v1/support/emails'), (req, m, q) => ({ items: support.list({ ref: q.get('ref') || undefined }) })],
+    ['GET', r('/v1/support/emails/(sup_[\\w-]+)'), (req, m) => support.get(m[1])],
     ['GET', r('/v1/history'), (req, m, q) => ({ items: agent.history({ draftId: q.get('draftId') || undefined }) })],
     ['GET', r('/v1/models'), () => ({ items: agent.listModels(), default: agent.defaultModelId() })],
     ['PUT', r('/v1/models/default'), async (req) => agent.setDefaultModel((await readBody(req)).id ?? null)],

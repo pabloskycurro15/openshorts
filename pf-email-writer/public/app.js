@@ -5,7 +5,7 @@ const TASK = { pendiente: 'Pendiente', en_curso: 'En curso', redactando: 'Redact
 const LEVEL = { bloqueo: 'Bloquea', confirmar: 'Confirmar', aviso: 'Aviso' }
 const ACTION = {
   creado: 'Creado', regenerado: 'Rehecho', editado: 'Editado', enviado_a_revision: 'A revisión', aprobado: 'Aprobado', aprobacion_anulada: 'Aprobación anulada',
-  descartado: 'Descartado', reabierto: 'Reabierto', tarea_creada: 'Tarea creada', tarea_terminada: 'Tarea terminada', error: 'Error', negocio_borrado: 'Negocio borrado', evidencias: 'Evidencias', modelo_registrado: 'Modelo registrado',
+  descartado: 'Descartado', reabierto: 'Reabierto', tarea_creada: 'Tarea creada', tarea_terminada: 'Tarea terminada', error: 'Error', negocio_borrado: 'Negocio borrado', correo_soporte: 'Correo de soporte', evidencias: 'Evidencias', modelo_registrado: 'Modelo registrado',
 }
 
 let token = sessionStorage.getItem('pfew-token') || ''
@@ -14,6 +14,7 @@ let status = null
 let businesses = []
 let drafts = []
 let tasks = []
+let supportEmails = []
 const selected = new Set()
 const selectedDrafts = new Set()
 const openDrafts = new Set()
@@ -91,11 +92,13 @@ const run = (fn) => async (...args) => {
 
 // ---------- carga ----------
 async function refresh() {
-  ;[status, { items: businesses }, { items: drafts }, { items: tasks }] = await Promise.all([api('/v1/status'), api('/v1/businesses'), api('/v1/drafts'), api('/v1/tasks')])
+  ;[status, { items: businesses }, { items: drafts }, { items: tasks }, { items: supportEmails }] = await Promise.all([api('/v1/status'), api('/v1/businesses'), api('/v1/drafts'), api('/v1/tasks'), api('/v1/support/emails')])
   renderStatus()
   renderBusinesses()
   if (!dirty.size) renderDrafts()
   renderHistory()
+  renderSupport()
+  $('#c-soporte').textContent = supportEmails.length
   $('#c-negocios').textContent = businesses.length
   $('#c-borradores').textContent = drafts.filter((d) => d.status !== 'descartado').length
   $('#c-historial').textContent = tasks.length
@@ -245,6 +248,16 @@ function renderDrafts() {
   $('#drafts').replaceChildren(...(list.length ? list.map(draftCard) : [h('div', { class: 'empty' }, 'No hay borradores con este filtro.')]))
 }
 
+// ---------- soporte (solo lectura) ----------
+function renderSupport() {
+  $('#support').replaceChildren(...(supportEmails.length ? supportEmails.map((e) => h('div', { class: 'card' },
+    h('div', { class: 'toolbar' }, h('strong', { class: 'grow' }, e.subject), e.example ? h('span', { class: 'badge b-ejemplo' }, 'FICTICIO') : '', h('span', { class: `badge ${e.blocked ? 'b-error' : 'b-completado'}` }, e.blocked ? 'Con bloqueos' : 'Sin bloqueos')),
+    h('p', { class: 'small muted' }, `${e.clientName} · ${e.sourceAgent} · ${e.ref} · ${e.generator} · ${fmtDate(e.createdAt)}`),
+    e.checks.length ? h('ul', { class: 'small' }, e.checks.map((c) => h('li', {}, `${LEVEL[c.level]}: ${c.message}`))) : '',
+    e.notes.length ? h('p', { class: 'small muted' }, e.notes.join(' · ')) : '',
+    h('pre', { class: 'log' }, e.body))) : [h('div', { class: 'empty' }, 'Todavía no ha llegado ninguna respuesta de PF CLIENT SUPPORT.')]))
+}
+
 // ---------- historial ----------
 function renderHistory() {
   $('#tasks').replaceChildren(...tasks.map((t) => h('div', { class: 'card' },
@@ -262,7 +275,7 @@ for (const b of document.querySelectorAll('nav button')) {
   b.addEventListener('click', () => {
     tab = b.dataset.tab
     for (const x of document.querySelectorAll('nav button')) x.setAttribute('aria-selected', String(x === b))
-    for (const s of ['negocios', 'borradores', 'historial']) $(`#tab-${s}`).hidden = s !== tab
+    for (const s of ['negocios', 'borradores', 'soporte', 'historial']) $(`#tab-${s}`).hidden = s !== tab
     if (tab === 'borradores' && !dirty.size) renderDrafts()
   })
 }

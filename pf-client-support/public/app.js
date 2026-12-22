@@ -322,6 +322,7 @@ function draftBox(d, t) {
     d.warnings.length ? h('ul', { class: 'warn-list' }, d.warnings.map((w) => h('li', {}, `${w.label}${w.text ? `: «${w.text}»` : ''}`))) : '',
     d.decisionNote ? h('div', { class: 'notice bad' }, `Nota de la revisión: ${d.decisionNote}`) : '',
     d.quality ? h('p', { class: 'small' }, `PF QUALITY: ${d.quality.status === 'completada' ? `${d.quality.decision}${d.quality.score !== null ? ` (${d.quality.score})` : ''}${d.quality.issues?.length ? ` · ${d.quality.issues.map((i) => i.description).join(' · ')}` : ''}` : 'en revisión'}`) : '',
+    d.emailSubject ? h('p', { class: 'small' }, h('strong', {}, 'Asunto del correo: '), d.emailSubject, d.writer?.notes?.length ? h('span', { class: 'muted' }, ` · ${d.writer.notes.join(' · ')}`) : '') : '',
     ta,
     d.sources.length ? h('ul', { class: 'src-list' }, d.sources.map((s) => h('li', {}, s.type === 'documento' ? `Documento autorizado: ${s.title} (v${s.version})` : `Confirmado por ${s.author}`))) : h('p', { class: 'muted small' }, 'Sin fuentes: solo acuse de recibo y preguntas.'),
     h('div', { class: 'row mt' },
@@ -342,6 +343,11 @@ function draftBox(d, t) {
         toast('Enviado a PF QUALITY')
         refresh()
       }) }, 'Revisar con PF QUALITY') : '',
+      ['borrador', 'pendiente_aprobacion', 'rechazada'].includes(d.status) && status.integrations.find((i) => i.id === 'pf-email-writer')?.configured ? h('button', { class: 'btn', onclick: run(async () => {
+        const r = await api(`/v1/drafts/${d.id}/writer`, { method: 'POST', body: {} })
+        toast(`PF EMAIL WRITER preparó el correo «${r.emailSubject}». Revísalo antes de aprobar.`)
+        refresh()
+      }) }, 'Dar forma de correo (PF EMAIL WRITER)') : '',
       ['borrador', 'pendiente_aprobacion', 'aprobada'].includes(d.status) ? h('button', { class: 'btn btn-danger', onclick: run(async () => {
         const p = await askPass('Rechazar el borrador: escribe en la nota qué hay que corregir')
         if (!p) return
@@ -350,7 +356,7 @@ function draftBox(d, t) {
         refresh()
       }) }, 'Rechazar') : '',
       d.status === 'aprobada' ? [h('button', { class: 'btn', onclick: run(async () => {
-        await navigator.clipboard.writeText(d.body)
+        await navigator.clipboard.writeText(d.emailSubject ? `Asunto: ${d.emailSubject}\n\n${d.body}` : d.body)
         toast('Texto copiado: envíalo tú desde tu correo o canal')
       }) }, 'Copiar texto'), h('button', { class: 'btn primary', onclick: run(() => markSent(d, t)) }, 'Ya la he enviado')] : '',
       !['enviada', 'descartada'].includes(d.status) ? h('button', { class: 'btn btn-small', onclick: run(async () => {
@@ -382,8 +388,8 @@ async function renderDrafts() {
   $('#cDrafts').textContent = pend.items.length + out.items.length
   const row = (d, acts) => h('tr', {}, h('td', {}, badge(d.priority ?? 'media', d.priority ?? '')), h('td', {}, d.clientName), h('td', { class: 'clickable', onclick: () => openTicket(d.ticketId) }, d.subject, demo(d.example)), h('td', {}, `v${d.version}`), h('td', {}, d.warnings?.length ? h('span', { class: 'b-rechazada' }, `${d.warnings.length} aviso(s)`) : '—'), h('td', {}, fmt(d.updatedAt)), h('td', { class: 'acts' }, acts))
   $('#pendingDrafts').replaceChildren(pend.items.length ? table(['Prioridad', 'Cliente', 'Asunto', 'Versión', 'Avisos', 'Actualizado', ''], pend.items.map((d) => row(d, [h('button', { class: 'btn btn-small', onclick: () => openTicket(d.ticketId) }, 'Revisar'), h('button', { class: 'btn btn-small primary', onclick: run(() => approve(d)) }, 'Aprobar')]))) : empty('Nada pendiente de aprobación.'))
-  $('#outbox').replaceChildren(out.items.length ? table(['Cliente', 'Asunto', 'Canal', 'Aprobada por', ''], out.items.map((d) => h('tr', {}, h('td', {}, d.clientName), h('td', { class: 'clickable', onclick: () => openTicket(d.ticketId) }, d.subject), h('td', {}, d.channelLabel), h('td', {}, `${d.approvedBy} · ${fmt(d.approvedAt)}`), h('td', { class: 'acts' }, h('button', { class: 'btn btn-small', onclick: run(async () => {
-    await navigator.clipboard.writeText(d.body)
+  $('#outbox').replaceChildren(out.items.length ? table(['Cliente', 'Asunto', 'Canal', 'Aprobada por', ''], out.items.map((d) => h('tr', {}, h('td', {}, d.clientName), h('td', { class: 'clickable', onclick: () => openTicket(d.ticketId) }, d.subject, d.emailSubject ? h('div', { class: 'muted small' }, `Correo: ${d.emailSubject}`) : ''), h('td', {}, d.channelLabel), h('td', {}, `${d.approvedBy} · ${fmt(d.approvedAt)}`), h('td', { class: 'acts' }, h('button', { class: 'btn btn-small', onclick: run(async () => {
+    await navigator.clipboard.writeText(d.emailSubject ? `Asunto: ${d.emailSubject}\n\n${d.body}` : d.body)
     toast('Texto copiado')
   }) }, 'Copiar'), h('button', { class: 'btn btn-small primary', onclick: run(() => markSent(d)) }, 'Ya la he enviado'))))) : empty('Ninguna respuesta aprobada pendiente de enviar.'))
   $('#allDrafts').replaceChildren(all.items.length ? table(['Cliente', 'Asunto', 'Estado', 'Versión', 'Origen', 'Actualizado'], all.items.map((d) => h('tr', { class: 'clickable', onclick: () => openTicket(d.ticketId) }, h('td', {}, d.clientName), h('td', {}, d.subject, demo(d.example)), h('td', {}, badge(d.status, d.statusLabel)), h('td', {}, `v${d.version}`), h('td', { class: 'small' }, d.generator), h('td', {}, fmt(d.updatedAt))))) : empty('Sin borradores.'))

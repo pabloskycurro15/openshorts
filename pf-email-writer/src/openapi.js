@@ -74,6 +74,19 @@ export function openapi(agent) {
       },
       '/v1/drafts/{id}/discard': { post: op('Descartar', { 200: json(ref('Draft')) }, { parameters: [draftId] }) },
       '/v1/drafts/{id}/reopen': { post: op('Reabrir un descartado', { 200: json(ref('Draft')) }, { parameters: [draftId] }) },
+      '/v1/support/emails': {
+        post: op('Modo soporte: correo de respuesta a partir del borrador de PF CLIENT SUPPORT (sin destinatario; no se aprueba ni se envía aquí)', { 201: json({ type: 'object' }, 'Correo de soporte'), 400: err('Datos que faltan o destinatario incluido'), 409: err('Falta configurar la agencia') }, {
+          requestBody: body({ type: 'object', required: ['sourceAgent', 'ref', 'client', 'ticketSubject', 'reply'], properties: {
+            sourceAgent: { type: 'string', example: 'pf-client-support' }, ref: { type: 'string', description: 'Id del borrador o la consulta en el agente de origen' },
+            client: { type: 'object', properties: { name: { type: 'string' }, contactName: { type: 'string' } } }, language: { enum: ['es', 'en'] },
+            ticketSubject: { type: 'string' }, reply: { type: 'string', description: 'Texto del borrador de soporte' },
+            sources: { type: 'array', items: { type: 'object', properties: { type: { type: 'string' }, title: { type: 'string' }, text: { type: 'string' } } }, description: 'Documentación autorizada y confirmaciones del responsable' },
+            otherClientNames: { type: 'array', items: { type: 'string' } }, generator: { enum: ['plantilla', 'modelo'] }, modelId: { type: 'string' }, example: { type: 'boolean' },
+          } }),
+        }),
+        get: op('Correos de soporte preparados', { 200: json({ type: 'object' }) }, { parameters: [p('ref', 'Filtrar por referencia del agente de origen', 'query')] }),
+      },
+      '/v1/support/emails/{id}': { get: op('Un correo de soporte', { 200: json({ type: 'object' }), 404: err('No encontrado') }, { parameters: [p('id', 'Id (sup_…)')] }) },
       '/v1/history': { get: op('Historial de acciones', { 200: json({ type: 'object' }) }) },
       '/v1/models': { get: op('Modelos de IA registrados', { 200: json({ type: 'object' }) }) },
       '/v1/models/default': { put: op('Elegir el modelo por defecto (id o null)', { 200: json({ type: 'object' }) }, { requestBody: body({ type: 'object', properties: { id: { type: ['string', 'null'] } } }) }) },

@@ -267,3 +267,57 @@ test('demo FICTICIA: identificada, idempotente y con los casos de prueba', async
   assert.equal(agent.docSuggestions().length, 1)
   assert.equal(agent.stats().resolved, 2)
 })
+
+test('PF EMAIL WRITER (modo soporte): da forma de correo, entra como versión nueva y la aprobación sigue aquí', async () => {
+  let writerReply = null
+  const fetchImpl = fakeFetch((url, init) => {
+    if (url === 'http://w.local/v1/support/emails' && init.method === 'POST') {
+      const b = JSON.parse(init.body)
+      writerReply = b
+      return { status: 201, json: { id: 'sup_1', subject: `Re: ${b.ticketSubject}`, body: `${b.reply.replace(/\n\nUn saludo,[\s\S]*$/, '')}\n\nUn saludo,\nPat Prueba\nAgencia de Pruebas`, generator: 'plantilla', checks: [], notes: [], readyToSend: false } }
+    }
+    return { status: 404 }
+  })
+  const { agent } = makeAgent({ now: clock(), fetchImpl, env: { WRITER_URL: 'http://w.local' } })
+  const { a, pa } = twoClients(agent)
+  const t = agent.createTicket({ clientId: a.id, projectId: pa.id, subject: 'Un pedido no aparece en el panel', message: 'Un pedido del formulario no aparece en el panel desde ayer, en el ordenador. Llamadme al 612 345 678' }, 't')
+  const d = await agent.prepareDraft(t.id, {})
+  agent.approveDraft(d.id, { passphrase: PASS })
+  await assert.rejects(agent.emailWithWriter(d.id, {}), err(409, /aprobada/))
+  agent.editDraft(d.id, { body: `${d.body}\n` }, 'ana')
+  const w = await agent.emailWithWriter(d.id, { by: 'ana' })
+  assert.equal(w.emailSubject, 'Re: Un pedido no aparece en el panel')
+  assert.match(w.body, /Pat Prueba/)
+  assert.equal(w.status, 'borrador')
+  assert.equal(w.generator, 'pf-email-writer')
+  assert.equal(w.writer.id, 'sup_1')
+  // Al Writer no le llega ningún dato de contacto ni nombres de otros clientes en el texto
+  assert.ok(!('recipient' in writerReply))
+  assert.doesNotMatch(JSON.stringify(writerReply), /612 345 678/)
+  assert.deepEqual(writerReply.otherClientNames, ['Taller Bravo'])
+  assert.ok(writerReply.sources.some((s) => s.type === 'documento'))
+  assert.ok(agent.getTicket(t.id).history.some((h) => h.action === 'correo_writer'))
+  const ap = agent.approveDraft(d.id, { passphrase: PASS, hash: w.hash })
+  assert.equal(ap.emailSubject, w.emailSubject)
+  assert.equal(agent.outbox()[0].emailSubject, w.emailSubject)
+  const { agent: off } = makeAgent({ now: clock() })
+  const c = off.createClient({ name: 'Bar Sin Writer' }, 't')
+  const d2 = await off.prepareDraft(off.createTicket({ clientId: c.id, subject: 'Error', message: 'La web da error' }, 't').id, {})
+  await assert.rejects(off.emailWithWriter(d2.id, {}), err(409, /WRITER_URL/))
+})
+
+test('PF EMAIL WRITER: un bloqueo del Writer impide aprobar hasta que una persona corrija el texto', async () => {
+  const fetchImpl = fakeFetch((url, init) => {
+    const b = JSON.parse(init.body)
+    return { status: 201, json: { id: 'sup_2', subject: `Re: ${b.ticketSubject}`, body: b.reply, generator: 'plantilla', checks: [{ level: 'bloqueo', code: 'huecos', message: 'Quedan [huecos] sin rellenar' }, { level: 'aviso', code: 'asunto_largo', message: 'Asunto largo' }], notes: [] } }
+  })
+  const { agent } = makeAgent({ now: clock(), fetchImpl, env: { WRITER_URL: 'http://w.local' } })
+  agent.setAuthorizer('Ana', PASS)
+  const c = agent.createClient({ name: 'Bar Bloqueo' }, 't')
+  const d = await agent.prepareDraft(agent.createTicket({ clientId: c.id, subject: 'Error en la web', message: 'La web da error' }, 't').id, {})
+  const w = await agent.emailWithWriter(d.id, {})
+  assert.deepEqual(w.warnings.map((x) => x.code), ['writer_huecos'])
+  assert.throws(() => agent.approveDraft(d.id, { passphrase: PASS, confirmCommitments: true }), err(409, /pf email writer/i))
+  agent.editDraft(d.id, { body: `${w.body}\nGracias.` }, 'ana')
+  assert.equal(agent.approveDraft(d.id, { passphrase: PASS }).status, 'aprobada')
+})

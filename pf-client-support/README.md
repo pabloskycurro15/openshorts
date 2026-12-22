@@ -47,7 +47,7 @@ Agente de **atención al cliente** de PF Digital, pensado para integrarse en JAR
 1. JARVIS (o una persona) registra la consulta: `POST /v1/tickets {clientId, projectId?, subject, message, channel}`.
 2. El agente oculta datos, clasifica, detecta lo que falta y si se repite, y asigna al responsable del proyecto.
 3. JARVIS lee `GET /v1/assignments` y pasa la tarea al agente o persona responsable. Este devuelve lo que compruebe con `POST /v1/tickets/{id}/updates {text, author, shareable}`. Es **la única fuente válida** para soluciones y plazos.
-4. `POST /v1/tickets/{id}/draft` prepara el borrador. Opcionalmente, `POST /v1/drafts/{id}/quality` lo envía a PF QUALITY.
+4. `POST /v1/tickets/{id}/draft` prepara el borrador. Son opcionales `POST /v1/drafts/{id}/writer`, para que PF EMAIL WRITER le dé forma de correo, y `POST /v1/drafts/{id}/quality`, para que lo revise PF QUALITY.
 5. `POST /v1/drafts/{id}/request-approval` lo deja pendiente y avisa a JARVIS si está configurado.
 6. La persona responsable aprueba en el panel con su clave, envía el texto ella misma y pulsa «Ya la he enviado» (`POST /v1/drafts/{id}/sent`).
 
@@ -57,7 +57,7 @@ Agente de **atención al cliente** de PF Digital, pensado para integrarse en JAR
 |---|---|---|
 | PF PROJECT MANAGER | `GET /v1/projects` para importar proyectos con su cliente; el responsable por defecto es PF PROJECT MANAGER | Funciona con su API actual |
 | PF QUALITY | `POST /v1/reviews` (tipo `email`) y consulta del resultado. Revisa, pero **no sustituye** la aprobación humana | Funciona con su API actual |
-| PF EMAIL WRITER | Solo se comprueba la conexión | **Limitación:** su API está hecha para prospección comercial (tareas sobre negocios investigados). No tiene entrada para respuestas de soporte. PF EMAIL SENDER solo acepta borradores aprobados de PF EMAIL WRITER. Usarlos para soporte obligaría a modificarlos, y no se ha hecho sin autorización |
+| PF EMAIL WRITER | Modo soporte (`POST /v1/drafts/{id}/writer` → Writer `POST /v1/support/emails`). Da forma de correo al borrador: asunto `Re: …` y firma de `agencia.json`. Con `useModel`, el Writer reescribe con su modelo, y si añade compromisos se descarta. El resultado entra como versión nueva y pasa por los mismos controles. Un bloqueo del Writer también bloquea aquí la aprobación | Funciona (modo añadido al Writer el 22/12/2026 con tu autorización). Al Writer no le llega el correo ni el teléfono del cliente. **PF EMAIL SENDER sigue sin enviar respuestas de soporte**: no las ve y no tienen destinatario. Las envía una persona |
 | JARVIS | `POST /v1/agent-results` cuando hay un borrador pendiente de aprobación | **Suposición**: la API real de JARVIS aún no se conoce. JARVIS también puede leer los eventos y `GET /v1/assignments` |
 | Agentes responsables | Asignación por id (`pf-project-manager`, `pf-quality`, `pf-finance`, `pf-commerce`, `pf-marketing`…) | `pf-design` y `pf-dev` aparecen como «aún no existe»: los atiende una persona |
 
@@ -91,7 +91,7 @@ Todas las rutas `/v1/*` piden `Authorization: Bearer <AGENT_TOKEN>` si está def
 | POST | `/v1/tickets/{id}/status` · `/assign` · `/messages` · `/notes` · `/updates` · `/draft` | Estado, responsable, respuesta del cliente, nota interna, confirmación del responsable, borrador |
 | GET | `/v1/assignments` | Tareas para los responsables (JARVIS) |
 | GET | `/v1/drafts` · `/v1/outbox` · `/v1/drafts/{id}` | Borradores y respuestas aprobadas por enviar |
-| PATCH/POST | `/v1/drafts/{id}` · `/request-approval` · `/quality` · `/approve` · `/reject` · `/discard` · `/sent` | Ciclo del borrador |
+| PATCH/POST | `/v1/drafts/{id}` · `/request-approval` · `/writer` · `/quality` · `/approve` · `/reject` · `/discard` · `/sent` | Ciclo del borrador |
 | GET | `/v1/export/all.json` · `tickets.json` · `tickets.csv` · `drafts.json` | Exportaciones |
 | POST | `/v1/demo/load` | Datos ficticios |
 

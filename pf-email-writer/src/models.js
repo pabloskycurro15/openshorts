@@ -15,13 +15,22 @@ export class HttpModel {
   }
 
   async writeEmail(input) {
+    return this.call('write_email', input)
+  }
+
+  // Modo soporte: reescribe la respuesta de PF CLIENT SUPPORT. Mismo contrato de salida { subject, body }.
+  async writeSupportEmail(input) {
+    return this.call('write_support_email', input)
+  }
+
+  async call(task, input) {
     let res
     try {
       res = await this.fetchImpl(this.endpoint, {
         method: 'POST',
         signal: AbortSignal.timeout(60_000),
         headers: { 'content-type': 'application/json', accept: 'application/json', ...(this.token ? { authorization: `Bearer ${this.token}` } : {}) },
-        body: JSON.stringify({ task: 'write_email', agent: 'pf-email-writer', input }),
+        body: JSON.stringify({ task, agent: 'pf-email-writer', input }),
       })
     } catch {
       throw new ModelError(`No se pudo contactar con el modelo «${this.id}»`)

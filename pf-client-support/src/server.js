@@ -189,6 +189,10 @@ export function createServer(agent, config) {
       return agent.editDraft(m[1], b, actor(req, b))
     }],
     ['POST', r(`/v1/drafts/${D}/request-approval`), async (req, m) => agent.requestApproval(m[1], actor(req, await readBody(req)))],
+    ['POST', r(`/v1/drafts/${D}/writer`), async (req, m) => {
+      const b = await readBody(req)
+      return agent.emailWithWriter(m[1], { useModel: b.useModel === true, by: actor(req, b) })
+    }],
     ['POST', r(`/v1/drafts/${D}/quality`), async (req, m) => agent.submitQuality(m[1], actor(req, await readBody(req)))],
     ['POST', r(`/v1/drafts/${D}/approve`), async (req, m) => agent.approveDraft(m[1], await readBody(req))],
     ['POST', r(`/v1/drafts/${D}/reject`), async (req, m) => agent.rejectDraft(m[1], await readBody(req))],

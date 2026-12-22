@@ -98,6 +98,27 @@ create table if not exists models (
   created_at text not null
 );
 
+-- Correos de soporte (respuestas a clientes) preparados para PF CLIENT SUPPORT. Tabla aparte: no son
+-- borradores comerciales, no tienen destinatario ni aprobación aquí y no salen en /v1/drafts/export.
+create table if not exists support_emails (
+  id            text primary key,
+  source_agent  text not null,
+  ref           text not null,
+  client_name   text not null,
+  language      text not null,
+  subject       text not null,
+  body          text not null,
+  hash          text not null,
+  generator     text not null,
+  checks_json   text not null,
+  notes_json    text not null,
+  sources_count integer not null,
+  example       integer not null default 0,
+  requested_by  text not null,
+  created_at    text not null
+);
+create index if not exists support_ref on support_emails(ref);
+
 create table if not exists settings (
   key   text primary key,
   value text not null
