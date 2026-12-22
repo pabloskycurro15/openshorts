@@ -1,0 +1,29 @@
+# PF CLIENT SUPPORT · pruebas automáticas. Con agentes y modelos falsos: sin secretos, envíos ni gasto real.
+name: PF Client Support · CI
+
+on:
+  push:
+    paths: ['pf-client-support/**', '.github/workflows/pf-client-support-ci.yml']
+  pull_request:
+    paths: ['pf-client-support/**', '.github/workflows/pf-client-support-ci.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pfcs-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: pf-client-support
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm run check

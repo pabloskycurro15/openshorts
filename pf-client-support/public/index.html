@@ -1,0 +1,153 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>PF CLIENT SUPPORT</title>
+  <link rel="stylesheet" href="/style.css">
+  <link rel="stylesheet" href="/support.css">
+</head>
+<body>
+  <header>
+    <h1>PF <span>CLIENT SUPPORT</span></h1>
+    <span class="sub">Atención al cliente · prepara respuestas; no envía nada sin aprobación humana</span>
+    <div class="sources"><span class="chip" id="agentChip"><span class="dot"></span><span>…</span></span></div>
+  </header>
+  <nav role="tablist">
+    <button role="tab" data-tab="resumen" aria-selected="true">Resumen</button>
+    <button role="tab" data-tab="consultas" aria-selected="false">Consultas <span class="count" id="cOpen">0</span></button>
+    <button role="tab" data-tab="consulta" aria-selected="false" hidden id="tktTab">Consulta</button>
+    <button role="tab" data-tab="borradores" aria-selected="false">Borradores y aprobación <span class="count" id="cDrafts">0</span></button>
+    <button role="tab" data-tab="clientes" aria-selected="false">Clientes</button>
+    <button role="tab" data-tab="docs" aria-selected="false">Documentación</button>
+    <button role="tab" data-tab="asignaciones" aria-selected="false">Asignaciones</button>
+    <button role="tab" data-tab="ajustes" aria-selected="false">Conexiones y registro</button>
+  </nav>
+  <main>
+    <section id="tab-resumen">
+      <div class="notice" id="demoNotice" hidden>Hay consultas FICTICIAS de demostración ([DEMO]): clientes y mensajes inventados.</div>
+      <div class="kpis" id="kpis"></div>
+      <div class="grid2">
+        <div class="card"><h2>Consultas abiertas por prioridad</h2><div id="prioBars"></div><h2 class="mt2">Por estado</h2><div id="statusBars"></div></div>
+        <div class="card"><h2>Tiempos (horas)</h2><div id="times"></div><p class="muted small" id="timesNote"></p></div>
+      </div>
+      <div class="grid2">
+        <div class="card"><h2>Prioritarias abiertas</h2><div id="topTickets"></div></div>
+        <div class="card"><h2>Mejoras de documentación</h2><div id="suggestions"></div></div>
+      </div>
+      <div class="card"><div class="toolbar"><h2 class="grow">Resumen para ti</h2><button class="btn" id="sumCopy">Copiar</button><button class="btn" data-exp="/v1/summary.txt|resumen-soporte.txt">Descargar</button></div><pre class="report" id="summaryText"></pre></div>
+      <div class="card"><div class="toolbar"><h2 class="grow">Exportar</h2>
+        <button class="btn" data-exp="/v1/export/all.json|pf-client-support.json">Todo (JSON)</button>
+        <button class="btn" data-exp="/v1/export/tickets.csv|consultas.csv">Consultas CSV</button>
+        <button class="btn" data-exp="/v1/export/tickets.json|consultas.json">Consultas JSON</button>
+        <button class="btn" data-exp="/v1/export/drafts.json|borradores.json">Borradores JSON</button>
+      </div>
+      <p class="muted small">¿Panel vacío? <button class="btn btn-small" id="demoBtn">Cargar datos FICTICIOS [DEMO]</button></p></div>
+    </section>
+
+    <section id="tab-consultas" hidden>
+      <div class="card">
+        <h2>Registrar consulta o incidencia</h2>
+        <div class="row">
+          <label>Cliente<select id="tkClient"><option value="">— elige —</option></select></label>
+          <label>Proyecto<select id="tkProject"><option value="">— sin proyecto —</option></select></label>
+          <label>Canal<select id="tkChannel"></select></label>
+          <label class="grow">Asunto<input id="tkSubject" placeholder="Resumen en una línea"></label>
+        </div>
+        <label class="mt">Mensaje del cliente<textarea id="tkMessage" rows="4" placeholder="Pega aquí el mensaje. Emails, teléfonos, documentos, tarjetas y contraseñas se ocultan al guardar."></textarea></label>
+        <div class="row mt">
+          <label>Categoría<select id="tkCategory"><option value="">Automática</option></select></label>
+          <label>Prioridad<select id="tkPriority"><option value="">Automática</option></select></label>
+          <button class="btn primary" id="tkCreate">Registrar</button>
+        </div>
+      </div>
+      <div class="card">
+        <div class="toolbar">
+          <input id="fQ" placeholder="Buscar en asuntos" class="grow">
+          <select id="fClient"><option value="">Todos los clientes</option></select>
+          <select id="fStatus"><option value="">Abiertas</option><option value="all">Todas</option></select>
+          <select id="fPriority"><option value="">Todas las prioridades</option></select>
+          <select id="fCategory"><option value="">Todas las categorías</option></select>
+        </div>
+        <div id="tickets"></div>
+      </div>
+    </section>
+
+    <section id="tab-consulta" hidden><div id="ticket"></div></section>
+
+    <section id="tab-borradores" hidden>
+      <div class="notice">Ninguna respuesta sale de aquí. Se aprueba con la clave de la persona responsable, la envía una persona desde su correo o canal habitual y después se registra el envío.</div>
+      <div class="card"><h2>Pendientes de aprobación</h2><div id="pendingDrafts"></div></div>
+      <div class="card"><h2>Aprobadas: pendientes de que una persona las envíe</h2><div id="outbox"></div></div>
+      <div class="card"><h2>Todos los borradores</h2><div id="allDrafts"></div></div>
+    </section>
+
+    <section id="tab-clientes" hidden>
+      <div class="card">
+        <h2>Nuevo cliente</h2>
+        <div class="row">
+          <label class="grow">Nombre del negocio<input id="clName"></label>
+          <label>Sector<input id="clSector"></label>
+          <label>Nombre de pila del contacto (opcional)<input id="clContact" size="14"></label>
+          <button class="btn primary" id="clCreate">Crear</button>
+        </div>
+        <p class="muted small">Solo lo necesario para atender: sin emails, teléfonos ni documentos. Cada cliente ve y usa solo sus propios datos y documentos.</p>
+      </div>
+      <div class="card">
+        <h2>Nuevo proyecto</h2>
+        <div class="row">
+          <label>Cliente<select id="pjClient"><option value="">— elige —</option></select></label>
+          <label class="grow">Nombre<input id="pjName"></label>
+          <label>Responsable<select id="pjRespType"><option value="agente">Agente</option><option value="persona">Persona</option></select></label>
+          <label>Quién<select id="pjAgent"></select><input id="pjPerson" placeholder="Nombre o rol" hidden></label>
+          <button class="btn primary" id="pjCreate">Crear</button>
+          <button class="btn" id="pjImport">Importar de PF PROJECT MANAGER</button>
+        </div>
+      </div>
+      <div class="card"><h2>Clientes</h2><div id="clients"></div></div>
+    </section>
+
+    <section id="tab-docs" hidden>
+      <div class="card">
+        <h2>Añadir documentación</h2>
+        <div class="row">
+          <label>Ámbito<select id="dcScope"><option value="">General de PF Digital</option></select></label>
+          <label class="grow">Título<input id="dcTitle"></label>
+        </div>
+        <label class="mt">Contenido<textarea id="dcBody" rows="5" placeholder="Solo información comprobada. Sin contraseñas ni claves."></textarea></label>
+        <div class="row mt"><button class="btn primary" id="dcCreate">Añadir (queda sin autorizar)</button></div>
+        <p class="muted small">Solo la documentación AUTORIZADA con la clave se usa en las respuestas. Si se cambia, hay que volver a autorizarla. Los documentos de un cliente nunca se usan para otro.</p>
+      </div>
+      <div class="card"><h2>Documentos</h2><div id="docs"></div></div>
+    </section>
+
+    <section id="tab-asignaciones" hidden>
+      <div class="card"><h2>Asignadas a agentes y personas</h2><p class="muted small">JARVIS reparte estas tareas (GET /v1/assignments). El responsable devuelve lo que confirme; solo eso puede usarse como solución o plazo en una respuesta.</p><div id="assignments"></div></div>
+    </section>
+
+    <section id="tab-ajustes" hidden>
+      <div class="card"><div class="toolbar"><h2 class="grow">Conexiones</h2><button class="btn" id="probe">Comprobar conexión</button></div><div id="integrations"></div></div>
+      <div class="card"><h2>Redacción con IA (opcional)</h2><div id="models"></div></div>
+      <div class="card"><h2>Registro</h2><pre class="log" id="logs"></pre></div>
+    </section>
+  </main>
+  <dialog id="token-dialog">
+    <form method="dialog">
+      <p>Este agente pide un token de acceso (AGENT_TOKEN).</p>
+      <input id="token-input" type="password" autocomplete="off" aria-label="Token">
+      <button class="btn primary">Entrar</button>
+    </form>
+  </dialog>
+  <dialog id="pass-dialog">
+    <form method="dialog" class="stack">
+      <p id="pass-title"></p>
+      <div id="pass-extra"></div>
+      <label>Clave de la persona responsable<input id="pass-input" type="password" autocomplete="off"></label>
+      <label>Nota o motivo<input id="pass-note" autocomplete="off"></label>
+      <div class="row"><button class="btn primary" value="ok">Confirmar</button><button class="btn" value="cancel">Cancelar</button></div>
+    </form>
+  </dialog>
+  <div id="toast" role="status"></div>
+  <script src="/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,22 @@
+{
+ "_instrucciones": "Opcional. Copia a modelos.json para cambiar nombres de modelo, precios (USD por millón de tokens) u orden de uso. GPT y Gemini necesitan nombre de modelo y precio para poder usarse.",
+ "models": [
+  {
+   "id": "gpt",
+   "model": "nombre-del-modelo-gpt",
+   "inputPerM": null,
+   "outputPerM": null
+  },
+  {
+   "id": "gemini-flash",
+   "model": "nombre-del-modelo-gemini-flash",
+   "inputPerM": null,
+   "outputPerM": null
+  },
+  {
+   "id": "ollama",
+   "model": "llama3.1"
+  }
+ ],
+ "roles": {}
+}

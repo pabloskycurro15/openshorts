@@ -1,0 +1,17 @@
+{
+  "name": "pf-client-support",
+  "version": "0.1.0",
+  "private": true,
+  "description": "PF CLIENT SUPPORT: atención al cliente de PF Digital. Registra y clasifica consultas, consulta documentación autorizada, prepara borradores y coordina responsables. No envía nada sin aprobación humana.",
+  "type": "module",
+  "engines": { "node": ">=22.5" },
+  "scripts": {
+    "start": "node --disable-warning=ExperimentalWarning src/server.js",
+    "autorizador": "node --disable-warning=ExperimentalWarning src/cli.js autorizador",
+    "test": "node --disable-warning=ExperimentalWarning --test --test-concurrency=1 \"test/*.test.js\"",
+    "check": "node --check src/server.js && node --check src/cli.js && node --check public/app.js && npm test"
+  },
+  "optionalDependencies": {
+    "@anthropic-ai/sdk": "^1.24.0"
+  }
+}
