@@ -121,7 +121,22 @@ cupo de Gemini agotado → avisos y respuesta de Claude Haiku → 0 errores.
 documental) → ejecutadas en orden con Opus/Opus/Sonnet y coste por subtarea → resultado final honesto (sin búsqueda
 web, datos orientativos) → panel de Agentes con los 8 agentes → 0 errores.
 
+### Jarvis Home (2026-12-23)
+`npm run check` → typecheck OK, lint OK (0 avisos), **337/337 pruebas superadas** (283 antes de empezar).
+
+| Archivo | Pruebas | Cubre |
+|---|---|---|
+| `home.test.ts` | 19 | Activación y PIN, permisos por agente, separación PF/Hogar, privacidad familiar, datos, menús, compra, gastos, memoria |
+| `home-tasks.test.ts` | 13 | Reparto, paralelo, dependencias, revisión, continuar, tablero, privacidad de modelos, Home Assistant, API |
+| `google.test.ts` (ampliado) | +1 | Google Tasks y calendarios compartidos |
+| `apps/web/test/hogar.test.tsx` | 7 | PIN (repetir, cancelar, no se guarda), migración de color, mapa sin actividad falsa, formularios, gráficos |
+
+Recorrido en Chromium con proveedor de IA y Home Assistant simulados: crear el PIN, activar, fallar el PIN, dar altas,
+proponer y guardar un menú, abrir una cerradura con PIN y encargar un objetivo a cuatro agentes. Sin errores de página
+ni desbordes a 390, 820 y 1440 px.
+
 ## No probado todavía
+- **Jarvis Home con servicios reales**: Home Assistant, Google Tasks y un modelo de IA de verdad.
 - **Llamadas reales a OpenAI y Gemini** (formatos según su documentación oficial, probados contra simuladores).
 - **Windows 11 real**: instalador, DPAPI, control de ventanas (PowerShell + user32), cierre por nombre de proceso,
   apertura de URLs con `rundll32`, inicio con Windows. Solo hay pruebas de la lógica y del análisis de salidas.

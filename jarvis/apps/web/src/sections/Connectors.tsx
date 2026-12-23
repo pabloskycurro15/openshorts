@@ -2,6 +2,7 @@ import { useState, type FormEvent } from 'react';
 import { AlertTriangle, CheckCircle2, ExternalLink, GitBranch, Globe, Mail, Music, Palette, Phone, ShoppingBag, KeyRound, MessageCircle, Send, Smartphone, Clapperboard, Cable } from 'lucide-react';
 import type { ConnectorInfo } from '@jarvis/shared';
 import { Badge, Button, Dot, Empty, ErrorNote, Panel } from '../components/ui';
+import { IntegrationsPanel } from '../components/Integrations';
 import { core } from '../lib/api';
 import { useCoreData } from '../lib/connection';
 import { timeAgo } from '../lib/labels';
@@ -22,7 +23,8 @@ export function ConnectorsSection() {
         Cada conector está apagado hasta que tú lo actives. Sus credenciales se guardan cifradas en este equipo, sus herramientas solo existen mientras está activo,
         y enviar mensajes o publicar siempre pasa por tu confirmación. {active ? `${active} activo(s).` : 'Ninguno activo.'}
       </p>
-      <div className="grid gap-4 lg:grid-cols-2">
+      <div className="mb-4"><IntegrationsPanel /></div>
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
         {data.map((c) => <ConnectorCard key={c.id} c={c} refresh={refresh} />)}
       </div>
     </div>
@@ -51,7 +53,7 @@ function ConnectorCard({ c, refresh }: { c: ConnectorInfo; refresh: () => Promis
   };
   const save = (e: FormEvent) => {
     e.preventDefault();
-    const changed = Object.fromEntries(Object.entries(values).filter(([, v]) => v.trim() !== ''));
+    const changed = Object.fromEntries(Object.entries(values).filter(([k, v]) => v.trim() !== '' || c.fields.some((f) => f.key === k && !f.secret && !f.required && !!f.value)));
     if (!Object.keys(changed).length) return;
     void run(async () => { await core.configureConnector(c.id, changed); setValues({}); return 'Guardado.'; });
   };
@@ -79,7 +81,7 @@ function ConnectorCard({ c, refresh }: { c: ConnectorInfo; refresh: () => Promis
       </div>
 
       {c.warning && (
-        <div className={`mt-3 flex gap-2 rounded-lg border p-2.5 text-xs ${c.official ? 'border-navy-600 bg-navy-900/60 text-muted' : 'border-amber-500/40 bg-amber-500/10 text-amber-200'}`}>
+        <div className={`mt-3 flex gap-2 rounded-lg border p-2.5 text-xs ${c.official ? 'border-navy-600 bg-navy-900/60 text-muted' : 'border-warn/40 bg-warn/10 text-amber-200'}`}>
           <AlertTriangle size={14} className="mt-0.5 shrink-0" aria-hidden />
           <span>{c.warning}</span>
         </div>
@@ -91,7 +93,7 @@ function ConnectorCard({ c, refresh }: { c: ConnectorInfo; refresh: () => Promis
             <div key={f.key}>
               <label htmlFor={`${c.id}-${f.key}`} className="mb-1 flex items-center gap-2 text-xs text-muted">
                 {f.label}{f.required && <span className="text-accent">*</span>}
-                {f.configured && <span className="flex items-center gap-1 text-emerald-300"><CheckCircle2 size={11} aria-hidden />{f.secret ? 'guardado y cifrado' : ''}</span>}
+                {f.configured && <span className="flex items-center gap-1 text-ok"><CheckCircle2 size={11} aria-hidden />{f.secret ? 'guardado y cifrado' : ''}</span>}
               </label>
               <div className="flex items-center gap-2 rounded-lg border border-navy-600 bg-navy-950/60 px-2.5 focus-within:border-accent">
                 {f.secret && <KeyRound size={13} className="text-dim" aria-hidden />}
@@ -123,7 +125,7 @@ function ConnectorCard({ c, refresh }: { c: ConnectorInfo; refresh: () => Promis
           <Button tone="ghost" onClick={() => { if (confirm(`¿Borrar las credenciales de ${c.name}? Se desactivará.`)) void run(async () => { await core.deleteConnectorCredentials(c.id); return 'Credenciales borradas.'; }); }} disabled={busy}>Borrar credenciales</Button>
         )}
       </div>
-      {msg && <p role="status" className={`mt-2 text-xs ${msg.ok ? 'text-emerald-300' : 'text-red-300'}`}>{msg.text}</p>}
+      {msg && <p role="status" className={`mt-2 text-xs ${msg.ok ? 'text-ok' : 'text-danger'}`}>{msg.text}</p>}
 
       {c.id === 'google' && <GoogleStatus c={c} run={run} busy={busy} />}
       {c.id === 'spotify' && <SpotifyStatus c={c} run={run} busy={busy} />}
@@ -148,12 +150,12 @@ function ConnectorCard({ c, refresh }: { c: ConnectorInfo; refresh: () => Promis
       <div className="mt-3 flex flex-wrap gap-1 border-t border-navy-700 pt-2">
         {c.operations.map((o) => (
           <span key={o.name} title={o.description} className="flex items-center gap-1 rounded bg-navy-800 px-1.5 py-0.5 font-mono text-[10px] text-dim">
-            {o.name}<span className={`h-1.5 w-1.5 rounded-full ${o.risk === 'low' ? 'bg-emerald-400' : o.risk === 'medium' ? 'bg-sky-400' : o.risk === 'high' ? 'bg-amber-400' : 'bg-red-400'}`} aria-label={RISK[o.risk]?.label} />
+            {o.name}<span className={`h-1.5 w-1.5 rounded-full ${o.risk === 'low' ? 'bg-ok' : o.risk === 'medium' ? 'bg-sky-400' : o.risk === 'high' ? 'bg-amber-400' : 'bg-danger'}`} aria-label={RISK[o.risk]?.label} />
           </span>
         ))}
       </div>
       <div className="mt-2 flex gap-4 text-[11px] text-dim">
-        <span>{c.stats.calls} uso(s)</span><span className={c.stats.errors ? 'text-red-300' : ''}>{c.stats.errors} error(es)</span>
+        <span>{c.stats.calls} uso(s)</span><span className={c.stats.errors ? 'text-danger' : ''}>{c.stats.errors} error(es)</span>
         {c.stats.lastUsed && <span>Último: {timeAgo(c.stats.lastUsed)}</span>}
       </div>
       {c.recent.length > 0 && (
@@ -184,7 +186,7 @@ function WhatsAppStatus({ c, run, busy }: { c: ConnectorInfo; run: RunFn; busy: 
     <div className="mt-3 rounded-lg border border-navy-600 bg-navy-950/50 p-3 text-xs">
       {s.state === 'open' && s.me ? (
         <div className="space-y-1">
-          <div className="flex items-center gap-2 text-emerald-300"><Dot tone="ok" pulse />Vinculado como {s.me.name ?? 'tu cuenta'} (···{s.me.number.slice(-3)})</div>
+          <div className="flex items-center gap-2 text-ok"><Dot tone="ok" pulse />Vinculado como {s.me.name ?? 'tu cuenta'} (···{s.me.number.slice(-3)})</div>
           <p className="text-muted">Escribe a JARVIS en tu chat «Mensaje a ti mismo» de WhatsApp. Responderá con el prefijo 🤖.</p>
           <p className="text-dim">{s.chats ?? 0} chat(s) vistos desde la conexión · {s.sendsLastHour ?? 0}/{s.sendLimit ?? 15} envíos esta hora</p>
           <Button tone="ghost" disabled={busy} onClick={() => { if (confirm('¿Desvincular WhatsApp de JARVIS? Se borrará la sesión.')) void run(async () => { await core.connectorAction(c.id, 'logout'); return 'Desvinculado.'; }); }}>Desvincular</Button>
@@ -223,7 +225,7 @@ function TelegramStatus({ c, run, busy }: { c: ConnectorInfo; run: RunFn; busy: 
   return (
     <div className="mt-3 space-y-2 rounded-lg border border-navy-600 bg-navy-950/50 p-3 text-xs">
       <div className="flex items-center gap-2"><Dot tone={s.listening && !s.lastError ? 'ok' : 'warn'} pulse={s.listening} />
-        {s.bot ? <span>Bot <span className="font-mono">@{s.bot}</span> escuchando</span> : 'Conectando…'}{s.lastError && <span className="text-red-300"> · {s.lastError}</span>}</div>
+        {s.bot ? <span>Bot <span className="font-mono">@{s.bot}</span> escuchando</span> : 'Conectando…'}{s.lastError && <span className="text-danger"> · {s.lastError}</span>}</div>
       {owner ? <p className="text-muted">Chat autorizado: <span className="font-mono">{owner}</span>. Solo ese chat puede darle órdenes.</p>
         : <p className="text-amber-200">Escribe cualquier cosa a tu bot en Telegram y autoriza tu chat aquí.</p>}
       {(s.pendingChats ?? []).map((p) => (
@@ -248,7 +250,7 @@ function GoogleStatus({ c, run, busy }: { c: ConnectorInfo; run: RunFn; busy: bo
     <div className="mt-3 space-y-2 rounded-lg border border-navy-600 bg-navy-950/50 p-3 text-xs">
       {s.authorized ? (
         <>
-          <div className="flex items-center gap-2 text-emerald-300"><Dot tone="ok" pulse={c.enabled} />Autorizado{s.account ? ` como ${s.account}` : ''}{!c.enabled && ' · pulsa «Activar»'}</div>
+          <div className="flex items-center gap-2 text-ok"><Dot tone="ok" pulse={c.enabled} />Autorizado{s.account ? ` como ${s.account}` : ''}{!c.enabled && ' · pulsa «Activar»'}</div>
           {c.enabled && <p className="text-dim">{s.sendsLastHour ?? 0}/{s.sendLimit ?? 20} correos enviados esta hora · JARVIS prepara borradores salvo que le pidas enviar.</p>}
           <Button tone="ghost" disabled={busy} onClick={() => { if (confirm('¿Quitar el acceso de JARVIS a tu cuenta de Google?')) void run(async () => { await core.connectorAction(c.id, 'disconnect'); return 'Acceso retirado.'; }); }}>Desconectar Google</Button>
         </>
@@ -274,7 +276,7 @@ function SpotifyStatus({ c, run, busy }: { c: ConnectorInfo; run: RunFn; busy: b
     <div className="mt-3 space-y-2 rounded-lg border border-navy-600 bg-navy-950/50 p-3 text-xs">
       {s.authorized ? (
         <>
-          <div className="flex items-center gap-2 text-emerald-300"><Dot tone="ok" pulse={c.enabled} />Autorizado{s.account ? ` como ${s.account}` : ''}{!c.enabled && ' · pulsa «Activar»'}</div>
+          <div className="flex items-center gap-2 text-ok"><Dot tone="ok" pulse={c.enabled} />Autorizado{s.account ? ` como ${s.account}` : ''}{!c.enabled && ' · pulsa «Activar»'}</div>
           <Button tone="ghost" disabled={busy} onClick={() => void run(async () => { await core.connectorAction(c.id, 'disconnect'); return 'Desconectado.'; })}>Desconectar Spotify</Button>
         </>
       ) : (

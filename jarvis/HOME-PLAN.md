@@ -26,7 +26,7 @@ ejecución en paralelo, revisión antes de entregar, autorización de adulto, es
 **Nuevos** — `packages/core/src/home/` (`store.ts`, `planner.ts`, `tools.ts`, `access.ts`, `reminders.ts`),
 `packages/core/src/agents/` (`home-definitions.ts`, `division.ts`, `presence.ts`, `board.ts`),
 `packages/core/src/connectors/homeassistant.ts`, `packages/core/src/server/home-routes.ts`,
-`apps/web/src/sections/Household.tsx`, y sus pruebas.
+`apps/web/src/sections/{Hogar,ControlCenter}.tsx` y `sections/hogar/`, y sus pruebas.
 
 **Modificados** — `packages/shared/src/index.ts` (contratos), `packages/core/src/storage/db.ts` (migración 12),
 `agents/definitions.ts`, `agents/tasks.ts`, `agents/tools.ts`, `tools/registry.ts`, `memory/store.ts`, `memory/tools.ts`,

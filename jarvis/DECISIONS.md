@@ -61,7 +61,7 @@ Anthropic (Claude), Google (Gemini, ya usado en OpenShorts), OpenAI-compatible y
 con crédito de prepago (5 $ iniciales, sin recarga automática). Sonnet 5.5 y Haiku 5.5 seleccionables.
 JARVIS incluirá además su propio límite de gasto mensual.
 
-## ADR-010 · Identidad visual: naranja y azul oscuro ✅ (decisión del usuario)
+## ADR-010 · Identidad visual: naranja y azul oscuro ⛔ (sustituida por la ADR-027)
 Sustituye a la paleta azul/cian del prompt original. Tokens previstos:
 
 | Token | Valor | Uso |
@@ -264,3 +264,35 @@ Electron. En Node 22 muestra un aviso «experimental» (silenciado); en Node 24 
 - Supabase Storage como destino externo porque el usuario lo tiene y lo autorizó; solo ve datos cifrados. Con el
   plan gratuito lleno (2 proyectos activos) no se crea nada automáticamente.
 - Vigilancia con reglas fijas y explicables (no «IA»): predecibles, sin falsos positivos opacos y sin coste.
+
+## ADR-027 · Azul eléctrico, azul oscuro y modo claro ✅ (petición del usuario, Jarvis Home)
+- Sustituye al naranja de la ADR-010. Acento por defecto `#2F7BFF` en oscuro y `#1F5FE0` en claro; el naranja y los
+  demás acentos siguen disponibles en Configuración. Quien tenía naranja pasa a azul una sola vez.
+- Tema Oscuro (por defecto), Claro o Automático. Todos los colores son variables CSS; no se escriben a mano.
+- Gráficos de una sola serie: el mes anterior va en texto y tabla, porque dos azules no se distinguen bien.
+
+## ADR-028 · Dos divisiones sobre un solo núcleo ✅
+- JARVIS PF y JARVIS HOME comparten núcleo, memoria, tareas, modelos, permisos y auditoría. No hay segundo servicio.
+- La separación la impone el `ToolRegistry`, no el texto de los agentes: un agente PF no puede usar herramientas del
+  hogar, ni al revés. La memoria tiene espacio (`general`, `pf`, `home`).
+- SQLite sigue siendo la única base de datos. Supabase no forma parte del núcleo de JARVIS (solo es destino opcional
+  de copias cifradas), así que no se mueven allí datos familiares.
+
+## ADR-029 · PIN de adulto para lo delicado de casa ✅
+- Cerraduras, alarma, fichas de la familia y activar o desactivar el módulo piden un PIN de 4 a 8 cifras además de la
+  confirmación normal. Se guarda solo su huella (scrypt), con espera tras varios fallos.
+- El PIN lo escribe una persona en la interfaz. Ningún agente ni automatización lo ve ni puede aprobar en su nombre.
+
+## ADR-030 · Los datos del hogar no van a modelos gratuitos ✅
+- Las versiones gratuitas de Gemini pueden usar lo que reciben para mejorar sus productos. Con datos del hogar se usan
+  la IA local o un modelo de pago; si no hay ninguno, JARVIS lo dice y no responde. Se puede permitir en Hogar → Ajustes.
+
+## ADR-031 · Tareas con dependencias, paralelo, revisión y continuación ✅
+- El plan indica qué subtarea espera a cuál; lo independiente va en paralelo. Un supervisor revisa y puede pedir una
+  corrección. Si algo falla o se detiene, se continúa sin repetir lo terminado.
+- El estado de cada agente (`/api/house`) sale de sus subtareas reales. La futura casa 3D leerá esa misma ruta; no se
+  añaden animaciones que no correspondan a trabajo real.
+
+## ADR-032 · Apple Home a través de Home Assistant ✅
+- Apple solo permite controlar HomeKit desde una app firmada con su permiso. JARVIS es un servidor local, así que se
+  conecta a Home Assistant, que sí admite HomeKit y Matter. La interfaz muestra Apple Home como «No disponible».

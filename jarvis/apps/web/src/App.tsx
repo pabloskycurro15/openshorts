@@ -21,13 +21,15 @@ import { TasksSection } from './sections/Tasks';
 import { AgentsSection } from './sections/Agents';
 import { ConnectorsSection } from './sections/Connectors';
 import { AutomationsSection } from './sections/Automations';
+import { HogarSection } from './sections/Hogar';
+import { AdultPinHost } from './components/PinDialog';
 import { Toasts } from './components/Toasts';
 
 import { useEffect } from 'react';
 
 export function App() {
   const { status } = useConnection();
-  const { appearance } = useSettings();
+  const { appearance, light } = useSettings();
   const [route, navigate] = useHashRoute('inicio');
   const section = sectionById(route) ?? SECTIONS[0]!;
 
@@ -51,7 +53,8 @@ export function App() {
       case 'archivos': return <FilesSection />;
       case 'memoria': return <MemorySection />;
       case 'tareas': return <TasksSection />;
-      case 'agentes': return <AgentsSection />;
+      case 'agentes': return <AgentsSection navigate={navigate} />;
+      case 'hogar': return <HogarSection navigate={navigate} />;
       case 'conectores': return <ConnectorsSection />;
       case 'automatizaciones': return <AutomationsSection />;
       case 'conversacion': return <ConversationSection navigate={navigate} />;
@@ -61,8 +64,9 @@ export function App() {
 
   return (
     <div className="jarvis-bg holo-scanlines relative h-full" data-grid={appearance.grid}>
-      <Starfield accent={ACCENTS[appearance.accent].hex} motion={appearance.motion} />
+      {!light && <Starfield accent={ACCENTS[appearance.accent].hex} motion={appearance.motion} />}
       <Toasts />
+      <AdultPinHost />
       <div className="relative z-10 h-full">
         {status === 'no-token' || status === 'unauthorized' ? (
           <ConnectScreen />

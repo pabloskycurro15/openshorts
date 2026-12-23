@@ -122,7 +122,7 @@ export function CommandBar({ onSubtitle, onRoute }: { onSubtitle: (text: string,
         <div className="holo-pill mb-2 flex flex-wrap items-center gap-2 rounded-2xl px-4 py-2 text-sm" role="group" aria-label="Confirmación requerida">
           <ShieldQuestion size={16} className="text-accent" aria-hidden />
           <span className="flex-1">JARVIS pide permiso para usar <span className="font-mono text-amber-200">{approval.tool}</span></span>
-          <button type="button" className="rounded-full bg-accent px-3 py-1 text-xs font-semibold text-bg" onClick={() => void core.resolveApproval(approval.approvalId, 'approved')}>Aprobar</button>
+          <button type="button" className="rounded-full bg-accent px-3 py-1 text-xs font-semibold text-on-accent" onClick={() => void core.resolveApproval(approval.approvalId, 'approved')}>Aprobar</button>
           {(approval.risk === 'low' || approval.risk === 'medium') && <button type="button" className="rounded-full border border-accent/60 px-3 py-1 text-xs text-accent" onClick={() => void core.resolveApproval(approval.approvalId, 'approved_always')}>Siempre</button>}
           <button type="button" className="rounded-full border border-danger/60 px-3 py-1 text-xs text-danger" onClick={() => void core.resolveApproval(approval.approvalId, 'denied')}>Denegar</button>
         </div>
@@ -144,7 +144,7 @@ export function CommandBar({ onSubtitle, onRoute }: { onSubtitle: (text: string,
             className="flex h-10 w-10 items-center justify-center rounded-full bg-danger/80 text-bg"><Square size={14} aria-hidden /></button>
         ) : (
           <button type="submit" aria-label="Enviar" disabled={!input.trim()}
-            className="flex h-10 w-10 items-center justify-center rounded-full bg-accent text-bg shadow-[0_0_20px_var(--accent)] transition-transform hover:scale-105 disabled:opacity-40 disabled:shadow-none">
+            className="flex h-10 w-10 items-center justify-center rounded-full bg-accent text-on-accent shadow-[0_0_20px_var(--accent)] transition-transform hover:scale-105 disabled:opacity-40 disabled:shadow-none">
             <Send size={16} aria-hidden />
           </button>
         )}

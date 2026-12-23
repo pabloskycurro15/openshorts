@@ -169,6 +169,16 @@ El logger censura campos `token`, `apiKey`, `password`, `secret` y la cabecera `
 - Reintentos solo si la ejecución fallida no llegó a hacer nada con efectos.
 - Emergencia: cancela las ejecuciones en curso y omite las nuevas.
 
+### Jarvis Home
+- Apagado por defecto. Un adulto lo activa con su PIN y ve antes los permisos que recibe cada agente; al desactivarlo
+  se retiran. No existe ninguna herramienta que compre, pague o mueva dinero.
+- Los agentes PF no llegan a los datos del hogar ni los del hogar a los de empresa: lo impide el registro de herramientas.
+- Cada persona tiene marcado qué comparte. Lo que no comparte no llega a los agentes; las alergias se respetan en los
+  menús sin mostrarlas.
+- Cerraduras, alarma, persianas, agua y fichas familiares: confirmación y PIN de adulto, lo pida quien lo pida.
+- Home Assistant: solo los dispositivos autorizados en el conector; el token va cifrado.
+- La memoria rechaza contraseñas y claves. Los datos del hogar no van a modelos gratuitos salvo permiso expreso.
+
 ## Pendiente (con fase prevista)
 | Medida | Fase |
 |---|---|

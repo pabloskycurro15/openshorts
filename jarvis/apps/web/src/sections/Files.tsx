@@ -142,7 +142,7 @@ export function FilesSection() {
   };
 
   return (
-    <div className="mx-auto grid max-w-6xl gap-4 lg:grid-cols-2">
+    <div className="mx-auto grid grid-cols-1 max-w-6xl gap-4 lg:grid-cols-2">
       <div className="lg:col-span-2 rounded-lg border border-navy-700 bg-navy-900/50 p-3 text-xs text-muted">
         JARVIS solo puede tocar lo que autorices aquí. Todo lo demás de tu equipo no existe para él. Leer es de riesgo bajo; crear archivos, medio; modificar, mover, borrar (a su papelera), cerrar aplicaciones y ejecutar comandos, alto: siempre te pedirá confirmación.
       </div>
@@ -243,7 +243,7 @@ function ProgramsPanel() {
     <Panel title="Programas" icon={Package} className="lg:col-span-2">
       <p className="mb-3 text-xs text-muted">Programas que JARVIS sabe usar para crear vídeos y contenido. En Windows puede instalarlos por ti con winget (repositorio oficial de Microsoft), siempre con tu confirmación.</p>
       {rows ? (
-        <ul className="grid gap-2 sm:grid-cols-2">
+        <ul className="grid grid-cols-1 gap-2 sm:grid-cols-2">
           {rows.map((p) => (
             <li key={p.id} className="flex items-center gap-3 rounded-lg border border-navy-700 bg-navy-900/50 p-3 text-sm">
               <div className="min-w-0 flex-1">
@@ -265,7 +265,7 @@ function ProgramsPanel() {
           ))}
         </ul>
       ) : <p className="text-sm text-dim">Comprobando…</p>}
-      {msg && <p role="status" className={`mt-2 text-xs ${msg.ok ? 'text-emerald-300' : 'text-red-300'}`}>{msg.text}</p>}
+      {msg && <p role="status" className={`mt-2 text-xs ${msg.ok ? 'text-ok' : 'text-danger'}`}>{msg.text}</p>}
     </Panel>
   );
 }

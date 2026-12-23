@@ -2,6 +2,24 @@
 
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/); versionado semántico.
 
+## [Sin publicar]
+### Añadido
+- **Jarvis Home**: ocho agentes domésticos (Home Manager, Shopping, Kitchen, Maintenance, Family Assistant, Smart Home,
+  Home Finance y Personal Assistant) sobre el mismo núcleo que JARVIS PF. Apagado hasta que un adulto lo activa con PIN.
+- Sección **Hogar**: tareas, averías, compra, despensa, precios, menú y recetas, mantenimiento, agenda y personas,
+  dispositivos, gastos con gráficos, asistente personal y ajustes.
+- Objetivos con dependencias, trabajo en paralelo, revisión, prioridad, historial y «Continuar». Pendientes de PF y Hogar.
+- Conector de Home Assistant, Google Tasks y calendarios compartidos. Panel que dice qué falta en cada integración.
+- Mapa de agentes con su estado real y ruta `/api/house`, preparada para la casa 3D.
+- Temas claro y automático.
+
+### Cambiado
+- Acento azul eléctrico en lugar de naranja (se puede volver a elegir). Inicio y Agentes rehechos con datos reales.
+- La memoria distingue general, PF y hogar, y rechaza contraseñas y claves.
+
+### Al actualizar
+- Google Tasks necesita volver a pulsar «Conectar con Google», porque añade un permiso.
+
 ## [1.4.0] — 2026-12-16
 ### Añadido
 - IA local con Ollama: modelos libres en tu propio equipo (gratis, sin Internet, datos privados), con

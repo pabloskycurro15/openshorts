@@ -1,24 +1,15 @@
 import { useState } from 'react';
-import { Activity, Bell, Boxes, CalendarDays, CloudSun, ShieldAlert, Bot, Workflow } from 'lucide-react';
+import { Activity, Bell, Boxes, CalendarDays, ShieldAlert } from 'lucide-react';
 import { AICore } from '../components/AICore';
 import { CommandBar } from '../components/CommandBar';
 import { Badge, Button, Dot, Meter, Panel, Stat } from '../components/ui';
 import { useConnection, useCoreData } from '../lib/connection';
 import { core, formatBytes, formatDuration, formatUsd } from '../lib/api';
+import { ControlCenter } from './ControlCenter';
 import { useSettings, ACCENTS } from '../lib/settings';
 import { useSystemInfo } from '../lib/useSystem';
 import { useDisplayState } from '../voice/VoiceProvider';
 import { EVENT_LABEL, STATE_LABEL, timeAgo } from '../lib/labels';
-
-function Planned({ icon: Icon, title, phase }: { icon: typeof Bot; title: string; phase: number }) {
-  return (
-    <div className="flex items-center gap-2 text-xs text-muted">
-      <Icon size={13} className="shrink-0 text-dim" aria-hidden />
-      <span className="flex-1 truncate">{title}</span>
-      <Badge>F{phase}</Badge>
-    </div>
-  );
-}
 
 type CalEvent = { id: string; title: string; start: string; allDay: boolean };
 
@@ -61,8 +52,6 @@ export function HomeSection({ navigate }: { navigate: (id: string) => void }) {
   const { data: health } = useCoreData(() => core.health(), [], 15000);
   const { data: pending } = useCoreData(() => core.approvals('pending'));
   const { data: ai } = useCoreData(() => core.aiStatus());
-  const { data: tasks } = useCoreData(() => core.tasks(), [], 6000);
-  const liveTasks = (tasks ?? []).filter((t) => t.status === 'planning' || t.status === 'running');
   const [subtitle, setSubtitle] = useState<{ text: string; live: boolean }>({ text: '', live: false });
   const [routeLabel, setRouteLabel] = useState('');
   const memUsed = info ? 1 - info.memory.freeBytes / info.memory.totalBytes : 0;
@@ -118,22 +107,6 @@ export function HomeSection({ navigate }: { navigate: (id: string) => void }) {
           </div>
         ) : <p className="text-sm text-muted">Esperando datos…</p>}
       </Panel>
-      <Panel title="Agentes trabajando" icon={Bot} actions={<Button tone="ghost" onClick={() => navigate('tareas')}>Tareas</Button>}>
-        {liveTasks.length ? (
-          <ul className="space-y-2">
-            {liveTasks.slice(0, 3).map((t) => {
-              const cur = t.subtasks.find((s) => s.status === 'running' || s.status === 'waiting_approval');
-              const done = t.subtasks.filter((s) => s.status === 'done').length;
-              return (
-                <li key={t.id} className="text-sm">
-                  <div className="flex items-center gap-2"><span className="pulse-dot h-2 w-2 rounded-full bg-accent" aria-hidden /><span className="truncate">{t.title}</span></div>
-                  <div className="ml-4 text-[11px] text-dim">{cur ? `${cur.agentId}: ${cur.title}` : 'Planificando…'} · {done}/{t.subtasks.length || '?'}</div>
-                </li>
-              );
-            })}
-          </ul>
-        ) : <p className="text-sm text-muted">Ningún agente trabajando ahora.</p>}
-      </Panel>
       <Panel title="Confirmaciones" icon={ShieldAlert}>
         {pending?.length
           ? <div className="space-y-2"><p className="text-sm">{pending.length} pendiente{pending.length > 1 ? 's' : ''}.</p><Button tone="accent" onClick={() => navigate('seguridad')}>Revisar</Button></div>
@@ -152,20 +125,18 @@ export function HomeSection({ navigate }: { navigate: (id: string) => void }) {
         ) : <p className="text-sm text-muted">Sin eventos todavía.</p>}
         <div className="mt-4 space-y-1.5 border-t border-navy-700 pt-3">
           <Agenda navigate={navigate} />
-          <Planned icon={CloudSun} title="Tiempo" phase={8} />
-          <Planned icon={Workflow} title="Automatizaciones" phase={9} />
         </div>
       </Panel>
     </div>
   );
 
   return (
-    <div className="mx-auto grid min-h-full max-w-[1500px] gap-6 xl:grid-cols-[290px_1fr_290px]">
+    <div className="mx-auto grid grid-cols-1 min-h-full max-w-[1500px] gap-6 items-start xl:grid-cols-[290px_1fr_290px]">
       <div className="order-2 xl:order-1">{left}</div>
 
       {/* Núcleo flotando en el espacio */}
       <div className="order-1 flex flex-col items-center xl:order-2">
-        <div className="relative aspect-square w-full max-w-[640px]">
+        <div className="core-stage relative aspect-square w-full max-w-[560px]">
           <AICore state={assistant} accent={accent} motion={appearance.motion} particles={appearance.particles} className="h-full w-full" />
         </div>
         <div className="-mt-6 flex flex-col items-center text-center">
@@ -184,6 +155,7 @@ export function HomeSection({ navigate }: { navigate: (id: string) => void }) {
       </div>
 
       <div className="order-3">{right}</div>
+      <div className="order-4 xl:col-span-3"><ControlCenter navigate={navigate} /></div>
     </div>
   );
 }

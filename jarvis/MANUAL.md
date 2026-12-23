@@ -30,6 +30,15 @@
 | Usar IA sin Internet y sin que tus datos salgan del equipo | Configuración → Cerebro → IA local (Ollama) |
 | «¿Qué tiempo hace en Nerja?» | El tiempo (Open-Meteo, gratis) |
 
+### Jarvis Home (la casa)
+1. Abre **Hogar**, crea el PIN de adulto, revisa los permisos y pulsa «Activar con PIN». Si olvidas el PIN no se puede recuperar.
+2. Necesitas una IA local (Ollama) o de pago. Con Gemini gratis, tendrías que permitirlo en Hogar → Ajustes.
+3. Añade personas, despensa y recetas. Los menús salen de tus recetas y los precios, de los que tú apuntes.
+4. Para luces, clima o cerraduras: Conectores → Home Assistant (dirección, token y dispositivos permitidos).
+5. Pide, por ejemplo: «Organiza las compras y comidas de esta semana».
+
+JARVIS no compra ni paga: prepara la lista y apunta los gastos.
+
 ## 4. Seguridad: lo que conviene saber
 - Todo lo que tenga efectos (enviar, publicar, borrar, instalar) **te pide confirmación**; lo crítico, siempre.
 - **Modo emergencia** (Seguridad y permisos): corta todo al instante. Se activa solo ante actividad sospechosa.

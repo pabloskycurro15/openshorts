@@ -21,11 +21,21 @@ export const EVENT_LABEL: Record<string, string> = {
   'tool.invoked': 'Herramienta ejecutada',
   'audit.appended': 'Registro de auditoría',
   'emergency.changed': 'Modo emergencia',
+  'agent.state': 'Estado de un agente',
   'task.updated': 'Tarea de agentes',
   'connector.event': 'Conector',
   'automation.run': 'Automatización',
   'notification': 'Aviso',
 };
+
+const ACTION_LABEL: Record<string, string> = {
+  'task.create': 'Objetivo encargado', 'task.resume': 'Objetivo continuado', 'agent.disable': 'Agente pausado', 'agent.enable': 'Agente activado', 'agent.configure': 'Agente configurado', 'home.settings': 'Ajustes del hogar', 'home.pin.set': 'PIN de adulto cambiado',
+  'approval.approved': 'Operación aprobada', 'approval.denied': 'Operación denegada', 'connector.configure': 'Conector configurado', 'connector.enable': 'Conector activado', 'connector.disable': 'Conector apagado', 'tool.invoke': 'Usó', 'ai.turn': 'Consultó la IA', 'grant.add': 'Permiso concedido',
+};
+/** Nombre legible de una acción del registro; si no tiene, el suyo propio. */
+export const actionLabel = (a: string) => ACTION_LABEL[a] ?? a;
+/** Consultas que hace la propia pantalla al refrescarse: no son actividad de nadie. */
+export const isScreenRead = (action: string, target: string | null) => action === 'tool.invoke' && ['system.info', 'smarthome.devices', 'weather.forecast', 'calendar.events', 'menu.suggest'].includes(target ?? '');
 
 export const PRINCIPAL_LABEL: Record<string, string> = {
   user: 'Usuario',

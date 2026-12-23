@@ -12,7 +12,7 @@ export function MonitorSection() {
   const load = (info.cpu.usagePercent ?? ((info.cpu.loadAvg[0] ?? 0) / info.cpu.cores) * 100) / 100;
 
   return (
-    <div className="mx-auto grid max-w-6xl gap-4 lg:grid-cols-2">
+    <div className="mx-auto grid grid-cols-1 max-w-6xl gap-4 lg:grid-cols-2">
       <Panel title="Procesador" icon={Cpu}>
         <div className="mb-3 flex items-end justify-between">
           <Stat label="Uso de CPU" value={`${(load * 100).toFixed(0)} %`} sub={info.cpu.model} />

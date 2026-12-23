@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { Brain, Check, Link2, Plus, Search, Settings2, Sparkles, Trash2, X } from 'lucide-react';
-import { MEMORY_CATEGORY_LABEL, type Memory, type MemoryCategory, type MemoryHit, type MemoryLink, type MemorySettings, type SemanticStatus } from '@jarvis/shared';
+import { MEMORY_CATEGORY_LABEL, type Memory, type MemoryCategory, type MemoryHit, type MemoryLink, type MemorySettings, type MemorySpace, type SemanticStatus } from '@jarvis/shared';
 import { Badge, Button, Empty, ErrorNote, Panel } from '../components/ui';
 import { core } from '../lib/api';
 import { useConnection } from '../lib/connection';
@@ -26,6 +26,7 @@ function MemoryCard({ m, active, onOpen, onConfirm }: { m: MemoryHit; active: bo
           <Badge tone={m.category === 'personal' ? 'warn' : 'muted'}>{MEMORY_CATEGORY_LABEL[m.category]}</Badge>
           {m.status === 'suggested' && <Badge tone="accent">Sugerencia</Badge>}
           {m.sensitive && <Badge tone="danger">Sensible</Badge>}
+          {m.space !== 'general' && m.space && <Badge tone="accent">{m.space === 'home' ? 'Hogar' : 'PF'}</Badge>}
         </div>
         <p className="mt-1 line-clamp-2 text-xs text-muted">{m.content}</p>
         <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-dim">
@@ -197,7 +198,7 @@ export function MemorySection() {
   const [counts, setCounts] = useState<Record<string, number>>({});
   const [sel, setSel] = useState<string | null>(null);
   const [side, setSide] = useState<'detail' | 'new' | 'settings'>('detail');
-  const [form, setForm] = useState({ category: 'long_term' as MemoryCategory, title: '', content: '', project: '', tags: '' });
+  const [form, setForm] = useState({ category: 'long_term' as MemoryCategory, space: 'general' as MemorySpace, title: '', content: '', project: '', tags: '' });
   const [err, setErr] = useState<string | null>(null);
 
   const load = useCallback(async () => {
@@ -217,8 +218,8 @@ export function MemorySection() {
   const create = async (e: FormEvent) => {
     e.preventDefault();
     try {
-      const m = await core.createMemory({ category: form.category, title: form.title, content: form.content, project: form.project || null, tags: form.tags.split(',').map((t) => t.trim()).filter(Boolean) });
-      setForm({ category: 'long_term', title: '', content: '', project: '', tags: '' });
+      const m = await core.createMemory({ category: form.category, space: form.space, title: form.title, content: form.content, project: form.project || null, tags: form.tags.split(',').map((t) => t.trim()).filter(Boolean) });
+      setForm({ category: 'long_term', space: 'general', title: '', content: '', project: '', tags: '' });
       setSel(m.id);
       setSide('detail');
       await load();
@@ -226,7 +227,7 @@ export function MemorySection() {
   };
 
   return (
-    <div className="mx-auto grid max-w-6xl gap-4 lg:grid-cols-[1.3fr_1fr]">
+    <div className="mx-auto grid grid-cols-1 max-w-6xl gap-4 lg:grid-cols-[1.3fr_1fr]">
       <Panel title="Memoria" icon={Brain} actions={
         <div className="flex gap-1">
           <Button tone="ghost" onClick={() => { setSide('new'); setSel(null); }}><Plus size={14} aria-hidden /> Nuevo</Button>
@@ -262,6 +263,9 @@ export function MemorySection() {
               <div className="mb-1 text-xs tracking-wider text-dim uppercase">Nuevo recuerdo</div>
               <select aria-label="Categoría" value={form.category} onChange={(e) => setForm({ ...form, category: e.target.value as MemoryCategory })} className={input}>
                 {CATS.map((c) => <option key={c} value={c}>{MEMORY_CATEGORY_LABEL[c]}</option>)}
+              </select>
+              <select aria-label="De qué parte es" value={form.space} onChange={(e) => setForm({ ...form, space: e.target.value as MemorySpace })} className={input}>
+                <option value="general">Lo ve todo JARVIS</option><option value="pf">Solo JARVIS PF (empresa)</option><option value="home">Solo JARVIS HOME (casa)</option>
               </select>
               <input aria-label="Título del recuerdo" required placeholder="Título" value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} className={input} />
               <textarea aria-label="Contenido del recuerdo" required rows={5} placeholder="Qué debe recordar JARVIS" value={form.content} onChange={(e) => setForm({ ...form, content: e.target.value })} className={input} />

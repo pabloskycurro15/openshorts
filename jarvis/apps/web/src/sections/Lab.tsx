@@ -13,7 +13,7 @@ export function LabSection() {
   const { appearance } = useSettings();
   const [state, setState] = useState<AssistantState>('thinking');
   return (
-    <div className="mx-auto grid max-w-6xl gap-4 lg:grid-cols-[1.4fr_1fr]">
+    <div className="mx-auto grid grid-cols-1 max-w-6xl gap-4 lg:grid-cols-[1.4fr_1fr]">
       <Panel title="Simulador del núcleo visual" icon={FlaskConical} actions={<Badge tone="accent">Vista previa</Badge>}>
         <div className="mx-auto aspect-square w-full max-w-[480px]">
           <AICore state={state} accent={ACCENTS[appearance.accent].hex} motion={appearance.motion} particles={appearance.particles} className="h-full w-full" />

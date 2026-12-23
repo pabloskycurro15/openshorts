@@ -41,7 +41,7 @@ export function Badge({ tone = 'muted', children }: { tone?: Tone; children: Rea
 
 export function Dot({ tone, pulse }: { tone: Tone; pulse?: boolean }) {
   const bg = { accent: 'bg-accent', ok: 'bg-ok', warn: 'bg-warn', danger: 'bg-danger', muted: 'bg-dim' }[tone];
-  return <span aria-hidden className={`inline-block h-2 w-2 rounded-full ${bg} ${pulse ? 'pulse-dot' : ''}`} />;
+  return <span aria-hidden className={`inline-block h-2 w-2 shrink-0 rounded-full ${bg} ${pulse ? 'pulse-dot' : ''}`} />;
 }
 
 export function Stat({ label, value, sub }: { label: string; value: ReactNode; sub?: ReactNode }) {
@@ -74,7 +74,7 @@ export function Button({ children, onClick, tone = 'default', disabled, type = '
 }) {
   const cls = {
     default: 'border-navy-600 bg-navy-800 text-ink hover:border-accent/60',
-    accent: 'border-accent bg-accent text-bg font-semibold hover:bg-accent-soft',
+    accent: 'border-accent bg-accent text-on-accent font-semibold hover:bg-accent-soft',
     danger: 'border-danger/60 bg-danger/15 text-danger hover:bg-danger/25',
     ghost: 'border-transparent bg-transparent text-muted hover:text-ink',
   }[tone];

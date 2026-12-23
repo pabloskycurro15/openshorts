@@ -1,14 +1,14 @@
 @import 'tailwindcss';
 
 /*
- * Identidad visual JARVIS — naranja y azul oscuro (ADR-010).
+ * Identidad visual JARVIS — azul eléctrico y azul oscuro (ADR-027), con modo claro opcional.
  * El acento es una variable en tiempo de ejecución (--accent) para permitir
  * personalización; el resto de tokens se exponen a Tailwind vía @theme.
  */
 :root {
-  --accent: #ff7a1a;
-  --accent-soft: #ffa552;
-  --accent-rgb: 255 122 26;
+  --accent: #2f7bff;
+  --accent-soft: #7fb0ff;
+  --accent-rgb: 47 123 255;
   color-scheme: dark;
 }
 
@@ -23,6 +23,7 @@
   --color-muted: #8a9bb8;
   --color-dim: #5a6b88;
   --color-amber-200: #ffd3a1;
+  --color-on-accent: #050a14;
   --color-ok: #3ddc97;
   --color-warn: #ffb020;
   --color-danger: #ff4d4f;
@@ -33,6 +34,30 @@
   --font-sans: 'Inter Variable', ui-sans-serif, system-ui, sans-serif;
   --font-mono: 'JetBrains Mono', ui-monospace, monospace;
 }
+
+/* Modo claro: mismos nombres, otros valores. Los tonos «navy» pasan a ser superficies y bordes claros. */
+[data-theme='light'] {
+  color-scheme: light;
+  --color-bg: #eef3fb;
+  --color-navy-950: #f7faff;
+  --color-navy-900: #ffffff;
+  --color-navy-800: #e6eefb;
+  --color-navy-700: #d3dff2;
+  --color-navy-600: #b4c6e4;
+  --color-ink: #0c1a33;
+  --color-muted: #45587a;
+  --color-dim: #5b6d8d;
+  --color-amber-200: #7a4a00;
+  --color-on-accent: #ffffff;
+  --shadow: #5b79ab66;
+  --color-ok: #0a7a4b;
+  --color-warn: #8a5a00;
+  --color-danger: #c22529;
+}
+/* El núcleo se dibuja con luz: en modo claro conserva su propio espacio oscuro. */
+[data-theme='light'] .core-stage { background: radial-gradient(circle at center, #0a1628 0 60%, #0a162800 61.5%); }
+[data-theme='light'] .holo-scanlines::after { display: none; }
+[data-theme='light'] .glow-text { text-shadow: none; }
 
 html,
 body,
@@ -58,7 +83,7 @@ body {
 .jarvis-bg {
   background:
     radial-gradient(1200px 700px at 50% -10%, rgb(var(--accent-rgb) / 0.10), transparent 60%),
-    radial-gradient(900px 600px at 100% 100%, #13284a55, transparent 60%),
+    radial-gradient(900px 600px at 100% 100%, color-mix(in srgb, var(--color-navy-700) 34%, transparent), transparent 60%),
     var(--color-bg);
 }
 .jarvis-bg[data-grid='true']::before {
@@ -67,8 +92,8 @@ body {
   inset: 0;
   pointer-events: none;
   background-image:
-    linear-gradient(#13284a33 1px, transparent 1px),
-    linear-gradient(90deg, #13284a33 1px, transparent 1px);
+    linear-gradient(color-mix(in srgb, var(--color-navy-700) 22%, transparent) 1px, transparent 1px),
+    linear-gradient(90deg, color-mix(in srgb, var(--color-navy-700) 22%, transparent) 1px, transparent 1px);
   background-size: 48px 48px;
   mask-image: radial-gradient(ellipse at center, black 30%, transparent 80%);
 }
@@ -76,10 +101,10 @@ body {
 /* Panel de cristal con filo iluminado */
 .panel {
   position: relative;
-  background: linear-gradient(180deg, #0f2040a8, #0a1628c7);
-  border: 1px solid #1c3866;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--color-navy-800) 66%, transparent), color-mix(in srgb, var(--color-navy-900) 80%, transparent));
+  border: 1px solid var(--color-navy-600);
   border-radius: 16px;
-  box-shadow: 0 0 0 1px #00000040, 0 20px 40px -24px #000;
+  box-shadow: 0 0 0 1px #00000010, 0 20px 40px -24px var(--shadow, #000);
   backdrop-filter: blur(10px);
 }
 .panel::before {
@@ -178,7 +203,7 @@ body {
   opacity: 0.85;
 }
 .panel:hover {
-  box-shadow: 0 0 0 1px rgb(var(--accent-rgb) / 0.25), 0 0 32px -8px rgb(var(--accent-rgb) / 0.45), 0 20px 40px -24px #000;
+  box-shadow: 0 0 0 1px rgb(var(--accent-rgb) / 0.25), 0 0 32px -8px rgb(var(--accent-rgb) / 0.45), 0 20px 40px -24px var(--shadow, #000);
 }
 @keyframes holo-border {
   to { --holo-angle: 360deg; }
@@ -239,7 +264,7 @@ body {
 /* Barra de comandos estilo HUD (pastilla luminosa) */
 .holo-pill {
   position: relative;
-  background: linear-gradient(180deg, #0f2040cc, #070e1ce6);
+  background: linear-gradient(180deg, color-mix(in srgb, var(--color-navy-800) 80%, transparent), color-mix(in srgb, var(--color-navy-950) 90%, transparent));
   border: 1px solid rgb(var(--accent-rgb) / 0.45);
   box-shadow: 0 0 24px -6px rgb(var(--accent-rgb) / 0.55), inset 0 0 18px -10px rgb(var(--accent-rgb) / 0.6);
   backdrop-filter: blur(12px);
@@ -277,3 +302,15 @@ body {
 @media (prefers-reduced-motion: reduce) {
   .holo-scanlines::before, .panel::after, .nav-active::after, .holo-text { animation: none !important; }
 }
+
+/* ═════════════ Mapa de agentes: la luz solo se mueve si el agente trabaja de verdad ═════════════ */
+.agent-node { position: relative; transition: border-color 0.3s, box-shadow 0.3s; }
+.agent-node[data-live='true'] { border-color: rgb(var(--accent-rgb) / 0.9); box-shadow: 0 0 22px -6px rgb(var(--accent-rgb) / 0.9), inset 0 0 18px -12px rgb(var(--accent-rgb)); }
+.agent-node[data-live='true']::after {
+  content: ''; position: absolute; inset: auto 10% 0 10%; height: 2px; border-radius: 2px;
+  background: linear-gradient(90deg, transparent, var(--accent), transparent); background-size: 60% 100%; background-repeat: no-repeat;
+  animation: node-work 1.8s linear infinite;
+}
+@keyframes node-work { from { background-position: -100% 0; } to { background-position: 250% 0; } }
+.scroll-tabs { scrollbar-width: none; }
+.scroll-tabs::-webkit-scrollbar { display: none; }

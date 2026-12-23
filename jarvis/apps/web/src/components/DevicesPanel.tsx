@@ -39,7 +39,7 @@ export function DevicesPanel() {
 
   return (
     <Panel title="Dispositivos" icon={Smartphone} className="lg:col-span-2">
-      <div className="grid gap-6 lg:grid-cols-2">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
         <div className="space-y-3">
           <p className="text-xs text-muted">Usa JARVIS desde el iPhone u otro navegador. Cada dispositivo tiene su propia llave y puedes retirarla cuando quieras.</p>
           {pairing ? (
@@ -70,7 +70,7 @@ export function DevicesPanel() {
             ))}
           </ul>
           <PushToggle />
-          {msg && <p role="status" className={`text-xs ${msg.ok ? 'text-emerald-300' : 'text-red-300'}`}>{msg.text}</p>}
+          {msg && <p role="status" className={`text-xs ${msg.ok ? 'text-ok' : 'text-danger'}`}>{msg.text}</p>}
         </div>
         <RemoteAccess />
       </div>
@@ -123,7 +123,7 @@ function RemoteAccess() {
       </label>
       {data.mode === 'lan' && (data.listening
         ? <div className="rounded bg-navy-950/60 p-2 font-mono text-[11px] text-accent-soft">{data.urls.map((u) => <div key={u}>{u}</div>)}</div>
-        : <p className="text-red-300">{data.error ?? 'No está escuchando'}</p>)}
+        : <p className="text-danger">{data.error ?? 'No está escuchando'}</p>)}
       <div className="flex items-center gap-2 pt-2 text-sm"><Globe size={14} className="text-accent" aria-hidden />Fuera de casa, con HTTPS (recomendado)</div>
       <ol className="list-decimal space-y-0.5 pl-4 text-muted">
         <li>Instala <b>Tailscale</b> (gratis) en el PC y en el iPhone con la misma cuenta.</li>
@@ -138,7 +138,7 @@ function RemoteAccess() {
         {data.publicUrl && <Button tone="ghost" onClick={() => save({ publicUrl: null })}>Quitar</Button>}
       </div>
       {data.publicUrl && <p className="text-dim">Actual: <span className="font-mono">{data.publicUrl}</span></p>}
-      {msg && <p role="status" className={msg.ok ? 'text-emerald-300' : 'text-red-300'}>{msg.text}</p>}
+      {msg && <p role="status" className={msg.ok ? 'text-ok' : 'text-danger'}>{msg.text}</p>}
     </div>
   );
 }

@@ -51,7 +51,7 @@ export function CommandsSection() {
   const [sel, setSel] = useState<string | null>(null);
   const current = tools?.find((t) => t.name === (sel ?? tools[0]?.name));
   return (
-    <div className="mx-auto grid max-w-6xl gap-4 lg:grid-cols-[280px_1fr]">
+    <div className="mx-auto grid grid-cols-1 max-w-6xl gap-4 lg:grid-cols-[280px_1fr]">
       <Panel title="Herramientas" icon={TerminalSquare}>
         {error && <ErrorNote>{error}</ErrorNote>}
         {tools?.length ? (

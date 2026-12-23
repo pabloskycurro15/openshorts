@@ -139,6 +139,12 @@ Todas las rutas salvo `/api/ping` requieren `Authorization: Bearer <token>`.
 | GET / PUT | `/api/memory/settings` | Ajustes y estado del modelo de significado |
 | POST | `/api/memory/semantic/load` | Descargar y preparar el modelo |
 | GET / PUT | `/api/control/config` | Listas blancas de carpetas, aplicaciones y comandos (solo el usuario) |
+| GET | `/api/house` | Estado real de los agentes por zona (mapa y futura casa 3D) |
+| GET | `/api/integrations` | Estado de cada integración y qué falta |
+| GET / DELETE | `/api/board[/:id]` | Pendientes y objetivos de PF y Hogar |
+| GET / PUT | `/api/home/settings` | Activar Jarvis Home y sus ajustes (PIN de adulto) |
+| GET | `/api/home/state` | Datos del hogar para la interfaz |
+| PUT | `/api/home/pin` | Crear o cambiar el PIN de adulto |
 | WS | `/api/events?token=` | Flujo de eventos (`assistant.state`, `approval.*`, `tool.invoked`...) |
 
 ## Modelo de datos (migración 1)

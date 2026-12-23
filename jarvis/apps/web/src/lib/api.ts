@@ -15,6 +15,14 @@ import type {
   DiagnosticsReport,
   SecurityAlert,
   TaskView,
+  TaskDivision,
+  TaskPriority,
+  AgentHistoryEntry,
+  BoardTask,
+  HouseState,
+  HomeSettings,
+  HomeSnapshot,
+  IntegrationStatus,
   Memory,
   MemoryHit,
   MemoryInput,
@@ -42,7 +50,7 @@ export interface DeviceInfo { id: string; name: string; platform: string; create
 export interface RemoteStatus { mode: 'off' | 'lan'; port: number; listening: boolean; error: string | null; addresses: string[]; urls: string[]; publicUrl: string | null }
 
 export class ApiError extends Error {
-  constructor(public status: number, message: string) {
+  constructor(public status: number, message: string, public code?: string) {
     super(message);
   }
 }
@@ -95,14 +103,35 @@ export class CoreClient {
     }
     if (!res.ok) {
       let msg = res.statusText;
+      let code: string | undefined;
       try {
-        msg = ((await res.json()) as { error?: string }).error ?? msg;
+        const b = (await res.json()) as { error?: string; code?: string };
+        msg = b.error ?? msg;
+        code = b.code;
       } catch {
         /* cuerpo vacío */
       }
-      throw new ApiError(res.status, msg);
+      throw new ApiError(res.status, msg, code);
     }
     return (await res.json()) as T;
+  }
+
+  /** Quien pide el PIN en pantalla (AdultPinHost). null = la persona ha cancelado. */
+  askAdultPin: ((message: string) => Promise<string | null>) | null = null;
+
+  /** Repite la petición con el PIN de un adulto si el núcleo lo exige; el PIN no se guarda. */
+  private async withPin<T>(send: (adultPin?: string) => Promise<T>): Promise<T> {
+    let pin: string | undefined;
+    for (;;) {
+      try {
+        return await send(pin);
+      } catch (err) {
+        if (!(err instanceof ApiError) || err.code !== 'adult_pin' || !this.askAdultPin) throw err;
+        const typed = await this.askAdultPin(err.message);
+        if (typed === null) throw new ApiError(403, 'Cancelado: no se ha hecho nada', 'cancelled');
+        pin = typed;
+      }
+    }
   }
 
   ping = () => this.req<{ pong: boolean; api: string }>('/api/ping');
@@ -113,7 +142,25 @@ export class CoreClient {
   approvals = (status?: ApprovalRequest['status']) =>
     this.req<ApprovalRequest[]>(`/api/approvals${status ? `?status=${status}` : ''}`);
   resolveApproval = (id: string, decision: 'approved' | 'approved_always' | 'denied') =>
-    this.req<ToolResult>(`/api/approvals/${id}`, { method: 'POST', body: JSON.stringify({ decision }) });
+    this.withPin((adultPin) => this.req<ToolResult>(`/api/approvals/${id}`, { method: 'POST', body: JSON.stringify({ decision, adultPin }) }));
+
+  /** Ejecuta una herramienta como usuario. Si pide confirmación, `confirm` la resuelve en el momento. */
+  run = async <T = unknown>(tool: string, args: unknown = {}, confirm?: string): Promise<T> => {
+    let r = await this.invoke(tool, args);
+    if (r.status === 'pending_approval') {
+      const yes = !confirm || window.confirm(confirm);
+      const id = r.approvalId;
+      try {
+        r = await this.resolveApproval(id, yes ? 'approved' : 'denied');
+      } catch (err) {
+        await this.resolveApproval(id, 'denied').catch(() => undefined);
+        throw err;
+      }
+      if (!yes) throw new ApiError(0, 'Cancelado: no se ha hecho nada', 'cancelled');
+    }
+    if (r.status === 'ok') return r.output as T;
+    throw new ApiError(0, r.status === 'error' ? r.error : r.status === 'denied' ? r.reason : 'Pendiente de confirmación');
+  };
   grants = () => this.req<GrantInfo[]>('/api/permissions');
   revoke = (principal: Principal, scope?: string) =>
     this.req<{ removed: number }>('/api/permissions/revoke', { method: 'POST', body: JSON.stringify({ principal, scope }) });
@@ -145,9 +192,22 @@ export class CoreClient {
   agents = () => this.req<AgentInfo[]>('/api/agents');
   setAgentEnabled = (id: string, enabled: boolean) => this.req<{ enabled: boolean }>(`/api/agents/${id}`, { method: 'PUT', body: JSON.stringify({ enabled }) });
   tasks = () => this.req<TaskView[]>('/api/tasks');
-  createTask = (goal: string) => this.req<TaskView>('/api/tasks', { method: 'POST', body: JSON.stringify({ goal }) });
+  agentHistory = (id: string) => this.req<AgentHistoryEntry[]>(`/api/agents/${id}/history`);
+  createTask = (goal: string, o: { division?: Exclude<TaskDivision, 'general'>; priority?: TaskPriority } = {}) => this.req<TaskView>('/api/tasks', { method: 'POST', body: JSON.stringify({ goal, ...o }) });
+  resumeTask = (id: string) => this.req<TaskView>(`/api/tasks/${id}/resume`, { method: 'POST', body: '{}' });
   cancelTask = (id: string) => this.req<{ cancelled: boolean }>(`/api/tasks/${id}/cancel`, { method: 'POST', body: '{}' });
   deleteTask = (id: string) => this.req<{ deleted: boolean }>(`/api/tasks/${id}`, { method: 'DELETE' });
+
+  // ── Casa: estado real, tablero y Jarvis Home ──
+  house = () => this.req<HouseState>('/api/house');
+  integrations = () => this.req<IntegrationStatus[]>('/api/integrations');
+  board = (o: { division?: 'pf' | 'home'; kind?: 'goal' | 'item'; open?: boolean } = {}) =>
+    this.req<BoardTask[]>(`/api/board?${new URLSearchParams(Object.entries(o).map(([k, v]) => [k, String(v)])).toString()}`);
+  deleteBoardTask = (id: string) => this.req<{ deleted: boolean }>(`/api/board/${id}`, { method: 'DELETE' });
+  homeSettings = () => this.req<{ settings: HomeSettings; pinSet: boolean; grants: Record<string, string[]> }>('/api/home/settings');
+  homeState = (month?: string) => this.req<HomeSnapshot>(`/api/home/state${month ? `?month=${month}` : ''}`);
+  setHomeSettings = (patch: Partial<HomeSettings>) => this.withPin((adultPin) => this.req<HomeSettings>('/api/home/settings', { method: 'PUT', body: JSON.stringify({ ...patch, adultPin }) }));
+  setHomePin = (pin: string, current?: string) => this.req<{ ok: boolean }>('/api/home/pin', { method: 'PUT', body: JSON.stringify({ pin, current }) });
 
   // ── Conectores ──
   connectors = () => this.req<ConnectorInfo[]>('/api/connectors');
@@ -274,6 +334,10 @@ export interface SystemInfo {
   cpu: { model: string; cores: number; usagePercent?: number; loadAvg: number[] };
   memory: { totalBytes: number; freeBytes: number };
   uptimeSec: number;
+}
+
+export function formatEur(cents: number): string {
+  return (cents / 100).toLocaleString('es-ES', { style: 'currency', currency: 'EUR' });
 }
 
 export function formatBytes(n: number): string {

@@ -39,7 +39,7 @@ function NavItem({ s, active, onSelect, badge }: { s: SectionDef; active: boolea
       >
         <Icon size={16} aria-hidden className={active ? 'text-accent' : 'text-dim group-hover:text-accent-soft'} />
         <span className="flex-1 truncate">{s.label}</span>
-        {!!badge && <span className="rounded-full bg-accent px-1.5 text-[10px] font-bold text-bg">{badge}</span>}
+        {!!badge && <span className="rounded-full bg-accent px-1.5 text-[10px] font-bold text-on-accent">{badge}</span>}
         {!ready && <span className="font-mono text-[10px] text-dim" title={`Disponible en la Fase ${s.phase}`}>F{s.phase}</span>}
       </button>
     </li>

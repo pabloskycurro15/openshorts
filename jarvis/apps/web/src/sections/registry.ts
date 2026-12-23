@@ -1,5 +1,5 @@
 import {
-  Activity, Bot, Brain, Cable, FlaskConical, FolderKanban, History, Home, ListChecks,
+  Activity, Armchair, Bot, Brain, Cable, FlaskConical, FolderKanban, History, Home, ListChecks,
   MessageSquare, Bell, Settings, ShieldCheck, TerminalSquare, Workflow, type LucideIcon,
 } from 'lucide-react';
 
@@ -14,13 +14,14 @@ export interface SectionDef {
   planned?: string[];
 }
 
-/** Las 15 secciones de JARVIS, en el orden del documento de requisitos. */
+/** Las 15 secciones del documento de requisitos, en su orden, más Hogar (Jarvis Home). */
 export const SECTIONS: SectionDef[] = [
   { id: 'inicio', label: 'Inicio', icon: Home, phase: 2, summary: 'Núcleo, estado del sistema y resumen.' },
   { id: 'conversacion', label: 'Conversación', icon: MessageSquare, phase: 3, summary: 'Habla o escribe a JARVIS.' },
   { id: 'tareas', label: 'Centro de tareas', icon: ListChecks, phase: 7, summary: 'Objetivos que reparte el equipo de agentes.' },
+  { id: 'hogar', label: 'Hogar', icon: Armchair, phase: 12, summary: 'Jarvis Home: casa, compras, cocina, familia y cuentas.' },
   { id: 'automatizaciones', label: 'Automatizaciones', icon: Workflow, phase: 9, summary: 'Rutinas por hora, evento o condición, con historial.' },
-  { id: 'conectores', label: 'Conectores', icon: Cable, phase: 8, summary: 'Google, WhatsApp, Telegram, GitHub, Netlify y OpenShorts.' },
+  { id: 'conectores', label: 'Conectores', icon: Cable, phase: 8, summary: 'Google, Home Assistant, WhatsApp, GitHub y más.' },
   { id: 'configuracion', label: 'Configuración', icon: Settings, phase: 2, summary: 'Apariencia, conexión y preferencias.' },
   { id: 'monitor', label: 'Monitor del equipo', icon: Activity, phase: 2, summary: 'Rendimiento del ordenador en tiempo real.' },
   { id: 'historial', label: 'Historial', icon: History, phase: 2, summary: 'Registro de auditoría verificable.' },
@@ -29,7 +30,7 @@ export const SECTIONS: SectionDef[] = [
   { id: 'archivos', label: 'Archivos y proyectos', icon: FolderKanban, phase: 5, summary: 'Carpetas, aplicaciones y comandos autorizados.' },
   { id: 'comandos', label: 'Centro de comandos', icon: TerminalSquare, phase: 2, summary: 'Herramientas disponibles y ejecución manual.' },
   { id: 'memoria', label: 'Memoria', icon: Brain, phase: 6, summary: 'Recuerdos y conocimientos.' },
-  { id: 'agentes', label: 'Agentes', icon: Bot, phase: 7, summary: 'Equipo de agentes especializados.' },
+  { id: 'agentes', label: 'Agentes', icon: Bot, phase: 7, summary: 'JARVIS PF y JARVIS HOME, con su estado real.' },
   { id: 'seguridad', label: 'Seguridad y permisos', icon: ShieldCheck, phase: 2, summary: 'Confirmaciones, permisos y emergencia.' },
 ];
 

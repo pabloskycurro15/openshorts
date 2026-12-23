@@ -1,55 +1,77 @@
-import { Bot, KeyRound } from 'lucide-react';
-import { Badge, Empty, ErrorNote, Panel } from '../components/ui';
+import { useState } from 'react';
+import { KeyRound, Network, Search } from 'lucide-react';
+import type { AgentInfo, HouseAgent } from '@jarvis/shared';
+import { Badge, Button, Empty, ErrorNote, Panel } from '../components/ui';
+import { HouseMap } from '../components/HouseMap';
 import { core, formatUsd } from '../lib/api';
+import { agentIcon, DIVISION_LABEL, isLive, PRESENCE_TONE } from '../lib/agents';
 import { useCoreData } from '../lib/connection';
+import { timeAgo } from '../lib/labels';
+import { openHomeTab } from './Hogar';
 
 const TIER: Record<string, string> = { simple: 'Modelo económico', medium: 'Modelo intermedio', complex: 'Modelo más capaz' };
+const S: Record<string, [string, 'accent' | 'ok' | 'danger' | 'muted' | 'warn']> = { pending: ['En cola', 'muted'], running: ['Trabajando', 'accent'], waiting_approval: ['Espera permiso', 'warn'], done: ['Hecha', 'ok'], failed: ['Fallida', 'danger'], cancelled: ['Cancelada', 'muted'] };
 
-export function AgentsSection() {
+function Detail({ a, live, onChanged, navigate }: { a: AgentInfo; live?: HouseAgent; onChanged: () => void; navigate: (id: string) => void }) {
+  const Icon = agentIcon(a.id);
+  const { data: history } = useCoreData(() => core.agentHistory(a.id), [a.id]);
+  const [err, setErr] = useState<string | null>(null);
+  const working = !!live && isLive(live.presence);
+  const toggle = async () => { try { await core.setAgentEnabled(a.id, !a.enabled); setErr(null); onChanged(); } catch (e) { setErr((e as Error).message); } };
+  return (
+    <Panel>
+      <div className="flex flex-wrap items-start gap-3">
+        <span className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border ${working ? 'border-accent bg-accent/20' : 'border-navy-600 bg-navy-900'}`}><Icon size={20} className="text-accent" aria-hidden /></span>
+        <div className="min-w-[12rem] flex-1">
+          <h2 className="text-lg text-ink">{a.name}</h2>
+          <p className="text-sm text-muted">{a.description}</p>
+          <div className="mt-2 flex flex-wrap gap-1.5">
+            <Badge tone={!a.enabled || live?.needsSetup ? 'muted' : PRESENCE_TONE[a.presence]}>{!a.enabled ? 'Pausado' : live?.needsSetup ? 'Por configurar' : live?.label ?? 'Disponible'}</Badge>
+            <Badge>{DIVISION_LABEL[a.division]}</Badge><Badge>{TIER[a.tier]}</Badge>{a.availableNote && <Badge tone="warn">{a.availableNote}</Badge>}
+          </div>
+          {live?.activity && <p className="mt-2 text-sm text-ink">{live.activity}</p>}
+          {live?.needsSetup && <p className="mt-2 text-sm text-warn">{live.needsSetup}</p>}
+        </div>
+        <div className="flex gap-2">
+          {a.division === 'home' && <Button onClick={() => { openHomeTab(a.id); navigate('hogar'); }}>Abrir su área</Button>}
+          <Button tone={a.enabled ? 'danger' : 'accent'} onClick={() => void toggle()}>{a.enabled ? 'Pausar' : 'Activar'}</Button>
+        </div>
+      </div>
+      {err && <div className="mt-3"><ErrorNote>{err}</ErrorNote></div>}
+      <dl className="mt-4 grid grid-cols-4 gap-2 border-y border-navy-700 py-3 text-center">
+        {([['Tareas', a.stats.subtasks], ['Hechas', a.stats.done], ['Fallos', a.stats.failed], ['Coste', formatUsd(a.stats.costUsd)]] as const).map(([k, v]) => <div key={k} className="flex flex-col-reverse"><dt className="text-xs text-muted">{k}</dt><dd className="text-base text-ink">{v}</dd></div>)}
+      </dl>
+      <div className="mt-4 grid grid-cols-1 gap-4 md:grid-cols-2">
+        <section><h3 className="mb-2 text-xs text-muted">Últimos trabajos</h3>
+          {history?.length ? <ul className="space-y-2">{history.slice(0, 8).map((h) => <li key={h.subtaskId} className="text-sm"><div className="flex items-center gap-2"><span className="min-w-0 flex-1 truncate">{h.title}</span><Badge tone={S[h.status]?.[1] ?? 'muted'}>{S[h.status]?.[0] ?? h.status}</Badge></div><div className="text-xs text-dim">{h.taskTitle}{h.finishedAt && ` · ${timeAgo(h.finishedAt)}`}</div></li>)}</ul> : <Empty>Todavía no ha trabajado.</Empty>}
+          {!!history?.length && <div className="mt-2"><Button tone="ghost" onClick={() => navigate('tareas')}>Ver resultados en Tareas</Button></div>}
+        </section>
+        <section><h3 className="mb-2 text-xs text-muted">Herramientas</h3>
+          <div className="flex flex-wrap gap-1">{a.tools.map((t) => <span key={t} className="rounded bg-navy-800 px-1.5 py-0.5 font-mono text-[11px] text-muted">{t}</span>)}</div>
+          <h3 className="mt-4 mb-2 flex items-center gap-1 text-xs text-muted"><KeyRound size={12} aria-hidden /> Permisos permanentes</h3>
+          {a.grants.length ? <p className="font-mono text-[11px] break-words text-muted">{a.grants.join(', ')}</p> : <p className="text-sm text-muted">Ninguno: cuando necesita uno, te lo pide.</p>}
+        </section>
+      </div>
+    </Panel>
+  );
+}
+
+export function AgentsSection({ navigate }: { navigate: (id: string) => void }) {
   const { data: agents, error, refresh } = useCoreData(() => core.agents(), [], 5000);
+  const { data: house } = useCoreData(() => core.house(), [], 5000);
+  const [sel, setSel] = useState<string | null>(null);
   if (error) return <ErrorNote>{error}</ErrorNote>;
   if (!agents) return <Empty>Cargando…</Empty>;
+  const cur = agents.find((a) => a.id === sel) ?? agents.find((a) => a.presence !== 'available') ?? agents[0];
+  const live = house?.zones && [...house.zones.flatMap((z) => z.agents), ...house.shared].find((a) => a.id === cur?.id);
+  const pick = (id: string) => { setSel(id); requestAnimationFrame(() => document.getElementById('agente')?.scrollIntoView({ behavior: 'smooth', block: 'nearest' })); };
   return (
-    <div className="mx-auto max-w-6xl">
-      <p className="mb-4 rounded-lg border border-navy-700 bg-navy-900/50 p-3 text-xs text-muted">
-        Cada agente actúa con su propia identidad y solo con sus herramientas. Sus permisos empiezan vacíos: cuando necesita uno te lo pide, y nunca puede ampliárselos él mismo. Puedes revocarlos en Seguridad.
-      </p>
-      <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-        {agents.map((a) => (
-          <Panel key={a.id} className={a.enabled ? '' : 'opacity-60'}>
-            <div className="flex items-start gap-3">
-              <div className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border ${a.stats.active ? 'border-accent bg-accent/15 shadow-[0_0_18px_var(--accent)]' : 'border-navy-600 bg-navy-900'}`}>
-                <Bot size={18} className={a.stats.active ? 'pulse-dot text-accent' : 'text-accent'} aria-hidden />
-              </div>
-              <div className="min-w-0 flex-1">
-                <div className="flex items-center gap-2">
-                  <h3 className="truncate text-sm font-medium text-ink">{a.name}</h3>
-                  {a.stats.active > 0 && <Badge tone="accent">Trabajando</Badge>}
-                </div>
-                <p className="mt-0.5 text-xs text-muted">{a.description}</p>
-              </div>
-              <label className="flex cursor-pointer items-center gap-1 text-xs text-muted">
-                <input type="checkbox" className="accent-[var(--accent)]" checked={a.enabled} aria-label={`Activar ${a.name}`}
-                  onChange={async (e) => { await core.setAgentEnabled(a.id, e.target.checked); void refresh(); }} />
-              </label>
-            </div>
-            <div className="mt-3 flex flex-wrap gap-1">
-              <Badge tone="muted">{TIER[a.tier]}</Badge>
-              {a.availableNote && <Badge tone="warn">{a.availableNote}</Badge>}
-            </div>
-            <div className="mt-2 flex flex-wrap gap-1">{a.tools.map((t) => <span key={t} className="rounded bg-navy-800 px-1.5 py-0.5 font-mono text-[10px] text-dim">{t}</span>)}</div>
-            <div className="mt-3 grid grid-cols-4 gap-2 border-t border-navy-700 pt-2 text-center">
-              {[['Tareas', a.stats.subtasks], ['Hechas', a.stats.done], ['Fallos', a.stats.failed], ['Coste', formatUsd(a.stats.costUsd)]].map(([k, v]) => (
-                <div key={k as string}><div className="font-mono text-sm text-ink">{v}</div><div className="text-[10px] text-dim uppercase">{k}</div></div>
-              ))}
-            </div>
-            <div className="mt-2 flex items-start gap-1 text-[11px] text-dim">
-              <KeyRound size={11} className="mt-0.5 shrink-0" aria-hidden />
-              {a.grants.length ? <span className="font-mono">{a.grants.join(', ')}</span> : <span>Sin permisos permanentes</span>}
-            </div>
-          </Panel>
-        ))}
-      </div>
+    <div className="mx-auto max-w-[1500px] space-y-4">
+      <Panel title="Mapa de agentes" icon={Network}>
+        <p className="mb-4 max-w-3xl text-sm text-muted">Estado real en este momento. Cada agente usa solo sus herramientas y permisos, y ninguno puede ampliárselos.</p>
+        {house?.zones ? <HouseMap house={house} shared onSelect={pick} selected={cur?.id} onActivate={() => navigate('hogar')} /> : <Empty>Cargando…</Empty>}
+      </Panel>
+      <div id="agente">{cur ? <Detail key={cur.id} a={cur} live={live || undefined} onChanged={() => void refresh()} navigate={navigate} /> : <Empty><Search size={14} aria-hidden /> Elige un agente.</Empty>}</div>
     </div>
   );
 }

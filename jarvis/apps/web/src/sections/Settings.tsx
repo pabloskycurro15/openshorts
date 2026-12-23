@@ -29,8 +29,17 @@ export function SettingsSection() {
   const { appearance, update, reset } = useSettings();
   const { disconnect, status } = useConnection();
   return (
-    <div className="mx-auto grid max-w-5xl gap-4 lg:grid-cols-2">
+    <div className="mx-auto grid grid-cols-1 max-w-5xl gap-4 lg:grid-cols-2">
       <Panel title="Apariencia" icon={Palette} actions={<Button tone="ghost" onClick={reset}>Restablecer</Button>}>
+        <fieldset className="mb-5">
+          <legend className="mb-2 text-xs tracking-wider text-dim uppercase">Tema</legend>
+          <div className="grid grid-cols-3 gap-2">
+            {([['dark', 'Oscuro'], ['light', 'Claro'], ['system', 'Automático']] as const).map(([v, l]) => (
+              <button key={v} type="button" onClick={() => update({ theme: v })} aria-pressed={appearance.theme === v}
+                className={`rounded-lg border px-2 py-1.5 text-sm ${appearance.theme === v ? 'border-accent bg-accent/12 text-ink' : 'border-navy-600 text-muted hover:text-ink'}`}>{l}</button>
+            ))}
+          </div>
+        </fieldset>
         <fieldset>
           <legend className="mb-2 text-xs tracking-wider text-dim uppercase">Color de acento</legend>
           <div className="flex flex-wrap gap-2">

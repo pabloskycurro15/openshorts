@@ -294,7 +294,7 @@ export function ConversationSection({ navigate }: { navigate: (id: string) => vo
   );
 
   return (
-    <div className="mx-auto grid h-full max-w-6xl gap-4 lg:grid-cols-[260px_1fr]">
+    <div className="mx-auto grid grid-cols-1 h-full max-w-6xl gap-4 lg:grid-cols-[260px_1fr]">
       <aside className="panel hidden p-3 lg:block">{sidebar}</aside>
       {showList && <div className="panel p-3 lg:hidden">{sidebar}</div>}
 

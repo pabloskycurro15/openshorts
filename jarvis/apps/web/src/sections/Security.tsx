@@ -61,7 +61,7 @@ export function SecuritySection() {
   };
 
   return (
-    <div className="mx-auto grid max-w-6xl gap-4 lg:grid-cols-2">
+    <div className="mx-auto grid grid-cols-1 max-w-6xl gap-4 lg:grid-cols-2">
       <Panel title="Centro de emergencia" icon={Siren} className={`lg:col-span-2 ${lockdown ? 'border-danger/60' : ''}`}>
         <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
           <div>

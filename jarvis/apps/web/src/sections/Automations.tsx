@@ -83,13 +83,13 @@ export function AutomationsSection() {
         (enviar mensajes, publicar…) te pide confirmación igualmente. «Pasos» no usa IA (sin coste); «IA» gasta del presupuesto mensual en cada ejecución.
         JARVIS puede proponerte automatizaciones desde la conversación: aparecen aquí desactivadas para que las revises.
       </p>
-      {msg && <p role="status" className={`text-sm ${msg.ok ? 'text-emerald-300' : 'text-red-300'}`}>{msg.text}</p>}
+      {msg && <p role="status" className={`text-sm ${msg.ok ? 'text-ok' : 'text-danger'}`}>{msg.text}</p>}
 
       {editing ? (
         <Editor initial={editing.draft} id={editing.id} tools={tools ?? []} onClose={() => { setEditing(null); void refresh(); }} />
       ) : (
         <Panel title="Nueva automatización" icon={Sparkles} actions={<Button tone="accent" onClick={() => setEditing({ id: null, draft: structuredClone(EMPTY) })}><Plus size={14} aria-hidden /> Crear desde cero</Button>}>
-          <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
             {TEMPLATES.map((t) => (
               <button key={t.title} type="button" onClick={() => setEditing({ id: null, draft: structuredClone(t.draft) })}
                 className="group rounded-lg border border-navy-600 bg-navy-900/60 p-3 text-left transition hover:border-accent hover:shadow-[0_0_18px_rgb(var(--accent-rgb)/0.3)]">
@@ -102,7 +102,7 @@ export function AutomationsSection() {
       )}
 
       {data.length === 0 ? <Empty>Todavía no tienes automatizaciones. Empieza con una plantilla.</Empty> : (
-        <div className="grid gap-4 lg:grid-cols-2">
+        <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
           {data.map((a) => (
             <AutomationCard key={a.id} a={a} onToggle={(on) => void toggle(a, on)}
               onEdit={() => setEditing({ id: a.id, draft: { name: a.name, description: a.description, trigger: a.trigger, action: a.action, retries: a.retries, maxRunsPerDay: a.maxRunsPerDay } })}
@@ -176,9 +176,9 @@ function Runs({ id }: { id: string }) {
           </button>
           {open === r.id && (
             <div className="mt-1 space-y-0.5 rounded bg-navy-950/60 p-2 font-mono text-[11px]">
-              {r.log.map((l, i) => <div key={i} className={l.level === 'error' ? 'text-red-300' : l.level === 'warn' ? 'text-amber-200' : l.level === 'tool' ? 'text-accent-soft' : 'text-dim'}>{l.text}</div>)}
+              {r.log.map((l, i) => <div key={i} className={l.level === 'error' ? 'text-danger' : l.level === 'warn' ? 'text-amber-200' : l.level === 'tool' ? 'text-accent-soft' : 'text-dim'}>{l.text}</div>)}
               {r.result && <div className="mt-1 whitespace-pre-wrap text-ink">{r.result}</div>}
-              {r.error && <div className="text-red-300">{r.error}</div>}
+              {r.error && <div className="text-danger">{r.error}</div>}
             </div>
           )}
         </li>
@@ -240,7 +240,7 @@ function Editor({ initial, id, tools, onClose }: { initial: Draft; id: string | 
   return (
     <Panel title={id ? 'Editar automatización' : 'Nueva automatización'} icon={Workflow}>
       <form onSubmit={(e: FormEvent) => { e.preventDefault(); void save(false); }} className="space-y-4">
-        <div className="grid gap-3 sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <label className="flex flex-col gap-1 text-xs text-muted">Nombre<input className={input} value={d.name} onChange={(e) => set({ name: e.target.value })} required maxLength={80} /></label>
           <label className="flex flex-col gap-1 text-xs text-muted">Descripción<input className={input} value={d.description} onChange={(e) => set({ description: e.target.value })} maxLength={500} /></label>
         </div>
@@ -268,13 +268,13 @@ function Editor({ initial, id, tools, onClose }: { initial: Draft; id: string | 
           {t.type === 'once' && <input aria-label="Fecha y hora" type="datetime-local" className={input} value={t.at} onChange={(e) => set({ trigger: { ...t, at: e.target.value } })} />}
           {t.type === 'gmail' && <label className="flex flex-col gap-1 text-xs text-muted">Búsqueda de Gmail (se comprueba cada 5 min)<input className={`${input} font-mono`} value={t.query} onChange={(e) => set({ trigger: { ...t, query: e.target.value } })} placeholder="from:jefe@empresa.com is:unread" /></label>}
           {t.type === 'webhook' && (
-            <div className="grid gap-2 sm:grid-cols-2">
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
               <label className="flex flex-col gap-1 text-xs text-muted">App registrada (id)<input className={`${input} font-mono`} value={t.app} onChange={(e) => set({ trigger: { ...t, app: e.target.value } })} /></label>
               <label className="flex flex-col gap-1 text-xs text-muted">Evento (opcional)<input className={input} value={t.event ?? ''} onChange={(e) => set({ trigger: { ...t, event: e.target.value || undefined } })} /></label>
             </div>
           )}
           {t.type === 'whatsapp' && (
-            <div className="grid gap-2 sm:grid-cols-2">
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
               <label className="flex flex-col gap-1 text-xs text-muted">De (nombre o número, opcional)<input className={input} value={t.from ?? ''} onChange={(e) => set({ trigger: { ...t, from: e.target.value || undefined } })} /></label>
               <label className="flex flex-col gap-1 text-xs text-muted">Que contenga (opcional)<input className={input} value={t.contains ?? ''} onChange={(e) => set({ trigger: { ...t, contains: e.target.value || undefined } })} /></label>
             </div>
@@ -313,7 +313,7 @@ function Editor({ initial, id, tools, onClose }: { initial: Draft; id: string | 
           ) : (
             <div className="space-y-2">
               {d.action.steps.map((s, i) => (
-                <div key={i} className="grid gap-2 rounded-lg border border-navy-700 p-2 sm:grid-cols-[200px_1fr_auto]">
+                <div key={i} className="grid grid-cols-1 gap-2 rounded-lg border border-navy-700 p-2 sm:grid-cols-[200px_1fr_auto]">
                   <select aria-label={`Herramienta del paso ${i + 1}`} className={`${input} font-mono text-xs`} value={s.tool} onChange={(e) => { if (d.action.mode !== 'steps') return; const steps = [...d.action.steps]; steps[i] = { tool: e.target.value, args: {} }; set({ action: { mode: 'steps', steps } }); }}>
                     {!usable.some((u) => u.name === s.tool) && <option value={s.tool}>{s.tool} (conector apagado)</option>}
                     {usable.map((u) => <option key={u.name} value={u.name}>{u.name}</option>)}
@@ -333,7 +333,7 @@ function Editor({ initial, id, tools, onClose }: { initial: Draft; id: string | 
           <label className="flex items-center gap-2">Máximo al día <input type="number" min={1} max={200} className={`${input} w-20`} value={d.maxRunsPerDay} onChange={(e) => set({ maxRunsPerDay: Number(e.target.value) })} /></label>
         </div>
         {scopes && <p className="text-[11px] text-dim">Permisos que se le concederán al activarla: <span className="font-mono">{scopes.join(', ') || '(ninguno)'}</span></p>}
-        {err && <p role="alert" className="text-sm text-red-300">{err}</p>}
+        {err && <p role="alert" className="text-sm text-danger">{err}</p>}
         <div className="flex flex-wrap gap-2">
           {!id && <Button tone="accent" disabled={busy} onClick={() => void save(true)}>Guardar y activar</Button>}
           <Button type="submit" tone={id ? 'accent' : 'default'} disabled={busy}>{id ? 'Guardar cambios' : 'Guardar desactivada'}</Button>

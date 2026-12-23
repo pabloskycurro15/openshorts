@@ -21,7 +21,7 @@ function useRun(refresh: () => unknown) {
   };
   return { msg, busy, run };
 }
-const Note = ({ msg }: { msg: Msg }) => (msg ? <p role="status" className={`text-xs ${msg.ok ? 'text-emerald-300' : 'text-red-300'}`}>{msg.text}</p> : null);
+const Note = ({ msg }: { msg: Msg }) => (msg ? <p role="status" className={`text-xs ${msg.ok ? 'text-ok' : 'text-danger'}`}>{msg.text}</p> : null);
 
 /** Copias de seguridad cifradas con restauración verificada, local y (opcional) en Supabase. */
 export function BackupPanel() {
@@ -42,17 +42,17 @@ export function BackupPanel() {
   });
   return (
     <Panel title="Copias de seguridad" icon={Archive} className="lg:col-span-2">
-      <div className="grid gap-6 lg:grid-cols-2">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
         <div className="space-y-3 text-sm">
           <p className="text-xs text-muted">Se cifran con tu frase antes de guardarse o subirse (nadie puede leerlas sin ella) y cada copia se comprueba abriéndola. Incluyen la base de datos y la clave de tus secretos, para restaurar en otro PC.</p>
           {s.restorePending && (
-            <div className="flex items-center gap-2 rounded-lg border border-amber-500/40 bg-amber-500/10 p-2 text-xs text-amber-200">
+            <div className="flex items-center gap-2 rounded-lg border border-warn/40 bg-warn/10 p-2 text-xs text-amber-200">
               <RotateCcw size={14} aria-hidden /> Restauración preparada: se aplicará al reiniciar JARVIS.
               <Button tone="ghost" onClick={() => void run(async () => { await core.cancelRestore(); return 'Restauración cancelada.'; })}>Cancelar</Button>
             </div>
           )}
           <form className="space-y-2" onSubmit={(e) => { e.preventDefault(); if (pass !== pass2) { void run(async () => { throw new Error('Las frases no coinciden'); }); return; } void run(async () => { await core.backupPassphrase(pass); setPass(''); setPass2(''); return 'Frase guardada (cifrada en este equipo).'; }); }}>
-            <div className="text-xs text-muted">{s.hasPassphrase ? <span className="flex items-center gap-1 text-emerald-300"><CheckCircle2 size={12} aria-hidden /> Frase de copias definida</span> : 'Define una frase de al menos 12 caracteres. Apúntala en un sitio seguro: sin ella no se puede restaurar en otro equipo.'}</div>
+            <div className="text-xs text-muted">{s.hasPassphrase ? <span className="flex items-center gap-1 text-ok"><CheckCircle2 size={12} aria-hidden /> Frase de copias definida</span> : 'Define una frase de al menos 12 caracteres. Apúntala en un sitio seguro: sin ella no se puede restaurar en otro equipo.'}</div>
             <div className="flex flex-wrap gap-2">
               <input aria-label="Frase de las copias" type="password" autoComplete="new-password" className={`${input} min-w-0 flex-1`} placeholder={s.hasPassphrase ? 'Nueva frase (opcional)' : 'Frase'} value={pass} onChange={(e) => setPass(e.target.value)} />
               <input aria-label="Repite la frase" type="password" autoComplete="new-password" className={`${input} min-w-0 flex-1`} placeholder="Repítela" value={pass2} onChange={(e) => setPass2(e.target.value)} />
@@ -91,7 +91,7 @@ export function BackupPanel() {
               {s.backups.slice(0, 12).map((b) => (
                 <li key={b.id} className="rounded-lg border border-navy-700 bg-navy-900/50 p-2 text-xs">
                   <div className="flex items-center gap-2">
-                    {b.verified ? <ShieldCheck size={14} className="text-emerald-300" aria-label="Verificada" /> : <AlertTriangle size={14} className="text-amber-300" aria-label="Sin verificar" />}
+                    {b.verified ? <ShieldCheck size={14} className="text-ok" aria-label="Verificada" /> : <AlertTriangle size={14} className="text-warn" aria-label="Sin verificar" />}
                     <span className="truncate font-mono">{b.file}</span>
                     <Badge tone={b.location === 'supabase' ? 'accent' : 'muted'}>{b.location === 'supabase' ? 'Supabase' : 'Local'}</Badge>
                     {b.auto && <Badge>auto</Badge>}
@@ -120,12 +120,12 @@ export function DiagnosticsPanel() {
   const { data: d, refresh } = useCoreData(() => core.diagnostics(), [], 60_000);
   const { msg, busy, run } = useRun(refresh);
   const [update, setUpdate] = useState<string | null>(null);
-  const icon = { ok: <CheckCircle2 size={14} className="text-emerald-300" aria-label="Correcto" />, warn: <AlertTriangle size={14} className="text-amber-300" aria-label="Aviso" />, error: <XCircle size={14} className="text-red-400" aria-label="Error" /> };
+  const icon = { ok: <CheckCircle2 size={14} className="text-ok" aria-label="Correcto" />, warn: <AlertTriangle size={14} className="text-warn" aria-label="Aviso" />, error: <XCircle size={14} className="text-danger" aria-label="Error" /> };
   return (
     <Panel title="Diagnóstico y mantenimiento" icon={Stethoscope} className="lg:col-span-2"
       actions={<Button tone="ghost" onClick={() => void refresh()}>Repetir</Button>}>
       {d ? (
-        <ul className="grid gap-x-6 gap-y-2 sm:grid-cols-2">
+        <ul className="grid grid-cols-1 gap-x-6 gap-y-2 sm:grid-cols-2">
           {d.checks.map((c) => (
             <li key={c.id} className="flex items-start gap-2 text-sm">
               <span className="mt-0.5">{icon[c.status]}</span>

@@ -118,6 +118,15 @@
 - [x] Escritorio, control del equipo y programas adaptados a macOS sin tocar Windows (Windows comprobado igual).
 - [ ] Activar Actions para obtener el `.dmg` y pasar las pruebas en un macOS real.
 
+## 2026-12-23 — Jarvis Home (sin publicar)
+- [x] Plan técnico (HOME-PLAN.md), divisiones PF y Hogar, ocho agentes, permisos y PIN de adulto.
+- [x] Datos del hogar (migración 12), herramientas, menús, compra, recordatorios.
+- [x] Orquestación: dependencias, paralelo, revisión, nueve estados, detener y continuar.
+- [x] Home Assistant y Google Tasks, probados contra servidores simulados.
+- [x] Interfaz: Hogar, Inicio, Agentes, Tareas, temas; revisada en Chromium a 390, 820 y 1440 px.
+- [x] Estado real de los agentes para la casa 3D. La casa 3D en sí no está hecha.
+- [ ] Probar con un Home Assistant real, una cuenta de Google real y un modelo de IA real.
+
 ## Decisiones tomadas por el usuario
 - En Navidad cambia a un portátil Mac con M5: preparar la versión de Mac sin borrar nada.
 - Añadir Adobe Express, Spotify, YouTube (publicar vídeos que haga JARVIS, con programas instalables) y mensajes
