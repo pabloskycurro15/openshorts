@@ -3,6 +3,8 @@ name: JARVIS
 
 on:
   push:
+    # Sin «branches», declarar «tags» hace que GitHub ignore los envíos a ramas.
+    branches: ['**']
     paths: ['jarvis/**', '.github/workflows/jarvis.yml']
     tags: ['jarvis-v*']
   pull_request:
