@@ -93,8 +93,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     env:
-      RCODESIGN: apple-codesign-0.29.0-x86_64-unknown-linux-musl
-      RCODESIGN_SHA256: dbe85cedd8ee4217b64e9a0e4c2aef92ab8bcaaa41f20bde99781ff02e600002
+      FIRMA: apple-codesign-0.29.0-x86_64-unknown-linux-musl
+      FIRMA_SHA256: dbe85cedd8ee4217b64e9a0e4c2aef92ab8bcaaa41f20bde99781ff02e600002
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -117,10 +117,10 @@ jobs:
       - name: Firmar y comprimir
         working-directory: jarvis/apps/desktop/release
         run: |
-          curl -sSfLO "https://github.com/indygreg/apple-platform-rs/releases/download/apple-codesign%2F0.29.0/$RCODESIGN.tar.gz"
-          echo "$RCODESIGN_SHA256  $RCODESIGN.tar.gz" | sha256sum -c
-          tar -xzf "$RCODESIGN.tar.gz"
-          "$RCODESIGN/rcodesign" sign mac-arm64/JARVIS.app
+          curl -sSfLO "https://github.com/indygreg/apple-platform-rs/releases/download/apple-codesign%2F0.29.0/$FIRMA.tar.gz"
+          echo "$FIRMA_SHA256  $FIRMA.tar.gz" | sha256sum -c
+          tar -xzf "$FIRMA.tar.gz"
+          "$FIRMA/rcodesign" sign mac-arm64/JARVIS.app
           v=$(node -p "require('../package.json').version")
           cd mac-arm64 && zip -qry "../JARVIS-$v-Mac-arm64.zip" JARVIS.app
       - name: Comprobar la app
