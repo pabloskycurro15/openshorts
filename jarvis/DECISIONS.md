@@ -290,7 +290,7 @@ Electron. En Node 22 muestra un aviso «experimental» (silenciado); en Node 24 
 ## ADR-031 · Tareas con dependencias, paralelo, revisión y continuación ✅
 - El plan indica qué subtarea espera a cuál; lo independiente va en paralelo. Un supervisor revisa y puede pedir una
   corrección. Si algo falla o se detiene, se continúa sin repetir lo terminado.
-- El estado de cada agente (`/api/house`) sale de sus subtareas reales. La futura casa 3D leerá esa misma ruta; no se
+- El estado de cada agente (`/api/house`) sale de sus subtareas reales. La casa 3D de los agentes PF usa `/api/office` (ADR-043); no se
   añaden animaciones que no correspondan a trabajo real.
 
 ## ADR-032 · Apple Home a través de Home Assistant ✅
@@ -362,3 +362,16 @@ Electron. En Node 22 muestra un aviso «experimental» (silenciado); en Node 24 
 - Los demás no usan IA. El reparto es una propuesta: se aplica con un botón y se cambia agente por agente.
 - La API de Google no dice si la clave es gratis o de pago, así que lo marca el usuario. Los datos del hogar siguen sin ir
   a Gemini en ningún caso.
+
+## ADR-043 · Casa 3D de la empresa ✅ (petición del usuario)
+- Una sala por agente PF, decorada según su oficio, con JARVIS en el centro. Se le encarga trabajo desde su sala.
+- **Solo se mueve lo que pasa de verdad.** Una sala se anima si su agente tiene un encargo abierto o está esperando a la
+  IA; un mensajero cruza la casa cuando un agente pide algo a otro. En reposo la imagen no cambia ni gasta gráfica.
+- Muchos encargos duran décimas de segundo. La sala sigue encendida unos 2,6 s después para que dé tiempo a verlo; la
+  ficha dice lo que tardó de verdad.
+- Lo que enseña está en la memoria del núcleo y se pierde al cerrar. El historial completo sigue en el registro.
+- Los encargos pasan por la misma puerta (`pf.work`): mismos permisos, registro y bloqueo de emergencia. PF EMAIL SENDER
+  no tiene formulario: solo envía lo aprobado.
+- `three` va dentro de la app, sin descargas externas, y se carga al abrir la casa. Sin 3D en el equipo, una lista enseña
+  lo mismo.
+- Los dibujos de las paredes son decoración: no llevan cifras.

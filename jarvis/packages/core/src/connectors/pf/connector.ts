@@ -6,6 +6,8 @@ import type { AIService } from '../../ai/service';
 import { monthStart } from '../../ai/budget';
 import { costUsd } from '../../ai/pricing';
 import type { ConnectorCtx, ConnectorDef } from '../framework';
+import type { PfLive } from './live';
+import { orderForm } from './orders';
 import { PF_AGENTS, PF_AI, PF_BEST, PF_IDS, classify, hasPassphrase, pfId, type PfId } from './catalog';
 import { PfError, PfService } from './service';
 
@@ -79,7 +81,7 @@ function guide(id: PfId, api: Schema) {
 }
 
 /** Los agentes PF como un conector más: activado, JARVIS los arranca cuando hacen falta y les encarga trabajo. */
-export function pfConnector(o: { dir?: string; citypulse?: () => { url: string; key: string } | null; idleMs?: number; ai?: AIService } = {}): ConnectorDef {
+export function pfConnector(o: { dir?: string; citypulse?: () => { url: string; key: string } | null; idleMs?: number; ai?: AIService; live?: PfLive } = {}): ConnectorDef {
   let svc: PfService | null = null;
   let ctx: ConnectorCtx;
   let off: (() => void) | null = null;
@@ -148,6 +150,7 @@ export function pfConnector(o: { dir?: string; citypulse?: () => { url: string; 
     const needsYou = /authorization_required|pending_approval/.test(type) || /^(borrador|pendiente_revision)$/.test(text(body.status, 40)) && !body.example;
     const title = text(body.title) || text(body.subject) || text(body.task) || (kind === 'assignment' ? 'Encargo de un proyecto' : 'Trabajo terminado');
     const data = JSON.stringify(body).length > 2500 ? Object.fromEntries(Object.entries(body).filter(([, v]) => typeof v !== 'object' && String(v).length < 600)) : body;
+    o.live?.notice(from, title);
     const n: Notice = { at: new Date().toISOString(), from, kind, title, needsYou, data };
     ctx.set('inbox', JSON.stringify([n, ...list<Notice>(ctx, 'inbox')].slice(0, OPEN_LIST)));
     ctx.log(kind === 'assignment' ? 'encargo' : 'aviso', 'info', `${name}: ${title}`);
@@ -155,6 +158,8 @@ export function pfConnector(o: { dir?: string; citypulse?: () => { url: string; 
     if (needsYou) ctx.bus.emit('notification', { title: `${name} necesita que lo revises`, body: `${title}. Está en Agentes → Agentes PF.`, source: 'pf' });
   };
 
+  const agencyServices = (c: ConnectorCtx): [string, string][] => ((readJson(agencyFile(c))?.services ?? []) as { id?: string; name?: string | { es?: string } }[])
+    .filter((s) => s.id).map((s) => [s.id!, (typeof s.name === 'string' ? s.name : s.name?.es) ?? s.id!]);
   const live = () => { if (!svc) throw new Error('Los agentes PF están apagados: actívalos en Conectores'); return svc; };
   const missing = (c: ConnectorCtx, id: PfId): string[] => {
     const out: string[] = [];
@@ -187,13 +192,13 @@ export function pfConnector(o: { dir?: string; citypulse?: () => { url: string; 
     }
   };
 
-  const call = async (agent: string, method: string, p: string, body: Record<string, unknown> | undefined, want: 'work' | 'sensitive', signal: AbortSignal) => {
+  const call = async (agent: string, method: string, p: string, body: Record<string, unknown> | undefined, want: 'work' | 'sensitive', signal: AbortSignal, byUser = false) => {
     const id = pfId(agent)!;
     const kind = classify(id, method, p);
     if (kind === 'person') throw new Error('Eso solo lo hace una persona en el panel del agente (Agentes → Agentes PF → Abrir panel). Díselo al usuario.');
     if (kind !== want) throw new Error(kind === 'sensitive' ? 'Esa operación necesita confirmación: usa pf.confirm' : kind === 'read' ? 'Para consultar usa pf.read' : 'Para esa operación usa pf.work');
     if (hasPassphrase(body)) throw new Error('Las claves de aprobación no pasan por JARVIS: la persona las escribe en el panel del agente');
-    const r = await live().request(id, method, p, body ?? (method === 'DELETE' ? undefined : {}), signal);
+    const r = await live().request(id, method, p, body ?? (method === 'DELETE' ? undefined : {}), signal, byUser ? 'persona' : 'jarvis');
     const done = await follow(id, p, r.data, signal);
     return { agent: PF_AGENTS[id].name, ...done, result: cut(done.result) };
   };
@@ -222,7 +227,7 @@ export function pfConnector(o: { dir?: string; citypulse?: () => { url: string; 
     defineTool({ name: 'pf.work', description: 'Encarga trabajo interno a un agente PF: investigar contactos, redactar borradores, crear proyectos, analizar, diseñar, preparar webs, revisar calidad… Mira antes pf.guide. Nada de esto envía, publica ni paga.',
       parameters: z.object({ agent: AGENT, method: z.enum(['POST', 'PUT', 'PATCH']).default('POST'), path: PATH, body: BODY.optional() }).strict(),
       permissions: (a) => [`pf.work:${pfId(a.agent) ?? 'x'}`], risk: 'medium', sideEffects: true, risks: ['Crea o cambia trabajo dentro de ese agente (no envía ni publica nada)'], returns: 'El resultado, o el estado si sigue trabajando.',
-      execute: ({ agent, method, path: p, body }, { signal }) => call(agent, method, p, body, 'work', signal) }) as ToolDefinition,
+      execute: ({ agent, method, path: p, body }, { signal, principal }) => call(agent, method, p, body, 'work', signal, principal.kind === 'user') }) as ToolDefinition,
     defineTool({ name: 'pf.confirm', description: 'Operaciones de un agente PF que siempre confirma el usuario: enviar un correo ya aprobado por las dos personas (email-sender) o borrar. Mira antes pf.guide y di exactamente qué se enviará o borrará.',
       parameters: z.object({ agent: AGENT, method: z.enum(['POST', 'DELETE']), path: PATH, body: BODY.optional(), summary: z.string().min(5).max(300).describe('Qué se va a enviar o borrar, en una frase para el usuario') }).strict(),
       permissions: (a) => [`pf.confirm:${pfId(a.agent) ?? 'x'}`], risk: 'high', sideEffects: true, risks: ['Envía un correo o borra datos: no se puede deshacer'], returns: 'El resultado.',
@@ -270,15 +275,17 @@ export function pfConnector(o: { dir?: string; citypulse?: () => { url: string; 
     async start(c) {
       ctx = c;
       if (!o.dir) throw new Error('Esta instalación de JARVIS no incluye los agentes PF');
-      const s = new PfService({ dir: o.dir, dataDir: root(c), logger: c.logger, env, onNotice: notice, think, blocked: c.lockdown, idleMs: o.idleMs, onBusy: (ids) => c.set('busy', JSON.stringify(ids)) });
+      const s = new PfService({ dir: o.dir, dataDir: root(c), logger: c.logger, env, onNotice: notice, think, blocked: c.lockdown, idleMs: o.idleMs, live: o.live, onBusy: (ids) => c.set('busy', JSON.stringify(ids)) });
       await s.open();
       svc = s;
+      if (o.live) o.live.source = () => overview(c).map(({ id, ...a }) => ({ ...a, id, model: o.ai?.catalogue().find((m) => m.id === aiModel(c, id))?.label ?? null, order: orderForm(id, agencyServices(c)) }));
       off = c.bus.on('emergency.changed', ({ lockdown }) => { if (lockdown) void s.stopAll(); });
       // Los que se quedaron a medias al cerrar JARVIS retoman su trabajo.
       for (const id of list<string>(c, 'busy')) { const known = pfId(id); if (known) void s.ensure(known).catch(() => undefined); }
     },
     async stop() {
       off?.();
+      if (o.live) o.live.source = null;
       const s = svc;
       svc = null;
       await s?.sweep().catch(() => undefined);

@@ -30,7 +30,7 @@ import type {
   TaskPriority,
   AgentHistoryEntry,
   BoardTask,
-  HouseState,
+  HouseState, OfficeState,
   HomeSettings,
   HomeSnapshot,
   IntegrationStatus,
@@ -223,6 +223,8 @@ export class CoreClient {
 
   // ── Casa: estado real, tablero y Jarvis Home ──
   house = () => this.req<HouseState>('/api/house');
+  office = () => this.req<OfficeState>('/api/office');
+  officeOrder = (agent: string, fields: Record<string, string>) => this.req<{ ok: boolean; status: string | null }>('/api/office/order', { method: 'POST', body: JSON.stringify({ agent, fields }) });
   integrations = () => this.req<IntegrationStatus[]>('/api/integrations');
   board = (o: { division?: 'pf' | 'home'; kind?: 'goal' | 'item'; open?: boolean } = {}) =>
     this.req<BoardTask[]>(`/api/board?${new URLSearchParams(Object.entries(o).map(([k, v]) => [k, String(v)])).toString()}`);

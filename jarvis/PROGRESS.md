@@ -124,7 +124,7 @@
 - [x] Orquestación: dependencias, paralelo, revisión, nueve estados, detener y continuar.
 - [x] Home Assistant y Google Tasks, probados contra servidores simulados.
 - [x] Interfaz: Hogar, Inicio, Agentes, Tareas, temas; revisada en Chromium a 390, 820 y 1440 px.
-- [x] Estado real de los agentes para la casa 3D. La casa 3D en sí no está hecha.
+- [x] Estado real de los agentes para la casa 3D. La casa se hizo después, en la 1.8.0.
 - [ ] Probar con un Home Assistant real, una cuenta de Google real y un modelo de IA real.
 
 ## 2026-12-23 — JARVIS 2.0, fases 7 a 10 (1.5.0)
@@ -151,6 +151,12 @@
 - [x] IA de los agentes PF con la clave de JARVIS, modelo por agente y tope al mes.
 - [x] Recorrido por todas las pantallas como lo haría el usuario; fallos corregidos en el registro de cambios.
 - [ ] Repetirlo con una clave de IA real, las cuentas del usuario y su Mac.
+
+## 2026-12-23 — Casa 3D de la empresa (1.8.0)
+- [x] Actividad real de los 14 agentes PF en `/api/office` y encargos desde cada sala.
+- [x] Casa en 3D con 14 salas propias, JARVIS en el centro, mensajeros y lista equivalente sin 3D.
+- [x] Corregido: agentes que figuraban ocupados después de terminar.
+- [ ] Verla en un Mac real y con una IA real.
 
 ## Decisiones tomadas por el usuario
 - En Navidad cambia a un portátil Mac con M5: preparar la versión de Mac sin borrar nada.

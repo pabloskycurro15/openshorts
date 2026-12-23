@@ -612,6 +612,55 @@ export interface HouseState {
   shared: HouseAgent[];
 }
 
+// ───────────────────────── Casa de la empresa en 3D ─────────────────────────
+
+export interface OfficeJob {
+  from: string;
+  doing: string;
+  /** De qué va (título del encargo), si se sabe. */
+  about: string | null;
+  /** Lo que dice el propio agente mientras trabaja. */
+  detail: string | null;
+  thinking: boolean;
+  since: string;
+}
+export interface OfficeEvent {
+  seq: number;
+  at: string;
+  kind: 'order' | 'result' | 'visit' | 'notice';
+  /** Identificador de un agente PF, «jarvis» o «persona». */
+  from: string;
+  to: string;
+  text: string;
+  ok: boolean;
+}
+export interface OfficeField { key: string; label: string; long?: boolean; required?: boolean; placeholder?: string; options?: [string, string][] }
+export interface OfficeAgent {
+  id: string;
+  name: string;
+  role: string;
+  /** off = apagado hasta que haga falta · ready = encendido y sin trabajo. */
+  state: 'missing' | 'off' | 'starting' | 'ready' | 'working' | 'thinking' | 'error';
+  jobs: OfficeJob[];
+  last: { at: string; doing: string; about: string | null; ok: boolean; ms: number; error: string | null } | null;
+  /** Qué le falta por configurar. */
+  missing: string[];
+  /** Modelo de IA asignado (null = trabaja con reglas y plantillas). */
+  model: string | null;
+  error: string | null;
+  /** Encargo que se le puede dar desde su sala (null = ninguno). */
+  order: { label: string; note: string | null; fields: OfficeField[] } | null;
+}
+export interface OfficeState {
+  updatedAt: string;
+  on: boolean;
+  core: HouseState['core'];
+  agents: OfficeAgent[];
+  /** Ayudantes internos de JARVIS que están trabajando ahora mismo. */
+  helpers: { name: string; activity: string | null }[];
+  events: OfficeEvent[];
+}
+
 export interface IntegrationStatus {
   id: string;
   name: string;

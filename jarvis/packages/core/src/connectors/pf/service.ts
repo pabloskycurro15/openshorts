@@ -5,6 +5,7 @@ import http from 'node:http';
 import { createServer as createNet } from 'node:net';
 import path from 'node:path';
 import type { Logger } from '../../kernel/logger';
+import type { PfLive, Who } from './live';
 import { PF_AGENTS, PF_IDS, hasPassphrase, personOnly, type PfId } from './catalog';
 
 const HOST = '127.0.0.1';
@@ -57,6 +58,8 @@ export interface PfServiceOptions {
   idleMs?: number;
   /** Se llama cuando cambia qué agentes tienen trabajo a medias. */
   onBusy?: (ids: PfId[]) => void;
+  /** Actividad en directo, para la casa 3D. */
+  live?: PfLive;
 }
 
 /** Trabajos del punto de acceso genérico (PF EMAIL WRITER y PF CONTACT RESEARCHER). Ellos comprueban después la respuesta. */
@@ -88,6 +91,9 @@ const freePort = () => new Promise<number>((resolve, reject) => {
   s.listen(0, HOST, () => { const { port } = s.address() as { port: number }; s.close(() => resolve(port)); });
 });
 const running = (status: unknown) => typeof status === 'string' && /^(pendiente|en_curso|en_cola|investigando|trabajando|revisando|recibi)/.test(status);
+
+/** Agentes que contestan enseguida y trabajan en segundo plano. Los demás terminan al contestar. */
+const BACKGROUND = new Set<PfId>(['contact-researcher', 'commerce', 'email-writer', 'quality', 'research', 'analysis', 'design', 'dev', 'reports']);
 
 /**
  * Arranca cada agente cuando hace falta y lo para cuando lleva un rato sin uso. Cada uno tiene una «puerta» fija en
@@ -246,8 +252,17 @@ export class PfService {
 
   busyIds(): PfId[] { return PF_IDS.filter((id) => this.agents.get(id)!.busy); }
 
+  /** Lo que dice el agente de sí mismo mientras trabaja. */
+  private async progress(id: PfId, since: number): Promise<{ busy: boolean; detail: string | null; failed?: string }> {
+    if (id === 'contact-researcher' || id === 'email-writer') return { busy: await this.isBusy(id), detail: null };
+    const s = ((await this.send(id, 'GET', '/agent')).data as { currentStatus?: { status?: string; current_activity?: string; updated_at?: string } } | null)?.currentStatus;
+    const detail = s?.current_activity?.slice(0, 160) ?? null;
+    return { busy: /^(trabajando|recibiendo|revisando|generando|sincronizando)$/.test(s?.status ?? ''), detail, ...(s?.status === 'error' && Date.parse(s.updated_at ?? '') >= since ? { failed: detail ?? 'No ha podido terminar' } : {}) };
+  }
+
   private async isBusy(id: PfId): Promise<boolean> {
-    if (id === 'email-sender') return false;
+    // Los que trabajan al contestar se quedan con su último estado puesto («registrando», «supervisando»…): no es trabajo.
+    if (!BACKGROUND.has(id)) return false;
     const s = (await this.send(id, 'GET', '/agent')).data as { currentStatus?: { status?: string } } | null;
     if (s?.currentStatus?.status) return !/^(disponible|completado|esperando|error)/.test(s.currentStatus.status);
     const t = (await this.send(id, 'GET', '/v1/tasks')).data as { items?: { status?: string }[] } | null;
@@ -260,7 +275,40 @@ export class PfService {
   }
 
   // ── Peticiones de JARVIS ──
-  async request(id: PfId, method: string, p: string, body?: unknown, signal?: AbortSignal): Promise<{ data: unknown; type: string; raw: Buffer; name: string | null }> {
+  async request(id: PfId, method: string, p: string, body?: unknown, signal?: AbortSignal, from: Who = 'jarvis'): Promise<{ data: unknown; type: string; raw: Buffer; name: string | null }> {
+    const job = method === 'GET' ? undefined : this.o.live?.begin(id, from, p, body);
+    try {
+      const r = await this.ask(id, method, p, body, signal);
+      if (job) void this.watch(id, job);
+      return r;
+    } catch (e) {
+      job?.end(false, (e as Error).message);
+      throw e;
+    }
+  }
+
+  /** Varios agentes contestan enseguida y siguen trabajando por detrás: el encargo no termina hasta que ellos terminan. */
+  private async watch(id: PfId, job: ReturnType<PfLive['begin']>) {
+    let failed: string | undefined;
+    let idle = 0;
+    if (BACKGROUND.has(id)) {
+      const until = Date.now() + 30 * 60_000;
+      while (Date.now() < until) {
+        const a = this.agents.get(id)!;
+        if (!a.child || this.o.blocked()) { failed = 'Se ha parado antes de terminar'; break; }
+        const s = await this.progress(id, job.started).catch(() => null);
+        // Dos veces seguidas sin trabajo: justo después de contestar puede no haber empezado todavía.
+        if (!s || s.failed || (!s.busy && ++idle > 1)) { failed = s?.failed; break; }
+        if (s.busy) idle = 0;
+        a.lastUsed = Date.now();
+        if (s.busy) job.detail(s.detail);
+        await new Promise((r) => setTimeout(r, 300).unref());
+      }
+    }
+    job.end(!failed, failed);
+  }
+
+  private async ask(id: PfId, method: string, p: string, body?: unknown, signal?: AbortSignal) {
     await this.ensure(id);
     const r = await this.send(id, method, p, body, signal);
     if (r.status >= 400) {
@@ -325,13 +373,19 @@ export class PfService {
       try { parsed = body.length ? JSON.parse(body.toString('utf8')) : null; } catch { /* lo rechazará el agente */ }
       if (personOnly(method, url.pathname) || hasPassphrase(parsed)) return json(res, 403, { error: { code: 'forbidden', message: 'Esto lo hace una persona en el panel del agente' } });
     }
-    await this.ensure(a.id);
+    const quiet = method === 'GET' || method === 'HEAD';
+    if (quiet && caller && url.pathname.startsWith('/v1/')) this.o.live?.visit(caller, a.id);
+    let parsedBody: unknown = null;
+    if (!quiet && this.o.live) try { parsedBody = JSON.parse(body.toString('utf8')); } catch { /* sin título */ }
+    const job = quiet ? undefined : this.o.live?.begin(a.id, caller ?? 'persona', url.pathname, parsedBody);
+    try { await this.ensure(a.id); } catch (e) { job?.end(false, (e as Error).message); throw e; }
     const headers: http.OutgoingHttpHeaders = { ...req.headers, host: `${HOST}:${a.port}`, authorization: `Bearer ${a.token}`, 'content-length': body.length, 'x-requested-by': caller ? PF_AGENTS[caller].manifestId : 'panel' };
     for (const h of ['cookie', 'origin', 'referer', 'connection', 'transfer-encoding', 'accept-encoding']) delete headers[h];
     a.open++;
     let counted = true;
     const done = () => { if (counted) { counted = false; a.open--; a.lastUsed = Date.now(); } };
     res.on('close', done);
+    if (job) res.on('close', () => { if (res.writableFinished && res.statusCode < 400) void this.watch(a.id, job); else job.end(false, res.writableFinished ? `Respondió ${res.statusCode}` : 'Se cortó la petición'); });
     await new Promise<void>((resolve, reject) => {
       const up = http.request({ host: HOST, port: a.port, method, path: url.pathname + url.search, headers }, (r) => {
         const h = { ...r.headers };
@@ -371,6 +425,7 @@ export class PfService {
     try { body = JSON.parse((await readBody(req)).toString('utf8')) as Record<string, unknown>; } catch (e) { if (e instanceof PfError) throw e; return json(res, 400, { error: 'JSON no válido' }); }
     const gone = new AbortController();
     res.on('close', () => { if (!res.writableEnded) gone.abort(); });
+    const thought = this.o.live?.thinking(caller);
     try {
       if (token) {
         const messages = (Array.isArray(body.messages) ? body.messages : []) as { role?: string; content?: unknown }[];
@@ -384,6 +439,8 @@ export class PfService {
       return json(res, 200, JSON.parse(/\{[\s\S]*\}/.exec(r.text)?.[0] ?? '') as unknown);
     } catch (e) {
       return json(res, 502, { error: e instanceof SyntaxError ? 'El modelo no devolvió un JSON válido' : (e as Error).message });
+    } finally {
+      thought?.();
     }
   }
 

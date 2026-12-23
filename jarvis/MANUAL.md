@@ -52,6 +52,14 @@ una clave por empresa: la misma sirve para JARVIS y para todos.
 4. Pon el tope al mes y guarda. Si tu Gemini es de pago, marca «Mi Gemini es de pago» para que cuente en el gasto.
 Sin IA también trabajan, con reglas y plantillas. Con Gemini gratis, Google puede usar los datos que reciba.
 
+### Casa 3D
+Abre **Casa 3D** en el menú. Cada agente tiene su sala. Tócala para ver en qué se basa, qué está haciendo y qué hizo lo
+último, y para encargarle algo con un formulario corto. También puedes pedírselo a JARVIS debajo de la casa.
+- La sala se enciende mientras el agente trabaja. Si nadie trabaja, nada se mueve.
+- Las cartas que cruzan los pasillos son encargos, consultas y avisos reales entre agentes.
+- Arrastra para girar; usa los botones para acercar, alejar o ver toda la casa.
+- Lo que sale en «Lo que está pasando» empieza de cero cada vez que abres JARVIS.
+
 ### Piloto automático
 1. Abre **Piloto automático**, escribe un objetivo («Conseguir dos clientes nuevos al mes») y pulsa «Encender».
 2. JARVIS lo repasa a la hora que elijas y te propone tareas. Tú pulsas «Encargar» o «Descartar».

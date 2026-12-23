@@ -175,6 +175,16 @@ simulado que imita la API de Anthropic: comprueba el circuito, no la calidad de 
   carpetas y archivos, comandos, 15 conectores sin configurar, modo emergencia, y cerrar y volver a abrir JARVIS.
 - Agentes PF: clave, agencia, precios, IA, los 14 paneles, un proyecto y un correo redactado con IA simulada.
 
+## Casa 3D (2026-12-23, 1.8.0)
+Typecheck OK, lint OK (0 avisos), **433/433 pruebas superadas**.
+- `packages/core/test/pf-office.test.ts`, con los agentes reales: cada encargo enciende su sala y la apaga al acabar, los
+  fallos se dicen con su motivo y quien ya terminó no sale ocupado.
+- `apps/web/test/office.test.tsx`: plano sin solapes, mensajeros que no atraviesan salas, encargos y lista sin 3D.
+- Chromium con JARVIS completo: escritorio y 390 px, oscuro y claro, movimiento reducido, emergencia, varios agentes a la
+  vez, un encargo dado a JARVIS por texto y un agente esperando a la IA (simulada). En reposo, dos capturas separadas
+  1,2 s son idénticas.
+- Sin probar: la fluidez en un Mac real (aquí el 3D se dibuja sin tarjeta gráfica) y con una IA real.
+
 ## No probado todavía
 - **La imagen de Docker**: no hay motor de Docker en este entorno, así que no se ha construido.
 - **Telegram, CityPulse y Órbita reales**: probados contra simuladores.

@@ -2,6 +2,16 @@
 
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/); versionado semántico.
 
+## [1.8.0] — 2026-12-23
+### Añadido
+- **Casa 3D**: una sala por cada agente PF, decorada según lo que hace, con su trabajo en directo.
+- Se encarga trabajo desde la sala de cada agente o hablando con JARVIS en la misma pantalla.
+- «Lo que está pasando»: quién encarga, consulta, avisa o entrega a quién.
+- Se adapta al móvil, al modo claro y a «reducir movimiento». Si el equipo no puede con el 3D, lo sustituye una lista.
+
+### Corregido
+- Algunos agentes (Finance, Project Manager…) salían ocupados después de terminar y no se apagaban en reposo.
+
 ## [1.7.1] — 2026-12-23
 ### Añadido
 - Botón «Usar el reparto recomendado»: un modelo para cada agente PF que usa IA. La pantalla dice qué claves faltan.

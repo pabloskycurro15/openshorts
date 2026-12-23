@@ -1,15 +1,18 @@
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
-import { HomeSettings, type HomeSnapshot, type HouseAgent, type HouseState, type IntegrationStatus, type Principal } from '@jarvis/shared';
+import { HomeSettings, type HomeSnapshot, type HouseAgent, type HouseState, type IntegrationStatus, type OfficeState, type Principal } from '@jarvis/shared';
 import type { Jarvis } from '../app';
 import { AGENTS, isMain } from '../agents/definitions';
 import { AdultAuthError, HOME_GRANTS } from '../home/access';
+import { PF_IDS } from '../connectors/pf/catalog';
+import { placeOrder } from '../connectors/pf/orders';
+import { plain } from '../connectors/pf/live';
 import { overview } from '../home/tools';
 import { addDays } from '../home/store';
 
 const USER: Principal = { kind: 'user', id: 'owner' };
 
-/** Estado real de los agentes por zonas: es la única fuente de la futura casa 3D. */
+/** Estado real de los agentes por zonas: la casa 3D enseña los agentes PF con officeState. */
 export function houseState(j: Jarvis): HouseState {
   const p = j.tasks.presence.all();
   const view = (id: string): HouseAgent => {
@@ -24,6 +27,13 @@ export function houseState(j: Jarvis): HouseState {
     zones: [{ id: 'pf', name: 'JARVIS PF', active: true, agents: zone('pf') }, { id: 'home', name: 'JARVIS HOME', active: j.home.active(), agents: zone('home') }],
     shared: AGENTS.filter((a) => !isMain(a.id)).map((a) => view(a.id)),
   };
+}
+
+/** La casa de la empresa en 3D: qué hace de verdad cada agente PF en este instante. */
+export function officeState(j: Jarvis): OfficeState {
+  const h = houseState(j);
+  const helpers = [...h.zones[0]!.agents, ...h.shared].filter((a) => ['working', 'collaborating', 'reviewing'].includes(a.presence)).map((a) => ({ name: a.name, activity: a.activity }));
+  return { updatedAt: h.updatedAt, core: h.core, helpers, ...j.pfLive.state() };
 }
 
 /** Qué está conectado de verdad y qué falta por configurar. Nada aparece conectado sin estarlo. */
@@ -55,6 +65,24 @@ export function integrations(j: Jarvis): IntegrationStatus[] {
 export function registerHomeRoutes(app: FastifyInstance, j: Jarvis) {
   const s = j.homeStore;
   app.get('/api/house', async () => houseState(j));
+  app.get('/api/office', async () => officeState(j));
+  // Encargo dado por la persona desde la sala de un agente. Pasa por las mismas herramientas (permisos y auditoría) que usa JARVIS.
+  app.post('/api/office/order', async (req, reply) => {
+    const b = z.object({ agent: z.enum(PF_IDS), fields: z.record(z.string().max(40), z.string().max(40_000)) }).strict().parse(req.body);
+    const services = (j.pfLive.state().agents.find((a) => a.id === b.agent)?.order?.fields.find((f) => f.key === 'serviceId')?.options ?? []);
+    try {
+      let output: unknown = null;
+      await placeOrder(b.agent, b.fields, services, async (method, path, body) => {
+        const r = await j.tools.invoke(USER, method === 'GET' ? 'pf.read' : 'pf.work', method === 'GET' ? { agent: b.agent, path } : { agent: b.agent, method, path, body });
+        if (r.status !== 'ok') throw new Error(r.status === 'error' ? r.error : r.status === 'denied' ? r.reason : 'Está esperando tu permiso en Seguridad y permisos');
+        output = r.output;
+        return ((method === 'GET' ? r.output : (r.output as { result?: unknown }).result) ?? {}) as Record<string, unknown>;
+      });
+      const o = output as { status?: string; result?: { task?: { error?: string | null }; error?: string | null } } | null;
+      if (/^(error|fallid)/.test(o?.status ?? '')) throw new Error(o?.result?.task?.error ?? o?.result?.error ?? 'El agente no ha podido terminarlo: mira su panel');
+      return { ok: true, status: o?.status ?? null };
+    } catch (err) { return reply.code(400).send({ error: plain((err as Error).message) }); }
+  });
   app.get('/api/integrations', async () => integrations(j));
   app.get('/api/board', async (req) => {
     const q = z.object({ division: z.enum(['pf', 'home']).optional(), open: z.enum(['true', 'false']).optional(), kind: z.enum(['goal', 'item']).optional() }).parse(req.query);

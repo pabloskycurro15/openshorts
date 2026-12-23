@@ -25,6 +25,7 @@ import { OrbitaBridge } from './connectors/orbita';
 import { bovedaConnector } from './connectors/boveda';
 import { citypulseConnector } from './connectors/citypulse';
 import { pfConnector } from './connectors/pf/connector';
+import { PfLive } from './connectors/pf/live';
 import { createAgentTools } from './agents/tools';
 import { ConnectorManager, type ConnectorDef } from './connectors/framework';
 import { telegramConnector } from './connectors/telegram';
@@ -65,7 +66,7 @@ import { SecurityMonitor } from './security/monitor';
 import { VideoStudio, createProgramTools } from './video/studio';
 import { nodePlatform } from './control/platform';
 
-export const VERSION = '1.7.1';
+export const VERSION = '1.8.0';
 
 export interface Jarvis {
   version: string;
@@ -84,6 +85,8 @@ export interface Jarvis {
   memory: MemoryStore;
   tasks: TaskManager;
   board: TaskBoard;
+  /** Qué hace cada agente PF ahora mismo (casa 3D). */
+  pfLive: PfLive;
   home: HomeAccess;
   homeStore: HomeStore;
   capabilities: CapabilityRegistry;
@@ -113,7 +116,7 @@ export interface Jarvis {
 }
 
 /** Composición del núcleo: crea los servicios y registra los módulos incorporados. */
-export function createJarvis(config: JarvisConfig, opts: { dbFile?: string; extraModules?: JarvisModule[]; providerFactory?: ProviderFactory; providerFactories?: Partial<Record<ProviderId, ProviderFactory>>; voiceBaseUrl?: string; platform?: Platform; masterKey?: MasterKeyProvider; embedder?: Embedder | null; connectors?: ConnectorDef[]; fetch?: typeof fetch; pushSender?: PushSender; pushAnyHost?: boolean } = {}): Jarvis {
+export function createJarvis(config: JarvisConfig, opts: { dbFile?: string; extraModules?: JarvisModule[]; providerFactory?: ProviderFactory; providerFactories?: Partial<Record<ProviderId, ProviderFactory>>; voiceBaseUrl?: string; platform?: Platform; masterKey?: MasterKeyProvider; embedder?: Embedder | null; connectors?: ConnectorDef[]; pfLive?: PfLive; fetch?: typeof fetch; pushSender?: PushSender; pushAnyHost?: boolean } = {}): Jarvis {
   const logger = createLogger(config.logLevel);
   const bus = new EventBus((err, event) => logger.error({ err, event }, 'Error en suscriptor de evento'));
   const dbFile = opts.dbFile ?? path.join(config.dataDir, 'jarvis.db');
@@ -256,11 +259,12 @@ export function createJarvis(config: JarvisConfig, opts: { dbFile?: string; extr
     const key = vault.get('connector.citypulse.apiKey');
     return c.__enabled === 'true' && c.baseUrl && key ? { url: c.baseUrl.replace(/\/+$/, '').replace(/\/v1$/, ''), key } : null;
   };
-  for (const c of opts.connectors ?? [googleConnector(), spotifyConnector(), phone.def(), whatsappConnector(), telegramConnector(), githubConnector(), netlifyConnector(), openshortsConnector(), vintedConnector(), adobe.def(), orbita.def(), bovedaConnector(), citypulseConnector(), pfConnector({ dir: config.pfDir, citypulse, ai }), homeAssistantConnector(() => home.active())]) connectors.register(c);
+  const pfLive = opts.pfLive ?? new PfLive();
+  for (const c of opts.connectors ?? [googleConnector(), spotifyConnector(), phone.def(), whatsappConnector(), telegramConnector(), githubConnector(), netlifyConnector(), openshortsConnector(), vintedConnector(), adobe.def(), orbita.def(), bovedaConnector(), citypulseConnector(), pfConnector({ dir: config.pfDir, citypulse, ai, live: pfLive }), homeAssistantConnector(() => home.active())]) connectors.register(c);
 
   const core = { kind: 'core', id: 'kernel' } as const;
   const self: Jarvis = {
-    version: VERSION, config, logger, bus, db, audit, permissions, tools, modules, vault, ai, voice, control, memory, tasks, board, home, homeStore, capabilities, connectors, automations, autopilot, proactive, notify, transcriber, devices, push, backups, monitor, video, adobe, phone, orbita, restored, converse,
+    version: VERSION, config, logger, bus, db, audit, permissions, tools, modules, vault, ai, voice, control, memory, tasks, board, pfLive, home, homeStore, capabilities, connectors, automations, autopilot, proactive, notify, transcriber, devices, push, backups, monitor, video, adobe, phone, orbita, restored, converse,
     async start() {
       audit.append({ principal: core, action: 'core.start', outcome: 'success', details: { version: VERSION } });
       await modules.startAll({ config, logger, bus, db, tools, permissions, audit });

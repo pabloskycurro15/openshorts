@@ -22,6 +22,7 @@ import { AgentsSection } from './sections/Agents';
 import { ConnectorsSection } from './sections/Connectors';
 import { AutomationsSection } from './sections/Automations';
 import { AutopilotSection } from './sections/Autopilot';
+import { OfficeSection } from './sections/Office';
 import { HogarSection } from './sections/Hogar';
 import { AdultPinHost } from './components/PinDialog';
 import { Toasts } from './components/Toasts';
@@ -53,6 +54,7 @@ export function App() {
       case 'configuracion': return <SettingsSection />;
       case 'archivos': return <FilesSection />;
       case 'memoria': return <MemorySection />;
+      case 'casa': return <OfficeSection navigate={navigate} />;
       case 'tareas': return <TasksSection />;
       case 'agentes': return <AgentsSection navigate={navigate} />;
       case 'hogar': return <HogarSection navigate={navigate} />;
