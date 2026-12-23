@@ -1,0 +1,32 @@
+{
+  "name": "@jarvis/core",
+  "version": "1.4.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "dev": "node --disable-warning=ExperimentalWarning --watch --import tsx src/main.ts",
+    "start": "node --disable-warning=ExperimentalWarning --import tsx src/main.ts"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^1.14.0",
+    "@fastify/static": "^10.1.12",
+    "@fastify/websocket": "^11.3.7",
+    "@huggingface/transformers": "^4.3.2",
+    "@jarvis/shared": "0.1.0",
+    "@whiskeysockets/baileys": "7.0.0-rc14",
+    "fastify": "^5.12.8",
+    "pino": "^10.4.0",
+    "qrcode": "^1.5.4",
+    "web-push": "3.6.7",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/qrcode": "^1.5.6",
+    "@types/web-push": "^3.6.4",
+    "@types/ws": "^8.18.2",
+    "ws": "^8.23.0"
+  }
+}
