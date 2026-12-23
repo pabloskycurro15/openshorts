@@ -152,6 +152,19 @@ Typecheck OK, lint OK (0 avisos), **394/394 pruebas superadas**.
 - Servidor: ejecutados a mano los pasos del Dockerfile (instalar, compilar, podar), arranque en 0.0.0.0, interfaz 200,
   API sin token 401, dos procesos con los mismos datos (solo uno toma el turno) y apagado limpio con SIGTERM.
 
+### Agentes PF (2026-12-23)
+Typecheck OK, lint OK (0 avisos), **409/409 pruebas superadas**.
+
+| Archivo | Qué comprueba |
+|---|---|
+| `packages/core/test/pf.test.ts` | Con los 14 agentes reales: arranque, permisos contrastados con su API, puerta (origen, sesión, tokens), claves, correo de punta a punta en simulación, precios, emergencia, caídas, reposo, copia y restauración |
+| `apps/web/test/pf.test.tsx` | Pantalla: estado, claves que no coinciden, precios y apertura del panel |
+
+- Paquete de escritorio en Linux: los 14 agentes de `resources/pf` arrancan con el Electron de la app (medio segundo).
+- Chromium: pantalla a 1400 y 390 px y paneles de Commerce, Sender y Design abiertos desde JARVIS, sin errores.
+- Cierre forzado de JARVIS (`kill -9`) con cuatro agentes encendidos: no queda ninguno.
+- Sin probar: envío real con Resend, CityPulse real, un modelo de IA real dirigiéndolos y un Mac real.
+
 ## No probado todavía
 - **La imagen de Docker**: no hay motor de Docker en este entorno, así que no se ha construido.
 - **Telegram, CityPulse y Órbita reales**: probados contra simuladores.

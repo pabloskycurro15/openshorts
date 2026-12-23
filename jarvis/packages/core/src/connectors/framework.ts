@@ -53,9 +53,13 @@ export interface ConnectorDef {
   test(ctx: ConnectorCtx): Promise<{ ok: boolean; detail: string }>;
   start?(ctx: ConnectorCtx): Promise<void>;
   stop?(): Promise<void>;
+  /** Viene activado de serie si se cumple (piezas del propio JARVIS); si el usuario lo apaga, se queda apagado. */
+  autoEnable?(): boolean;
   status?(ctx: ConnectorCtx): Record<string, unknown>;
   /** Acciones del usuario desde la interfaz (emparejar, autorizar un chat, cerrar sesión...). */
   actions?: Record<string, (ctx: ConnectorCtx, body: Record<string, unknown>) => Promise<unknown>>;
+  /** Acciones que solo consultan (la interfaz las repite cada pocos segundos): no llenan la auditoría. */
+  readActions?: string[];
   /** Secretos extra que se borran con «Borrar credenciales». */
   secretKeys?: string[];
   /** Vuelta del navegador tras autorizar (OAuth). Devuelve un mensaje para el usuario. */
@@ -214,7 +218,13 @@ export class ConnectorManager {
 
   /** Arranca los conectores que estaban activados (al iniciar JARVIS). */
   async startEnabled() {
-    for (const def of this.defs.values()) if (this.isEnabled(def.id)) await this.startOne(def);
+    for (const def of this.defs.values()) {
+      if (this.config(def.id).__enabled === undefined && def.autoEnable?.()) {
+        this.setConfig(def.id, { __enabled: 'true' });
+        this.audit.append({ principal: { kind: 'core', id: 'kernel' }, action: 'connector.enable', target: def.id, outcome: 'success', details: { auto: true } });
+      }
+      if (this.isEnabled(def.id)) await this.startOne(def);
+    }
   }
 
   async stopAll() {
@@ -239,7 +249,7 @@ export class ConnectorManager {
     const def = this.get(id);
     const fn = def.actions?.[name];
     if (!fn) throw new Error(`Acción desconocida: ${name}`);
-    this.audit.append({ principal: by, action: `connector.action.${name}`, target: id, outcome: 'success' });
+    if (!def.readActions?.includes(name)) this.audit.append({ principal: by, action: `connector.action.${name}`, target: id, outcome: 'success' });
     return fn(this.ctx(def), body);
   }
 

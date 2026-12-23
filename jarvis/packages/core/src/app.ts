@@ -24,6 +24,7 @@ import { CapabilityRegistry } from './capabilities/registry';
 import { OrbitaBridge } from './connectors/orbita';
 import { bovedaConnector } from './connectors/boveda';
 import { citypulseConnector } from './connectors/citypulse';
+import { pfConnector } from './connectors/pf/connector';
 import { createAgentTools } from './agents/tools';
 import { ConnectorManager, type ConnectorDef } from './connectors/framework';
 import { telegramConnector } from './connectors/telegram';
@@ -64,7 +65,7 @@ import { SecurityMonitor } from './security/monitor';
 import { VideoStudio, createProgramTools } from './video/studio';
 import { nodePlatform } from './control/platform';
 
-export const VERSION = '1.5.0';
+export const VERSION = '1.6.0';
 
 export interface Jarvis {
   version: string;
@@ -248,7 +249,13 @@ export function createJarvis(config: JarvisConfig, opts: { dbFile?: string; extr
   const orbita = new OrbitaBridge(db, () => ai.budget.getSettings().timezone, () => connectors.isEnabled('orbita'));
   tools.register(createWeatherTool(opts.fetch));
   bus.on('security.alert', (a) => connectors.notifyAlert(a));
-  for (const c of opts.connectors ?? [googleConnector(), spotifyConnector(), phone.def(), whatsappConnector(), telegramConnector(), githubConnector(), netlifyConnector(), openshortsConnector(), vintedConnector(), adobe.def(), orbita.def(), bovedaConnector(), citypulseConnector(), homeAssistantConnector(() => home.active())]) connectors.register(c);
+  /** CityPulse, si el usuario lo ha activado: los agentes PF que lo usan preguntan con la misma clave. */
+  const citypulse = () => {
+    const c = JSON.parse(getSetting(db, 'connector.citypulse') ?? '{}') as { __enabled?: string; baseUrl?: string };
+    const key = vault.get('connector.citypulse.apiKey');
+    return c.__enabled === 'true' && c.baseUrl && key ? { url: c.baseUrl.replace(/\/+$/, '').replace(/\/v1$/, ''), key } : null;
+  };
+  for (const c of opts.connectors ?? [googleConnector(), spotifyConnector(), phone.def(), whatsappConnector(), telegramConnector(), githubConnector(), netlifyConnector(), openshortsConnector(), vintedConnector(), adobe.def(), orbita.def(), bovedaConnector(), citypulseConnector(), pfConnector({ dir: config.pfDir, citypulse }), homeAssistantConnector(() => home.active())]) connectors.register(c);
 
   const core = { kind: 'core', id: 'kernel' } as const;
   const self: Jarvis = {

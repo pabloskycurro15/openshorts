@@ -3,6 +3,7 @@ import { KeyRound, Network, Search } from 'lucide-react';
 import type { AgentInfo, HouseAgent } from '@jarvis/shared';
 import { Badge, Button, Empty, ErrorNote, Panel } from '../components/ui';
 import { HouseMap } from '../components/HouseMap';
+import { PfAgents } from '../components/PfAgents';
 import { core, formatUsd } from '../lib/api';
 import { agentIcon, DIVISION_LABEL, isLive, PRESENCE_TONE } from '../lib/agents';
 import { useCoreData } from '../lib/connection';
@@ -86,7 +87,20 @@ function Config({ a, onSaved }: { a: AgentInfo; onSaved: () => void }) {
   );
 }
 
+const TABS = [['jarvis', 'Equipo de JARVIS'], ['pf', 'Agentes PF']] as const;
 export function AgentsSection({ navigate }: { navigate: (id: string) => void }) {
+  const [tab, setTab] = useState<'jarvis' | 'pf'>('jarvis');
+  return (
+    <div className="mx-auto max-w-[1500px] space-y-4">
+      <div role="tablist" aria-label="Equipos de agentes" className="flex gap-1.5">
+        {TABS.map(([id, label]) => <button key={id} type="button" role="tab" aria-selected={tab === id} onClick={() => setTab(id)} className={`rounded-lg border px-3 py-1.5 text-sm ${tab === id ? 'border-accent bg-accent/15 text-ink' : 'border-navy-700 text-muted hover:text-ink'}`}>{label}</button>)}
+      </div>
+      {tab === 'pf' ? <PfAgents navigate={navigate} /> : <JarvisTeam navigate={navigate} />}
+    </div>
+  );
+}
+
+function JarvisTeam({ navigate }: { navigate: (id: string) => void }) {
   const { data: agents, error, refresh } = useCoreData(() => core.agents(), [], 5000);
   const { data: house } = useCoreData(() => core.house(), [], 5000);
   const [sel, setSel] = useState<string | null>(null);
@@ -96,7 +110,7 @@ export function AgentsSection({ navigate }: { navigate: (id: string) => void }) 
   const live = house?.zones && [...house.zones.flatMap((z) => z.agents), ...house.shared].find((a) => a.id === cur?.id);
   const pick = (id: string) => { setSel(id); requestAnimationFrame(() => document.getElementById('agente')?.scrollIntoView({ behavior: 'smooth', block: 'nearest' })); };
   return (
-    <div className="mx-auto max-w-[1500px] space-y-4">
+    <div className="space-y-4">
       <Panel title="Mapa de agentes" icon={Network}>
         <p className="mb-4 max-w-3xl text-sm text-muted">Estado real en este momento. Cada agente usa solo sus herramientas y permisos, y ninguno puede ampliárselos.</p>
         {house?.zones ? <HouseMap house={house} shared onSelect={pick} selected={cur?.id} onActivate={() => navigate('hogar')} /> : <Empty>Cargando…</Empty>}

@@ -136,7 +136,15 @@
 - [ ] Construir la imagen con Docker de verdad: aquí no hay motor de Docker.
 - [ ] Contratar el servidor: decisión del usuario, tiene coste.
 - [ ] Probar con el bot, la IA, CityPulse y las cuentas reales.
-- [ ] Conectar los agentes PF independientes (Contact Researcher, Email Writer, Commerce…): aún no están enlazados.
+- [x] Conectar los agentes PF independientes: hecho en la 1.6.0.
+
+## 2026-12-23 — Agentes PF conectados (1.6.0)
+- [x] Los 14 arrancan bajo demanda, se ven entre sí y avisan a JARVIS. Probado con los procesos reales.
+- [x] Circuito ficha → correo → aprobación → dos aprobaciones → envío simulado, de punta a punta.
+- [x] Interfaz, copia de seguridad, app de escritorio y comprobación en GitHub.
+- [ ] Datos del usuario: claves, agencia, precios, CityPulse y, si quiere enviar de verdad, Resend.
+- [ ] Probar con un modelo de IA real y en el Mac del usuario.
+- [ ] El contenedor del servidor todavía no incluye los agentes PF: habría que añadirlos y dar `JARVIS_PF_DIR`.
 
 ## Decisiones tomadas por el usuario
 - En Navidad cambia a un portátil Mac con M5: preparar la versión de Mac sin borrar nada.

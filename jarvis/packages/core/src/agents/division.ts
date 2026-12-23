@@ -32,7 +32,7 @@ export function classifyDivision(message: string): TaskDivision {
 }
 
 /** Herramientas con datos de la empresa: un agente del hogar nunca las usa. */
-const PF_TOOLS = ['pfbusiness.', 'citypulse.', 'github.', 'netlify.', 'openshorts.', 'command.', 'whatsapp.', 'telegram.'];
+const PF_TOOLS = ['pfbusiness.', 'pf.', 'citypulse.', 'github.', 'netlify.', 'openshorts.', 'command.', 'whatsapp.', 'telegram.'];
 export const toolSpace = (name: string, declared?: 'home'): 'pf' | 'home' | null =>
   declared ?? (PF_TOOLS.some((p) => name.startsWith(p)) ? 'pf' : null);
 

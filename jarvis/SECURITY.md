@@ -189,6 +189,16 @@ El logger censura campos `token`, `apiKey`, `password`, `secret` y la cabecera `
 - Servidor: el contenedor corre sin privilegios y su puerto solo escucha en 127.0.0.1. No hay que abrirlo a Internet.
   La clave maestra se guarda en el volumen de datos: quien administre el servidor podría leerla.
 
+### Agentes PF (1.6.0)
+- Escuchan solo en 127.0.0.1. No heredan las variables de JARVIS: cada uno recibe únicamente lo suyo. La clave de
+  Resend va solo a PF EMAIL SENDER y la de CityPulse, a los dos que lo consultan.
+- La puerta comprueba la dirección exacta, el origen y la sesión (cookie `HttpOnly`, `SameSite=Strict`, 12 horas).
+- Las claves de aprobación pasan por la consola del propio agente, que guarda solo su huella. JARVIS no las guarda, no
+  las registra y rechaza cualquier petición de la IA o de otro agente que lleve una.
+- PF EMAIL WRITER no pide clave para aprobar un borrador: por eso esa operación está cerrada a la IA y a los agentes.
+- El modo emergencia los para y no arrancan hasta quitarlo. Si JARVIS se cierra de golpe, se cierran con él.
+- Límite: un programa malicioso con tu misma sesión del equipo podría leer sus archivos, como los de JARVIS.
+
 ## Pendiente (con fase prevista)
 | Medida | Fase |
 |---|---|

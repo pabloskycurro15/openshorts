@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react';
-import { AlertTriangle, CheckCircle2, ExternalLink, GitBranch, Globe, Mail, Music, Palette, Phone, ShoppingBag, KeyRound, MessageCircle, Send, Smartphone, Clapperboard, Cable } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, ExternalLink, GitBranch, Globe, Mail, Music, Palette, Phone, ShoppingBag, KeyRound, MessageCircle, Send, Smartphone, Clapperboard, Cable, UsersRound } from 'lucide-react';
 import type { ConnectorInfo } from '@jarvis/shared';
 import { Badge, Button, Dot, Empty, ErrorNote, Panel } from '../components/ui';
 import { AppsPanel } from '../components/AppsPanel';
@@ -8,7 +8,7 @@ import { core } from '../lib/api';
 import { useCoreData } from '../lib/connection';
 import { timeAgo } from '../lib/labels';
 
-const ICON: Record<string, typeof Cable> = { google: Mail, spotify: Music, phone: Phone, vinted: ShoppingBag, adobe: Palette, whatsapp: MessageCircle, telegram: Send, github: GitBranch, netlify: Globe, openshorts: Clapperboard };
+const ICON: Record<string, typeof Cable> = { google: Mail, spotify: Music, phone: Phone, vinted: ShoppingBag, adobe: Palette, whatsapp: MessageCircle, telegram: Send, github: GitBranch, netlify: Globe, openshorts: Clapperboard, pf: UsersRound };
 const RISK: Record<string, { label: string; tone: 'ok' | 'muted' | 'warn' | 'danger' }> = {
   low: { label: 'Lectura', tone: 'ok' }, medium: { label: 'Pide permiso', tone: 'muted' }, high: { label: 'Confirma', tone: 'warn' }, critical: { label: 'Confirma siempre', tone: 'danger' },
 };
@@ -75,7 +75,7 @@ function ConnectorCard({ c, refresh }: { c: ConnectorInfo; refresh: () => Promis
           <div className="flex flex-wrap items-center gap-2">
             <h3 className="text-sm font-medium text-ink">{c.name}</h3>
             {c.enabled ? <Badge tone="ok">Activo</Badge> : <Badge>Apagado</Badge>}
-            {c.official ? <Badge tone="muted">API oficial</Badge> : <Badge tone="danger">No oficial</Badge>}
+            {c.id === 'pf' ? <Badge tone="muted">En este equipo</Badge> : c.official ? <Badge tone="muted">API oficial</Badge> : <Badge tone="danger">No oficial</Badge>}
           </div>
           <p className="mt-0.5 text-xs text-muted">{c.description}</p>
         </div>

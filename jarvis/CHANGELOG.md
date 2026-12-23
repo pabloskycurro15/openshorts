@@ -2,6 +2,14 @@
 
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/); versionado semántico.
 
+## [1.6.0] — 2026-12-23
+### Añadido
+- **Agentes PF**: los 14 agentes de PF Digital funcionan dentro de JARVIS, en el mismo equipo y sin servidor. Arrancan
+  cuando hacen falta, se paran tras un rato sin uso y se pasan el trabajo entre ellos. Su código no se ha tocado.
+- Agente «Equipo PF Digital», que reparte los encargos, y seis herramientas `pf.*`.
+- Agentes → Agentes PF: estado real, panel de cada uno, claves de aprobación, datos de la agencia, precios y avisos.
+- Las copias de seguridad incluyen los datos de los agentes PF.
+
 ## [1.5.0] — 2026-12-23
 ### Añadido
 - **Piloto automático**: escribes objetivos permanentes y JARVIS los repasa en su horario y propone tareas. Apagado por

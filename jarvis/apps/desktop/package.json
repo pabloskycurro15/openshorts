@@ -1,6 +1,6 @@
 {
   "name": "@jarvis/desktop",
-  "version": "1.5.0",
+  "version": "1.6.0",
   "private": true,
   "description": "JARVIS — aplicación de escritorio",
   "author": "JARVIS",
@@ -48,6 +48,160 @@
       {
         "from": "build/icon.png",
         "to": "icon.png"
+      },
+      {
+        "from": "../../../pf-analysis",
+        "to": "pf/pf-analysis",
+        "filter": [
+          "src/**",
+          "public/**",
+          "fixtures/**",
+          "package.json",
+          "*.example.json"
+        ]
+      },
+      {
+        "from": "../../../pf-client-support",
+        "to": "pf/pf-client-support",
+        "filter": [
+          "src/**",
+          "public/**",
+          "fixtures/**",
+          "package.json",
+          "*.example.json"
+        ]
+      },
+      {
+        "from": "../../../pf-commerce",
+        "to": "pf/pf-commerce",
+        "filter": [
+          "src/**",
+          "public/**",
+          "fixtures/**",
+          "package.json",
+          "*.example.json"
+        ]
+      },
+      {
+        "from": "../../../pf-contact-researcher",
+        "to": "pf/pf-contact-researcher",
+        "filter": [
+          "src/**",
+          "public/**",
+          "fixtures/**",
+          "package.json",
+          "*.example.json"
+        ]
+      },
+      {
+        "from": "../../../pf-design",
+        "to": "pf/pf-design",
+        "filter": [
+          "src/**",
+          "public/**",
+          "fixtures/**",
+          "package.json",
+          "*.example.json"
+        ]
+      },
+      {
+        "from": "../../../pf-dev",
+        "to": "pf/pf-dev",
+        "filter": [
+          "src/**",
+          "public/**",
+          "fixtures/**",
+          "package.json",
+          "*.example.json"
+        ]
+      },
+      {
+        "from": "../../../pf-email-sender",
+        "to": "pf/pf-email-sender",
+        "filter": [
+          "src/**",
+          "public/**",
+          "fixtures/**",
+          "package.json",
+          "*.example.json"
+        ]
+      },
+      {
+        "from": "../../../pf-email-writer",
+        "to": "pf/pf-email-writer",
+        "filter": [
+          "src/**",
+          "public/**",
+          "fixtures/**",
+          "package.json",
+          "*.example.json"
+        ]
+      },
+      {
+        "from": "../../../pf-finance",
+        "to": "pf/pf-finance",
+        "filter": [
+          "src/**",
+          "public/**",
+          "fixtures/**",
+          "package.json",
+          "*.example.json"
+        ]
+      },
+      {
+        "from": "../../../pf-marketing",
+        "to": "pf/pf-marketing",
+        "filter": [
+          "src/**",
+          "public/**",
+          "fixtures/**",
+          "package.json",
+          "*.example.json"
+        ]
+      },
+      {
+        "from": "../../../pf-project-manager",
+        "to": "pf/pf-project-manager",
+        "filter": [
+          "src/**",
+          "public/**",
+          "fixtures/**",
+          "package.json",
+          "*.example.json"
+        ]
+      },
+      {
+        "from": "../../../pf-quality",
+        "to": "pf/pf-quality",
+        "filter": [
+          "src/**",
+          "public/**",
+          "fixtures/**",
+          "package.json",
+          "*.example.json"
+        ]
+      },
+      {
+        "from": "../../../pf-reports",
+        "to": "pf/pf-reports",
+        "filter": [
+          "src/**",
+          "public/**",
+          "fixtures/**",
+          "package.json",
+          "*.example.json"
+        ]
+      },
+      {
+        "from": "../../../pf-research",
+        "to": "pf/pf-research",
+        "filter": [
+          "src/**",
+          "public/**",
+          "fixtures/**",
+          "package.json",
+          "*.example.json"
+        ]
       }
     ],
     "npmRebuild": false,

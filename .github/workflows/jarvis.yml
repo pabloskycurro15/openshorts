@@ -5,10 +5,10 @@ on:
   push:
     # Sin «branches», declarar «tags» hace que GitHub ignore los envíos a ramas.
     branches: ['**']
-    paths: ['jarvis/**', '.github/workflows/jarvis.yml']
+    paths: ['jarvis/**', 'pf-*/**', '.github/workflows/jarvis.yml']
     tags: ['jarvis-v*']
   pull_request:
-    paths: ['jarvis/**']
+    paths: ['jarvis/**', 'pf-*/**']
   workflow_dispatch:
 
 permissions:
@@ -140,6 +140,8 @@ jobs:
         run: |
           file MacOS/JARVIS | grep -q arm64
           test -f _CodeSignature/CodeResources && test -f Resources/web/index.html
+          test "$(ls Resources/pf/*/src/server.js | wc -l)" = 14 && test -f Resources/pf/pf-commerce/public/index.html
+          test -z "$(find Resources/pf \( -name '.env*' -o -name '*.sqlite*' -o -name node_modules -o -name test \) -print -quit)"
           find Resources/app.asar.unpacked -name '*.node' -o -name '*.dylib' | tee /tmp/nativos
           for x in 'onnxruntime-node/.*darwin/arm64' 'sharp-darwin-arm64' 'sharp-libvips-darwin-arm64'; do grep -q "$x" /tmp/nativos; done
           while read -r f; do file "$f" | grep -q 'Mach-O.*arm64' || { echo "No es de chip Apple: $f"; exit 1; }; done < /tmp/nativos

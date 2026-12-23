@@ -1,6 +1,6 @@
 import {
   AppWindow, BarChart3, Bot, Briefcase, Building2, CalendarHeart, ChefHat, Code2, Cpu, FileText, GraduationCap, House, Lightbulb, PlugZap, Search,
-  ShieldCheck, ShoppingCart, Sparkles, UserRound, Wallet, Workflow, Wrench, CalendarCheck, type LucideIcon,
+  ShieldCheck, ShoppingCart, Sparkles, UserRound, UsersRound, Wallet, Workflow, Wrench, CalendarCheck, type LucideIcon,
 } from 'lucide-react';
 import type { AgentPresence, TaskPriority, TaskState, TaskStatus } from '@jarvis/shared';
 
@@ -9,7 +9,7 @@ type Tone = 'accent' | 'ok' | 'warn' | 'danger' | 'muted';
 const ICONS: Record<string, LucideIcon> = {
   investigador: Search, programador: Code2, documental: FileText, productividad: CalendarCheck, analista: BarChart3, sistema: Cpu, automatizacion: Workflow, integraciones: PlugZap,
   hogar: House, compras: ShoppingCart, cocina: ChefHat, mantenimiento: Wrench, familia: CalendarHeart, casa_inteligente: Lightbulb, finanzas_hogar: Wallet, asistente_personal: UserRound,
-  supervisor: ShieldCheck, citypulse: Building2, pf_business: Briefcase, boveda: AppWindow, orbita: GraduationCap, coordinador: Sparkles, jarvis: Sparkles,
+  supervisor: ShieldCheck, citypulse: Building2, pf_business: Briefcase, equipo_pf: UsersRound, boveda: AppWindow, orbita: GraduationCap, coordinador: Sparkles, jarvis: Sparkles,
 };
 export const agentIcon = (id: string): LucideIcon => ICONS[id] ?? Bot;
 

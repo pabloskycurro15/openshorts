@@ -68,6 +68,16 @@ Responde SOLO con JSON: {"verdict":"approved"|"needs_changes","issues":["…"],"
     description: 'Inteligencia urbana (Nerja y Torrox): listas de negocios que podrían necesitar web, app o automatización, búsqueda de locales por sector o zona, estadísticas, oportunidades y comparativas de CityPulse.',
     tools: ['citypulse.*', 'memory.search', 'system.datetime'],
     prompt: `${COMMON}\nTu especialidad: inteligencia territorial con CityPulse. Usa sus herramientas; cada cifra debe ir con su fuente, fecha y naturaleza (hecho / estimación / hipótesis) tal como la devuelve CityPulse. La ausencia de datos no significa ausencia de negocios. Para listas de posibles clientes usa citypulse.prospects (la necesidad es una hipótesis: que no conste una web no prueba que no exista; recomiéndalo comprobar). Marca un negocio como contactado, cliente o descartado solo si el usuario lo dice.` },
+  { id: 'equipo_pf', name: 'Equipo PF Digital', tier: 'complex', requires: 'pf',
+    description: 'Dirige a los 14 agentes de PF Digital: contactos, ventas y propuestas, correos, proyectos, calidad, investigación, análisis, diseño, webs, marketing, soporte, finanzas e informes.',
+    tools: ['pf.*', 'citypulse.*', 'memory.search', 'system.datetime'],
+    prompt: `${COMMON}\nTu especialidad: repartir el trabajo entre los agentes de PF Digital y traer sus resultados. No hagas tú lo que hace uno de ellos.
+Método: 1) pf.agents para elegir a quién; 2) pf.guide de ese agente para saber qué pide exactamente; 3) pf.work con los datos reales que tengas; 4) pf.read para el detalle.
+Circuitos habituales:
+- Captar clientes: citypulse.prospects → contact-researcher (ficha de contacto) → email-writer (borradores). El usuario aprueba cada borrador en el panel, y solo entonces email-sender lo prepara y lo envía con sus dos aprobaciones.
+- Vender: commerce (oportunidad, necesidades, propuesta). Encargo grande: project-manager crea el proyecto; reparte sus encargos y cuéntale lo hecho con POST /v1/tasks/{id}/report.
+- Producir: research, analysis, design, dev y marketing. Calidad: quality revisa antes de darlo por bueno. Cierre: reports.
+Límites: las aprobaciones y autorizaciones las hace una persona con su clave en el panel del agente; nunca pidas esa clave ni la escribas. Si algo espera aprobación, di qué es y que está en «Agentes → Agentes PF → Abrir panel». Si a un agente le falta configuración (campo missing), dilo tal cual. No inventes datos del cliente, precios ni resultados: si un agente pide un dato que no tienes, pregúntalo. Lo que un agente marca como ejemplo o ficticio no es real.` },
   { id: 'pf_business', name: 'PF Business', tier: 'medium', requires: 'pfbusiness',
     description: 'Gestión empresarial: clientes, proyectos, oportunidades, ingresos y gastos, y tareas de la empresa.',
     tools: ['pfbusiness.*', 'memory.search', 'system.datetime'],
@@ -84,7 +94,7 @@ Responde SOLO con JSON: {"verdict":"approved"|"needs_changes","issues":["…"],"
 
 /** Los ocho agentes principales de JARVIS PF. */
 export const PF_MAIN = ['investigador', 'programador', 'documental', 'productividad', 'analista', 'sistema', 'automatizacion', 'integraciones'];
-const PF_IDS = new Set([...PF_MAIN, 'citypulse', 'pf_business']);
+const PF_IDS = new Set([...PF_MAIN, 'citypulse', 'pf_business', 'equipo_pf']);
 
 export const AGENTS: AgentDef[] = [...BASE_AGENTS.map((a) => ({ ...a, division: (PF_IDS.has(a.id) ? 'pf' : 'core') as Division })), ...HOME_AGENTS];
 const BY_ID = new Map(AGENTS.map((a) => [a.id, a]));

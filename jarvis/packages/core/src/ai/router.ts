@@ -165,6 +165,7 @@ const HOME_RULES: { agent: string; re: RegExp; tools: string[] }[] = [
 ];
 const AGENT_RULES: { agent: string; re: RegExp; tools: string[] }[] = [
   { agent: 'citypulse', re: /\b(citypulse|ciudad|ciudades|municipio|nerja|torrox|barrio|zona|territori|mercado local|poblacion|turismo|oportunidad(es)? (en|de negocio)|abrir un negocio)/, tools: ['citypulse.*'] },
+  { agent: 'equipo_pf', re: /\b(agentes? (de )?pf|equipo pf|pf (contact|commerce|email|project|quality|research|analysis|design|dev|marketing|client|finance|reports?)|campana|propuesta|captar|captacion|correos? comercial(es)?|ficha(s)? de contacto|datos de contacto|landing|pagina web para|maqueta|guia de estilo|informe (para|del) cliente|soporte|control de calidad)/, tools: ['pf.*'] },
   { agent: 'pf_business', re: /\b(pf business|pf digital|cliente|clientes|proyecto(s)? de la empresa|factura|ingresos|gastos|empresa|negocio|oportunidad(es)? comercial)/, tools: ['pfbusiness.*'] },
   { agent: 'boveda', re: /\b(boveda|mis apps|mis aplicaciones|catalogo de apps|que apps tengo)/, tools: ['boveda.*'] },
   { agent: 'orbita', re: /\b(orbita|recordatorio|recuerdame|avisame|recordar|agenda|calendario|cita)/, tools: ['orbita.*', 'calendar.*'] },

@@ -152,6 +152,15 @@ Todas las rutas salvo `/api/ping` requieren `Authorization: Bearer <token>`.
 | PUT | `/api/home/pin` | Crear o cambiar el PIN de adulto |
 | WS | `/api/events?token=` | Flujo de eventos (`assistant.state`, `approval.*`, `tool.invoked`...) |
 
+## Agentes PF (`packages/core/src/connectors/pf`)
+| Archivo | Qué hace |
+|---|---|
+| `catalog.ts` | Los 14 agentes: con quién habla cada uno y qué operaciones puede pedir la IA |
+| `service.ts` | Procesos, puerta de cada agente, avisos hacia JARVIS y claves |
+| `connector.ts` | Herramientas `pf.agents`, `pf.guide`, `pf.read`, `pf.work`, `pf.confirm`, `pf.save` y acciones de la interfaz |
+
+`JARVIS_PF_DIR` indica la carpeta que contiene los `pf-*`. Los datos quedan en `<datos>/pf/<agente>`.
+
 ## Modelo de datos (migración 1)
 
 - `audit_log` — solo inserción (triggers impiden UPDATE/DELETE), `prev_hash` + `hash` SHA-256.

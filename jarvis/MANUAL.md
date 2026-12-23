@@ -30,6 +30,17 @@
 | Usar IA sin Internet y sin que tus datos salgan del equipo | Configuración → Cerebro → IA local (Ollama) |
 | «¿Qué tiempo hace en Nerja?» | El tiempo (Open-Meteo, gratis) |
 
+### Agentes PF
+Pídeselo a JARVIS con tus palabras: «prepara una campaña para…», «busca el contacto de estos negocios», «hazme la maqueta
+de una web». Él elige al agente, le da el encargo y te trae el resultado. En **Agentes → Agentes PF** ves a los 14 y,
+con «Abrir panel», entras en cada uno para revisar y aprobar.
+
+La primera vez, en esa misma pantalla:
+1. Pon tu clave de aprobación (una para todos). La del adulto responsable solo hace falta para enviar correos.
+2. Rellena los datos de tu agencia y tus precios.
+3. Si quieres negocios de CityPulse, actívalo en Conectores. Para enviar correos de verdad, pon ahí tu clave de Resend;
+   mientras tanto los envíos son simulados.
+
 ### Piloto automático
 1. Abre **Piloto automático**, escribe un objetivo («Conseguir dos clientes nuevos al mes») y pulsa «Encender».
 2. JARVIS lo repasa a la hora que elijas y te propone tareas. Tú pulsas «Encargar» o «Descartar».

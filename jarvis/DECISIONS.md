@@ -321,3 +321,13 @@ Electron. En Node 22 muestra un aviso «experimental» (silenciado); en Node 24 
 ## ADR-037 · Servidor preparado, sin contratar ✅
 - Un contenedor con el núcleo y la interfaz. Su puerto solo se abre en el propio servidor y se entra con Tailscale: el
   panel no queda expuesto a Internet. SQLite sigue bastando para un usuario.
+
+## ADR-038 · Los agentes PF son procesos propios, detrás de una puerta ✅
+- JARVIS no copia ni cambia los agentes `pf-*`: los arranca como procesos en 127.0.0.1 con su API. La aplicación de
+  escritorio los lleva dentro (`resources/pf`) y usa su propio ejecutable como Node. Todos a la vez ocuparían unos
+  750 MB, así que se encienden al necesitarlos y se apagan a los 15 minutos sin uso, trabajo ni panel abierto.
+- Cada agente tiene una puerta que pone su token real. Los demás agentes entran con un token por agente y solo donde les
+  toca; la persona, con un enlace de un solo uso.
+- La IA usa una lista cerrada de operaciones por agente. Aprobar, autorizar, registrar permisos o cerrar meses es solo
+  de personas; una operación nueva que no esté en la lista se trata igual. Enviar y borrar se confirma siempre.
+- Viene activado porque el usuario pidió conectarlos. Si lo apaga en Conectores, se queda apagado.

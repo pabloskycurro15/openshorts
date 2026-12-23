@@ -96,6 +96,23 @@ export function verifyEntries(entries: Entry[]): string {
   }
 }
 
+/** Datos de los agentes PF: sus bases (copiadas en caliente aunque estén trabajando) y los ajustes del usuario. */
+function pfEntries(root: string, tmp: string): Entry[] {
+  if (!fs.existsSync(root)) return [];
+  const out: Entry[] = [];
+  for (const rel of fs.readdirSync(root, { recursive: true, encoding: 'utf8' })) {
+    const file = path.join(root, rel);
+    if (/(-wal|-shm|-journal|\.tmp)$/.test(rel) || !fs.statSync(file).isFile()) continue;
+    const name = `pf/${rel.split(path.sep).join('/')}`;
+    if (!rel.endsWith('.sqlite')) { out.push({ name, data: fs.readFileSync(file) }); continue; }
+    const copy = path.join(tmp, `pf-${out.length}.sqlite`);
+    const db = new SqliteDb(file);
+    try { db.exec('PRAGMA busy_timeout = 5000'); db.exec(`VACUUM INTO '${copy.replace(/'/g, "''")}'`); } finally { db.close(); }
+    out.push({ name, data: fs.readFileSync(copy) });
+  }
+  return out;
+}
+
 /**
  * Aplica una restauración preparada ANTES de abrir la base de datos (al arrancar).
  * Conserva la base de datos anterior como pre-restore-<fecha>.db.
@@ -117,6 +134,12 @@ export function applyPendingRestore(dataDir: string, dbFile: string, keys: Maste
   if (fs.existsSync(wa)) {
     fs.rmSync(path.join(dataDir, 'whatsapp-session'), { recursive: true, force: true });
     fs.cpSync(wa, path.join(dataDir, 'whatsapp-session'), { recursive: true });
+  }
+  const pf = path.join(dir, 'pf');
+  if (fs.existsSync(pf)) {
+    const current = path.join(dataDir, 'pf');
+    if (fs.existsSync(current)) fs.renameSync(current, path.join(dataDir, `pre-restore-${stamp}-pf`));
+    fs.cpSync(pf, current, { recursive: true });
   }
   fs.rmSync(dir, { recursive: true, force: true });
   logger?.info('Copia de seguridad restaurada');
@@ -232,6 +255,7 @@ export class BackupManager {
             if (fs.statSync(full).isFile()) entries.push({ name: `whatsapp-session/${f}`, data: fs.readFileSync(full) });
           }
         }
+        entries.push(...pfEntries(path.join(this.dataDir, 'pf'), tmp));
         blob = sealBackup(entries, passphrase, this.version);
       } finally {
         fs.rmSync(tmp, { recursive: true, force: true });

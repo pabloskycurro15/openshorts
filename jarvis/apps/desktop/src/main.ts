@@ -47,6 +47,8 @@ let tray: Tray | null = null;
 let quitting = false;
 
 const resourcesWeb = () => (app.isPackaged ? path.join(process.resourcesPath, 'web') : path.resolve(__dirname, '../../web/dist'));
+/** Los agentes de PF Digital viajan dentro de la app; en desarrollo se usan los del repositorio. */
+const resourcesPf = () => (app.isPackaged ? path.join(process.resourcesPath, 'pf') : path.resolve(__dirname, '../../../..'));
 const iconPath = () => (app.isPackaged ? path.join(process.resourcesPath, 'icon.png') : path.resolve(__dirname, '../build/icon.png'));
 
 async function startCore(): Promise<RunningJarvis> {
@@ -54,7 +56,7 @@ async function startCore(): Promise<RunningJarvis> {
   const webDir = resourcesWeb();
   if (!fs.existsSync(path.join(webDir, 'index.html'))) throw new Error(`No se encuentra la interfaz en ${webDir}. Ejecuta «npm run build» en apps/desktop.`);
   const masterKey = secureStorageAvailable() ? new SafeStorageMasterKey(path.join(dataDir, 'vault.key.enc'), safeStorage) : undefined;
-  const base = { JARVIS_DATA_DIR: dataDir, JARVIS_WEB_DIR: webDir, JARVIS_LOG_LEVEL: process.env.JARVIS_LOG_LEVEL ?? 'warn', JARVIS_HOST: '127.0.0.1' };
+  const base = { JARVIS_DATA_DIR: dataDir, JARVIS_WEB_DIR: webDir, JARVIS_PF_DIR: resourcesPf(), JARVIS_LOG_LEVEL: process.env.JARVIS_LOG_LEVEL ?? 'warn', JARVIS_HOST: '127.0.0.1' };
   try {
     return await startJarvis(loadConfig({ ...base, JARVIS_PORT: process.env.JARVIS_PORT ?? '7777' }), { masterKey, ephemeralToken: true });
   } catch (err) {
