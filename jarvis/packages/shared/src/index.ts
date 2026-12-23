@@ -64,6 +64,8 @@ export const ApprovalRequest = z.object({
   status: ApprovalStatus,
   createdAt: z.string(),
   resolvedAt: z.string().nullable(),
+  /** Acción doméstica sensible: la aprueba un adulto responsable con su PIN. */
+  requiresAdult: z.boolean().optional(),
 });
 export type ApprovalRequest = z.infer<typeof ApprovalRequest>;
 
@@ -132,6 +134,8 @@ export interface JarvisEvents {
   'tool.invoked': { tool: string; principal: Principal; outcome: ToolResult['status'] };
   'audit.appended': AuditEntry;
   'emergency.changed': { lockdown: boolean; by: Principal };
+  'agent.state': { agentId: string; state: AgentPresence; taskId: string | null };
+  'home.changed': { domain: string };
   'task.updated': { taskId: string; status: string; subtaskId?: string; subtaskStatus?: string };
   'connector.event': { connector: string; event: string; data: Record<string, unknown> };
   'automation.run': { automationId: string; runId: string; status: AutomationRunStatus; name: string };
@@ -167,6 +171,8 @@ export type InvokeToolRequest = z.infer<typeof InvokeToolRequest>;
 export const ResolveApprovalRequest = z.object({
   /** approved_always concede además el permiso de forma permanente. */
   decision: z.enum(['approved', 'approved_always', 'denied']),
+  /** PIN del adulto responsable (solo para acciones domésticas sensibles). */
+  adultPin: z.string().max(20).optional(),
 });
 
 export const EmergencyRequest = z.object({ lockdown: z.boolean() });
@@ -365,8 +371,13 @@ export const MEMORY_CATEGORY_LABEL: Record<MemoryCategory, string> = {
   visual: 'Visual',
 };
 
+/** Espacio de la memoria: general (lo ven todos), empresa u hogar (no se mezclan). */
+export const MemorySpace = z.enum(['general', 'pf', 'home']);
+export type MemorySpace = z.infer<typeof MemorySpace>;
+
 export interface Memory {
   id: string;
+  space: MemorySpace;
   category: MemoryCategory;
   title: string;
   content: string;
@@ -406,6 +417,7 @@ export type MemorySettings = z.infer<typeof MemorySettings>;
 
 export const MemoryInput = z.object({
   category: MemoryCategory,
+  space: MemorySpace.optional(),
   title: z.string().trim().min(1).max(200),
   content: z.string().trim().min(1).max(20_000),
   project: z.string().trim().max(100).nullable().optional(),
@@ -418,10 +430,34 @@ export interface SemanticStatus { state: 'off' | 'idle' | 'loading' | 'ready' | 
 
 // ───────────────────────── Multiagente (Fase 7) ─────────────────────────
 
-export type TaskStatus = 'planning' | 'running' | 'done' | 'failed' | 'cancelled';
+export type TaskStatus = 'pending' | 'planning' | 'running' | 'waiting' | 'reviewing' | 'approval_required' | 'done' | 'failed' | 'cancelled';
+
+/** Estados públicos de una tarea. */
+export const TaskState = z.enum(['PENDING', 'PLANNING', 'RUNNING', 'WAITING', 'REVIEWING', 'APPROVAL_REQUIRED', 'COMPLETED', 'FAILED', 'CANCELLED']);
+export type TaskState = z.infer<typeof TaskState>;
+export const TASK_STATE_OF: Record<TaskStatus, TaskState> = {
+  pending: 'PENDING', planning: 'PLANNING', running: 'RUNNING', waiting: 'WAITING', reviewing: 'REVIEWING',
+  approval_required: 'APPROVAL_REQUIRED', done: 'COMPLETED', failed: 'FAILED', cancelled: 'CANCELLED',
+};
+export const TaskPriority = z.enum(['low', 'normal', 'high']);
+export type TaskPriority = z.infer<typeof TaskPriority>;
+
+/** Parte de JARVIS: empresa (JARVIS PF), hogar (JARVIS HOME) o núcleo común. */
+export type Division = 'pf' | 'home' | 'core';
+/** Destino de una petición: una división, las dos, o sin determinar. */
+export type TaskDivision = 'pf' | 'home' | 'both' | 'general';
+/** Estado real de un agente, para el panel y la futura casa 3D. */
+export type AgentPresence = 'available' | 'working' | 'waiting' | 'collaborating' | 'reviewing' | 'error';
+export const PRESENCE_LABEL: Record<AgentPresence, string> = {
+  available: 'Disponible', working: 'Trabajando', waiting: 'Esperando', collaborating: 'Colaborando', reviewing: 'Revisando', error: 'Error',
+};
 export type SubtaskStatus = 'pending' | 'running' | 'waiting_approval' | 'done' | 'failed' | 'cancelled';
 
 export interface AgentInfo {
+  division: Division;
+  /** Uno de los ocho agentes principales de su división. */
+  main: boolean;
+  presence: AgentPresence;
   id: string;
   name: string;
   description: string;
@@ -491,6 +527,10 @@ export interface SubtaskView {
   model: string | null;
   costUsd: number;
   log: SubtaskLogEntry[];
+  /** Posiciones (index) de las subtareas de las que depende. */
+  dependsOn: number[];
+  /** Correcciones pedidas por el supervisor. */
+  revisions: number;
   startedAt: string | null;
   finishedAt: string | null;
 }
@@ -507,9 +547,138 @@ export interface TaskView {
   updatedAt: string;
   finishedAt: string | null;
   subtasks: SubtaskView[];
+  state: TaskState;
+  division: TaskDivision;
+  priority: TaskPriority;
+  /** Opinión del supervisor (si la hubo). */
+  review: string | null;
+  /** Interrumpida, fallida o detenida: se puede continuar sin repetir lo ya hecho. */
+  resumable: boolean;
 }
 
-export const CreateTaskRequest = z.object({ goal: z.string().trim().min(5).max(4000) });
+export const CreateTaskRequest = z.object({
+  goal: z.string().trim().min(5).max(4000),
+  division: z.enum(['pf', 'home', 'both']).optional(),
+  priority: TaskPriority.optional(),
+});
+
+export interface TaskEvent { ts: string; by: string; state: TaskState; note: string }
+
+/** Ficha común de cualquier tarea: objetivos del equipo y pendientes sueltos. */
+export interface BoardTask {
+  id: string;
+  /** goal: la ejecuta el equipo de agentes · item: pendiente que hace una persona o sigue un agente. */
+  kind: 'goal' | 'item';
+  name: string;
+  description: string;
+  agentId: string;
+  division: TaskDivision;
+  createdAt: string;
+  updatedAt: string;
+  state: TaskState;
+  priority: TaskPriority;
+  result: string | null;
+  dueDate: string | null;
+  room: string | null;
+  memberId: string | null;
+  repeatDays: number | null;
+  history: TaskEvent[];
+}
+
+// ───────────────────────── Casa 3D (estado real de los agentes) ─────────────────────────
+
+export interface HouseAgent {
+  id: string;
+  name: string;
+  presence: AgentPresence;
+  label: string;
+  /** Qué está haciendo de verdad ahora mismo (null si nada). */
+  activity: string | null;
+  taskId: string | null;
+  /** Agentes con los que colabora en este momento. */
+  with: string[];
+  paused: boolean;
+  needsSetup: string | null;
+  since: string | null;
+}
+export interface HouseState {
+  updatedAt: string;
+  core: { state: AssistantState; activeTasks: number; pendingApprovals: number; lockdown: boolean };
+  zones: { id: 'pf' | 'home'; name: string; active: boolean; agents: HouseAgent[] }[];
+  shared: HouseAgent[];
+}
+
+export interface IntegrationStatus {
+  id: string;
+  name: string;
+  status: 'connected' | 'needs_setup' | 'unavailable';
+  detail: string;
+  /** Pasos concretos que faltan. */
+  needs: string[];
+  connector: string | null;
+}
+
+// ───────────────────────── Jarvis Home ─────────────────────────
+
+const HDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Usa AAAA-MM-DD').refine((d) => !Number.isNaN(Date.parse(`${d}T00:00:00Z`)) && new Date(`${d}T00:00:00Z`).toISOString().startsWith(d), 'Fecha inexistente');
+export const HomeDate = HDate;
+
+export const HomeSettings = z.object({
+  active: z.boolean(),
+  /** Localidad para el tiempo (vacío = sin configurar). */
+  place: z.string().max(100),
+  /** Comensales habituales. */
+  servings: z.number().int().min(1).max(20),
+  /** Permitir que los datos del hogar pasen por el Gemini gratuito (Google puede usarlos). */
+  allowFreeModels: z.boolean(),
+});
+export type HomeSettings = z.infer<typeof HomeSettings>;
+
+export interface HomeMember {
+  id: string; name: string; role: 'adult' | 'minor';
+  /** MM-DD (sin año: no hace falta). */
+  birthday: string | null;
+  allergies: string[]; dislikes: string[]; preferences: string[];
+  /** Lo que esta persona permite que vean los agentes. */
+  shareDiet: boolean; shareBirthday: boolean; shareAgenda: boolean;
+}
+export interface HomeIncident { id: string; title: string; description: string; room: string | null; asset: string | null; severity: 'low' | 'normal' | 'high'; status: 'open' | 'in_progress' | 'resolved'; notes: string; costCents: number | null; createdAt: string; updatedAt: string; resolvedAt: string | null }
+export interface HomeMaintenance { id: string; title: string; kind: 'cleaning' | 'review' | 'repair'; asset: string | null; room: string | null; everyDays: number | null; nextDue: string | null; lastDone: string | null; notes: string }
+export interface HomeProduct { id: string; name: string; category: string; quantity: number; unit: string; minQuantity: number | null; expiresOn: string | null; updatedAt: string }
+export interface HomeShoppingItem { id: string; name: string; category: string; quantity: number; unit: string; store: string | null; status: 'pending' | 'bought' | 'removed'; priceCents: number | null; addedBy: string; createdAt: string; boughtAt: string | null }
+export interface HomePrice { id: string; product: string; store: string; priceCents: number; quantity: number; unit: string; offer: boolean; seenOn: string }
+export interface HomeIngredient { name: string; quantity: number; unit: string }
+export interface HomeRecipe { id: string; title: string; servings: number; minutes: number | null; ingredients: HomeIngredient[]; steps: string[]; tags: string[]; allergens: string[] | null; source: string }
+export interface HomeMenuEntry { date: string; meal: HomeMeal; recipeId: string | null; title: string; servings: number }
+export const HomeMeal = z.enum(['breakfast', 'lunch', 'snack', 'dinner']);
+export type HomeMeal = z.infer<typeof HomeMeal>;
+export interface HomeEvent { id: string; title: string; date: string; time: string | null; kind: 'event' | 'birthday' | 'reminder' | 'activity' | 'commitment'; place: string | null; memberIds: string[]; private: boolean; remindMinutes: number | null }
+export interface HomeExpense { id: string; date: string; amountCents: number; category: string; merchant: string | null; note: string; kind: 'expense' | 'invoice'; dueOn: string | null; paid: boolean }
+export interface HomeActivity { ts: string; by: string; action: string; detail: string }
+export interface HomeFinanceSummary {
+  month: string; totalCents: number; previousMonth: string; previousTotalCents: number;
+  byCategory: { category: string; cents: number; previousCents: number; budgetCents: number | null }[];
+  byMonth: { month: string; cents: number }[];
+  budgetCents: number | null; unpaid: HomeExpense[];
+}
+export interface HomeOverview {
+  date: string;
+  tasks: { pending: number; overdue: number; next: BoardTask[] };
+  incidents: { open: number; high: number };
+  maintenance: { overdue: number; next: HomeMaintenance[] };
+  pantry: { products: number; low: string[]; expiring: { name: string; expiresOn: string }[] };
+  shopping: { pending: number };
+  menuToday: HomeMenuEntry[];
+  events: HomeEvent[];
+  finance: { month: string; totalCents: number; budgetCents: number | null; unpaid: number };
+}
+/** Todo lo que pinta la sección Hogar. */
+export interface HomeSnapshot {
+  settings: HomeSettings; pinSet: boolean; today: string; overview: HomeOverview;
+  members: HomeMember[]; tasks: BoardTask[]; incidents: HomeIncident[]; maintenance: HomeMaintenance[];
+  pantry: HomeProduct[]; shopping: HomeShoppingItem[]; prices: HomePrice[]; recipes: HomeRecipe[]; menu: HomeMenuEntry[];
+  events: HomeEvent[]; expenses: HomeExpense[]; budgets: Record<string, number>; finance: HomeFinanceSummary; activity: HomeActivity[];
+}
 
 // ───────────────────────── Conectores (Fase 8) ─────────────────────────
 

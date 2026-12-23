@@ -1,5 +1,7 @@
-import type { AgentInfo } from '@jarvis/shared';
+import type { AgentInfo, Division } from '@jarvis/shared';
 import type { ModelRole } from '../ai/router';
+import { COMMON } from './common';
+import { HOME_AGENTS } from './home-definitions';
 
 export interface AgentDef {
   id: string;
@@ -18,14 +20,11 @@ export interface AgentDef {
   role?: ModelRole;
   /** Conector que necesita para trabajar; sin él, el coordinador no le asigna trabajo. */
   requires?: string;
+  /** División (por defecto, la de DIVISION_OF; si no, núcleo común). */
+  division?: Division;
 }
 
-const COMMON = `Eres un agente especializado de JARVIS. Hablas español de España. Trabajas para el coordinador, que te pasa una subtarea concreta.
-- Céntrate solo en tu subtarea y entrega un resultado claro y útil (lo leerá el coordinador).
-- Usa solo las herramientas que tienes. Si te falta algo (un permiso, una carpeta autorizada, un conector), dilo con precisión en tu resultado; no lo inventes.
-- Nunca afirmes haber hecho algo que no hayas hecho con una herramienta. Si una acción se deniega, respétalo.`;
-
-export const AGENTS: AgentDef[] = [
+const BASE_AGENTS: AgentDef[] = [
   { id: 'investigador', name: 'Investigación', tier: 'complex', web: true,
     description: 'Busca y contrasta información (memoria, archivos autorizados y, si está activada, la web).',
     tools: ['memory.search', 'fs.folders', 'fs.list', 'fs.read_text', 'system.datetime', 'capabilities.list'],
@@ -83,8 +82,24 @@ Responde SOLO con JSON: {"verdict":"approved"|"needs_changes","issues":["…"],"
     prompt: `${COMMON}\nTu especialidad: recordatorios con Órbita. Usa fechas AAAA-MM-DD y horas HH:MM en hora de Madrid. Las órdenes llegan a la app cuando el móvil la abre; dilo si una orden queda pendiente.` },
 ];
 
+/** Los ocho agentes principales de JARVIS PF. */
+export const PF_MAIN = ['investigador', 'programador', 'documental', 'productividad', 'analista', 'sistema', 'automatizacion', 'integraciones'];
+const PF_IDS = new Set([...PF_MAIN, 'citypulse', 'pf_business']);
+
+export const AGENTS: AgentDef[] = [...BASE_AGENTS.map((a) => ({ ...a, division: (PF_IDS.has(a.id) ? 'pf' : 'core') as Division })), ...HOME_AGENTS];
+const BY_ID = new Map(AGENTS.map((a) => [a.id, a]));
+
+export const agentDef = (id: string): AgentDef | undefined => BY_ID.get(id);
+/** División de un agente. JARVIS, el coordinador, el supervisor, Bóveda y Órbita son del núcleo común. */
+export const divisionOf = (id: string): Division => BY_ID.get(id)?.division ?? 'core';
+export const isMain = (id: string): boolean => PF_MAIN.includes(id) || HOME_AGENTS.some((a) => a.id === id);
+
 export const COORDINATOR_ID = 'coordinador';
 
+/** Todos los agentes pueden consultar, crear y actualizar tareas de su división. */
+const SHARED_TOOLS = ['tasks.list', 'tasks.create', 'tasks.update'];
+
 export function allowsTool(def: AgentDef, tool: string): boolean {
+  if (SHARED_TOOLS.includes(tool)) return def.id !== 'supervisor';
   return def.tools.some((p) => (p.endsWith('.*') ? tool.startsWith(p.slice(0, -1)) : p === tool));
 }

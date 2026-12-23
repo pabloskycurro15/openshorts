@@ -17,6 +17,8 @@ import { registerAiRoutes } from './ai-routes';
 import { registerVoiceRoutes } from './voice-routes';
 import { registerMemoryRoutes } from './memory-routes';
 import { registerAgentRoutes } from './agent-routes';
+import { registerHomeRoutes } from './home-routes';
+import { AdultAuthError } from '../home/access';
 import { registerConnectorRoutes } from './connector-routes';
 import { registerAutomationRoutes } from './automation-routes';
 import { registerDeviceRoutes } from './device-routes';
@@ -113,11 +115,12 @@ export async function buildServer(j: Jarvis, token: string): Promise<FastifyInst
     return a ?? reply.code(404).send({ error: 'No encontrada' });
   });
   app.post('/api/approvals/:id', async (req, reply) => {
-    const { decision } = ResolveApprovalRequest.parse(req.body);
+    const { decision, adultPin } = ResolveApprovalRequest.parse(req.body);
     // (approved_always concede el permiso de forma permanente; ver ToolRegistry.resolveApproval)
     try {
-      return await j.tools.resolveApproval(USER, (req.params as { id: string }).id, decision);
+      return await j.tools.resolveApproval(USER, (req.params as { id: string }).id, decision, adultPin);
     } catch (err) {
+      if (err instanceof AdultAuthError) return reply.code(403).send({ error: err.message, code: err.code });
       return reply.code(409).send({ error: (err as Error).message });
     }
   });
@@ -156,6 +159,7 @@ export async function buildServer(j: Jarvis, token: string): Promise<FastifyInst
   registerVoiceRoutes(app, j);
   registerMemoryRoutes(app, j);
   registerAgentRoutes(app, j);
+  registerHomeRoutes(app, j);
   // Webhooks firmados de apps propias (fuera de /api: los protege su firma HMAC). Cuerpo en bruto para verificarla.
   await app.register(async (sub) => {
     sub.addContentTypeParser('application/json', { parseAs: 'string', bodyLimit: 256 * 1024 }, (_req, body, done) => done(null, body));

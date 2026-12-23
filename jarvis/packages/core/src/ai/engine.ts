@@ -9,6 +9,7 @@ import { ProviderError } from './provider';
 import { runAgentLoop } from './loop';
 import type { Plan } from './service';
 import { SYSTEM_PROMPT } from './prompt';
+import { NO_PRIVATE_MODEL } from '../home/access';
 
 /** Identidad con la que el asistente invoca herramientas. Nunca es el usuario. */
 export const JARVIS_PRINCIPAL: Principal = { kind: 'agent', id: 'jarvis' };
@@ -24,7 +25,9 @@ export interface EngineDeps {
   bus: EventBus;
   logger: Logger;
   /** Plan del repartidor: candidatos ordenados (o un único modelo fijado por el usuario). */
-  plan: (message: string) => Plan;
+  plan: (message: string, o?: { noFree?: boolean }) => Plan;
+  /** Jarvis Home: ¿este mensaje debe quedar fuera de los modelos gratuitos? Texto de sistema adicional. */
+  home?: { isPrivate: (message: string) => boolean; prompt: () => string };
   markUnavailable: (c: { provider: string; model: string }) => void;
   /** Búsqueda web activada por el usuario (null = desactivada). */
   webSearch: () => { maxUses: number } | null;
@@ -58,9 +61,12 @@ export class ChatEngine {
 
   async run(input: { conversationId?: string; message: string; approvalWaitMs?: number }, emit: (e: ChatEvent) => void, outerSignal?: AbortSignal): Promise<void> {
     const { store, bus } = this.d;
-    const plan = this.d.plan(input.message);
+    // Una conversación que ya ha consultado datos del hogar sigue fuera del nivel gratuito.
+    const noFree = !!this.d.home?.isPrivate(input.message) || (!!input.conversationId && store.exists(input.conversationId)
+      && store.history(input.conversationId).some((m) => m.content.some((c) => c.type === 'tool_use' && this.d.tools.isPrivateCall(c.name, c.input))));
+    const plan = this.d.plan(input.message, { noFree });
     if (!plan.candidates.length) {
-      emit({ type: 'error', message: plan.decision?.sensitive && plan.auto
+      emit({ type: 'error', message: noFree && this.d.plan(input.message).candidates.length ? NO_PRIVATE_MODEL : plan.decision?.sensitive && plan.auto
         ? 'Tu mensaje parece contener datos sensibles y no lo envío al Gemini gratuito (Google puede usar esos datos para mejorar sus modelos). Añade una clave de pago (Anthropic u OpenAI) o quita los datos sensibles.'
         : plan.auto || !input.message
           ? 'El cerebro no está configurado: añade al menos una clave (Anthropic, OpenAI o Gemini) en Configuración.'
@@ -86,7 +92,8 @@ export class ChatEngine {
       const r = await runAgentLoop(this.d, {
         plan,
         principal: JARVIS_PRINCIPAL,
-        system: SYSTEM_PROMPT,
+        system: SYSTEM_PROMPT + (this.d.home?.prompt() ?? ''),
+        allowTool: (name) => { const t = this.d.tools.get(name); return !t?.agentOnly && !t?.userOnly; },
         history: { get: () => store.history(conv.id), append: (m) => { store.append(conv.id, m); } },
         usageTag: conv.id,
         emit,

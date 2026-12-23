@@ -6,6 +6,7 @@ import type { Budget } from './budget';
 import { costUsd } from './pricing';
 import { ProviderError, type ChatMessage, type ContentBlock, type TurnResult } from './provider';
 import type { Plan } from './service';
+import { NO_PRIVATE_MODEL } from '../home/access';
 
 /** Fallos por los que tiene sentido pasar al siguiente modelo. */
 const RETRYABLE = new Set(['rate_limit', 'credit', 'auth', 'overloaded', 'network']);
@@ -79,12 +80,13 @@ export interface LoopResult {
  */
 export async function runAgentLoop(d: LoopDeps, o: LoopOptions): Promise<LoopResult> {
   const { budget, tools, bus } = d;
+  let candidates = o.plan.candidates;
   let ci = 0;
   let total = 0;
   let finalText = '';
   const state = (s: 'thinking' | 'speaking' | 'executing' | 'idle', detail?: string) => { if (o.visualState) bus.emit('assistant.state', { state: s, detail }); };
   const announce = () => {
-    const c = o.plan.candidates[ci]!;
+    const c = candidates[ci]!;
     o.emit({ type: 'route', provider: c.provider.id, model: c.model.id, label: c.model.label, tier: o.plan.decision?.tier ?? 'fijo', reason: o.plan.decision?.reason ?? 'elegido por ti', auto: o.plan.auto });
   };
   announce();
@@ -93,18 +95,18 @@ export async function runAgentLoop(d: LoopDeps, o: LoopOptions): Promise<LoopRes
   for (let step = 0; ; step++) {
     if (step >= o.maxSteps) {
       o.emit({ type: 'warning', message: `He alcanzado el máximo de ${o.maxSteps} pasos. Pídeme que continúe si hace falta.` });
-      return { stopReason: 'max_steps', finalText, costUsd: total, model: o.plan.candidates[ci]!.model.id };
+      return { stopReason: 'max_steps', finalText, costUsd: total, model: candidates[ci]!.model.id };
     }
     const b = budget.state();
     if (b.blocked) {
       o.emit({ type: 'error', message: `Límite de gasto mensual alcanzado (${b.spent.toFixed(2)} de ${b.limit.toFixed(2)} $). Puedes ampliarlo en Configuración.` });
-      return { stopReason: 'budget', finalText, costUsd: total, model: o.plan.candidates[ci]!.model.id };
+      return { stopReason: 'budget', finalText, costUsd: total, model: candidates[ci]!.model.id };
     }
     const settings = budget.getSettings();
     state('thinking');
     let result: TurnResult | null = null;
     for (;;) {
-      const cand = o.plan.candidates[ci]!;
+      const cand = candidates[ci]!;
       let wrote = false;
       try {
         result = await cand.provider.runTurn({
@@ -122,20 +124,20 @@ export async function runAgentLoop(d: LoopDeps, o: LoopOptions): Promise<LoopRes
         });
         break;
       } catch (err) {
-        const canRetry = err instanceof ProviderError && RETRYABLE.has(err.kind) && !wrote && !o.signal.aborted && ci + 1 < o.plan.candidates.length;
+        const canRetry = err instanceof ProviderError && RETRYABLE.has(err.kind) && !wrote && !o.signal.aborted && ci + 1 < candidates.length;
         if (!canRetry) throw err;
         d.markUnavailable({ provider: cand.provider.id, model: cand.model.id });
-        const next = o.plan.candidates[ci + 1]!;
+        const next = candidates[ci + 1]!;
         o.emit({ type: 'warning', message: `${cand.model.label} no está disponible: ${(err as ProviderError).message.replace(/\.$/, '')}. Sigo con ${next.model.label}.` });
         ci++;
         announce();
       }
     }
     if (!result) throw new Error('Sin respuesta del modelo');
-    const provider = o.plan.candidates[ci]!.provider;
+    const provider = candidates[ci]!.provider;
     result.message.raw = result.message.raw ? { ...result.message.raw, model: result.servedModel } : { provider: provider.id, model: result.servedModel, blocks: [] };
 
-    const model = provider.models.find((m) => m.id === result.servedModel) ?? o.plan.candidates[ci]!.model;
+    const model = provider.models.find((m) => m.id === result.servedModel) ?? candidates[ci]!.model;
     const cost = costUsd(model, result.usage) + (result.usage.webSearches ?? 0) * 0.01;
     total += cost;
     const wasWarn = b.warn;
@@ -152,6 +154,20 @@ export async function runAgentLoop(d: LoopDeps, o: LoopOptions): Promise<LoopRes
     if (result.stopReason === 'refusal') {
       o.emit({ type: 'error', message: `El modelo ha declinado responder${result.refusalDetail ? `: ${result.refusalDetail}` : '.'}` });
       return { stopReason: 'refusal', finalText, costUsd: total, model: result.servedModel };
+    }
+
+    // Datos del hogar: si un modelo gratuito de Google quiere consultarlos, sigue otro modelo desde el mismo punto.
+    if (provider.id === 'google' && result.message.content.some((c) => c.type === 'tool_use' && tools.isPrivateCall(c.name, c.input))) {
+      const rest = candidates.filter((c) => c.provider.id !== 'google');
+      if (!rest.length) {
+        o.emit({ type: 'error', message: NO_PRIVATE_MODEL });
+        return { stopReason: 'refusal', finalText, costUsd: total, model: result.servedModel };
+      }
+      candidates = rest;
+      ci = 0;
+      o.emit({ type: 'warning', message: `Los datos del hogar no pasan por el modelo gratuito: sigo con ${rest[0]!.model.label}.` });
+      announce();
+      continue;
     }
 
     o.history.append(result.message);

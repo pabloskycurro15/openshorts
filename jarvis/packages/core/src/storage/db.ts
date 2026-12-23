@@ -329,6 +329,80 @@ const MIGRATIONS: string[] = [
   );
   CREATE INDEX orbita_commands_device ON orbita_commands (device_id, status);
   `,
+  // 12 — Jarvis Home: divisiones, espacios de memoria, tareas con historial y datos del hogar
+  `
+  ALTER TABLE memories ADD COLUMN space TEXT NOT NULL DEFAULT 'general';
+  CREATE INDEX memories_space ON memories(space);
+  ALTER TABLE approvals ADD COLUMN adult INTEGER NOT NULL DEFAULT 0;
+  ALTER TABLE tasks ADD COLUMN kind TEXT NOT NULL DEFAULT 'goal';
+  ALTER TABLE tasks ADD COLUMN division TEXT NOT NULL DEFAULT 'general';
+  ALTER TABLE tasks ADD COLUMN agent_id TEXT NOT NULL DEFAULT 'coordinador';
+  ALTER TABLE tasks ADD COLUMN priority TEXT NOT NULL DEFAULT 'normal';
+  ALTER TABLE tasks ADD COLUMN review TEXT;
+  ALTER TABLE tasks ADD COLUMN due_date TEXT;
+  ALTER TABLE tasks ADD COLUMN room TEXT;
+  ALTER TABLE tasks ADD COLUMN member_id TEXT;
+  ALTER TABLE tasks ADD COLUMN repeat_days INTEGER;
+  CREATE INDEX tasks_kind ON tasks(kind, division, status);
+  ALTER TABLE subtasks ADD COLUMN depends TEXT NOT NULL DEFAULT '[]';
+  ALTER TABLE subtasks ADD COLUMN revisions INTEGER NOT NULL DEFAULT 0;
+  CREATE TABLE task_events (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    task_id TEXT NOT NULL REFERENCES tasks(id) ON DELETE CASCADE,
+    ts TEXT NOT NULL,
+    by TEXT NOT NULL,
+    state TEXT NOT NULL,
+    note TEXT NOT NULL DEFAULT ''
+  );
+  CREATE INDEX task_events_task ON task_events(task_id, id);
+  CREATE TABLE home_members (
+    id TEXT PRIMARY KEY, name TEXT NOT NULL, role TEXT NOT NULL CHECK (role IN ('adult','minor')), birthday TEXT,
+    allergies TEXT NOT NULL DEFAULT '[]', dislikes TEXT NOT NULL DEFAULT '[]', preferences TEXT NOT NULL DEFAULT '[]',
+    share_diet INTEGER NOT NULL DEFAULT 0, share_birthday INTEGER NOT NULL DEFAULT 0, share_agenda INTEGER NOT NULL DEFAULT 0
+  );
+  CREATE TABLE home_incidents (
+    id TEXT PRIMARY KEY, title TEXT NOT NULL, description TEXT NOT NULL DEFAULT '', room TEXT, asset TEXT, severity TEXT NOT NULL, status TEXT NOT NULL,
+    notes TEXT NOT NULL DEFAULT '', cost_cents INTEGER, created_at TEXT NOT NULL, updated_at TEXT NOT NULL, resolved_at TEXT
+  );
+  CREATE TABLE home_maintenance (
+    id TEXT PRIMARY KEY, title TEXT NOT NULL, kind TEXT NOT NULL, asset TEXT, room TEXT, every_days INTEGER, next_due TEXT, last_done TEXT,
+    notes TEXT NOT NULL DEFAULT '', notified_for TEXT
+  );
+  CREATE TABLE home_products (
+    id TEXT PRIMARY KEY, name TEXT NOT NULL, key TEXT NOT NULL UNIQUE, category TEXT NOT NULL DEFAULT 'Otros', quantity REAL NOT NULL, unit TEXT NOT NULL,
+    min_quantity REAL, expires_on TEXT, updated_at TEXT NOT NULL
+  );
+  CREATE TABLE home_shopping (
+    id TEXT PRIMARY KEY, name TEXT NOT NULL, key TEXT NOT NULL, category TEXT NOT NULL DEFAULT 'Otros', quantity REAL NOT NULL, unit TEXT NOT NULL, store TEXT,
+    status TEXT NOT NULL CHECK (status IN ('pending','bought','removed')), price_cents INTEGER, added_by TEXT NOT NULL, created_at TEXT NOT NULL, bought_at TEXT
+  );
+  CREATE INDEX home_shopping_status ON home_shopping(status, key);
+  CREATE TABLE home_prices (
+    id TEXT PRIMARY KEY, key TEXT NOT NULL, product TEXT NOT NULL, store TEXT NOT NULL, price_cents INTEGER NOT NULL, quantity REAL NOT NULL, unit TEXT NOT NULL,
+    offer INTEGER NOT NULL DEFAULT 0, seen_on TEXT NOT NULL
+  );
+  CREATE INDEX home_prices_key ON home_prices(key, seen_on);
+  CREATE TABLE home_recipes (
+    id TEXT PRIMARY KEY, title TEXT NOT NULL, servings INTEGER NOT NULL, minutes INTEGER, ingredients TEXT NOT NULL, steps TEXT NOT NULL,
+    tags TEXT NOT NULL DEFAULT '[]', allergens TEXT, source TEXT NOT NULL, created_at TEXT NOT NULL
+  );
+  CREATE TABLE home_menu (
+    date TEXT NOT NULL, meal TEXT NOT NULL, recipe_id TEXT REFERENCES home_recipes(id) ON DELETE SET NULL, title TEXT NOT NULL, servings INTEGER NOT NULL,
+    PRIMARY KEY (date, meal)
+  );
+  CREATE TABLE home_events (
+    id TEXT PRIMARY KEY, title TEXT NOT NULL, date TEXT NOT NULL, time TEXT, kind TEXT NOT NULL, place TEXT, member_ids TEXT NOT NULL DEFAULT '[]',
+    private INTEGER NOT NULL DEFAULT 0, remind_minutes INTEGER, notified_for TEXT
+  );
+  CREATE INDEX home_events_date ON home_events(date);
+  CREATE TABLE home_expenses (
+    id TEXT PRIMARY KEY, date TEXT NOT NULL, amount_cents INTEGER NOT NULL CHECK (amount_cents > 0), category TEXT NOT NULL, merchant TEXT,
+    note TEXT NOT NULL DEFAULT '', kind TEXT NOT NULL CHECK (kind IN ('expense','invoice')), due_on TEXT, paid INTEGER NOT NULL DEFAULT 1, notified_for TEXT
+  );
+  CREATE INDEX home_expenses_date ON home_expenses(date);
+  CREATE TABLE home_budgets (category TEXT PRIMARY KEY, limit_cents INTEGER NOT NULL CHECK (limit_cents > 0));
+  CREATE TABLE home_activity (id INTEGER PRIMARY KEY AUTOINCREMENT, ts TEXT NOT NULL, by TEXT NOT NULL, action TEXT NOT NULL, detail TEXT NOT NULL DEFAULT '');
+  `,
 ];
 
 export function openDatabase(file: string): Database {

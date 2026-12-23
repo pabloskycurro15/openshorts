@@ -32,6 +32,14 @@ import { netlifyConnector } from './connectors/netlify';
 import { openshortsConnector } from './connectors/openshorts';
 import { whatsappConnector } from './connectors/whatsapp';
 import { googleConnector } from './connectors/google';
+import { homeAssistantConnector } from './connectors/homeassistant';
+import { TaskBoard, createBoardTools } from './agents/board';
+import { classifyDivision, crossDivision } from './agents/division';
+import { HOME_PROMPT } from './ai/prompt';
+import { HomeAccess } from './home/access';
+import { HomeReminders } from './home/reminders';
+import { HomeStore } from './home/store';
+import { createHomeTools } from './home/tools';
 import { spotifyConnector } from './connectors/spotify';
 import { vintedConnector } from './connectors/vinted';
 import { PhoneBridge } from './connectors/phone';
@@ -68,6 +76,9 @@ export interface Jarvis {
   control: ControlConfigStore;
   memory: MemoryStore;
   tasks: TaskManager;
+  board: TaskBoard;
+  home: HomeAccess;
+  homeStore: HomeStore;
   capabilities: CapabilityRegistry;
   orbita: OrbitaBridge;
   connectors: ConnectorManager;
@@ -105,9 +116,21 @@ export function createJarvis(config: JarvisConfig, opts: { dbFile?: string; extr
   const vault = new SecretVault(db, keys);
   const ai = new AIService(db, vault, audit, { ...(opts.providerFactory ? { anthropic: opts.providerFactory } : {}), ...opts.providerFactories });
   const voice = new ElevenLabsService(db, vault, audit, opts.voiceBaseUrl);
-  ai.engine = new ChatEngine({ store: ai.store, budget: ai.budget, tools, audit, bus, logger, plan: (m) => ai.plan(m), markUnavailable: (c) => ai.markUnavailable(c),
-    webSearch: () => { const s = ai.budget.getSettings(); return s.webSearch ? { maxUses: s.webSearchMaxUses } : null; } });
+  const home = new HomeAccess(db, audit, permissions);
+  // Tres barreras del registro: división de cada agente, PIN del adulto y privacidad de los modelos.
+  tools.guard = crossDivision;
+  tools.verifyAdult = (pin) => home.verify(pin);
+  tools.homePrivate = () => { const s = home.settings(); return s.active && !s.allowFreeModels; };
+  ai.engine = new ChatEngine({ store: ai.store, budget: ai.budget, tools, audit, bus, logger, plan: (m, o) => ai.plan(m, o), markUnavailable: (c) => ai.markUnavailable(c),
+    webSearch: () => { const s = ai.budget.getSettings(); return s.webSearch ? { maxUses: s.webSearchMaxUses } : null; },
+    home: { isPrivate: (m) => tools.homePrivate() && ['home', 'both'].includes(classifyDivision(m)), prompt: () => (home.active() ? HOME_PROMPT : '') } });
   const tasks = new TaskManager(db, ai, { budget: ai.budget, tools, audit, bus, markUnavailable: (c) => ai.markUnavailable(c) }, permissions, bus, logger);
+  tasks.home = { active: () => home.active(), allowFreeModels: () => home.settings().allowFreeModels };
+  const homeStore = new HomeStore(db, () => ai.budget.getSettings().timezone, (domain) => bus.emit('home.changed', { domain }));
+  const board = new TaskBoard(db, bus, () => homeStore.today());
+  board.goalState = (id) => tasks.stateOf(id);
+  for (const t of [...createBoardTools(board), ...createHomeTools(homeStore, board, home)]) tools.register(t);
+  const reminders = new HomeReminders(home, homeStore, bus, logger);
   // Emergencia: corta cualquier respuesta y tarea de agentes en curso.
   bus.on('emergency.changed', ({ lockdown }) => {
     if (lockdown) {
@@ -123,7 +146,7 @@ export function createJarvis(config: JarvisConfig, opts: { dbFile?: string; extr
   modules.register({
     manifest: { id: 'memory', name: 'Memoria', version: '0.8.0', description: 'Recuerdos con búsqueda híbrida (palabras, fragmentos y significado local).' },
     start(ctx) {
-      for (const t of createMemoryTools(memory)) ctx.tools.register(t);
+      for (const t of createMemoryTools(memory, () => home.active())) ctx.tools.register(t);
       for (const t of createAgentTools(tasks)) ctx.tools.register(t);
       memory.purgeExpired();
       const timer = setInterval(() => memory.purgeExpired(), 3600_000);
@@ -191,16 +214,17 @@ export function createJarvis(config: JarvisConfig, opts: { dbFile?: string; extr
   const orbita = new OrbitaBridge(db, () => ai.budget.getSettings().timezone, () => connectors.isEnabled('orbita'));
   tools.register(createWeatherTool(opts.fetch));
   bus.on('security.alert', (a) => connectors.notifyAlert(a));
-  for (const c of opts.connectors ?? [googleConnector(), spotifyConnector(), phone.def(), whatsappConnector(), telegramConnector(), githubConnector(), netlifyConnector(), openshortsConnector(), vintedConnector(), adobe.def(), orbita.def(), bovedaConnector(), citypulseConnector()]) connectors.register(c);
+  for (const c of opts.connectors ?? [googleConnector(), spotifyConnector(), phone.def(), whatsappConnector(), telegramConnector(), githubConnector(), netlifyConnector(), openshortsConnector(), vintedConnector(), adobe.def(), orbita.def(), bovedaConnector(), citypulseConnector(), homeAssistantConnector(() => home.active())]) connectors.register(c);
 
   const core = { kind: 'core', id: 'kernel' } as const;
   return {
-    version: VERSION, config, logger, bus, db, audit, permissions, tools, modules, vault, ai, voice, control, memory, tasks, capabilities, connectors, automations, devices, push, backups, monitor, video, adobe, phone, orbita, restored, converse,
+    version: VERSION, config, logger, bus, db, audit, permissions, tools, modules, vault, ai, voice, control, memory, tasks, board, home, homeStore, capabilities, connectors, automations, devices, push, backups, monitor, video, adobe, phone, orbita, restored, converse,
     async start() {
       audit.append({ principal: core, action: 'core.start', outcome: 'success', details: { version: VERSION } });
       await modules.startAll({ config, logger, bus, db, tools, permissions, audit });
       await connectors.startEnabled();
       automations.start();
+      reminders.start();
       backups.start();
       monitor.start();
       if (restored) audit.append({ principal: core, action: 'backup.restored', outcome: 'success' });
@@ -209,6 +233,7 @@ export function createJarvis(config: JarvisConfig, opts: { dbFile?: string; extr
     async stop() {
       await this.remote?.close();
       automations.stop();
+      reminders.stop();
       backups.stop();
       monitor.stop();
       await connectors.stopAll();

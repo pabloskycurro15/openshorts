@@ -32,7 +32,7 @@ function fakeGoogle() {
       const p = new URLSearchParams(body);
       if (p.get('grant_type') === 'authorization_code') {
         if (createHash('sha256').update(p.get('code_verifier')!).digest('base64url') !== challenge) return json({ error: 'invalid_grant' }, 400);
-        return json({ access_token: `at${++tokenN}`, expires_in: state.expiresIn, refresh_token: 'rt-secreto', scope: 'openid email https://www.googleapis.com/auth/gmail.readonly https://www.googleapis.com/auth/gmail.compose https://www.googleapis.com/auth/calendar.events https://www.googleapis.com/auth/drive.readonly https://www.googleapis.com/auth/drive.file https://www.googleapis.com/auth/youtube.upload https://www.googleapis.com/auth/youtube.readonly' });
+        return json({ access_token: `at${++tokenN}`, expires_in: state.expiresIn, refresh_token: 'rt-secreto', scope: 'openid email https://www.googleapis.com/auth/gmail.readonly https://www.googleapis.com/auth/gmail.compose https://www.googleapis.com/auth/calendar.events https://www.googleapis.com/auth/drive.readonly https://www.googleapis.com/auth/drive.file https://www.googleapis.com/auth/tasks https://www.googleapis.com/auth/youtube.upload https://www.googleapis.com/auth/youtube.readonly' });
       }
       if (!state.refreshValid) return json({ error: 'invalid_grant', error_description: 'Token has been expired or revoked.' }, 400);
       return json({ access_token: `at${++tokenN}`, expires_in: 3600 });
@@ -48,6 +48,8 @@ function fakeGoogle() {
     if (url.endsWith('/messages/send')) return json({ id: 's1' });
     if (url.includes('/calendar/v3/calendars/primary/events?')) return json({ items: [{ id: 'e1', summary: 'Dentista', htmlLink: 'https://cal/e1', start: { dateTime: '2026-11-26T10:00:00+01:00' }, end: { dateTime: '2026-11-26T11:00:00+01:00' } }] });
     if (url.endsWith('/calendar/v3/calendars/primary/events')) return json({ id: 'e2', htmlLink: 'https://cal/e2' });
+    if (url.includes('/calendar/v3/calendars/familia%40group')) return json({ items: [{ id: 'f1', summary: 'Partido', htmlLink: 'https://cal/f1', start: { date: '2026-12-26' }, end: { date: '2026-12-27' } }] });
+    if (url.includes('tasks.googleapis.com/tasks/v1/lists/@default/tasks')) return json(init.method ? { id: 'gt2' } : { items: [{ id: 'gt1', title: 'Renovar', due: '2026-12-30T00:00:00.000Z' }] });
     if (url.includes('/upload/drive/v3/files')) return json({ id: 'up1', name: 'carta.txt', webViewLink: 'https://drive/up1' });
     if (url.includes('/drive/v3/files?')) return json({ files: [{ id: 'doc0000000001', name: 'Plan', mimeType: 'application/vnd.google-apps.document', modifiedTime: 'x' }] });
     if (url.includes('/drive/v3/files/doc0000000001?fields')) return json({ id: 'doc0000000001', name: 'Plan', mimeType: 'application/vnd.google-apps.document' });
@@ -113,6 +115,21 @@ describe('Google: OAuth', () => {
     await j.connectors.action(USER, 'google', 'disconnect', {});
     expect(calls.at(-1)!.url).toContain('oauth2.googleapis.com/revoke');
     expect(j.vault.get('connector.google.refreshToken')).toBeNull();
+  });
+
+  it('Google Tasks y calendarios compartidos: solo con permiso y solo los autorizados', async () => {
+    const fg = await setup();
+    const u = await authorize(fg.j, fg);
+    await fg.j.connectors.oauthCallback('google', { code: 'c', state: u.searchParams.get('state')! });
+    await fg.j.connectors.enable(USER, 'google');
+    expect(await fg.j.tools.invoke(USER, 'gtasks.list', {})).toMatchObject({ status: 'ok', output: [{ id: 'gt1', title: 'Renovar', due: '2026-12-30' }] });
+    const id = 'familia@group.calendar.google.com';
+    expect(await fg.j.tools.invoke(USER, 'calendar.events', { calendarId: id })).toMatchObject({ status: 'error', error: expect.stringContaining('no autorizado') });
+    fg.j.connectors.configure(USER, 'google', { sharedCalendars: id });
+    expect(await fg.j.tools.invoke(USER, 'calendar.events', { calendarId: id })).toMatchObject({ status: 'ok', output: [{ title: 'Partido' }] });
+    // Quien autorizó antes de existir este permiso debe volver a conectar: se dice, no se falla a ciegas.
+    fg.j.db.prepare("UPDATE settings SET value = json_remove(value, '$.grantedScopes') WHERE key = 'connector.google'").run();
+    expect(await fg.j.tools.invoke(USER, 'gtasks.list', {})).toMatchObject({ status: 'error', error: expect.stringContaining('Conectar con Google') });
   });
 
   it('renueva el token de acceso al caducar; si Google lo revoca, pide reconectar', async () => {

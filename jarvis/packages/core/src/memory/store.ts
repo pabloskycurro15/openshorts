@@ -1,10 +1,11 @@
 import { randomUUID } from 'node:crypto';
-import type { Memory, MemoryCategory, MemoryHit, MemoryInput, MemoryLink, MemorySettings, Principal, SemanticStatus } from '@jarvis/shared';
+import type { Memory, MemoryCategory, MemoryHit, MemoryInput, MemoryLink, MemorySettings, MemorySpace, Principal, SemanticStatus } from '@jarvis/shared';
 import { MemorySettings as SettingsSchema } from '@jarvis/shared';
 import type { Database } from '../storage/db';
 import { getSetting, setSetting } from '../storage/db';
 import type { AuditLog } from '../security/audit';
 import { isSensitive } from '../ai/router';
+import { looksLikeSecret } from '../security/secrets';
 import { cosine, type Embedder } from './embedder';
 
 export const DEFAULT_MEMORY_SETTINGS: MemorySettings = { autoSuggest: true, personalUse: 'on_request', semantic: false, shortTermHours: 24 };
@@ -13,11 +14,13 @@ const SETTINGS_KEY = 'memory.settings';
 type Row = {
   id: string; category: MemoryCategory; title: string; content: string; project: string | null; tags: string; source: string;
   confidence: number; status: 'confirmed' | 'suggested'; sensitive: number; created_at: string; updated_at: string; expires_at: string | null;
-  embedding: Uint8Array | null;
+  embedding: Uint8Array | null; space: MemorySpace;
 };
 
+const refuseSecret = (text: string) => { if (looksLikeSecret(text)) throw new Error('No guardo contraseñas, PIN ni claves en la memoria. Usa un gestor de contraseñas (las claves de servicios van en Conectores, cifradas)'); };
+
 const toMemory = (r: Row): Memory => ({
-  id: r.id, category: r.category, title: r.title, content: r.content, project: r.project, tags: JSON.parse(r.tags) as string[],
+  space: r.space, id: r.id, category: r.category, title: r.title, content: r.content, project: r.project, tags: JSON.parse(r.tags) as string[],
   source: r.source, confidence: r.confidence, status: r.status, sensitive: !!r.sensitive, createdAt: r.created_at, updatedAt: r.updated_at,
   expiresAt: r.expires_at, hasEmbedding: !!r.embedding,
 });
@@ -31,6 +34,8 @@ export interface SearchOptions {
   query?: string;
   categories?: MemoryCategory[];
   project?: string;
+  /** Espacios visibles (por defecto, todos). */
+  spaces?: MemorySpace[];
   includePersonal?: boolean;
   includeSuggested?: boolean;
   limit?: number;
@@ -63,16 +68,17 @@ export class MemoryStore {
 
   // ── Escritura ──
   create(by: Principal, input: MemoryInput, opts: { source: string; status: 'confirmed' | 'suggested' }): Memory {
+    refuseSecret(`${input.title}\n${input.content}`);
     const now = new Date();
     const id = randomUUID();
     const expires = input.category === 'short_term' ? new Date(now.getTime() + this.getSettings().shortTermHours * 3600_000).toISOString() : null;
     const sensitive = isSensitive(`${input.title} ${input.content}`);
     this.db.transaction(() => {
       this.db.prepare(
-        `INSERT INTO memories (id, category, title, content, project, tags, source, confidence, status, sensitive, created_at, updated_at, expires_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        `INSERT INTO memories (id, category, title, content, project, tags, source, confidence, status, sensitive, created_at, updated_at, expires_at, space)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       ).run(id, input.category, input.title, input.content, input.project ?? null, JSON.stringify(input.tags ?? []), opts.source,
-        input.confidence ?? (opts.status === 'confirmed' ? 1 : 0.6), opts.status, sensitive ? 1 : 0, now.toISOString(), now.toISOString(), expires);
+        input.confidence ?? (opts.status === 'confirmed' ? 1 : 0.6), opts.status, sensitive ? 1 : 0, now.toISOString(), now.toISOString(), expires, input.space ?? 'general');
       this.index(id, input.title, input.content, input.tags ?? []);
     })();
     // Auditoría sin contenido (privacidad): solo metadatos.
@@ -84,11 +90,12 @@ export class MemoryStore {
   update(by: Principal, id: string, patch: Partial<MemoryInput>): Memory {
     const cur = this.get(id);
     if (!cur) throw new Error('Recuerdo inexistente');
+    if (patch.title !== undefined || patch.content !== undefined) refuseSecret(`${patch.title ?? cur.title}\n${patch.content ?? cur.content}`);
     const next = { ...cur, ...patch, tags: patch.tags ?? cur.tags, project: patch.project === undefined ? cur.project : patch.project };
     const sensitive = isSensitive(`${next.title} ${next.content}`);
     this.db.transaction(() => {
-      this.db.prepare('UPDATE memories SET category = ?, title = ?, content = ?, project = ?, tags = ?, confidence = ?, sensitive = ?, updated_at = ?, embedding = NULL WHERE id = ?')
-        .run(next.category, next.title, next.content, next.project ?? null, JSON.stringify(next.tags), next.confidence, sensitive ? 1 : 0, new Date().toISOString(), id);
+      this.db.prepare('UPDATE memories SET category = ?, title = ?, content = ?, project = ?, tags = ?, confidence = ?, sensitive = ?, updated_at = ?, space = ?, embedding = NULL WHERE id = ?')
+        .run(next.category, next.title, next.content, next.project ?? null, JSON.stringify(next.tags), next.confidence, sensitive ? 1 : 0, new Date().toISOString(), next.space ?? cur.space, id);
       this.index(id, next.title, next.content, next.tags);
     })();
     this.audit.append({ principal: by, action: 'memory.update', target: id, outcome: 'success', details: { fields: Object.keys(patch) } });
@@ -168,6 +175,10 @@ export class MemoryStore {
     if (o.categories?.length) {
       where.push(`m.category IN (${o.categories.map(() => '?').join(',')})`);
       params.push(...o.categories);
+    }
+    if (o.spaces) {
+      where.push(`m.space IN (${o.spaces.map(() => '?').join(',') || 'NULL'})`);
+      params.push(...o.spaces);
     }
     if (!o.includePersonal) where.push("m.category <> 'personal'");
     if (o.includeSuggested === false) where.push("m.status = 'confirmed'");

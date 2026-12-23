@@ -58,7 +58,7 @@ export function registerAiRoutes(app: FastifyInstance, j: Jarvis) {
   app.get('/api/ai/route-plan', async (req, reply) => {
     const message = String((req.query as { message?: string }).message ?? '').slice(0, 20_000);
     if (!message.trim()) return reply.code(400).send({ error: 'Falta el mensaje' });
-    return j.ai.routePlan(message, j.tasks.agents().filter((a) => a.enabled).map((a) => a.id));
+    return j.ai.routePlan(message, j.tasks.agents().filter((a) => a.enabled).map((a) => a.id), j.home.active());
   });
   // IA local: modelos descargados en Ollama (en la dirección guardada o en la indicada).
   app.get('/api/ai/local/models', async (req, reply) => {

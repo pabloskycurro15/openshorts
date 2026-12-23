@@ -1,6 +1,6 @@
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
-import { MemoryCategory, MemoryInput, MemorySettings, type Principal } from '@jarvis/shared';
+import { MemoryCategory, MemoryInput, MemorySettings, MemorySpace, type Principal } from '@jarvis/shared';
 import type { Jarvis } from '../app';
 
 const USER: Principal = { kind: 'user', id: 'owner' };
@@ -9,8 +9,8 @@ const USER: Principal = { kind: 'user', id: 'owner' };
 export function registerMemoryRoutes(app: FastifyInstance, j: Jarvis) {
   const m = j.memory;
   app.get('/api/memory', async (req) => {
-    const q = z.object({ q: z.string().max(500).optional(), category: MemoryCategory.optional(), project: z.string().optional(), status: z.enum(['confirmed', 'suggested']).optional(), limit: z.coerce.number().int().min(1).max(100).optional() }).parse(req.query);
-    let hits = await m.search({ query: q.q, categories: q.category ? [q.category] : undefined, project: q.project, includePersonal: true, limit: q.limit ?? 60 });
+    const q = z.object({ q: z.string().max(500).optional(), category: MemoryCategory.optional(), space: MemorySpace.optional(), project: z.string().optional(), status: z.enum(['confirmed', 'suggested']).optional(), limit: z.coerce.number().int().min(1).max(100).optional() }).parse(req.query);
+    let hits = await m.search({ query: q.q, categories: q.category ? [q.category] : undefined, project: q.project, spaces: q.space ? [q.space] : undefined, includePersonal: true, limit: q.limit ?? 60 });
     if (q.status) hits = hits.filter((h) => h.status === q.status);
     return { items: hits, counts: m.counts() };
   });
@@ -29,7 +29,10 @@ export function registerMemoryRoutes(app: FastifyInstance, j: Jarvis) {
     const mem = m.get(id);
     return mem ? { memory: mem, links: m.links(id) } : reply.code(404).send({ error: 'No encontrado' });
   });
-  app.post('/api/memory', async (req) => m.create(USER, MemoryInput.parse(req.body), { source: 'usuario', status: 'confirmed' }));
+  app.post('/api/memory', async (req, reply) => {
+    const input = MemoryInput.parse(req.body);
+    try { return m.create(USER, input, { source: 'usuario', status: 'confirmed' }); } catch (err) { return reply.code(400).send({ error: (err as Error).message }); }
+  });
   app.patch('/api/memory/:id', async (req, reply) => {
     try {
       return m.update(USER, (req.params as { id: string }).id, MemoryInput.partial().parse(req.body));

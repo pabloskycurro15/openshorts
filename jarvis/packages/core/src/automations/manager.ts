@@ -228,7 +228,7 @@ export class AutomationManager {
       const def = this.tools.get(tool);
       if (!def) throw new Error(`Herramienta desconocida: ${tool}`);
       if (typeof def.permissions === 'function') {
-        try { for (const s of def.permissions(def.parameters.parse(args ?? {}))) set.add(s); } catch { /* se pedirá al ejecutar */ }
+        try { for (const s of def.permissions(def.parameters.parse(args ?? {}), { kind: 'user', id: 'owner' })) set.add(s); } catch { /* se pedirá al ejecutar */ }
       } else for (const s of def.permissions) set.add(s);
     };
     if (a.action.mode === 'steps') for (const s of a.action.steps) add(s.tool, s.args);

@@ -14,6 +14,7 @@ export const GOOGLE_SCOPES = [
   'https://www.googleapis.com/auth/calendar.events',
   'https://www.googleapis.com/auth/drive.readonly',
   'https://www.googleapis.com/auth/drive.file',
+  'https://www.googleapis.com/auth/tasks',
   'https://www.googleapis.com/auth/youtube.upload',
   'https://www.googleapis.com/auth/youtube.readonly',
 ];
@@ -21,7 +22,9 @@ const YT = 'https://www.googleapis.com/youtube/v3';
 const AUTH_URL = 'https://accounts.google.com/o/oauth2/v2/auth';
 const TOKEN_URL = 'https://oauth2.googleapis.com/token';
 const GMAIL = 'https://gmail.googleapis.com/gmail/v1/users/me';
-const CAL = 'https://www.googleapis.com/calendar/v3/calendars/primary';
+const CALS = 'https://www.googleapis.com/calendar/v3/calendars';
+const CAL = `${CALS}/primary`;
+const TASKS = 'https://tasks.googleapis.com/tasks/v1';
 const DRIVE = 'https://www.googleapis.com/drive/v3';
 const SEND_LIMIT_PER_HOUR = 20;
 
@@ -89,6 +92,8 @@ export function googleConnector(): ConnectorDef {
   const sends: number[] = [];
   let account: string | null = null;
 
+  const shared = (ctx: ConnectorCtx) => (ctx.get('sharedCalendars') ?? '').split(/[,;\n]/).map((x) => x.trim()).filter(Boolean);
+  const needTasks = (ctx: ConnectorCtx) => { if (!(ctx.get('grantedScopes') ?? '').includes('/auth/tasks')) throw new Error('Google Tasks necesita un permiso nuevo: pulsa otra vez «Conectar con Google» en Conectores'); };
   const redirectUri = (ctx: ConnectorCtx) => `${ctx.baseUrl()}/oauth/google/callback`;
 
   async function token(ctx: ConnectorCtx): Promise<string> {
@@ -126,6 +131,7 @@ export function googleConnector(): ConnectorDef {
     fields: [
       { key: 'clientId', label: 'ID de cliente OAuth', secret: false, required: true, placeholder: '1234…apps.googleusercontent.com', help: 'Google Cloud → APIs y servicios → Credenciales → Crear ID de cliente OAuth → «App de escritorio».' },
       { key: 'clientSecret', label: 'Secreto de cliente', secret: true, required: true, placeholder: 'GOCSPX-…' },
+      { key: 'sharedCalendars', label: 'Calendarios compartidos autorizados', secret: false, required: false, placeholder: 'familia@group.calendar.google.com', help: 'Opcional. Ids separados por comas (Google Calendar → Ajustes del calendario → Integrar). JARVIS solo leerá el tuyo y los que pongas aquí.' },
     ],
     secretKeys: ['refreshToken'],
     async test(ctx) {
@@ -134,7 +140,7 @@ export function googleConnector(): ConnectorDef {
       account = u.email ?? null;
       return { ok: true, detail: `Conectado como ${u.email ?? 'tu cuenta de Google'}` };
     },
-    status: (ctx) => ({ account, authorized: !!ctx.getSecret('refreshToken'), redirectUri: redirectUri(ctx), sendsLastHour: sends.filter((t) => t > Date.now() - 3600_000).length, sendLimit: SEND_LIMIT_PER_HOUR }),
+    status: (ctx) => ({ tasks: (ctx.get('grantedScopes') ?? '').includes('/auth/tasks'), sharedCalendars: shared(ctx).length, account, authorized: !!ctx.getSecret('refreshToken'), redirectUri: redirectUri(ctx), sendsLastHour: sends.filter((t) => t > Date.now() - 3600_000).length, sendLimit: SEND_LIMIT_PER_HOUR }),
     actions: {
       /** Devuelve la URL de autorización de Google (se abre en el navegador). */
       async authorize(ctx) {
@@ -176,6 +182,7 @@ export function googleConnector(): ConnectorDef {
       ctx.setSecret('refreshToken', r.refresh_token);
       access = { token: r.access_token, exp: Date.now() + r.expires_in * 1000 };
       const granted = (r.scope ?? '').split(' ');
+      ctx.set('grantedScopes', granted.join(' '));
       const missing = GOOGLE_SCOPES.filter((s) => s.startsWith('https://') && !granted.includes(s));
       return missing.length
         ? `Autorizado, pero sin algunos permisos (${missing.map((s) => s.split('/').pop()).join(', ')}): esas funciones fallarán.`
@@ -243,16 +250,17 @@ export function googleConnector(): ConnectorDef {
       }),
       // ── Calendar ──
       defineTool({
-        name: 'calendar.events', description: 'Lista los eventos de tu calendario principal entre dos fechas (por defecto, desde ahora hasta 7 días).',
-        parameters: z.object({ from: WHEN.optional(), to: WHEN.optional(), query: z.string().max(200).optional(), limit: z.number().int().min(1).max(50).default(20) }),
+        name: 'calendar.events', description: 'Lista los eventos de tu calendario principal, o de uno compartido autorizado (calendarId), entre dos fechas (por defecto, desde ahora hasta 7 días).',
+        parameters: z.object({ from: WHEN.optional(), to: WHEN.optional(), query: z.string().max(200).optional(), limit: z.number().int().min(1).max(50).default(20), calendarId: z.string().max(200).optional().describe('Id de un calendario compartido autorizado en Conectores') }),
         permissions: ['connector.google.calendar.read'], risk: 'medium', sideEffects: false,
         risks: ['Muestra a la IA tu agenda'], returns: 'Título, inicio, fin, lugar y enlace de cada evento.',
-        async execute({ from, to, query, limit }) {
+        async execute({ from, to, query, limit, calendarId }) {
+          if (calendarId && !shared(ctx).includes(calendarId)) throw new Error(`Calendario no autorizado. Autorizados en Conectores: ${shared(ctx).join(', ') || 'ninguno'}`);
           const iso = (s: string) => new Date(s.length === 10 ? `${s}T00:00:00` : s).toISOString();
           const timeMin = from ? iso(from) : new Date().toISOString();
           const timeMax = to ? iso(to) : new Date(Date.parse(timeMin) + 7 * 86_400_000).toISOString();
           const qs = new URLSearchParams({ timeMin, timeMax, singleEvents: 'true', orderBy: 'startTime', maxResults: String(limit), ...(query ? { q: query } : {}) });
-          const r = await g<{ items?: { id: string; summary?: string; location?: string; htmlLink: string; start: { dateTime?: string; date?: string }; end: { dateTime?: string; date?: string } }[] }>(ctx, `${CAL}/events?${qs}`);
+          const r = await g<{ items?: { id: string; summary?: string; location?: string; htmlLink: string; start: { dateTime?: string; date?: string }; end: { dateTime?: string; date?: string } }[] }>(ctx, `${calendarId ? `${CALS}/${encodeURIComponent(calendarId)}` : CAL}/events?${qs}`);
           return (r.items ?? []).map((e) => ({ id: e.id, title: e.summary ?? '(sin título)', start: e.start.dateTime ?? e.start.date, end: e.end.dateTime ?? e.end.date, allDay: !!e.start.date, location: e.location ?? null, url: e.htmlLink }));
         },
       }),
@@ -276,6 +284,37 @@ export function googleConnector(): ConnectorDef {
           const r = await g<{ id: string; htmlLink: string }>(ctx, `${CAL}/events`, { method: 'POST', headers: { 'content-type': 'application/json' },
             body: JSON.stringify({ summary: title, description, location, start: point(start), end: endPoint }) });
           return { id: r.id, url: r.htmlLink };
+        },
+      }),
+      // ── Google Tasks ──
+      defineTool({
+        name: 'gtasks.list', description: 'Tareas pendientes de Google Tasks (lista principal).',
+        parameters: z.object({ limit: z.number().int().min(1).max(100).default(30) }), permissions: ['connector.google.tasks.read'], risk: 'low', sideEffects: false,
+        risks: ['Muestra a la IA tus tareas de Google'], returns: 'Id, título, notas y fecha.',
+        async execute({ limit }) {
+          needTasks(ctx);
+          const r = await g<{ items?: { id: string; title: string; notes?: string; due?: string }[] }>(ctx, `${TASKS}/lists/@default/tasks?showCompleted=false&maxResults=${limit}`);
+          return (r.items ?? []).map((t) => ({ id: t.id, title: t.title, notes: t.notes ?? null, due: t.due?.slice(0, 10) ?? null }));
+        },
+      }),
+      defineTool({
+        name: 'gtasks.create', description: 'Crea una tarea en Google Tasks (lista principal).',
+        parameters: z.object({ title: z.string().min(1).max(500), notes: z.string().max(4000).optional(), due: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Usa AAAA-MM-DD').optional() }), permissions: ['connector.google.tasks.write'], risk: 'medium', sideEffects: true,
+        risks: ['Añade una tarea a tu cuenta de Google'], returns: 'Id de la tarea.',
+        async execute({ title, notes, due }) {
+          needTasks(ctx);
+          const r = await g<{ id: string }>(ctx, `${TASKS}/lists/@default/tasks`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ title, notes, ...(due ? { due: `${due}T00:00:00.000Z` } : {}) }) });
+          return { id: r.id };
+        },
+      }),
+      defineTool({
+        name: 'gtasks.complete', description: 'Marca como hecha una tarea de Google Tasks.',
+        parameters: z.object({ id: z.string().regex(/^[A-Za-z0-9_-]{4,100}$/) }), permissions: ['connector.google.tasks.write'], risk: 'medium', sideEffects: true,
+        risks: ['Cambia una tarea de tu cuenta de Google'], returns: 'Confirmación.',
+        async execute({ id }) {
+          needTasks(ctx);
+          await g(ctx, `${TASKS}/lists/@default/tasks/${id}`, { method: 'PATCH', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ status: 'completed' }) });
+          return { completed: id };
         },
       }),
       // ── Drive ──

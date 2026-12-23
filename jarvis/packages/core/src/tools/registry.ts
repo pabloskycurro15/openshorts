@@ -19,7 +19,7 @@ export interface ToolDefinition<S extends z.ZodType = z.ZodType> {
   description: string;
   parameters: S;
   /** Ámbitos necesarios; pueden depender de los argumentos (p. ej. la ruta). */
-  permissions: string[] | ((args: z.infer<S>) => string[]);
+  permissions: string[] | ((args: z.infer<S>, principal: Principal) => string[]);
   risk: RiskLevel;
   /** true si modifica algo fuera de JARVIS (archivos, mensajes, procesos...). */
   sideEffects: boolean;
@@ -32,6 +32,14 @@ export interface ToolDefinition<S extends z.ZodType = z.ZodType> {
    * Permite conceder una carpeta entera en lugar de un archivo concreto.
    */
   grantScopes?: (args: z.infer<S>) => string[];
+  /** Datos del hogar: los agentes de la empresa no pueden usarla (ver agents/division.ts). */
+  space?: 'home';
+  /** Acción doméstica sensible: siempre se pregunta y la aprueba un adulto con su PIN. */
+  adult?: (args: z.infer<S>) => boolean;
+  /** Solo la usa la persona desde la interfaz; no se ofrece a la IA. */
+  userOnly?: boolean;
+  /** Detalle para los agentes especializados: no se ofrece en la conversación (ahorra contexto). */
+  agentOnly?: boolean;
   /** Si devuelve false, la herramienta no se ofrece ni se puede usar (p. ej. conector desactivado). */
   available?: () => boolean;
   execute(args: z.infer<S>, ctx: ToolContext): Promise<unknown> | unknown;
@@ -45,6 +53,7 @@ interface PendingCall {
   tool: ToolDefinition;
   args: unknown;
   scopes: string[];
+  adult: boolean;
   context?: ToolContext['context'];
   principal: Principal;
   timer: NodeJS.Timeout;
@@ -61,7 +70,7 @@ export type ApprovalDecision = 'approved' | 'approved_always' | 'denied';
 
 type ApprovalRow = {
   id: string; principal_kind: Principal['kind']; principal_id: string; tool: string; args: string; scopes: string;
-  risk: RiskLevel; reason: string; status: ApprovalRequest['status']; created_at: string; resolved_at: string | null;
+  risk: RiskLevel; reason: string; status: ApprovalRequest['status']; created_at: string; resolved_at: string | null; adult: number;
 };
 
 const toApproval = (r: ApprovalRow): ApprovalRequest => ({
@@ -75,6 +84,7 @@ const toApproval = (r: ApprovalRow): ApprovalRequest => ({
   status: r.status,
   createdAt: r.created_at,
   resolvedAt: r.resolved_at,
+  ...(r.adult ? { requiresAdult: true } : {}),
 });
 
 /**
@@ -89,6 +99,18 @@ export class ToolRegistry {
   private waiters = new Map<string, ((r: ToolResult) => void)[]>();
   /** Aprobaciones ya decididas cuya ejecución aún no ha terminado. */
   private inflight = new Set<string>();
+  /** Barrera entre divisiones: devuelve el motivo si el principal no puede usar la herramienta. */
+  guard: (principal: Principal, tool: ToolDefinition) => string | null = () => null;
+  /** ¿Los datos del hogar deben quedarse fuera del nivel gratuito de Google? (ver ai/loop.ts) */
+  homePrivate: () => boolean = () => false;
+  /** ¿Esta llamada mueve datos del hogar que no deben pasar por un modelo gratuito? */
+  isPrivateCall(name: string, input: unknown): boolean {
+    if (!this.homePrivate()) return false;
+    const a = (input ?? {}) as { division?: unknown; space?: unknown };
+    return this.tools.get(name)?.space === 'home' || (name.startsWith('tasks.') && a.division !== 'pf') || (name.startsWith('memory.') && a.space === 'home');
+  }
+  /** Verifica el PIN del adulto responsable (lanza si no es válido). Sin configurar, nada sensible se aprueba. */
+  verifyAdult: (pin: string | undefined) => void = () => { throw new Error('Sin verificación de adulto configurada'); };
 
   constructor(
     private db: Database,
@@ -131,6 +153,9 @@ export class ToolRegistry {
     if (!tool) return this.finish(principal, name, null, { status: 'error', error: `Herramienta desconocida: ${name}` });
     if (tool.available && !tool.available()) return this.finish(principal, name, null, { status: 'error', error: `«${name}» no está disponible: su conector está desactivado` });
 
+    const barrier = tool.userOnly && principal.kind !== 'user' ? 'Solo el usuario puede hacerlo desde la interfaz' : this.guard(principal, tool);
+    if (barrier) return this.finish(principal, name, null, { status: 'denied', reason: barrier });
+
     const parsed = tool.parameters.safeParse(rawArgs ?? {});
     if (!parsed.success) {
       return this.finish(principal, name, rawArgs, { status: 'error', error: `Argumentos no válidos: ${z.prettifyError(parsed.error)}` });
@@ -139,13 +164,15 @@ export class ToolRegistry {
     // Calcular ámbitos puede fallar (p. ej. ruta fuera de las carpetas autorizadas): se rechaza sin preguntar.
     let scopes: string[];
     try {
-      scopes = typeof tool.permissions === 'function' ? tool.permissions(args) : tool.permissions;
+      scopes = typeof tool.permissions === 'function' ? tool.permissions(args, principal) : tool.permissions;
     } catch (err) {
       return this.finish(principal, name, args, { status: 'error', error: err instanceof Error ? err.message : String(err) });
     }
     const verdict = this.permissions.check({ principal, scopes, risk: tool.risk, sideEffects: tool.sideEffects, interactive: opts.interactive });
 
     if (verdict.decision === 'deny') return this.finish(principal, name, args, { status: 'denied', reason: verdict.reason });
+    const adult = tool.adult?.(args) ?? false;
+    if (adult) return this.requestApproval(principal, tool, args, scopes, 'Acción sensible del hogar: la autoriza un adulto responsable con su PIN', opts.context, true);
     if (verdict.decision === 'ask') return this.requestApproval(principal, tool, args, scopes, verdict.reason, opts.context);
     return this.run(principal, tool, args, signal, opts.context);
   }
@@ -182,16 +209,18 @@ export class ToolRegistry {
    * "approved_always" además concede permanentemente los ámbitos al principal
    * (las operaciones de riesgo alto o crítico seguirán pidiendo confirmación).
    */
-  async resolveApproval(by: Principal, id: string, decision: ApprovalDecision): Promise<ToolResult> {
+  async resolveApproval(by: Principal, id: string, decision: ApprovalDecision, adultPin?: string): Promise<ToolResult> {
     if (by.kind !== 'user') throw new Error('Solo el usuario puede resolver aprobaciones');
     const call = this.pending.get(id);
     if (!call) throw new Error('Aprobación inexistente, ya resuelta o caducada');
+    // El PIN se comprueba antes de tocar nada: si falla, la confirmación sigue pendiente.
+    if (decision !== 'denied' && call.adult) this.verifyAdult(adultPin);
     clearTimeout(call.timer);
     this.pending.delete(id);
     this.inflight.add(id);
     const approval = this.setApprovalStatus(id, decision === 'denied' ? 'denied' : 'approved');
     this.audit.append({ principal: by, action: `approval.${decision}`, target: call.tool.name, outcome: 'success', details: { approvalId: id } });
-    if (decision === 'approved_always' && call.principal.kind !== 'user') {
+    if (decision === 'approved_always' && call.principal.kind !== 'user' && !call.adult) {
       const toGrant = call.tool.grantScopes ? call.tool.grantScopes(call.args) : call.scopes;
       for (const scope of toGrant) this.permissions.grant(by, call.principal, scope, 'allow');
     }
@@ -226,17 +255,17 @@ export class ToolRegistry {
     return ids.length;
   }
 
-  private requestApproval(principal: Principal, tool: ToolDefinition, args: unknown, scopes: string[], reason: string, context?: ToolContext['context']): ToolResult {
+  private requestApproval(principal: Principal, tool: ToolDefinition, args: unknown, scopes: string[], reason: string, context?: ToolContext['context'], adult = false): ToolResult {
     const id = randomUUID();
     this.db
       .prepare(
-        `INSERT INTO approvals (id, principal_kind, principal_id, tool, args, scopes, risk, reason, status, created_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'pending', ?)`,
+        `INSERT INTO approvals (id, principal_kind, principal_id, tool, args, scopes, risk, reason, status, created_at, adult)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'pending', ?, ?)`,
       )
-      .run(id, principal.kind, principal.id, tool.name, JSON.stringify(args), JSON.stringify(scopes), tool.risk, reason, new Date().toISOString());
+      .run(id, principal.kind, principal.id, tool.name, JSON.stringify(args), JSON.stringify(scopes), tool.risk, reason, new Date().toISOString(), adult ? 1 : 0);
     const timer = setTimeout(() => this.expire(id), this.approvalTtlMs);
     timer.unref();
-    this.pending.set(id, { tool, args, scopes, principal, timer, context });
+    this.pending.set(id, { tool, args, scopes, adult, principal, timer, context });
     this.bus.emit('approval.requested', this.getApproval(id)!);
     return this.finish(principal, tool.name, args, { status: 'pending_approval', approvalId: id });
   }
@@ -271,7 +300,8 @@ export class ToolRegistry {
       action: 'tool.invoke',
       target: name,
       outcome,
-      details: { args, ...(result.status === 'ok' ? {} : result) },
+      // Datos del hogar (alergias, gastos, agenda…): en la auditoría solo constan los campos, no su contenido.
+      details: { args: this.tools.get(name)?.space === 'home' && args && typeof args === 'object' ? { campos: Object.keys(args) } : args, ...(result.status === 'ok' ? {} : result) },
     });
     this.bus.emit('tool.invoked', { tool: name, principal, outcome: result.status });
     return result;

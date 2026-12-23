@@ -1,4 +1,6 @@
-import type { AiSettings } from '@jarvis/shared';
+import type { AiSettings, TaskDivision } from '@jarvis/shared';
+import { divisionOf } from '../agents/definitions';
+import { classifyDivision } from '../agents/division';
 
 /**
  * Repartidor de tareas entre modelos. Clasifica cada mensaje con reglas locales
@@ -130,6 +132,8 @@ export function chainForRole(
 
 export type Priority = 'low' | 'normal' | 'high';
 export interface RoutePlan {
+  /** A qué parte de JARVIS va la petición (general si Jarvis Home está desactivado o no está claro). */
+  division: TaskDivision;
   tier: Tier;
   reason: string;
   /** Papel del modelo principal. */
@@ -149,6 +153,16 @@ export interface RoutePlan {
   chain: RouteCandidate[];
 }
 
+const HOME_RULES: { agent: string; re: RegExp; tools: string[] }[] = [
+  { agent: 'cocina', re: /\b(receta|recetas|menu|menus|comida|comidas|cena|cenas|cenar|desayuno|cocinar|ingredientes)\b/, tools: ['recipes.*', 'menu.*'] },
+  { agent: 'compras', re: /\b(la compra|compras|supermercado|despensa|nevera|ofertas?)\b/, tools: ['shopping.*', 'pantry.*'] },
+  { agent: 'mantenimiento', re: /\b(averia|averias|reparar|reparacion|mantenimiento|limpieza|caldera|electrodomestic[oa]s?|lavadora)\b/, tools: ['maintenance.*', 'incidents.*'] },
+  { agent: 'casa_inteligente', re: /\b(luz|luces|termostato|calefaccion|temperatura de casa|sensor|sensores|home assistant|persianas?|cerradura)\b/, tools: ['smarthome.*'] },
+  { agent: 'finanzas_hogar', re: /\b(gastos?|presupuesto|recibos?|facturas?|cuentas de casa)\b/, tools: ['expenses.*', 'budgets.*'] },
+  { agent: 'familia', re: /\b(familia|familiar|cumpleanos|hij[oa]s?|ninos|colegio|extraescolares)\b/, tools: ['events.*'] },
+  { agent: 'asistente_personal', re: /\b(mi dia|resumen del dia|mi agenda|que tiempo|organiza(me)? (el|mi) dia)\b/, tools: ['home.overview', 'events.*'] },
+  { agent: 'hogar', re: /\b(la casa|en casa|hogar|domestic[oa]s?|habitacion|habitaciones|plan semanal)\b/, tools: ['home.*', 'tasks.*'] },
+];
 const AGENT_RULES: { agent: string; re: RegExp; tools: string[] }[] = [
   { agent: 'citypulse', re: /\b(citypulse|ciudad|ciudades|municipio|nerja|torrox|barrio|zona|territori|mercado local|poblacion|turismo|oportunidad(es)? (en|de negocio)|abrir un negocio)/, tools: ['citypulse.*'] },
   { agent: 'pf_business', re: /\b(pf business|pf digital|cliente|clientes|proyecto(s)? de la empresa|factura|ingresos|gastos|empresa|negocio|oportunidad(es)? comercial)/, tools: ['pfbusiness.*'] },
@@ -169,11 +183,15 @@ const LOW = /\b(cuando puedas|sin prisa|mas adelante|algun dia)\b/;
  */
 export function routePlan(
   message: string,
-  o: { settings: AiSettings; configured: Set<string>; freeModels: string[]; coolingDown: (c: RouteCandidate) => boolean; lookup: (modelId: string) => RouteCandidate | null; enabledAgents: string[]; price: (c: RouteCandidate) => { input: number; output: number } | null },
+  o: { settings: AiSettings; configured: Set<string>; freeModels: string[]; coolingDown: (c: RouteCandidate) => boolean; lookup: (modelId: string) => RouteCandidate | null; enabledAgents: string[]; homeActive?: boolean; price: (c: RouteCandidate) => { input: number; output: number } | null },
 ): RoutePlan {
   const base = route(message, o);
   const m = norm(message);
-  const matches = AGENT_RULES.filter((r) => r.re.test(m) && o.enabledAgents.includes(r.agent));
+  // Con Jarvis Home activo, primero la división: así «los gastos de casa» no van a PF Business ni al revés.
+  const division = o.homeActive ? classifyDivision(message) : 'general';
+  const rules = !o.homeActive ? AGENT_RULES
+    : [...(division === 'pf' ? [] : HOME_RULES), ...AGENT_RULES.filter((r) => division !== 'home' || divisionOf(r.agent) === 'core')];
+  const matches = rules.filter((r) => r.re.test(m) && o.enabledAgents.includes(r.agent));
   const team = matches.map((r) => r.agent);
   const combined = team.length > 1 || (base.tier === 'complex' && /\b(y luego|despues|ademas|y (prepara|organiza|analiza|envia))\b/.test(m));
   let role: ModelRole = base.tier === 'simple' ? 'fast' : base.tier === 'complex' ? 'planner' : 'classifier';
@@ -189,7 +207,7 @@ export function routePlan(
   const outTok = base.tier === 'simple' ? 300 : base.tier === 'medium' ? 900 : 2500;
   const estimatedCostUsd = p ? Math.round(((inTok * p.input + outTok * p.output) * steps) / 1_000_000 * 10_000) / 10_000 : 0;
   return {
-    tier: base.tier, reason: base.reason, role,
+    division, tier: base.tier, reason: base.reason, role,
     agent: team[0] ?? null, team: combined ? team : team.slice(0, 1),
     tools: [...new Set(matches.flatMap((r) => r.tools).concat(base.web ? ['web'] : []))],
     priority: URGENT.test(m) ? 'high' : LOW.test(m) ? 'low' : 'normal',

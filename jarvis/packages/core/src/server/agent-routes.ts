@@ -42,10 +42,19 @@ export function registerAgentRoutes(app: FastifyInstance, j: Jarvis) {
   app.get('/api/tasks', async () => j.tasks.list());
   app.get('/api/tasks/:id', async (req, reply) => j.tasks.get((req.params as { id: string }).id) ?? reply.code(404).send({ error: 'No encontrada' }));
   app.post('/api/tasks', async (req, reply) => {
-    const { goal } = CreateTaskRequest.parse(req.body);
+    const { goal, division, priority } = CreateTaskRequest.parse(req.body);
     if (j.permissions.isLockdown()) return reply.code(423).send({ error: 'Modo emergencia activo' });
     j.audit.append({ principal: USER, action: 'task.create', outcome: 'success', details: { goal: goal.slice(0, 120) } });
-    return j.tasks.start(goal);
+    try { return j.tasks.start(goal, { division, priority }); } catch (err) { return reply.code(400).send({ error: (err as Error).message }); }
+  });
+  app.post('/api/tasks/:id/resume', async (req, reply) => {
+    if (j.permissions.isLockdown()) return reply.code(423).send({ error: 'Modo emergencia activo' });
+    const id = (req.params as { id: string }).id;
+    try {
+      const t = j.tasks.resume(id);
+      j.audit.append({ principal: USER, action: 'task.resume', target: id, outcome: 'success' });
+      return t;
+    } catch (err) { return reply.code(409).send({ error: (err as Error).message }); }
   });
   app.post('/api/tasks/:id/cancel', async (req) => ({ cancelled: j.tasks.cancel((req.params as { id: string }).id) }));
   app.delete('/api/tasks/:id', async (req, reply) => {

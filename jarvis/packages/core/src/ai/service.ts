@@ -32,6 +32,8 @@ const COOLDOWN_MS = 10 * 60_000;
 export interface PlannedCandidate { provider: AIProvider; model: ModelInfo & { provider: string } }
 export interface Plan { decision: RouteDecision | null; candidates: PlannedCandidate[]; auto: boolean }
 
+interface PlanOpts { web?: boolean; action?: boolean; noFree?: boolean }
+
 /** Punto de entrada de la IA: claves (cifradas), proveedores, repartidor, presupuesto y conversaciones. */
 export class AIService {
   readonly budget: Budget;
@@ -112,7 +114,11 @@ export class AIService {
   }
 
   /** Decide qué modelo(s) responderán a un mensaje. */
-  plan(message: string): Plan {
+  plan(message: string, o: PlanOpts = {}): Plan {
+    return this.private(this.basePlan(message), o);
+  }
+
+  private basePlan(message: string): Plan {
     const settings = this.budget.getSettings();
     if (settings.model !== 'auto') {
       const m = this.catalog().find((x) => x.id === settings.model);
@@ -124,36 +130,43 @@ export class AIService {
     return { decision, candidates: decision.chain.map(this.toPlanned).filter((x): x is PlannedCandidate => !!x), auto: true };
   }
 
+  /** Datos del hogar: nunca pasan por el nivel gratuito de Google; si hay IA local, va primero. */
+  private private(plan: Plan, o: PlanOpts): Plan {
+    if (!o.noFree) return plan;
+    const c = plan.candidates.filter((x) => x.provider.id !== 'google');
+    return { ...plan, candidates: [...c.filter((x) => x.provider.id === 'ollama'), ...c.filter((x) => x.provider.id !== 'ollama')] };
+  }
+
   /** Plan para un agente: nivel conocido; respeta un modelo fijado por el usuario. */
-  planTier(tier: Tier, o: { web?: boolean; action?: boolean } = {}): Plan {
+  planTier(tier: Tier, o: PlanOpts = {}): Plan {
     const settings = this.budget.getSettings();
-    if (settings.model !== 'auto') return this.plan('');
+    if (settings.model !== 'auto') return this.private(this.plan(''), o);
     const chain = chainForTier(tier, { ...this.ctx(), ...o }).filter(this.inCatalog);
     const candidates = chain.map(this.toPlanned).filter((x): x is PlannedCandidate => !!x);
-    return { decision: { tier, reason: 'asignado por el coordinador', sensitive: false, action: !!o.action, web: !!o.web, chain }, candidates, auto: true };
+    return this.private({ decision: { tier, reason: 'asignado por el coordinador', sensitive: !!o.noFree, action: !!o.action, web: !!o.web, chain }, candidates, auto: true }, o);
   }
 
   /** Plan por papel (JARVIS 2.0): Opus planifica, GPT analiza, Haiku clasifica… con respaldo. */
-  planRole(role: ModelRole, o: { action?: boolean } = {}): Plan {
+  planRole(role: ModelRole, o: PlanOpts = {}): Plan {
     const settings = this.budget.getSettings();
-    if (settings.model !== 'auto') return this.plan('');
+    if (settings.model !== 'auto') return this.private(this.plan(''), o);
     const chain = chainForRole(role, { ...this.ctx(), ...o }).filter(this.inCatalog);
     const tier: Tier = role === 'fast' || role === 'classifier' ? 'simple' : 'complex';
-    return { decision: { tier, reason: `papel: ${role}`, sensitive: false, action: !!o.action, web: false, chain }, candidates: chain.map(this.toPlanned).filter((x): x is PlannedCandidate => !!x), auto: true };
+    return this.private({ decision: { tier, reason: `papel: ${role}`, sensitive: !!o.noFree, action: !!o.action, web: false, chain }, candidates: chain.map(this.toPlanned).filter((x): x is PlannedCandidate => !!x), auto: true }, o);
   }
 
   /** Un modelo concreto elegido por el usuario (p. ej. para un agente) con la cadena de su nivel detrás como respaldo. */
-  planModel(modelId: string, tier: Tier, o: { web?: boolean; action?: boolean } = {}): Plan {
+  planModel(modelId: string, tier: Tier, o: PlanOpts = {}): Plan {
     const base = this.planTier(tier, o);
     const first = this.lookup(modelId);
     const p = first && this.configured().has(first.provider) && !this.cooling(first) ? this.toPlanned(first) : null;
     if (!p) return base;
-    return { ...base, candidates: [p, ...base.candidates.filter((c) => !(c.model.id === p.model.id && c.model.provider === p.model.provider))] };
+    return this.private({ ...base, candidates: [p, ...base.candidates.filter((c) => !(c.model.id === p.model.id && c.model.provider === p.model.provider))] }, o);
   }
 
   /** Plan de ruta completo de una petición: modelo, agente, herramientas, coste, prioridad y supervisión. */
-  routePlan(message: string, enabledAgents: string[]): RoutePlan {
-    const rp = routePlan(message, { ...this.ctx(), enabledAgents, price: (c) => this.catalog().find((m) => m.id === c.model && m.provider === c.provider)?.price ?? null });
+  routePlan(message: string, enabledAgents: string[], homeActive = false): RoutePlan {
+    const rp = routePlan(message, { ...this.ctx(), enabledAgents, homeActive, price: (c) => this.catalog().find((m) => m.id === c.model && m.provider === c.provider)?.price ?? null });
     rp.chain = rp.chain.filter(this.inCatalog);
     return rp;
   }
