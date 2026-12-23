@@ -139,6 +139,8 @@ export interface JarvisEvents {
   'task.updated': { taskId: string; status: string; subtaskId?: string; subtaskStatus?: string };
   'connector.event': { connector: string; event: string; data: Record<string, unknown> };
   'automation.run': { automationId: string; runId: string; status: AutomationRunStatus; name: string };
+  'autopilot.changed': { reason: string };
+  'proactive.paused': { paused: boolean };
   'notification': { title: string; body: string; source: string };
   'security.alert': SecurityAlert;
   'security.auth_failed': { ip: string; path: string };
@@ -707,6 +709,8 @@ export const AutomationTrigger = z.discriminatedUnion('type', [
   /** Cada día (o ciertos días: 1 = lunes … 7 = domingo) a una hora local. */
   z.object({ type: z.literal('daily'), time: HHMM, days: z.array(z.number().int().min(1).max(7)).min(1).max(7).default([1, 2, 3, 4, 5, 6, 7]) }),
   z.object({ type: z.literal('interval'), minutes: z.number().int().min(5).max(10080) }),
+  /** Un día de cada mes; si el mes es más corto, su último día (31 = siempre el último). */
+  z.object({ type: z.literal('monthly'), day: z.number().int().min(1).max(31), time: HHMM }),
   /** Una sola vez, fecha y hora local «AAAA-MM-DDTHH:MM». */
   z.object({ type: z.literal('once'), at: z.string().regex(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/, 'Fecha AAAA-MM-DDTHH:MM') }),
   /** Al recibir un WhatsApp (opcionalmente de alguien o con cierto texto). */
@@ -771,6 +775,105 @@ export interface AutomationView extends AutomationInput {
   runsToday: number;
   lastRun: AutomationRunView | null;
 }
+
+/** Resultado de entender una frase como «cada lunes a las 9 hazme un resumen». */
+export interface ParsedSchedule {
+  trigger: AutomationTrigger;
+  description: string;
+  /** La frase sin la parte del horario: qué hay que hacer. */
+  rest: string;
+  nextRunAt: string | null;
+  /** Automatización propuesta, lista para revisar (null si la frase no dice qué hacer). */
+  draft: AutomationInput | null;
+}
+
+// ───────────────────────── Piloto automático ─────────────────────────
+
+export const AutopilotSettings = z.object({
+  /** Apagado de serie: gasta IA sin que estés delante. */
+  enabled: z.boolean().default(false),
+  /** propose: solo propone · auto: además encarga sus propuestas (los permisos de siempre siguen mandando). */
+  mode: z.enum(['propose', 'auto']).default('propose'),
+  everyMinutes: z.number().int().min(60).max(10080).default(1440),
+  /** Franja en la que puede trabajar. Iguales = todo el día. */
+  from: HHMM.default('09:00'),
+  to: HHMM.default('21:00'),
+  monthlyLimitUsd: z.number().min(0).max(1000).default(1),
+  perRunLimitUsd: z.number().min(0.01).max(20).default(0.1),
+  /** Tope de cada tarea que encarga por su cuenta y cuántas al día (modo auto). */
+  taskLimitUsd: z.number().min(0.01).max(20).default(0.25),
+  maxTasksPerDay: z.number().int().min(1).max(20).default(2),
+  /** Informe diario por escrito (sin IA). Vacío = no. */
+  reportAt: z.union([z.literal(''), HHMM]).default(''),
+});
+export type AutopilotSettings = z.infer<typeof AutopilotSettings>;
+
+export const AutopilotGoalInput = z.object({
+  text: z.string().trim().min(5).max(1000),
+  division: z.enum(['pf', 'home', 'general']).default('general'),
+  enabled: z.boolean().default(true),
+});
+export type AutopilotGoalInput = z.infer<typeof AutopilotGoalInput>;
+export interface AutopilotGoal extends AutopilotGoalInput { id: string; createdAt: string; progress: string | null; reviewedAt: string | null }
+
+export interface AutopilotProposal {
+  id: string;
+  goalId: string;
+  goalText: string;
+  division: 'pf' | 'home' | 'general';
+  title: string;
+  instructions: string;
+  reason: string;
+  priority: TaskPriority;
+  status: 'proposed' | 'accepted' | 'dismissed';
+  /** La encargó el piloto sin preguntar (modo auto). */
+  auto: boolean;
+  taskId: string | null;
+  taskStatus: TaskStatus | null;
+  createdAt: string;
+}
+export interface AutopilotRun { id: string; startedAt: string; finishedAt: string | null; status: 'running' | 'ok' | 'skipped' | 'error'; trigger: string; summary: string; proposals: number; costUsd: number }
+export interface AutopilotView {
+  settings: AutopilotSettings;
+  goals: AutopilotGoal[];
+  proposals: AutopilotProposal[];
+  runs: AutopilotRun[];
+  spentMonthUsd: number;
+  nextRunAt: string | null;
+  running: boolean;
+  /** Pausa general: ni automatizaciones ni piloto. */
+  paused: boolean;
+  /** Por qué no trabaja ahora (null = puede). */
+  blocked: string | null;
+}
+
+/** Cola de trabajos en vivo. */
+export interface QueueView {
+  slots: { used: number; max: number; waiting: number };
+  running: { kind: 'subtask' | 'automation' | 'autopilot'; id: string; title: string; who: string; status: string; since: string | null }[];
+  next: { kind: 'automation' | 'autopilot'; id: string; title: string; at: string }[];
+  paused: boolean;
+}
+
+// ───────────────────────── Avisos por tipo y canal ─────────────────────────
+
+export const NOTIFY_TYPES = ['approval', 'automation', 'autopilot', 'report', 'home', 'security', 'other'] as const;
+export type NotifyType = (typeof NOTIFY_TYPES)[number];
+const Channels = z.object({ push: z.boolean(), telegram: z.boolean() });
+export const NotifySettings = z.object({
+  approval: Channels.default({ push: true, telegram: true }),
+  automation: Channels.default({ push: true, telegram: false }),
+  autopilot: Channels.default({ push: true, telegram: false }),
+  report: Channels.default({ push: true, telegram: true }),
+  home: Channels.default({ push: true, telegram: false }),
+  security: Channels.default({ push: true, telegram: true }),
+  other: Channels.default({ push: true, telegram: false }),
+});
+export type NotifySettings = z.infer<typeof NotifySettings>;
+
+/** Niveles de autorización: 1 = basta un permiso, 2 = confirmas cada vez, 3 = confirmas dos veces. */
+export type AuthLevel = 1 | 2 | 3;
+export const levelOf = (risk: RiskLevel): AuthLevel => (risk === 'critical' ? 3 : risk === 'high' ? 2 : 1);
 
 // ───────────────────────── Seguridad avanzada y mantenimiento (Fase 11) ─────────────────────────
 

@@ -9,8 +9,8 @@ import { readStore, writeStore } from '../src/lib/storage';
 
 describe('secciones', () => {
   it('existen las 15 secciones del documento más Hogar, con ids únicos', () => {
-    expect(SECTIONS).toHaveLength(16);
-    expect(new Set(SECTIONS.map((s) => s.id)).size).toBe(16);
+    expect(SECTIONS).toHaveLength(17);
+    expect(new Set(SECTIONS.map((s) => s.id)).size).toBe(17);
   });
 
   it('toda sección aún no operativa explica qué hará y en qué fase', () => {
@@ -156,13 +156,13 @@ describe('App', () => {
     expect(JSON.parse(window.localStorage.getItem('jarvis.token')!)).toBe('token-del-iphone');
   });
 
-  it('con token válido muestra el panel con las 16 secciones y reacciona a eventos', async () => {
+  it('con token válido muestra el panel con las 17 secciones y reacciona a eventos', async () => {
     mockCore('buen-token');
     window.localStorage.setItem('jarvis.token', JSON.stringify('buen-token'));
     await renderApp();
     await waitFor(() => expect(screen.getAllByText('Núcleo en línea').length).toBeGreaterThan(0));
     const nav = screen.getAllByRole('navigation', { name: 'Secciones' })[0]!;
-    expect(nav.querySelectorAll('button')).toHaveLength(16);
+    expect(nav.querySelectorAll('button')).toHaveLength(17);
 
     act(() => FakeWS.last!.emit('assistant.state', { state: 'thinking' }));
     await waitFor(() => expect(document.querySelector('canvas[data-state="thinking"]')).toBeTruthy());

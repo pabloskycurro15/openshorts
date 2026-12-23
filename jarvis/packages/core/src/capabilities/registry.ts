@@ -37,14 +37,14 @@ const BUILTIN_APPS: Omit<AppRow, 'created_at' | 'updated_at' | 'builtin' | 'enab
   { id: 'citypulse', name: 'CityPulse', integration: 'rest', base_url: '', connector: 'citypulse',
     description: 'Inteligencia territorial de Nerja y Torrox: indicadores, oportunidades y comparativas con fuente y fecha.',
     capabilities: JSON.stringify([
-      { name: 'stats', description: 'GET /v1/stats?city=' },
-      { name: 'opportunities', description: 'GET /v1/opportunities?city=&sector=&category=' },
-      { name: 'opportunity', description: 'GET /v1/opportunities/{id}' },
-      { name: 'analysis', description: 'POST /v1/analysis (asíncrono) y GET /v1/analysis/{run_id}' },
-      { name: 'compare', description: 'GET /v1/compare?a=&b=&topics=' },
-      { name: 'data-status', description: 'GET /v1/data-status' },
+      { name: 'prospects', description: 'Negocios que podrían necesitar web, app o automatización' },
+      { name: 'places', description: 'Buscar locales por sector, calle, zona o estado de su web' },
+      { name: 'stats', description: 'Indicadores de un municipio' },
+      { name: 'compare', description: 'Comparar de 2 a 6 municipios' },
+      { name: 'opportunities', description: 'Oportunidades del radar (hipótesis)' },
+      { name: 'data-status', description: 'Estado de las fuentes' },
     ]),
-    notes: 'API diseñada en citypulse/docs/04-integraciones.md §4.4; CityPulse la implementará en su Fase 10. Hasta entonces el conector informará de que no responde.' },
+    notes: 'API v1 publicada (Edge Function api-v1). Falta poner su dirección y una clave cp_… en Conectores → CityPulse.' },
   { id: 'pf_business', name: 'PF Business', integration: 'none', base_url: '', connector: 'pfbusiness',
     description: 'Gestión empresarial: clientes, proyectos, oportunidades, ingresos y gastos.',
     capabilities: '[]',
@@ -74,7 +74,7 @@ export class CapabilityRegistry {
       let status: CapabilityStatus;
       if (!a.enabled) status = 'disabled';
       else if (conn) status = conn.enabled ? 'ready' : 'needs_setup';
-      else status = a.integration === 'none' ? 'unavailable' : a.base_url ? 'ready' : 'needs_setup';
+      else status = a.integration === 'none' ? 'unavailable' : (a.integration === 'webhook' ? this.vault.has(`app.${a.id}.webhook`) : a.base_url) ? 'ready' : 'needs_setup';
       return {
         id: a.id, name: a.name, kind: 'app', description: a.description, status, integration: a.integration,
         actions: conn?.operations.length ? conn.operations : (JSON.parse(a.capabilities) as Capability['actions']),
@@ -170,7 +170,7 @@ export class CapabilityRegistry {
 
   private requestTool(): ToolDefinition {
     return defineTool({
-      name: 'apps.request',
+      name: 'apps.request', external: true,
       description: 'Llama a la API REST de una app propia registrada en el registro central (solo a su dirección https). GET para consultar; POST para enviar.',
       parameters: z.object({
         app: z.string().min(2).max(40),

@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Bell } from 'lucide-react';
 import { Badge, Empty, Panel } from '../components/ui';
 import { useConnection } from '../lib/connection';
+import { NotifyPanel } from '../components/NotifyPanel';
 import { EVENT_LABEL, timeAgo } from '../lib/labels';
 
 function describe(type: string, p: Record<string, unknown>): string {
@@ -14,6 +15,8 @@ function describe(type: string, p: Record<string, unknown>): string {
     case 'assistant.state': return `Estado: ${String(p.state)}`;
     case 'notification': return `${String(p.title)}${p.body ? ` — ${String(p.body)}` : ''}`;
     case 'automation.run': return `«${String(p.name)}»: ${({ running: 'en marcha', waiting_approval: 'espera tu confirmación', ok: 'correcta', error: 'error', denied: 'denegada', skipped: 'omitida', cancelled: 'cancelada' } as Record<string, string>)[String(p.status)] ?? String(p.status)}`;
+    case 'autopilot.changed': return ({ run: 'Repaso terminado', proposal: 'Propuesta resuelta', goals: 'Objetivos cambiados', settings: 'Ajustes cambiados' } as Record<string, string>)[String(p.reason)] ?? 'Cambios en el piloto';
+    case 'proactive.paused': return p.paused ? 'En pausa: nada automático' : 'Lo automático vuelve a funcionar';
     case 'connector.event': return `${String(p.connector)}: ${String(p.event)}`;
     case 'audit.appended': return `${String(p.action)} ${p.target ? `· ${String(p.target)}` : ''}`;
     default: return type;
@@ -25,7 +28,9 @@ export function NotificationsSection() {
   const [showAudit, setShowAudit] = useState(false);
   const items = showAudit ? feed : feed.filter((f) => f.type !== 'audit.appended');
   return (
-    <Panel title="Eventos en directo" icon={Bell} className="mx-auto max-w-4xl"
+    <div className="mx-auto max-w-4xl space-y-4">
+    <NotifyPanel />
+    <Panel title="Eventos en directo" icon={Bell}
       actions={<label className="flex items-center gap-2 text-xs text-muted"><input type="checkbox" checked={showAudit} onChange={(e) => setShowAudit(e.target.checked)} className="accent-[var(--accent)]" /> Incluir auditoría</label>}>
       <p className="mb-3 text-xs text-dim">Eventos recibidos desde que abriste la interfaz (avisos de automatizaciones, confirmaciones, conectores…).</p>
       {items.length ? (
@@ -42,5 +47,6 @@ export function NotificationsSection() {
         </ul>
       ) : <Empty>Todavía no ha llegado ningún evento.</Empty>}
     </Panel>
+    </div>
   );
 }

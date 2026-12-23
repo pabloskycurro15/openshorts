@@ -117,6 +117,11 @@ Todas las rutas salvo `/api/ping` requieren `Authorization: Bearer <token>`.
 | POST | `/api/automations/:id/{enabled,run}` | Activar-desactivar (concede permisos) / ejecutar ahora |
 | GET | `/api/automations/:id/runs` | Historial de ejecuciones |
 | POST | `/api/automations/scopes` | Permisos que pediría una automatización |
+| POST | `/api/automations/parse` | Interpreta una frase y devuelve un borrador (no guarda nada) |
+| GET / PUT / POST | `/api/autopilot[/settings\|/goals\|/proposals/:id\|/run]` | Piloto automático: ajustes, objetivos, propuestas y repaso |
+| GET | `/api/report`, `/api/queue` | Informe del momento; trabajo en marcha y próximo |
+| POST | `/api/proactive` | Pausar o reanudar todo lo que JARVIS hace por su cuenta |
+| GET / PUT | `/api/notify` | Qué avisos van al móvil y a Telegram |
 | POST | `/api/pair/{start,cancel}` | Código de vinculación (+ QR si hay dirección remota) |
 | POST | `/api/pair/complete` | Sin token: canjear el código por el token del dispositivo |
 | GET / DELETE | `/api/devices[/:id]` · `/api/me` | Dispositivos vinculados / quién soy |

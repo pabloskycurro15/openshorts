@@ -1,5 +1,5 @@
 import path from 'node:path';
-import type { ChatEvent } from '@jarvis/shared';
+import type { ChatEvent, Principal } from '@jarvis/shared';
 import { EventBus } from './kernel/events';
 import { ModuleRegistry, type JarvisModule } from './kernel/modules';
 import { createLogger, type Logger } from './kernel/logger';
@@ -50,6 +50,12 @@ import { getSetting, setSetting } from './storage/db';
 import { ConversationBusyError } from './ai/engine';
 import { AutomationManager } from './automations/manager';
 import { createAutomationTools } from './automations/tools';
+import { Autopilot } from './automations/autopilot';
+import { Lease } from './kernel/lease';
+import { createRemoteHub } from './connectors/remote';
+import { LocalTranscriber } from './voice/transcriber';
+import { NotifyPrefs, notifyType } from './notify/router';
+import { overview } from './home/tools';
 import { DeviceRegistry } from './security/devices';
 import { PushService, type PushSender } from './notify/push';
 import type { RemoteAccess } from './server/remote';
@@ -58,7 +64,7 @@ import { SecurityMonitor } from './security/monitor';
 import { VideoStudio, createProgramTools } from './video/studio';
 import { nodePlatform } from './control/platform';
 
-export const VERSION = '1.4.0';
+export const VERSION = '1.5.0';
 
 export interface Jarvis {
   version: string;
@@ -83,6 +89,11 @@ export interface Jarvis {
   orbita: OrbitaBridge;
   connectors: ConnectorManager;
   automations: AutomationManager;
+  autopilot: Autopilot;
+  /** Pausa general de lo que hace sin que se lo pidas en el momento. */
+  proactive: { paused(): boolean; set(by: Principal, paused: boolean): void };
+  notify: NotifyPrefs;
+  transcriber: LocalTranscriber;
   devices: DeviceRegistry;
   push: PushService;
   backups: BackupManager;
@@ -124,7 +135,10 @@ export function createJarvis(config: JarvisConfig, opts: { dbFile?: string; extr
   ai.engine = new ChatEngine({ store: ai.store, budget: ai.budget, tools, audit, bus, logger, plan: (m, o) => ai.plan(m, o), markUnavailable: (c) => ai.markUnavailable(c),
     webSearch: () => { const s = ai.budget.getSettings(); return s.webSearch ? { maxUses: s.webSearchMaxUses } : null; },
     home: { isPrivate: (m) => tools.homePrivate() && ['home', 'both'].includes(classifyDivision(m)), prompt: () => (home.active() ? HOME_PROMPT : '') } });
-  const tasks = new TaskManager(db, ai, { budget: ai.budget, tools, audit, bus, markUnavailable: (c) => ai.markUnavailable(c) }, permissions, bus, logger);
+  // Si hay dos JARVIS con los mismos datos, solo uno lleva lo programado y recoge lo que quedó a medias.
+  const lease = new Lease(db, 'scheduler');
+  const loopDeps = { budget: ai.budget, tools, audit, bus, markUnavailable: (c: { provider: string; model: string }) => ai.markUnavailable(c) };
+  const tasks = new TaskManager(db, ai, loopDeps, permissions, bus, logger, lease.acquire());
   tasks.home = { active: () => home.active(), allowFreeModels: () => home.settings().allowFreeModels };
   const homeStore = new HomeStore(db, () => ai.budget.getSettings().timezone, (domain) => bus.emit('home.changed', { domain }));
   const board = new TaskBoard(db, bus, () => homeStore.today());
@@ -178,7 +192,8 @@ export function createJarvis(config: JarvisConfig, opts: { dbFile?: string; extr
       return err instanceof ConversationBusyError ? 'Sigo con tu mensaje anterior; espera a que termine.' : `⚠️ ${(err as Error).message}`;
     }
     const reply = out.replace(/\n{3,}/g, '\n\n').trim() || '(sin respuesta)';
-    return approvals ? `${reply}\n\n(Hubo ${approvals} acción(es) que necesitaban tu confirmación en la app de JARVIS.)` : reply;
+    // En Telegram ya ha llegado con sus botones.
+    return approvals && channel !== 'telegram' ? `${reply}\n\n(Hubo ${approvals} acción(es) que necesitaban tu confirmación en la app de JARVIS.)` : reply;
   }
 
   const connectors = new ConnectorManager(db, vault, audit, tools, logger, {
@@ -192,23 +207,42 @@ export function createJarvis(config: JarvisConfig, opts: { dbFile?: string; extr
       return r.abs;
     },
     fetch: opts.fetch ?? ((...a) => fetch(...a)),
+    hub: createRemoteHub(() => self),
   });
   tasks.connectorEnabled = (id) => connectors.has(id) && connectors.isEnabled(id);
   const capabilities = new CapabilityRegistry(db, tools, connectors, audit, vault, bus);
   if (opts.fetch) capabilities.fetchImpl = opts.fetch;
   for (const t of capabilities.toolsAll()) tools.register(t);
-  const automations = new AutomationManager(db, tools, permissions, audit, bus, ai, { budget: ai.budget, tools, audit, bus, markUnavailable: (c) => ai.markUnavailable(c) }, logger);
+  const automations = new AutomationManager(db, tools, permissions, audit, bus, ai, loopDeps, logger, lease);
   for (const t of createAutomationTools(automations, bus)) tools.register(t);
-  bus.on('emergency.changed', ({ lockdown }) => { if (lockdown) automations.cancelAll(); });
+  const proactive = {
+    paused: () => getSetting(db, 'proactive.paused') === 'true',
+    set: (by: Principal, paused: boolean) => {
+      if (by.kind !== 'user') throw new Error('Solo el usuario pausa o reanuda');
+      if (paused === proactive.paused()) return;
+      setSetting(db, 'proactive.paused', String(paused));
+      if (paused) { automations.cancelAll(); autopilot.cancel(); } else automations.reschedule('JARVIS estaba en pausa');
+      audit.append({ principal: by, action: paused ? 'proactive.pause' : 'proactive.resume', outcome: 'success' });
+      bus.emit('proactive.paused', { paused });
+    },
+  };
+  automations.paused = proactive.paused;
+  const autopilot = new Autopilot(db, ai, tasks, loopDeps, permissions, audit, bus, logger, lease, {
+    paused: proactive.paused, home: () => home.settings(),
+    homeContext: () => { const o: Partial<ReturnType<typeof overview>> = overview(homeStore, board, { kind: 'core', id: 'autopilot' }); delete o.finance; return o; },
+  });
+  bus.on('emergency.changed', ({ lockdown }) => { if (lockdown) { automations.cancelAll(); autopilot.cancel(); } });
   const devices = new DeviceRegistry(db, audit);
   const push = new PushService(db, vault, logger, opts.pushSender, opts.pushAnyHost);
-  // Avisos al móvil: notificaciones de automatizaciones y confirmaciones pendientes (solo título y herramienta).
-  bus.on('notification', (n) => { void push.sendAll({ title: n.title, body: n.body, url: '/#/notificaciones', tag: 'aviso' }).catch(() => undefined); });
-  bus.on('approval.requested', (a) => { void push.sendAll({ title: 'JARVIS necesita tu confirmación', body: `${a.tool} (riesgo ${a.risk})`, url: '/#/seguridad', tag: `aprobacion-${a.id}` }).catch(() => undefined); });
+  const notify = new NotifyPrefs(db);
+  // Avisos al móvil: los tipos que el usuario quiera (solo título y texto breve).
+  bus.on('notification', (n) => { if (notify.wants(notifyType(n.source), 'push')) void push.sendAll({ title: n.title, body: n.body.length > 300 ? `${n.body.slice(0, 297)}…` : n.body, url: n.source === 'autopilot' ? '/#/piloto' : '/#/notificaciones', tag: 'aviso' }).catch(() => undefined); });
+  bus.on('approval.requested', (a) => { if (notify.wants('approval', 'push')) void push.sendAll({ title: 'JARVIS necesita tu confirmación', body: `${a.tool} (riesgo ${a.risk})`, url: '/#/seguridad', tag: `aprobacion-${a.id}` }).catch(() => undefined); });
   const backups = new BackupManager(db, vault, keys, audit, bus, logger, config.dataDir, VERSION, opts.fetch);
   const monitor = new SecurityMonitor(db, bus, audit, permissions, tools);
   const video = new VideoStudio(db, () => control.get(), opts.platform ?? nodePlatform);
   for (const t of [...video.tools(), ...createProgramTools(video, opts.platform ?? nodePlatform)]) tools.register(t);
+  const transcriber = new LocalTranscriber(config.dataDir, async () => (await video.locate()).ffmpeg, opts.platform ?? nodePlatform);
   const adobe = new AdobeBridge();
   const phone = new PhoneBridge();
   const orbita = new OrbitaBridge(db, () => ai.budget.getSettings().timezone, () => connectors.isEnabled('orbita'));
@@ -217,13 +251,14 @@ export function createJarvis(config: JarvisConfig, opts: { dbFile?: string; extr
   for (const c of opts.connectors ?? [googleConnector(), spotifyConnector(), phone.def(), whatsappConnector(), telegramConnector(), githubConnector(), netlifyConnector(), openshortsConnector(), vintedConnector(), adobe.def(), orbita.def(), bovedaConnector(), citypulseConnector(), homeAssistantConnector(() => home.active())]) connectors.register(c);
 
   const core = { kind: 'core', id: 'kernel' } as const;
-  return {
-    version: VERSION, config, logger, bus, db, audit, permissions, tools, modules, vault, ai, voice, control, memory, tasks, board, home, homeStore, capabilities, connectors, automations, devices, push, backups, monitor, video, adobe, phone, orbita, restored, converse,
+  const self: Jarvis = {
+    version: VERSION, config, logger, bus, db, audit, permissions, tools, modules, vault, ai, voice, control, memory, tasks, board, home, homeStore, capabilities, connectors, automations, autopilot, proactive, notify, transcriber, devices, push, backups, monitor, video, adobe, phone, orbita, restored, converse,
     async start() {
       audit.append({ principal: core, action: 'core.start', outcome: 'success', details: { version: VERSION } });
       await modules.startAll({ config, logger, bus, db, tools, permissions, audit });
       await connectors.startEnabled();
       automations.start();
+      autopilot.start();
       reminders.start();
       backups.start();
       monitor.start();
@@ -232,6 +267,7 @@ export function createJarvis(config: JarvisConfig, opts: { dbFile?: string; extr
     },
     async stop() {
       await this.remote?.close();
+      autopilot.stop();
       automations.stop();
       reminders.stop();
       backups.stop();
@@ -242,4 +278,5 @@ export function createJarvis(config: JarvisConfig, opts: { dbFile?: string; extr
       db.close();
     },
   };
+  return self;
 }

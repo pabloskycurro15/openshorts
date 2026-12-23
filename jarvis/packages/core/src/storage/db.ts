@@ -403,10 +403,34 @@ const MIGRATIONS: string[] = [
   CREATE TABLE home_budgets (category TEXT PRIMARY KEY, limit_cents INTEGER NOT NULL CHECK (limit_cents > 0));
   CREATE TABLE home_activity (id INTEGER PRIMARY KEY AUTOINCREMENT, ts TEXT NOT NULL, by TEXT NOT NULL, action TEXT NOT NULL, detail TEXT NOT NULL DEFAULT '');
   `,
+  // 13 — Piloto automático, tope de gasto por tarea y un solo planificador activo
+  `
+  CREATE TABLE leases (name TEXT PRIMARY KEY, holder TEXT NOT NULL, host TEXT NOT NULL, pid INTEGER NOT NULL, expires_at INTEGER NOT NULL);
+  ALTER TABLE tasks ADD COLUMN budget_usd REAL;
+  CREATE TABLE autopilot_goals (
+    id TEXT PRIMARY KEY, text TEXT NOT NULL, division TEXT NOT NULL CHECK (division IN ('pf','home','general')), enabled INTEGER NOT NULL DEFAULT 1,
+    progress TEXT, reviewed_at TEXT, created_at TEXT NOT NULL
+  );
+  CREATE TABLE autopilot_proposals (
+    id TEXT PRIMARY KEY, goal_id TEXT NOT NULL REFERENCES autopilot_goals(id) ON DELETE CASCADE, title TEXT NOT NULL, instructions TEXT NOT NULL, reason TEXT NOT NULL,
+    priority TEXT NOT NULL, status TEXT NOT NULL CHECK (status IN ('proposed','accepted','dismissed')), auto INTEGER NOT NULL DEFAULT 0, task_id TEXT,
+    notified INTEGER NOT NULL DEFAULT 0, created_at TEXT NOT NULL, resolved_at TEXT
+  );
+  CREATE INDEX autopilot_proposals_goal ON autopilot_proposals(goal_id, created_at);
+  CREATE TABLE autopilot_runs (
+    id TEXT PRIMARY KEY, started_at TEXT NOT NULL, finished_at TEXT, status TEXT NOT NULL, trigger_label TEXT NOT NULL, summary TEXT NOT NULL DEFAULT '',
+    proposals INTEGER NOT NULL DEFAULT 0, cost_usd REAL NOT NULL DEFAULT 0
+  );
+  `,
 ];
 
 export function openDatabase(file: string): Database {
-  if (file !== ':memory:') fs.mkdirSync(path.dirname(file), { recursive: true });
+  if (file !== ':memory:') {
+    // Datos personales: solo los lee el usuario que ejecuta JARVIS (el WAL hereda los permisos de la base de datos).
+    fs.mkdirSync(path.dirname(file), { recursive: true, mode: 0o700 });
+    fs.closeSync(fs.openSync(file, 'a', 0o600));
+    if (process.platform !== 'win32') fs.chmodSync(file, 0o600);
+  }
   const db = new Database(file);
   db.pragma('journal_mode = WAL');
   db.pragma('foreign_keys = ON');

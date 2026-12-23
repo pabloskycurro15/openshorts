@@ -65,9 +65,9 @@ const BASE_AGENTS: AgentDef[] = [
 Comprueba: 1) que se cumplió exactamente lo pedido, 2) coherencia interna y con los datos, 3) que cada dato importante tiene fuente o está marcado como suposición, 4) que no se afirma haber hecho algo sin prueba.
 Responde SOLO con JSON: {"verdict":"approved"|"needs_changes","issues":["…"],"fixes":"instrucciones concretas de corrección (vacío si aprobado)"}` },
   { id: 'citypulse', name: 'CityPulse', tier: 'complex', requires: 'citypulse',
-    description: 'Inteligencia urbana (Nerja y Torrox): estadísticas, oportunidades, comparativas y estado de los datos de CityPulse.',
+    description: 'Inteligencia urbana (Nerja y Torrox): listas de negocios que podrían necesitar web, app o automatización, búsqueda de locales por sector o zona, estadísticas, oportunidades y comparativas de CityPulse.',
     tools: ['citypulse.*', 'memory.search', 'system.datetime'],
-    prompt: `${COMMON}\nTu especialidad: inteligencia territorial con CityPulse. Usa sus herramientas; cada cifra debe ir con su fuente, fecha y naturaleza (hecho / estimación / hipótesis) tal como la devuelve CityPulse. La ausencia de datos no significa ausencia de negocios.` },
+    prompt: `${COMMON}\nTu especialidad: inteligencia territorial con CityPulse. Usa sus herramientas; cada cifra debe ir con su fuente, fecha y naturaleza (hecho / estimación / hipótesis) tal como la devuelve CityPulse. La ausencia de datos no significa ausencia de negocios. Para listas de posibles clientes usa citypulse.prospects (la necesidad es una hipótesis: que no conste una web no prueba que no exista; recomiéndalo comprobar). Marca un negocio como contactado, cliente o descartado solo si el usuario lo dice.` },
   { id: 'pf_business', name: 'PF Business', tier: 'medium', requires: 'pfbusiness',
     description: 'Gestión empresarial: clientes, proyectos, oportunidades, ingresos y gastos, y tareas de la empresa.',
     tools: ['pfbusiness.*', 'memory.search', 'system.datetime'],

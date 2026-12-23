@@ -13,7 +13,7 @@ const HOME = [
   /\b(gastos? (de casa|domesticos?|del hogar|familiares)|recibos?|factura (de la luz|del agua|del gas|de internet)|la hipoteca|el alquiler)\b/,
 ];
 const PF = [
-  /\b(cliente|clientes|empresa|empresas|empresarial|pf|agencia|negocio|negocios|comercial|ventas|marketing|campana|propuesta comercial|presupuesto para)\b/,
+  /\b(cliente|clientes|prospectos?|empresa|empresas|empresarial|pf|agencia|negocio|negocios|comercial|ventas|marketing|campana|propuesta comercial|presupuesto para)\b/,
   /\b(codigo|programa(r|me)|script|github|netlify|repositorio|despliegue|bug|pagina web|la web|aplicacion|automatiza(r|cion)?)\b/,
   /\b(citypulse|openshorts|oportunidad(es)?|mercado|competencia|informe de|estudio de|facturacion|proyecto)\b/,
 ];

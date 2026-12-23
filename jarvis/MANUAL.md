@@ -30,6 +30,22 @@
 | Usar IA sin Internet y sin que tus datos salgan del equipo | Configuración → Cerebro → IA local (Ollama) |
 | «¿Qué tiempo hace en Nerja?» | El tiempo (Open-Meteo, gratis) |
 
+### Piloto automático
+1. Abre **Piloto automático**, escribe un objetivo («Conseguir dos clientes nuevos al mes») y pulsa «Encender».
+2. JARVIS lo repasa a la hora que elijas y te propone tareas. Tú pulsas «Encargar» o «Descartar».
+3. En Ajustes puedes dejar que encargue él algunas. Enviar, publicar, gastar o borrar te lo seguirá preguntando.
+4. «Pausar todo» detiene el piloto y las automatizaciones.
+
+### Telegram
+1. Crea un bot con @BotFather, pega su token en Conectores → Telegram y actívalo.
+2. Escríbele algo y autoriza tu chat en esa misma tarjeta.
+3. Háblale o mándale notas de voz (necesita FFmpeg). Órdenes: `/status`, `/agents`, `/models`, `/tasks`, `/schedule`,
+   `/report`, `/autopilot`, `/pause`, `/resume` y `/help`.
+4. Cuando algo necesita permiso, llega con botones. En lo crítico hay que pulsar dos veces.
+
+### JARVIS siempre encendido
+Con el PC apagado, JARVIS no funciona. Para tenerlo 24 horas hace falta un servidor: ver [SERVIDOR.md](SERVIDOR.md).
+
 ### Jarvis Home (la casa)
 1. Abre **Hogar**, crea el PIN de adulto, revisa los permisos y pulsa «Activar con PIN». Si olvidas el PIN no se puede recuperar.
 2. Necesitas una IA local (Ollama) o de pago. Con Gemini gratis, tendrías que permitirlo en Hogar → Ajustes.

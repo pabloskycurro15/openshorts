@@ -135,7 +135,26 @@ Recorrido en Chromium con proveedor de IA y Home Assistant simulados: crear el P
 proponer y guardar un menú, abrir una cerradura con PIN y encargar un objetivo a cuatro agentes. Sin errores de página
 ni desbordes a 390, 820 y 1440 px.
 
+### JARVIS 2.0, fases 7 a 10 (2026-12-23)
+Typecheck OK, lint OK (0 avisos), **394/394 pruebas superadas**.
+
+| Archivo | Cubre |
+|---|---|
+| `schedule.test.ts` | Frases, cadencia mensual, cambio de hora, turno exclusivo entre procesos |
+| `autopilot.test.ts` | Objetivos, propuestas, topes, pausa, informe diario |
+| `connectors.test.ts` (ampliado) | Telegram: identidad, botones, doble pulsación, voz, órdenes; transcripción |
+| `apps-integrations.test.ts` (ampliado) | CityPulse contra un simulador de su API |
+| `apps/web/test/autopilot.test.tsx` | Piloto, frases, avisos y confirmación doble |
+
+- Chromium a 390, 820 y 1440 px en 10 secciones, con IA simulada: sin desbordes ni errores de página.
+- Whisper real en Node con voz sintética: transcribe una frase de 4 s en 1–3 s, con algún error («las mueve» por «las
+  nueve»). Falta probarlo con voz humana.
+- Servidor: ejecutados a mano los pasos del Dockerfile (instalar, compilar, podar), arranque en 0.0.0.0, interfaz 200,
+  API sin token 401, dos procesos con los mismos datos (solo uno toma el turno) y apagado limpio con SIGTERM.
+
 ## No probado todavía
+- **La imagen de Docker**: no hay motor de Docker en este entorno, así que no se ha construido.
+- **Telegram, CityPulse y Órbita reales**: probados contra simuladores.
 - **Jarvis Home con servicios reales**: Home Assistant, Google Tasks y un modelo de IA de verdad.
 - **Llamadas reales a OpenAI y Gemini** (formatos según su documentación oficial, probados contra simuladores).
 - **Windows 11 real**: instalador, DPAPI, control de ventanas (PowerShell + user32), cierre por nombre de proceso,

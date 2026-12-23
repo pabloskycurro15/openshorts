@@ -1,6 +1,6 @@
 import {
   Activity, Armchair, Bot, Brain, Cable, FlaskConical, FolderKanban, History, Home, ListChecks,
-  MessageSquare, Bell, Settings, ShieldCheck, TerminalSquare, Workflow, type LucideIcon,
+  MessageSquare, Bell, Compass, Settings, ShieldCheck, TerminalSquare, Workflow, type LucideIcon,
 } from 'lucide-react';
 
 export interface SectionDef {
@@ -14,13 +14,14 @@ export interface SectionDef {
   planned?: string[];
 }
 
-/** Las 15 secciones del documento de requisitos, en su orden, más Hogar (Jarvis Home). */
+/** Las 15 secciones del documento de requisitos, en su orden, más Hogar (Jarvis Home) y Piloto automático. */
 export const SECTIONS: SectionDef[] = [
   { id: 'inicio', label: 'Inicio', icon: Home, phase: 2, summary: 'Núcleo, estado del sistema y resumen.' },
   { id: 'conversacion', label: 'Conversación', icon: MessageSquare, phase: 3, summary: 'Habla o escribe a JARVIS.' },
   { id: 'tareas', label: 'Centro de tareas', icon: ListChecks, phase: 7, summary: 'Objetivos que reparte el equipo de agentes.' },
   { id: 'hogar', label: 'Hogar', icon: Armchair, phase: 12, summary: 'Jarvis Home: casa, compras, cocina, familia y cuentas.' },
   { id: 'automatizaciones', label: 'Automatizaciones', icon: Workflow, phase: 9, summary: 'Rutinas por hora, evento o condición, con historial.' },
+  { id: 'piloto', label: 'Piloto automático', icon: Compass, phase: 13, summary: 'Objetivos permanentes: JARVIS los repasa y te propone tareas.' },
   { id: 'conectores', label: 'Conectores', icon: Cable, phase: 8, summary: 'Google, Home Assistant, WhatsApp, GitHub y más.' },
   { id: 'configuracion', label: 'Configuración', icon: Settings, phase: 2, summary: 'Apariencia, conexión y preferencias.' },
   { id: 'monitor', label: 'Monitor del equipo', icon: Activity, phase: 2, summary: 'Rendimiento del ordenador en tiempo real.' },
@@ -35,6 +36,6 @@ export const SECTIONS: SectionDef[] = [
 ];
 
 /** Última fase completada y verificada. */
-export const CURRENT_PHASE = 12;
+export const CURRENT_PHASE = 13;
 
 export const sectionById = (id: string) => SECTIONS.find((s) => s.id === id);

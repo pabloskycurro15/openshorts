@@ -2,6 +2,7 @@ import { useState, type FormEvent } from 'react';
 import { Bot, CircleStop, ListChecks, Play, RotateCcw, Trash2 } from 'lucide-react';
 import type { SubtaskStatus, TaskPriority, TaskView } from '@jarvis/shared';
 import { Badge, Button, Empty, ErrorNote, Panel } from '../components/ui';
+import { QueuePanel } from '../components/QueuePanel';
 import { Markdown } from '../components/Markdown';
 import { core, formatUsd } from '../lib/api';
 import { useCoreData } from '../lib/connection';
@@ -57,8 +58,8 @@ function TaskDetail({ t }: { t: TaskView }) {
                     · {l.text}
                     {l.approvalId && s.status === 'waiting_approval' && (
                       <span className="ml-2 inline-flex gap-1">
-                        <button type="button" className="rounded bg-accent px-1.5 text-on-accent" onClick={() => void core.resolveApproval(l.approvalId!, 'approved')}>Aprobar</button>
-                        <button type="button" className="rounded border border-accent/60 px-1.5 text-accent" onClick={() => void core.resolveApproval(l.approvalId!, 'approved_always')}>Siempre</button>
+                        <button type="button" className="rounded bg-accent px-1.5 text-on-accent" onClick={() => void core.decideById(l.approvalId!, 'approved')}>Aprobar</button>
+                        <button type="button" className="rounded border border-accent/60 px-1.5 text-accent" onClick={() => void core.decideById(l.approvalId!, 'approved_always')}>Siempre</button>
                         <button type="button" className="rounded border border-danger/60 px-1.5 text-danger" onClick={() => void core.resolveApproval(l.approvalId!, 'denied')}>Denegar</button>
                       </span>
                     )}
@@ -116,6 +117,7 @@ export function TasksSection() {
     <>{switcher}
     <div className="mx-auto grid grid-cols-1 max-w-6xl gap-4 lg:grid-cols-[340px_1fr]">
       <div className="space-y-4">
+        <QueuePanel />
         <Panel title="Nuevo objetivo" icon={Play}>
           <form onSubmit={submit} className="space-y-2">
             <label htmlFor="goal" className="sr-only">Objetivo para el equipo de agentes</label>

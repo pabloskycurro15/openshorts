@@ -82,8 +82,11 @@ export class TaskManager {
     private permissions: PermissionEngine,
     private bus: EventBus,
     private logger: Logger,
+    recover = true,
   ) {
     this.presence = new PresenceTracker(db, bus);
+    // Otro JARVIS abierto con los mismos datos: sus tareas en curso no están interrumpidas.
+    if (!recover) return;
     // Tareas que quedaron a medias por un reinicio: se marcan como fallidas y se pueden continuar (resume).
     const now = new Date().toISOString();
     const cut = this.db.prepare("SELECT id FROM tasks WHERE kind = 'goal' AND status IN ('planning','running','reviewing')").all() as { id: string }[];
@@ -199,7 +202,7 @@ export class TaskManager {
   }
 
   /** Crea una tarea y la ejecuta en segundo plano. */
-  start(goal: string, o: { division?: TaskDivision; priority?: TaskPriority } = {}): TaskView {
+  start(goal: string, o: { division?: TaskDivision; priority?: TaskPriority; budgetUsd?: number; by?: string } = {}): TaskView {
     const id = randomUUID();
     const now = new Date().toISOString();
     let division = o.division ?? classifyDivision(goal);
@@ -207,9 +210,9 @@ export class TaskManager {
       if (o.division === 'home' || o.division === 'both') throw new Error('Activa antes Jarvis Home en la sección Hogar');
       if (division !== 'pf') division = 'general';
     }
-    this.db.prepare("INSERT INTO tasks (id, title, goal, status, division, priority, created_at, updated_at) VALUES (?, ?, ?, 'planning', ?, ?, ?, ?)")
-      .run(id, goal.replace(/\s+/g, ' ').trim().slice(0, 80), goal, division, o.priority ?? 'normal', now, now);
-    recordState(this.db, id, 'PENDING', 'usuario', 'Creada');
+    this.db.prepare("INSERT INTO tasks (id, title, goal, status, division, priority, budget_usd, created_at, updated_at) VALUES (?, ?, ?, 'planning', ?, ?, ?, ?, ?)")
+      .run(id, goal.replace(/\s+/g, ' ').trim().slice(0, 80), goal, division, o.priority ?? 'normal', o.budgetUsd ?? null, now, now);
+    recordState(this.db, id, 'PENDING', o.by ?? 'usuario', 'Creada');
     this.launch(id);
     return this.get(id)!;
   }
@@ -240,9 +243,20 @@ export class TaskManager {
         this.db.prepare("UPDATE subtasks SET status = 'pending', error = NULL, result = NULL, finished_at = NULL, started_at = NULL, instructions = ? WHERE id = ?").run(ins, s.id);
       }
       this.db.prepare('UPDATE tasks SET status = ?, error = NULL, result = NULL, review = NULL, finished_at = NULL, updated_at = ? WHERE id = ?').run(t.subtasks.length ? 'running' : 'planning', new Date().toISOString(), id);
+      // Continuar una tarea que llegó a su tope es darle otro tanto.
+      if (this.overLimit(id)) this.db.prepare('UPDATE tasks SET budget_usd = ? WHERE id = ?').run(this.spent(id) + this.ai.budget.getSettings().taskLimitUsd, id);
     })();
     this.launch(id);
     return this.get(id)!;
+  }
+
+  private spent(id: string): number { return this.ai.budget.spentBy(`tarea:${id}`); }
+
+  /** Motivo si la tarea ya ha gastado su tope (el suyo o el general de Configuración). */
+  private overLimit(id: string): string | null {
+    const own = (this.db.prepare('SELECT budget_usd FROM tasks WHERE id = ?').get(id) as { budget_usd: number | null } | undefined)?.budget_usd;
+    const limit = own ?? this.ai.budget.getSettings().taskLimitUsd;
+    return this.spent(id) >= limit ? `La tarea ha llegado a su tope de ${limit.toFixed(2)} $` : null;
   }
 
   cancel(id: string): boolean {
@@ -288,6 +302,11 @@ export class TaskManager {
 
     // 4) Síntesis del coordinador
     const subs = this.subs(id);
+    const over = this.overLimit(id);
+    if (over) {
+      // Sin gastar más: se entrega lo que hay, tal cual.
+      return this.finish(id, subs.some((s) => s.status === 'done') ? 'done' : 'failed', subs.map((s) => `**${s.title}**\n${this.outcome(s)}`).join('\n\n'), `${over}: resultado sin resumir`);
+    }
     const review = (this.db.prepare('SELECT review FROM tasks WHERE id = ?').get(id) as { review: string | null }).review;
     const summary = await this.ask(id, 'Eres el coordinador de JARVIS. Redacta para el usuario, en español de España y de forma clara, el resultado final del objetivo a partir de los resultados de los agentes. Señala con honestidad lo que no se pudo hacer y por qué.',
       `Objetivo: ${goal}\n\nResultados:\n${subs.map((s, i) => `${i + 1}. ${s.title} (${agentDef(s.agentId)?.name ?? s.agentId}):\n${this.outcome(s)}`).join('\n\n')}${review ? `\n\nRevisión del supervisor: ${review}` : ''}`, 'medium', signal, division);
@@ -383,7 +402,7 @@ Responde SOLO con JSON, sin texto adicional, con esta forma:
   private async review(id: string, goal: string, division: TaskDivision, priority: TaskPriority, signal: AbortSignal) {
     const subs = this.subs(id);
     const sup = agentDef('supervisor')!;
-    if (subs.length < REVIEW_FROM || !this.isAvailable(sup) || subs.every((s) => s.status === 'failed')) return;
+    if (subs.length < REVIEW_FROM || this.overLimit(id) || !this.isAvailable(sup) || subs.every((s) => s.status === 'failed')) return;
     const save = (text: string) => this.db.prepare('UPDATE tasks SET review = ? WHERE id = ?').run(text.slice(0, 2000), id);
     this.db.prepare("UPDATE tasks SET status = 'reviewing', updated_at = ? WHERE id = ?").run(new Date().toISOString(), id);
     this.changed(id);
@@ -421,10 +440,11 @@ Responde SOLO con JSON: {"verdict":"approved"|"needs_changes","issues":["…"],"
     const history: ChatMessage[] = [{ role: 'user', content: [{ type: 'text', text: user }] }];
     const r = await runAgentLoop(this.loopDeps, {
       plan, principal: { kind: 'agent', id: COORDINATOR_ID }, system, signal, maxSteps: 1, allowTool: () => false,
-      history: { get: () => history, append: (m) => { history.push(m); } }, usageTag: `tarea:${taskId}`, emit: () => {}, context: {},
+      history: { get: () => history, append: (m) => { history.push(m); } }, usageTag: `tarea:${taskId}`, emit: () => {}, context: {}, overLimit: () => this.overLimit(taskId),
     });
     this.addCost(taskId, r.costUsd);
     if (r.stopReason === 'budget') throw new Error('Límite de gasto mensual alcanzado');
+    if (r.stopReason === 'task_limit') throw new Error(this.overLimit(taskId) ?? 'Tope de la tarea alcanzado');
     return r.finalText;
   }
 
@@ -476,7 +496,7 @@ Responde SOLO con JSON: {"verdict":"approved"|"needs_changes","issues":["…"],"
       allowTool: (name) => allowsTool(def, name) && !this.loopDeps.tools.get(name)?.userOnly,
       webSearch: def.web && ai.webSearch ? { maxUses: ai.webSearchMaxUses } : null,
       history: { get: () => history, append: (m) => { history.push(m); } }, usageTag: `tarea:${taskId}`,
-      emit: (e) => { if (e.type === 'tool_call') usedTools = true; emit(e); }, context: { lastUserText: instructions },
+      emit: (e) => { if (e.type === 'tool_call') usedTools = true; emit(e); }, context: { lastUserText: instructions }, overLimit: () => this.overLimit(taskId),
     });
     try {
       let r;
@@ -490,9 +510,9 @@ Responde SOLO con JSON: {"verdict":"approved"|"needs_changes","issues":["…"],"
         r = await turn();
       }
       this.addCost(taskId, r.costUsd, subId);
-      const good = r.stopReason !== 'budget' && r.stopReason !== 'refusal' && r.stopReason !== 'cancelled';
+      const good = r.stopReason !== 'budget' && r.stopReason !== 'task_limit' && r.stopReason !== 'refusal' && r.stopReason !== 'cancelled';
       this.db.prepare('UPDATE subtasks SET status = ?, result = ?, error = ?, finished_at = ? WHERE id = ?')
-        .run(signal.aborted ? 'cancelled' : good ? 'done' : 'failed', r.finalText || '(sin resultado)', good ? null : r.stopReason, new Date().toISOString(), subId);
+        .run(signal.aborted ? 'cancelled' : good ? 'done' : 'failed', r.finalText || '(sin resultado)', good ? null : r.stopReason === 'task_limit' ? this.overLimit(taskId) ?? 'Tope de la tarea alcanzado' : r.stopReason, new Date().toISOString(), subId);
       this.changed(taskId, subId);
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err);
@@ -523,6 +543,13 @@ Responde SOLO con JSON: {"verdict":"approved"|"needs_changes","issues":["…"],"
     if (n.waiting_approval) return 'APPROVAL_REQUIRED';
     if (!n.running && n.pending && this.slots >= MAX_PARALLEL) return 'WAITING';
     return 'RUNNING';
+  }
+
+  /** Trabajos en curso y huecos, para la cola en vivo. */
+  load() {
+    const running = this.db.prepare(`SELECT s.id, s.title, s.agent_id, s.status, s.started_at FROM subtasks s JOIN tasks t ON t.id = s.task_id
+      WHERE t.kind = 'goal' AND s.status IN ('running','waiting_approval') ORDER BY s.started_at`).all() as { id: string; title: string; agent_id: string; status: string; started_at: string | null }[];
+    return { used: this.slots, max: MAX_PARALLEL, waiting: this.queue.length, running };
   }
 
   private changed(taskId: string, subtaskId?: string, subtaskStatus?: string) {

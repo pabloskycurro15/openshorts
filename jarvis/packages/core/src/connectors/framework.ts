@@ -6,6 +6,7 @@ import type { AuditLog } from '../security/audit';
 import type { Logger } from '../kernel/logger';
 import type { ToolDefinition, ToolRegistry } from '../tools/registry';
 import type { EventBus } from '../kernel/events';
+import type { RemoteHub } from './remote';
 
 export interface FieldDef { key: string; label: string; secret: boolean; required: boolean; placeholder?: string; help?: string; default?: string }
 
@@ -34,6 +35,9 @@ export interface ConnectorCtx {
   /** Igual, pero exige una carpeta con escritura. */
   resolveWritable(path: string, folderId?: string): string;
   fetch: typeof fetch;
+  bus: EventBus;
+  /** Órdenes, confirmaciones y voz para los canales de mensajería. */
+  hub: RemoteHub;
 }
 
 export interface ConnectorDef {
@@ -80,7 +84,7 @@ export class ConnectorManager {
     private audit: AuditLog,
     private tools: ToolRegistry,
     private logger: Logger,
-    private base: Omit<ConnectorCtx, 'id' | 'get' | 'set' | 'log' | 'secret' | 'getSecret' | 'setSecret' | 'baseUrl' | 'emit'> & { secret(name: string): string | null; port: number; bus: EventBus },
+    private base: Omit<ConnectorCtx, 'id' | 'get' | 'set' | 'log' | 'secret' | 'getSecret' | 'setSecret' | 'baseUrl' | 'emit'> & { secret(name: string): string | null; port: number },
   ) {
     this.url = `http://127.0.0.1:${base.port}`;
   }
@@ -98,6 +102,7 @@ export class ConnectorManager {
       const op = opName(def.id, t.name);
       this.tools.register({
         ...t,
+        external: true,
         available: () => this.isEnabled(def.id),
         execute: async (args, tctx) => {
           try {

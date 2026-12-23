@@ -5,6 +5,7 @@ import { createJarvis, type Jarvis } from '../src/app';
 import { loadConfig } from '../src/kernel/config';
 import { buildServer } from '../src/server/http';
 import { computeNextRun, describeTrigger, renderTemplate } from '../src/automations/manager';
+import { zonedDate, zonedTime } from '../src/kernel/time';
 import { defineTool } from '../src/tools/registry';
 import type { JarvisModule } from '../src/kernel/modules';
 import { ScriptedProvider, text, toolCall } from './fakes';
@@ -132,7 +133,7 @@ describe('Automatizaciones: disparadores', () => {
     const a = j.automations.create(USER, steps([{ tool: 'test.read', args: { q: 'diaria' } }], { type: 'daily', time: '08:00', days: [1, 2, 3, 4, 5, 6, 7] }));
     j.automations.setEnabled(USER, a.id, true);
     const next = new Date(j.automations.get(a.id)!.nextRunAt!);
-    expect(next.getHours()).toBe(8);
+    expect(zonedTime(next, 'Europe/Madrid')).toBe('08:00'); // la hora es la de Madrid, esté donde esté el equipo
     await j.automations.tick(new Date(next.getTime() - 1000));
     expect(log).toEqual([]);
     await j.automations.tick(new Date(next.getTime() + 1000));
@@ -140,8 +141,7 @@ describe('Automatizaciones: disparadores', () => {
     expect(new Date(j.automations.get(a.id)!.nextRunAt!).getTime()).toBe(next.getTime() + 86_400_000);
 
     const at = new Date(Date.now() + 3600_000);
-    const p2 = (n: number) => String(n).padStart(2, '0');
-    const once = j.automations.create(USER, steps([{ tool: 'test.read', args: { q: 'una' } }], { type: 'once', at: `${at.getFullYear()}-${p2(at.getMonth() + 1)}-${p2(at.getDate())}T${p2(at.getHours())}:${p2(at.getMinutes())}` }));
+    const once = j.automations.create(USER, steps([{ tool: 'test.read', args: { q: 'una' } }], { type: 'once', at: `${zonedDate(at, 'Europe/Madrid')}T${zonedTime(at, 'Europe/Madrid')}` }));
     j.automations.setEnabled(USER, once.id, true);
     await j.automations.tick(new Date(at.getTime() + 60_000));
     await wait(() => log.includes('read:una'));

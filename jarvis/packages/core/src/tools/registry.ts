@@ -40,6 +40,8 @@ export interface ToolDefinition<S extends z.ZodType = z.ZodType> {
   userOnly?: boolean;
   /** Detalle para los agentes especializados: no se ofrece en la conversación (ahorra contexto). */
   agentOnly?: boolean;
+  /** Devuelve contenido escrito por otros (correos, webs, archivos, apps): se entrega a la IA marcado como datos, no como órdenes. */
+  external?: boolean;
   /** Si devuelve false, la herramienta no se ofrece ni se puede usar (p. ej. conector desactivado). */
   available?: () => boolean;
   execute(args: z.infer<S>, ctx: ToolContext): Promise<unknown> | unknown;

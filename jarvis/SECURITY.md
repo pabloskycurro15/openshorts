@@ -179,6 +179,16 @@ El logger censura campos `token`, `apiKey`, `password`, `secret` y la cabecera `
 - Home Assistant: solo los dispositivos autorizados en el conector; el token va cifrado.
 - La memoria rechaza contraseñas y claves. Los datos del hogar no van a modelos gratuitos salvo permiso expreso.
 
+### Piloto automático, Telegram y contenido ajeno (1.5.0)
+- El piloto automático no tiene herramientas: propone. Lo que se encarga usa los permisos normales de cada agente.
+- Telegram obedece a una persona concreta, no a un chat. Lo crítico pide dos pulsaciones; lo que exige PIN de adulto no
+  se aprueba por Telegram. Una confirmación caduca a los 10 minutos.
+- Notas de voz: máximo 5 minutos y 20 MB, transcritas en el equipo; los archivos temporales se borran.
+- El texto de correos, webs, archivos, apps y avisos llega a la IA marcado como ajeno. Reduce el riesgo de que alguien
+  cuele órdenes, pero no lo elimina: por eso todo lo que tiene efectos sigue pasando por permisos y confirmaciones.
+- Servidor: el contenedor corre sin privilegios y su puerto solo escucha en 127.0.0.1. No hay que abrirlo a Internet.
+  La clave maestra se guarda en el volumen de datos: quien administre el servidor podría leerla.
+
 ## Pendiente (con fase prevista)
 | Medida | Fase |
 |---|---|

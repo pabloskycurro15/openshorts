@@ -2,6 +2,7 @@ import { useState, type FormEvent } from 'react';
 import { AlertTriangle, CheckCircle2, ExternalLink, GitBranch, Globe, Mail, Music, Palette, Phone, ShoppingBag, KeyRound, MessageCircle, Send, Smartphone, Clapperboard, Cable } from 'lucide-react';
 import type { ConnectorInfo } from '@jarvis/shared';
 import { Badge, Button, Dot, Empty, ErrorNote, Panel } from '../components/ui';
+import { AppsPanel } from '../components/AppsPanel';
 import { IntegrationsPanel } from '../components/Integrations';
 import { core } from '../lib/api';
 import { useCoreData } from '../lib/connection';
@@ -27,6 +28,7 @@ export function ConnectorsSection() {
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
         {data.map((c) => <ConnectorCard key={c.id} c={c} refresh={refresh} />)}
       </div>
+      <div className="mt-4"><AppsPanel /></div>
     </div>
   );
 }
@@ -220,13 +222,15 @@ function WhatsAppStatus({ c, run, busy }: { c: ConnectorInfo; run: RunFn; busy: 
 }
 
 function TelegramStatus({ c, run, busy }: { c: ConnectorInfo; run: RunFn; busy: boolean }) {
-  const s = c.status as { bot?: string | null; listening?: boolean; pendingChats?: { chatId: string; name: string; text: string; ts: string }[]; lastError?: string | null };
+  const s = c.status as { bot?: string | null; listening?: boolean; pendingChats?: { chatId: string; name: string; text: string; ts: string }[]; lastError?: string | null; needsReauthorize?: boolean };
   const owner = c.fields.find((f) => f.key === 'ownerChatId')?.value;
   return (
     <div className="mt-3 space-y-2 rounded-lg border border-navy-600 bg-navy-950/50 p-3 text-xs">
       <div className="flex items-center gap-2"><Dot tone={s.listening && !s.lastError ? 'ok' : 'warn'} pulse={s.listening} />
         {s.bot ? <span>Bot <span className="font-mono">@{s.bot}</span> escuchando</span> : 'Conectando…'}{s.lastError && <span className="text-danger"> · {s.lastError}</span>}</div>
-      {owner ? <p className="text-muted">Chat autorizado: <span className="font-mono">{owner}</span>. Solo ese chat puede darle órdenes.</p>
+      {s.needsReauthorize ? <p className="text-amber-200">Este grupo se autorizó antes de saber quién eres. Escribe a tu bot desde tu cuenta y vuelve a autorizarlo aquí.</p>
+        : owner ? <><p className="text-muted">Chat autorizado: <span className="font-mono">{owner}</span>. Solo te obedece a ti, también en un grupo.</p>
+          <p className="text-dim">Entiende texto y notas de voz de hasta 5 minutos (necesita FFmpeg en este equipo; la primera vez descarga unos 80 MB). Escribe /help para ver las órdenes.</p></>
         : <p className="text-amber-200">Escribe cualquier cosa a tu bot en Telegram y autoriza tu chat aquí.</p>}
       {(s.pendingChats ?? []).map((p) => (
         <div key={p.chatId} className="flex items-center justify-between gap-2 rounded border border-navy-700 p-2">

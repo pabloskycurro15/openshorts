@@ -4,7 +4,7 @@ import type { ApprovalRequest } from '@jarvis/shared';
 import { Badge, Button, Empty, ErrorNote, Panel } from '../components/ui';
 import { useConnection, useCoreData } from '../lib/connection';
 import { core } from '../lib/api';
-import { PRINCIPAL_LABEL, RISK_LABEL, timeAgo } from '../lib/labels';
+import { PRINCIPAL_LABEL, RISK_LABEL, levelText, timeAgo } from '../lib/labels';
 import { DevicesPanel } from '../components/DevicesPanel';
 import { AlertsPanel } from '../components/MaintenancePanels';
 
@@ -15,7 +15,8 @@ function ApprovalCard({ a, onDone }: { a: ApprovalRequest; onDone: (msg: string)
   const decide = async (d: 'approved' | 'approved_always' | 'denied') => {
     setBusy(true);
     try {
-      const r = await core.resolveApproval(a.id, d);
+      const r = await core.decide(a, d);
+      if (!r) return;
       onDone(d === 'denied' ? 'Operación denegada.' : r.status === 'ok' ? 'Operación aprobada y ejecutada.' : `Resultado: ${r.status}`);
     } catch (err) {
       onDone(err instanceof Error ? err.message : String(err));
@@ -27,7 +28,7 @@ function ApprovalCard({ a, onDone }: { a: ApprovalRequest; onDone: (msg: string)
     <li className="rounded-lg border border-navy-600 bg-navy-900/60 p-3">
       <div className="flex flex-wrap items-center gap-2">
         <span className="font-mono text-sm text-amber-200">{a.tool}</span>
-        <Badge tone={RISK_TONE[a.risk]}>Riesgo {RISK_LABEL[a.risk]}</Badge>
+        <Badge tone={RISK_TONE[a.risk]}>{levelText(a.risk)} · riesgo {RISK_LABEL[a.risk].toLowerCase()}</Badge>
         <span className="text-xs text-dim">{PRINCIPAL_LABEL[a.principal.kind]} · {a.principal.id} · {timeAgo(a.createdAt)}</span>
       </div>
       <p className="mt-1.5 text-sm text-muted">{a.reason}</p>

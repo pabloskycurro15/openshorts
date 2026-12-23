@@ -3,67 +3,89 @@ import { defineTool, type ToolDefinition } from '../tools/registry';
 import type { ConnectorCtx, ConnectorDef } from './framework';
 
 /**
- * CityPulse — API interna para JARVIS tal como está DISEÑADA en citypulse/docs/04-integraciones.md §4.4
- * (Edge Function «api-v1», clave «cp_<prefijo>_<secreto>» con scopes). CityPulse la implementará en su
- * Fase 10: hasta entonces la prueba de conexión lo dice claramente. JARVIS no duplica sus conectores de
- * datos ni su puntuación: solo pregunta a CityPulse.
+ * CityPulse — cliente de su API v1 (citypulse/supabase/functions/api-v1/api.ts, clave «cp_<prefijo>_<secreto>»
+ * con permisos). JARVIS no duplica sus fuentes ni su puntuación: solo pregunta. El análisis bajo demanda
+ * (/v1/analysis) no está aquí porque CityPulse responde 501: todavía no lo ofrece.
  */
-const CITY = z.string().min(2).max(40).regex(/^[a-z0-9-]+$/, 'Ciudad en minúsculas (p. ej. «nerja»)');
+const CITY = z.string().min(2).max(40).regex(/^[a-z0-9-]+$/, 'Municipio en minúsculas (p. ej. «nerja»); lista en citypulse.cities');
+const CITIES = z.array(CITY).min(1).max(10);
+const SECTOR = z.string().min(3).max(30).regex(/^[a-z_]+$/).describe('food_drink, accommodation, retail_food, retail_other, health, education, personal_services, professional, leisure_culture, sport, transport, public_services… (si no existe, CityPulse devuelve la lista válida)');
+const NEED = z.enum(['citas', 'restauracion', 'pedidos', 'alojamiento', 'socios', 'servicios', 'comercio']);
+const UUID = z.string().uuid();
+const PLACE_ID = z.string().regex(/^(est:)?[0-9a-f-]{36}$/, 'El «ref» del negocio (est:…)');
 
 export function citypulseConnector(): ConnectorDef {
-  const call = async (ctx: ConnectorCtx, method: 'GET' | 'POST', path: string, query: Record<string, string | undefined> = {}, body?: unknown) => {
-    const base = (ctx.get('baseUrl') ?? '').replace(/\/+$/, '');
-    const qs = new URLSearchParams(Object.entries(query).filter((e): e is [string, string] => !!e[1])).toString();
+  const call = async (ctx: ConnectorCtx, method: 'GET' | 'POST', path: string, query: Record<string, string | number | boolean | undefined> = {}, body?: unknown) => {
+    const base = (ctx.get('baseUrl') ?? '').replace(/\/+$/, '').replace(/\/v1$/, '');
+    const qs = new URLSearchParams(Object.entries(query).filter((e) => e[1] !== undefined && e[1] !== '').map(([k, v]): [string, string] => [k, String(v)])).toString();
     const r = await ctx.fetch(`${base}${path}${qs ? `?${qs}` : ''}`, {
       method, headers: { authorization: `Bearer ${ctx.get('apiKey')}`, 'content-type': 'application/json' },
       ...(body ? { body: JSON.stringify(body) } : {}), signal: AbortSignal.timeout(30_000),
     });
-    if (r.status === 401 || r.status === 403) throw new Error('CityPulse rechazó la clave (o le falta el permiso para esta consulta)');
-    if (r.status === 404) throw new Error('CityPulse no tiene esa ruta: su API para JARVIS todavía no está publicada (Fase 10 de CityPulse)');
-    if (!r.ok) throw new Error(`CityPulse respondió ${r.status}`);
-    ctx.log(path.split('/')[2] ?? path, 'ok', `${method} ${path}`);
-    return r.json() as Promise<unknown>;
+    const data = (await r.json().catch(() => null)) as { error?: { message?: string } } | null;
+    const why = typeof data?.error === 'object' ? data.error.message?.slice(0, 400) : undefined;
+    if (!r.ok) {
+      if (r.status === 401) throw new Error(`CityPulse rechazó la clave: ${why ?? 'no es válida'}`);
+      if (r.status === 429) throw new Error('CityPulse admite 60 consultas por minuto: espera un poco');
+      if (r.status === 404 && !why) throw new Error('No encuentro la API de CityPulse en esa dirección (debe acabar en /functions/v1/api-v1)');
+      throw new Error(why ? `CityPulse: ${why}` : `CityPulse respondió ${r.status}`);
+    }
+    return data as unknown;
   };
 
   const ro = { risk: 'low' as const, sideEffects: false, risks: [] as string[], permissions: ['citypulse.read'] };
   const tools = (ctx: ConnectorCtx): ToolDefinition[] => [
-    defineTool({ ...ro, name: 'citypulse.stats', description: 'Indicadores de una ciudad en CityPulse (con fuente, fecha y naturaleza de cada dato).',
-      parameters: z.object({ city: CITY }).strict(), returns: 'Indicadores con procedencia.',
-      execute: ({ city }) => call(ctx, 'GET', '/v1/stats', { city }) }) as ToolDefinition,
+    defineTool({ ...ro, name: 'citypulse.prospects',
+      description: 'Lista de negocios independientes que podrían necesitar una web, app o automatización (posibles clientes), repartida entre municipios y necesidades. Es la herramienta para «hazme una lista de negocios de Nerja que necesiten web». La necesidad es una hipótesis. Para más resultados usa offset con el nextOffset devuelto.',
+      parameters: z.object({
+        cities: CITIES.optional().describe('Sin indicar, todos los municipios'), limit: z.number().int().min(1).max(100).default(20), offset: z.number().int().min(0).max(100_000).optional(),
+        needs: z.array(NEED).max(7).optional(), sector: SECTOR.optional(), perNeed: z.number().int().min(1).max(100).optional().describe('Máximo por tipo de necesidad y municipio (3 si no se indica; súbelo si pides un solo tipo)'),
+        includeMarked: z.boolean().optional().describe('Incluir los ya contactados, clientes o descartados'),
+      }).strict(), returns: 'Negocios con categoría, dirección, posible necesidad, puntuación y total de candidatos.',
+      execute: ({ cities, limit, offset, needs, sector, perNeed, includeMarked }) => call(ctx, 'GET', '/v1/prospects', { cities: cities?.join(','), limit, offset, need: needs?.join(','), sector, per_need: perNeed, include_marked: includeMarked }) }) as ToolDefinition,
+    defineTool({ ...ro, name: 'citypulse.places', description: 'Busca locales y negocios registrados en un municipio por nombre, sector, calle, código postal, zona o estado de su web (not_listed = no consta web, que no prueba que no la tenga). Sin datos de contacto.',
+      parameters: z.object({
+        city: CITY, q: z.string().max(80).optional(), sector: SECTOR.optional(), web: z.enum(['listed', 'not_listed', 'not_tracked']).optional(), chains: z.enum(['exclude', 'only']).optional(),
+        street: z.string().max(120).optional(), postcode: z.string().regex(/^\d{5}$/).optional(), zone: UUID.optional().describe('id de citypulse.zones'), limit: z.number().int().min(1).max(200).default(50), offset: z.number().int().min(0).optional(),
+      }).strict(), returns: 'Locales con categoría, dirección, estado de la web y fuente.',
+      execute: (a) => call(ctx, 'GET', '/v1/places', a) }) as ToolDefinition,
+    defineTool({ name: 'citypulse.mark_prospect', description: 'Marca un negocio en CityPulse: contacted, client, discarded, has_website (tiene web) o none (quitar la marca). Solo cuando el usuario lo diga.',
+      parameters: z.object({ id: PLACE_ID, status: z.enum(['contacted', 'discarded', 'client', 'has_website', 'none']) }).strict(),
+      permissions: ['citypulse.prospects.write'], risk: 'medium', sideEffects: true, risks: ['Cambia el estado de un posible cliente en CityPulse (se puede deshacer)'], returns: 'El estado guardado.',
+      execute: ({ id, status }) => call(ctx, 'POST', `/v1/prospects/${id}/status`, {}, { status }) }) as ToolDefinition,
+    defineTool({ ...ro, name: 'citypulse.cities', description: 'Municipios disponibles en CityPulse.', parameters: z.object({}).strict(), returns: 'Municipios con su id.',
+      execute: () => call(ctx, 'GET', '/v1/cities') }) as ToolDefinition,
+    defineTool({ ...ro, name: 'citypulse.zones', description: 'Zonas (barrios, núcleos, secciones) de un municipio, para filtrar citypulse.places.', parameters: z.object({ city: CITY }).strict(), returns: 'Zonas con su id.',
+      execute: ({ city }) => call(ctx, 'GET', '/v1/zones', { city }) }) as ToolDefinition,
+    defineTool({ ...ro, name: 'citypulse.stats', description: 'Indicadores de un municipio en CityPulse (con fuente, fecha y naturaleza de cada dato) y negocios por sector.',
+      parameters: z.object({ city: CITY, topic: z.string().max(60).optional() }).strict(), returns: 'Indicadores con procedencia.',
+      execute: ({ city, topic }) => call(ctx, 'GET', '/v1/stats', { city, topic }) }) as ToolDefinition,
+    defineTool({ ...ro, name: 'citypulse.compare', description: 'Compara de 2 a 6 municipios en CityPulse.',
+      parameters: z.object({ cities: z.array(CITY).min(2).max(6), topic: z.string().max(60).optional() }).strict(), returns: 'Comparativa.',
+      execute: ({ cities, topic }) => call(ctx, 'GET', '/v1/compare', { cities: cities.join(','), topic }) }) as ToolDefinition,
     defineTool({ ...ro, name: 'citypulse.opportunities', description: 'Hipótesis de oportunidad de CityPulse (puntuación determinista, no probabilidad).',
-      parameters: z.object({ city: CITY.optional(), sector: z.string().max(60).optional(), category: z.string().max(60).optional() }).strict(), returns: 'Oportunidades con su justificación.',
+      parameters: z.object({ city: CITY.optional(), sector: SECTOR.optional(), category: z.string().max(60).optional() }).strict(), returns: 'Oportunidades con su justificación.',
       execute: ({ city, sector, category }) => call(ctx, 'GET', '/v1/opportunities', { city, sector, category }) }) as ToolDefinition,
-    defineTool({ ...ro, name: 'citypulse.opportunity', description: 'Detalle de una oportunidad de CityPulse.',
-      parameters: z.object({ id: z.string().min(1).max(80).regex(/^[A-Za-z0-9_-]+$/) }).strict(), returns: 'La oportunidad.',
+    defineTool({ ...ro, name: 'citypulse.opportunity', description: 'Detalle de una oportunidad de CityPulse.', parameters: z.object({ id: UUID }).strict(), returns: 'La oportunidad.',
       execute: ({ id }) => call(ctx, 'GET', `/v1/opportunities/${id}`) }) as ToolDefinition,
-    defineTool({ ...ro, name: 'citypulse.compare', description: 'Compara dos ciudades en CityPulse.',
-      parameters: z.object({ a: CITY, b: CITY, topics: z.string().max(200).optional() }).strict(), returns: 'Comparativa.',
-      execute: ({ a, b, topics }) => call(ctx, 'GET', '/v1/compare', { a, b, topics }) }) as ToolDefinition,
-    defineTool({ ...ro, name: 'citypulse.data_status', description: 'Estado de las fuentes de datos de CityPulse (actualización, cobertura).',
-      parameters: z.object({}).strict(), returns: 'Estado de los datos.',
+    defineTool({ ...ro, name: 'citypulse.data_status', description: 'Estado de las fuentes de datos de CityPulse (actualización, cobertura).', parameters: z.object({}).strict(), returns: 'Estado de los datos.',
       execute: () => call(ctx, 'GET', '/v1/data-status') }) as ToolDefinition,
-    defineTool({ name: 'citypulse.analysis', description: 'Pide a CityPulse un análisis (asíncrono). Devuelve run_id; consulta el resultado con citypulse.analysis_result.',
-      parameters: z.object({ city: CITY, question: z.string().min(5).max(1000) }).strict(),
-      permissions: ['citypulse.analysis'], risk: 'medium', sideEffects: true, risks: ['CityPulse usa su IA (gasto en la cuenta de CityPulse)'], returns: 'run_id.',
-      execute: ({ city, question }) => call(ctx, 'POST', '/v1/analysis', {}, { city, question }) }) as ToolDefinition,
-    defineTool({ ...ro, name: 'citypulse.analysis_result', description: 'Resultado de un análisis de CityPulse.',
-      parameters: z.object({ runId: z.string().min(1).max(80).regex(/^[A-Za-z0-9_-]+$/) }).strict(), returns: 'Estado y resultado.',
-      execute: ({ runId }) => call(ctx, 'GET', `/v1/analysis/${runId}`) }) as ToolDefinition,
+    defineTool({ ...ro, name: 'citypulse.report', description: 'Datos y enlace temporal (5 minutos) de un informe PDF de CityPulse.', parameters: z.object({ id: UUID }).strict(), returns: 'Título, fecha y enlace.',
+      execute: ({ id }) => call(ctx, 'GET', `/v1/reports/${id}`) }) as ToolDefinition,
   ];
 
   return {
     id: 'citypulse', name: 'CityPulse', official: true,
-    description: 'Inteligencia territorial (Nerja y Torrox): indicadores, oportunidades y comparativas, siempre con fuente.',
-    warning: 'Usa la API diseñada en CityPulse (docs/04-integraciones.md). CityPulse la publicará en su Fase 10; hasta entonces no responderá.',
+    description: 'Negocios que podrían necesitar tus servicios, locales por zona, indicadores y oportunidades de Nerja y Torrox, siempre con fuente.',
     docsUrl: 'https://supabase.com/docs/guides/functions',
     fields: [
       { key: 'baseUrl', label: 'Dirección de la API', secret: false, required: true, placeholder: 'https://<proyecto>.supabase.co/functions/v1/api-v1', help: 'La Edge Function api-v1 de CityPulse.' },
-      { key: 'apiKey', label: 'Clave de JARVIS', secret: true, required: true, placeholder: 'cp_…', help: 'Clave con scopes creada en CityPulse.' },
+      { key: 'apiKey', label: 'Clave de JARVIS', secret: true, required: true, placeholder: 'cp_…', help: 'Se crea en CityPulse, con permiso para leer locales (places:read) y, si quieres marcar clientes, prospects:write.' },
     ],
     tools,
     test: async (ctx) => {
       if (!/^https:\/\//.test(ctx.get('baseUrl') ?? '')) return { ok: false, detail: 'La dirección debe empezar por https://' };
-      if (!/^cp_[A-Za-z0-9]+_[A-Za-z0-9_-]{16,}$/.test(ctx.get('apiKey') ?? '')) return { ok: false, detail: 'La clave debe tener la forma cp_<prefijo>_<secreto>' };
+      if (!/^cp_[0-9a-f]{8}_[0-9a-f]{64}$/.test(ctx.get('apiKey') ?? '')) return { ok: false, detail: 'La clave no tiene la forma de las de CityPulse (cp_ + 8 caracteres + _ + 64 caracteres)' };
       await call(ctx, 'GET', '/v1/data-status');
       return { ok: true, detail: 'CityPulse responde' };
     },

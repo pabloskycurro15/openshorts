@@ -25,7 +25,8 @@ export async function startJarvis(config: JarvisConfig, opts: { masterKey?: Mast
   const server = await buildServer(jarvis, token);
   await server.listen({ host: config.host, port: config.port });
   const addr = server.server.address() as { port: number };
-  jarvis.connectors.setBaseUrl(`http://${config.host}:${addr.port}`);
+  // 0.0.0.0 (servidor) no es una dirección que se pueda abrir: Google y Spotify vuelven siempre a este mismo equipo.
+  jarvis.connectors.setBaseUrl(`http://${config.host === '0.0.0.0' ? '127.0.0.1' : config.host}:${addr.port}`);
   jarvis.remote = new RemoteAccess(server, jarvis.db, jarvis.audit, jarvis.logger, addr.port + 1);
   await jarvis.remote.apply();
   let closed = false;

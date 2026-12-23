@@ -296,3 +296,28 @@ Electron. En Node 22 muestra un aviso «experimental» (silenciado); en Node 24 
 ## ADR-032 · Apple Home a través de Home Assistant ✅
 - Apple solo permite controlar HomeKit desde una app firmada con su permiso. JARVIS es un servidor local, así que se
   conecta a Home Assistant, que sí admite HomeKit y Matter. La interfaz muestra Apple Home como «No disponible».
+
+## ADR-033 · Un solo programador y una sola zona horaria ✅
+- Lo programado se calcula en Europe/Madrid, no en la zona del equipo: un servidor suele ir en UTC.
+- Un turno guardado en la base de datos (`leases`) decide qué proceso ejecuta. Caduca solo a los 2 minutos y se releva
+  al momento si su proceso murió. No protege de dos JARVIS con datos distintos: eso se evita usando solo uno.
+- Las frases se interpretan con reglas propias, sin IA ni coste. Si no se entiende el cuándo, se pregunta.
+
+## ADR-034 · El piloto automático propone, no actúa ✅
+- El repaso de objetivos no tiene herramientas: solo devuelve propuestas. Lo que se encarga pasa por el Centro de
+  tareas, con sus permisos normales. Tiene tope por repaso, por tarea, por mes y de tareas al día.
+- Apagado por defecto. «Pausar todo» detiene también las automatizaciones y sobrevive a un reinicio.
+
+## ADR-035 · Telegram: la orden vale por la persona, no por el chat ✅
+- Se guarda el identificador del usuario que autoriza. En un grupo, los demás no pueden mandar ni pulsar botones.
+- Por Telegram no se aprueba nada que exija PIN de adulto, y los detalles del hogar no se escriben en el chat.
+- La voz se transcribe con Whisper en el propio equipo (FFmpeg + modelo de unos 80 MB), sin enviarla a otro servicio.
+
+## ADR-036 · Contenido ajeno marcado y niveles visibles ✅
+- Las herramientas que traen texto de otros llevan `external: true`; el bucle de IA lo envuelve y el sistema indica que
+  ahí no hay órdenes. Es una ayuda, no la barrera: la barrera siguen siendo los permisos y las confirmaciones.
+- Nivel 1 = riesgo bajo o medio, 2 = alto, 3 = crítico. Son los riesgos de siempre con un nombre más claro.
+
+## ADR-037 · Servidor preparado, sin contratar ✅
+- Un contenedor con el núcleo y la interfaz. Su puerto solo se abre en el propio servidor y se entra con Tailscale: el
+  panel no queda expuesto a Internet. SQLite sigue bastando para un usuario.

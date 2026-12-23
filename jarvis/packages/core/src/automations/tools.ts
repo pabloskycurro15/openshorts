@@ -30,7 +30,7 @@ export function createAutomationTools(m: AutomationManager, bus: EventBus): Tool
     defineTool({
       name: 'automations.propose',
       description: 'Propone una automatización (queda DESACTIVADA hasta que el usuario la revise y la active en Automatizaciones). ' +
-        'trigger.type: daily {time "HH:MM", days [1-7]} | interval {minutes ≥5; ≥30 con IA} | once {at "AAAA-MM-DDTHH:MM"} | whatsapp {from?, contains?} | gmail {query} | condition {metric cpu|memory, above %, forMinutes} | manual. ' +
+        'trigger.type: daily {time "HH:MM", days [1-7]} | interval {minutes ≥5; ≥30 con IA} | monthly {day 1-31 (31 = último día), time "HH:MM"} | once {at "AAAA-MM-DDTHH:MM"} | whatsapp {from?, contains?} | gmail {query} | condition {metric cpu|memory, above %, forMinutes} | manual. ' +
         'action.mode: ai {instructions, tools[] con los nombres exactos de herramientas necesarias} | steps {steps [{tool, args}] con plantillas {{event.campo}}, {{last}}, {{date}}, {{time}}}.',
       parameters: AutomationInput,
       permissions: ['automations.propose'], risk: 'low', sideEffects: false, risks: [],

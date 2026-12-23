@@ -2,6 +2,7 @@ import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import { AutomationInput, type Principal } from '@jarvis/shared';
 import type { Jarvis } from '../app';
+import { parseSchedule } from '../automations/schedule';
 
 const USER: Principal = { kind: 'user', id: 'owner' };
 const id = (req: { params: unknown }) => (req.params as { id: string }).id;
@@ -16,6 +17,10 @@ export function registerAutomationRoutes(app: FastifyInstance, j: Jarvis) {
   app.get('/api/automations', async () => m.list());
   app.get('/api/automations/:id', async (req, reply) => m.get(id(req)) ?? reply.code(404).send({ error: 'No encontrada' }));
   app.get('/api/automations/:id/runs', async (req) => m.runs(id(req)));
+  // «cada lunes a las 9 recuérdame…» → borrador listo para revisar. No crea nada ni usa IA.
+  app.post('/api/automations/parse', async (req, reply) => {
+    try { return parseSchedule(z.object({ text: z.string().trim().min(3).max(2000) }).parse(req.body).text, new Date(), j.ai.budget.getSettings().timezone); } catch (err) { return bad(reply, err); }
+  });
   app.post('/api/automations/scopes', async (req, reply) => {
     try { return { scopes: m.requiredScopes(AutomationInput.parse(req.body)) }; } catch (err) { return bad(reply, err); }
   });

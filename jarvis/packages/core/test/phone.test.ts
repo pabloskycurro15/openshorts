@@ -1,3 +1,4 @@
+import { zonedTime } from '../src/kernel/time';
 import { afterEach, describe, expect, it } from 'vitest';
 import type { Principal } from '@jarvis/shared';
 import { createJarvis, type Jarvis } from '../src/app';
@@ -87,7 +88,7 @@ describe('Llamadas de teléfono (Twilio simulado)', () => {
     const a = j.automations.create(USER, { name: 'Buenos días por teléfono', trigger: { type: 'daily', time: '07:15', days: [1, 2, 3, 4, 5, 6, 7] }, action: { mode: 'ai', instructions: 'Dame los buenos días por teléfono con el tiempo en Nerja', tools: ['weather.forecast', 'phone.call'] } });
     expect(j.automations.setEnabled(USER, a.id, true).grants).toEqual(expect.arrayContaining(['weather.read', 'connector.phone.call']));
     const next = new Date(j.automations.get(a.id)!.nextRunAt!);
-    expect([next.getHours(), next.getMinutes()]).toEqual([7, 15]);
+    expect(zonedTime(next, 'Europe/Madrid')).toBe('07:15');
     await j.automations.tick(new Date(next.getTime() + 1000));
     await new Promise((r) => { const t = setInterval(() => { if (j.automations.get(a.id)!.lastRun?.status === 'ok') { clearInterval(t); r(null); } }, 20); });
     expect(j.tools.listApprovals('pending')).toHaveLength(0);

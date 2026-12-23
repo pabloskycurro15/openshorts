@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, type FormEvent } from 'react';
 import { KeyRound, Network, Search } from 'lucide-react';
 import type { AgentInfo, HouseAgent } from '@jarvis/shared';
 import { Badge, Button, Empty, ErrorNote, Panel } from '../components/ui';
@@ -7,6 +7,7 @@ import { core, formatUsd } from '../lib/api';
 import { agentIcon, DIVISION_LABEL, isLive, PRESENCE_TONE } from '../lib/agents';
 import { useCoreData } from '../lib/connection';
 import { timeAgo } from '../lib/labels';
+import { inputCls } from './hogar/common';
 import { openHomeTab } from './Hogar';
 
 const TIER: Record<string, string> = { simple: 'Modelo económico', medium: 'Modelo intermedio', complex: 'Modelo más capaz' };
@@ -52,7 +53,36 @@ function Detail({ a, live, onChanged, navigate }: { a: AgentInfo; live?: HouseAg
           {a.grants.length ? <p className="font-mono text-[11px] break-words text-muted">{a.grants.join(', ')}</p> : <p className="text-sm text-muted">Ninguno: cuando necesita uno, te lo pide.</p>}
         </section>
       </div>
+      <Config a={a} onSaved={onChanged} />
     </Panel>
+  );
+}
+
+/** Instrucciones propias y modelo preferido de un agente. No cambia sus herramientas ni sus permisos. */
+function Config({ a, onSaved }: { a: AgentInfo; onSaved: () => void }) {
+  const { data: ai } = useCoreData(() => core.aiStatus(), [], 60_000);
+  const [text, setText] = useState(a.instructions);
+  const [model, setModel] = useState(a.model);
+  const [note, setNote] = useState<{ ok: boolean; text: string } | null>(null);
+  const on = new Set<string>(ai?.providers.filter((p) => p.configured).map((p) => p.id));
+  const models = (ai?.models ?? []).filter((m) => !ai?.settings.disabledModels.includes(m.id));
+  const save = async (e: FormEvent) => {
+    e.preventDefault();
+    try { await core.configureAgent(a.id, { instructions: text, model }); setNote({ ok: true, text: 'Guardado. Se usa desde su próximo trabajo.' }); onSaved(); } catch (err) { setNote({ ok: false, text: (err as Error).message }); }
+  };
+  return (
+    <details className="mt-4 border-t border-navy-700 pt-3">
+      <summary className="cursor-pointer text-sm text-accent-soft">Personalizar{(a.instructions || a.model) && ' (con cambios tuyos)'}</summary>
+      <form onSubmit={save} className="mt-3 space-y-3">
+        <label className="block text-xs text-muted">Instrucciones añadidas<textarea rows={4} maxLength={4000} className={`mt-1 ${inputCls}`} value={text} onChange={(e) => setText(e.target.value)} placeholder="Ej.: Responde siempre con una tabla y termina con el siguiente paso." /></label>
+        <label className="block max-w-md text-xs text-muted">Modelo preferido<select className={`mt-1 ${inputCls}`} value={model} onChange={(e) => setModel(e.target.value)}>
+          <option value="">El que toque según la tarea ({TIER[a.tier]?.toLowerCase()})</option>
+          {models.map((m) => <option key={m.id} value={m.id}>{m.label}{on.has(m.provider) ? '' : ' (falta la clave)'}</option>)}
+          {model && !models.some((m) => m.id === model) && <option value={model}>{model} (no disponible)</option>}
+        </select></label>
+        <div className="flex flex-wrap items-center gap-3"><Button type="submit" tone="accent" disabled={text === a.instructions && model === a.model}>Guardar</Button>{note && <span role="status" className={`text-sm ${note.ok ? 'text-ok' : 'text-danger'}`}>{note.text}</span>}</div>
+      </form>
+    </details>
   );
 }
 

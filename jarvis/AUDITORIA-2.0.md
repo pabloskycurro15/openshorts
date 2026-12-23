@@ -78,6 +78,8 @@ Electron, pero también puede ejecutarse solo con `node` en cualquier máquina. 
 
 ## 7. Plan por fases (ajustado a lo que ya existe)
 
+Estado a 2026-12-23: fases 2 a 9 hechas. De la 10 están las pruebas y los archivos del servidor; falta autorizar el coste.
+
 | Fase | Contenido | Tipo |
 |---|---|---|
 | 2 | Router 2.0: papeles por modelo, catálogo editable, elección de agente, coste estimado, caché de duplicados, Europe/Madrid | Ampliar |

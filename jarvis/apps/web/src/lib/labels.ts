@@ -1,4 +1,4 @@
-import type { AssistantState, RiskLevel } from '@jarvis/shared';
+import { levelOf, type AssistantState, type RiskLevel } from '@jarvis/shared';
 
 export const STATE_LABEL: Record<AssistantState, string> = {
   idle: 'En espera',
@@ -13,6 +13,9 @@ export const STATE_LABEL: Record<AssistantState, string> = {
 
 export const RISK_LABEL: Record<RiskLevel, string> = { low: 'Bajo', medium: 'Medio', high: 'Alto', critical: 'Crítico' };
 
+/** Nivel de autorización: 1 permiso, 2 confirmación cada vez, 3 doble confirmación. */
+export const levelText = (r: RiskLevel) => `Nivel ${levelOf(r)}`;
+
 export const EVENT_LABEL: Record<string, string> = {
   'assistant.state': 'Cambio de estado',
   'module.status': 'Estado de módulo',
@@ -26,9 +29,12 @@ export const EVENT_LABEL: Record<string, string> = {
   'connector.event': 'Conector',
   'automation.run': 'Automatización',
   'notification': 'Aviso',
+  'autopilot.changed': 'Piloto automático',
+  'proactive.paused': 'Pausa general',
 };
 
 const ACTION_LABEL: Record<string, string> = {
+  'autopilot.settings': 'Ajustes del piloto', 'autopilot.goal.add': 'Objetivo permanente añadido', 'autopilot.goal.remove': 'Objetivo permanente borrado', 'autopilot.run': 'Repaso del piloto', 'autopilot.task.create': 'Tarea encargada por el piloto', 'proactive.pause': 'Pausa general', 'proactive.resume': 'Reanudado',
   'task.create': 'Objetivo encargado', 'task.resume': 'Objetivo continuado', 'agent.disable': 'Agente pausado', 'agent.enable': 'Agente activado', 'agent.configure': 'Agente configurado', 'home.settings': 'Ajustes del hogar', 'home.pin.set': 'PIN de adulto cambiado',
   'approval.approved': 'Operación aprobada', 'approval.denied': 'Operación denegada', 'connector.configure': 'Conector configurado', 'connector.enable': 'Conector activado', 'connector.disable': 'Conector apagado', 'tool.invoke': 'Usó', 'ai.turn': 'Consultó la IA', 'grant.add': 'Permiso concedido',
 };

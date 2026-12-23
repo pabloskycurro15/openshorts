@@ -65,12 +65,12 @@ escritorio (Windows 11), iOS y PWA.
    ```powershell
    git clone https://github.com/pabloskycurro15/openshorts.git
    cd openshorts
-   git checkout claude/peaceful-maxwell-2nmkbw
+   git checkout claude/busy-ride-kbyp5a
    cd jarvis
    npm install
    npm run dist:win
    ```
-3. Ejecuta `jarvis\apps\desktop\release\JARVIS-Setup-0.9.0.exe`. Windows SmartScreen avisará de que el
+3. Ejecuta `jarvis\apps\desktop\release\JARVIS-Setup-1.5.0.exe`. Windows SmartScreen avisará de que el
    instalador no está firmado: «Más información» → «Ejecutar de todas formas» (firmarlo requiere un certificado de pago).
 
 Para probar sin instalar: `npm run desktop` (desde `jarvis/`).
@@ -110,6 +110,8 @@ curl -H "Authorization: Bearer $(cat .data/auth-token)" http://127.0.0.1:7777/ap
 
 | Documento | Contenido |
 |---|---|
+| [MANUAL.md](MANUAL.md) | Cómo usar JARVIS |
+| [SERVIDOR.md](SERVIDOR.md) | Tener JARVIS encendido 24 horas en un servidor |
 | [ARCHITECTURE.md](ARCHITECTURE.md) | Arquitectura, módulos, API y modelo de datos |
 | [DECISIONS.md](DECISIONS.md) | Decisiones técnicas justificadas (ADR) |
 | [REQUIREMENTS.md](REQUIREMENTS.md) | Requisitos, limitaciones de plataforma y costes |

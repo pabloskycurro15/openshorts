@@ -118,7 +118,7 @@
 - [x] Escritorio, control del equipo y programas adaptados a macOS sin tocar Windows (Windows comprobado igual).
 - [ ] Activar Actions para obtener el `.dmg` y pasar las pruebas en un macOS real.
 
-## 2026-12-23 — Jarvis Home (sin publicar)
+## 2026-12-23 — Jarvis Home
 - [x] Plan técnico (HOME-PLAN.md), divisiones PF y Hogar, ocho agentes, permisos y PIN de adulto.
 - [x] Datos del hogar (migración 12), herramientas, menús, compra, recordatorios.
 - [x] Orquestación: dependencias, paralelo, revisión, nueve estados, detener y continuar.
@@ -126,6 +126,17 @@
 - [x] Interfaz: Hogar, Inicio, Agentes, Tareas, temas; revisada en Chromium a 390, 820 y 1440 px.
 - [x] Estado real de los agentes para la casa 3D. La casa 3D en sí no está hecha.
 - [ ] Probar con un Home Assistant real, una cuenta de Google real y un modelo de IA real.
+
+## 2026-12-23 — JARVIS 2.0, fases 7 a 10 (1.5.0)
+- [x] Fase 7: programador mensual, frases, zona de Madrid, sin ejecuciones dobles; piloto automático (migración 13).
+- [x] Fase 8: Telegram con voz, órdenes, botones e identidad por usuario.
+- [x] Fase 9: niveles visibles, contenido ajeno marcado, paneles nuevos y preferencias de avisos.
+- [x] Conector de CityPulse adaptado a su API publicada. Órbita comparada con su especificación: coincide.
+- [x] Fase 10: pruebas integrales y archivos del servidor. Ensayados los pasos de instalación y el arranque.
+- [ ] Construir la imagen con Docker de verdad: aquí no hay motor de Docker.
+- [ ] Contratar el servidor: decisión del usuario, tiene coste.
+- [ ] Probar con el bot, la IA, CityPulse y las cuentas reales.
+- [ ] Conectar los agentes PF independientes (Contact Researcher, Email Writer, Commerce…): aún no están enlazados.
 
 ## Decisiones tomadas por el usuario
 - En Navidad cambia a un portátil Mac con M5: preparar la versión de Mac sin borrar nada.
@@ -143,4 +154,4 @@
 - Voz: empezar con voces gratuitas del sistema; ElevenLabs preparado para activarlo más adelante.
 
 ## Decisiones pendientes del usuario
-- Ninguna por ahora.
+- Servidor 24/7: contratar un VPS pequeño (unos 4–6 €/mes, precio orientativo) o seguir con el PC encendido.

@@ -9,7 +9,7 @@ import { randomBytes, timingSafeEqual } from 'node:crypto';
  */
 export function loadOrCreateToken(dataDir: string): string {
   const file = path.join(dataDir, 'auth-token');
-  fs.mkdirSync(dataDir, { recursive: true });
+  fs.mkdirSync(dataDir, { recursive: true, mode: 0o700 });
   if (fs.existsSync(file)) {
     const t = fs.readFileSync(file, 'utf8').trim();
     if (t.length >= 32) return t;

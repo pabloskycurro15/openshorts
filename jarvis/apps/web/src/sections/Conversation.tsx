@@ -7,7 +7,7 @@ import { Badge, Button, ErrorNote, Meter } from '../components/ui';
 import { Markdown } from '../components/Markdown';
 import { core, formatUsd } from '../lib/api';
 import { useConnection } from '../lib/connection';
-import { RISK_LABEL, timeAgo } from '../lib/labels';
+import { RISK_LABEL, levelText, timeAgo } from '../lib/labels';
 
 /** Elemento de la vista: texto o acción de herramienta, en orden. */
 type Item =
@@ -39,7 +39,7 @@ function fromHistory(messages: ChatMessageView[]): Item[] {
 
 const STATUS_TONE: Record<string, 'ok' | 'danger' | 'accent' | 'warn' | 'muted'> = { ok: 'ok', error: 'danger', denied: 'warn', pending_approval: 'accent', running: 'accent', pending: 'muted' };
 
-function ToolChip({ item, onDecide }: { item: Extract<Item, { kind: 'tool' }>; onDecide: (approvalId: string, d: 'approved' | 'approved_always' | 'denied') => void }) {
+function ToolChip({ item, onDecide }: { item: Extract<Item, { kind: 'tool' }>; onDecide: (a: { id: string; tool: string; risk: RiskLevel }, d: 'approved' | 'approved_always' | 'denied') => void }) {
   const a = item.approval;
   return (
     <div className="my-2 rounded-lg border border-navy-600 bg-navy-900/70 p-2.5 text-xs">
@@ -52,12 +52,12 @@ function ToolChip({ item, onDecide }: { item: Extract<Item, { kind: 'tool' }>; o
         <div className="mt-2 rounded-md border border-accent/40 bg-accent/8 p-2.5" role="group" aria-label="Confirmación requerida">
           <p className="flex items-start gap-2 text-sm text-ink">
             <ShieldQuestion size={16} className="mt-0.5 shrink-0 text-accent" aria-hidden />
-            <span>JARVIS necesita tu permiso. <span className="text-muted">{a.reason}</span> <Badge tone={a.risk === 'low' ? 'ok' : a.risk === 'medium' ? 'warn' : 'danger'}>Riesgo {RISK_LABEL[a.risk]}</Badge></span>
+            <span>JARVIS necesita tu permiso. <span className="text-muted">{a.reason}</span> <Badge tone={a.risk === 'low' ? 'ok' : a.risk === 'medium' ? 'warn' : 'danger'}>{levelText(a.risk)} · riesgo {RISK_LABEL[a.risk].toLowerCase()}</Badge></span>
           </p>
           <div className="mt-2 flex flex-wrap gap-2">
-            <Button tone="accent" onClick={() => onDecide(a.approvalId, 'approved')}>Aprobar</Button>
-            {(a.risk === 'low' || a.risk === 'medium') && <Button onClick={() => onDecide(a.approvalId, 'approved_always')} title="No volverá a preguntar para esta herramienta">Aprobar siempre</Button>}
-            <Button tone="danger" onClick={() => onDecide(a.approvalId, 'denied')}>Denegar</Button>
+            <Button tone="accent" onClick={() => onDecide({ id: a.approvalId, tool: item.tool, risk: a.risk }, 'approved')}>Aprobar</Button>
+            {(a.risk === 'low' || a.risk === 'medium') && <Button onClick={() => onDecide({ id: a.approvalId, tool: item.tool, risk: a.risk }, 'approved_always')} title="No volverá a preguntar para esta herramienta">Aprobar siempre</Button>}
+            <Button tone="danger" onClick={() => onDecide({ id: a.approvalId, tool: item.tool, risk: a.risk }, 'denied')}>Denegar</Button>
           </div>
         </div>
       )}
@@ -248,9 +248,9 @@ export function ConversationSection({ navigate }: { navigate: (id: string) => vo
     return () => window.removeEventListener('keydown', onKey);
   }, [voice]);
 
-  const decide = async (approvalId: string, d: 'approved' | 'approved_always' | 'denied') => {
+  const decide = async (a: { id: string; tool: string; risk: RiskLevel }, d: 'approved' | 'approved_always' | 'denied') => {
     try {
-      await core.resolveApproval(approvalId, d);
+      await core.decide(a, d);
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
     }

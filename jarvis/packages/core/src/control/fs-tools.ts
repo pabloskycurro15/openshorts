@@ -68,6 +68,7 @@ export function createFsTools(getConfig: () => ControlConfig, trashDir: string):
 
   const read = defineTool({
     name: 'fs.read_text',
+    external: true,
     description: 'Lee un archivo de texto (máx. 256 KB) dentro de las carpetas autorizadas.',
     parameters: z.object(PathArgs).strict(),
     permissions: (a) => scopeOf('fs.read', () => resolve(a.path, a.folder)),

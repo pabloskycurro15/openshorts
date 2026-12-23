@@ -11,7 +11,9 @@ import type { AuditLog } from '../security/audit';
 import type { PermissionEngine } from '../security/permissions';
 import type { ToolRegistry } from '../tools/registry';
 import type { AIService } from '../ai/service';
-import { runAgentLoop, type LoopDeps } from '../ai/loop';
+import { daysInMonth, fromZoned, startOfDay, zoned, zonedDate, zonedTime } from '../kernel/time';
+import { Lease } from '../kernel/lease';
+import { runAgentLoop, wrapExternal, type LoopDeps } from '../ai/loop';
 import type { ChatMessage } from '../ai/provider';
 
 /** Herramientas que cualquier automatización puede usar sin elegirlas (inocuas). */
@@ -36,17 +38,28 @@ type RunRow = {
 };
 interface State { gmailSeen?: string[]; gmailLastPoll?: number }
 
-const pad = (n: number) => String(n).padStart(2, '0');
-const isoDay = (d: Date) => (d.getDay() === 0 ? 7 : d.getDay());
+/** Disparadores de reloj: los lleva `tick`. */
+const TIMED = new Set<AutomationTrigger['type']>(['daily', 'interval', 'once', 'monthly']);
 
-/** Próxima ejecución programada (hora local), o null si el disparador no es de tiempo. */
-export function computeNextRun(t: AutomationTrigger, now: Date, lastStart?: Date | null): Date | null {
+/** Próxima ejecución programada en la zona horaria dada (por defecto, la del equipo), o null si el disparador no es de tiempo. */
+export function computeNextRun(t: AutomationTrigger, now: Date, lastStart?: Date | null, tz?: string): Date | null {
+  const z = zoned(now, tz);
   switch (t.type) {
     case 'daily': {
       const [h, m] = t.time.split(':').map(Number) as [number, number];
       for (let i = 0; i < 8; i++) {
-        const c = new Date(now.getFullYear(), now.getMonth(), now.getDate() + i, h, m, 0, 0);
-        if (c > now && t.days.includes(isoDay(c))) return c;
+        const c = fromZoned(z.year, z.month, z.day + i, h, m, tz);
+        if (c > now && t.days.includes(((z.weekday - 1 + i) % 7) + 1)) return c;
+      }
+      return null;
+    }
+    case 'monthly': {
+      const [h, m] = t.time.split(':').map(Number) as [number, number];
+      for (let i = 0; i < 2; i++) {
+        const y = z.year + (z.month + i > 12 ? 1 : 0);
+        const mo = ((z.month - 1 + i) % 12) + 1;
+        const c = fromZoned(y, mo, Math.min(t.day, daysInMonth(y, mo)), h, m, tz);
+        if (c > now) return c;
       }
       return null;
     }
@@ -56,7 +69,8 @@ export function computeNextRun(t: AutomationTrigger, now: Date, lastStart?: Date
       return next > now ? next : new Date(now.getTime() + t.minutes * 60_000);
     }
     case 'once': {
-      const d = new Date(`${t.at}:00`);
+      const [y, mo, day, h, m] = t.at.split(/[-T:]/).map(Number) as [number, number, number, number, number];
+      const d = fromZoned(y, mo, day, h, m, tz);
       return d > now ? d : null;
     }
     default:
@@ -68,6 +82,7 @@ export function describeTrigger(t: AutomationTrigger): string {
   const DAYS = ['', 'L', 'M', 'X', 'J', 'V', 'S', 'D'];
   switch (t.type) {
     case 'daily': return t.days.length === 7 ? `Cada día a las ${t.time}` : `${t.days.map((d) => DAYS[d]).join(' ')} a las ${t.time}`;
+    case 'monthly': return t.day === 31 ? `El último día de cada mes a las ${t.time}` : `El día ${t.day} de cada mes a las ${t.time}`;
     case 'interval': return t.minutes % 60 === 0 ? `Cada ${t.minutes / 60} h` : `Cada ${t.minutes} min`;
     case 'once': return `Una vez: ${t.at.replace('T', ' ')}`;
     case 'webhook': return `Webhook de la app «${t.app}»${t.event ? ` (evento ${t.event})` : ''}`;
@@ -79,12 +94,12 @@ export function describeTrigger(t: AutomationTrigger): string {
 }
 
 /** Sustituye {{event.campo}}, {{last}}, {{date}} y {{time}} en los argumentos de los pasos. */
-export function renderTemplate(value: unknown, vars: { event: Record<string, unknown> | null; last: string; now: Date }): unknown {
+export function renderTemplate(value: unknown, vars: { event: Record<string, unknown> | null; last: string; now: Date; tz?: string }): unknown {
   if (typeof value === 'string') {
     return value.replace(/\{\{\s*([a-zA-Z_.]+)\s*\}\}/g, (_m, key: string) => {
       if (key === 'last') return vars.last;
-      if (key === 'date') return `${vars.now.getFullYear()}-${pad(vars.now.getMonth() + 1)}-${pad(vars.now.getDate())}`;
-      if (key === 'time') return `${pad(vars.now.getHours())}:${pad(vars.now.getMinutes())}`;
+      if (key === 'date') return zonedDate(vars.now, vars.tz);
+      if (key === 'time') return zonedTime(vars.now, vars.tz);
       if (key.startsWith('event.')) {
         const v = vars.event?.[key.slice(6)];
         return v === undefined || v === null ? '' : String(v);
@@ -112,6 +127,9 @@ export class AutomationManager {
   private cpuPrev: { idle: number; total: number } | null = null;
   private unsub: (() => void) | null = null;
   retryDelayMs = 60_000;
+  /** Pausa general de lo que JARVIS hace por su cuenta (la inyecta la app). */
+  paused: () => boolean = () => false;
+  private lease: Lease;
 
   constructor(
     private db: Database,
@@ -122,7 +140,11 @@ export class AutomationManager {
     private ai: AIService,
     private loopDeps: LoopDeps,
     private logger: Logger,
+    lease?: Lease,
   ) {
+    this.lease = lease ?? new Lease(db, 'scheduler');
+    // Si otro JARVIS está trabajando con estos mismos datos, sus ejecuciones en curso no son restos de un corte.
+    if (!this.lease.acquire()) return;
     const now = new Date().toISOString();
     this.db.prepare("UPDATE automation_runs SET status = 'error', error = 'Interrumpida por un reinicio de JARVIS', finished_at = ? WHERE status IN ('running','waiting_approval')").run(now);
   }
@@ -131,17 +153,33 @@ export class AutomationManager {
 
   start(tickMs = 30_000) {
     this.unsub = this.bus.on('connector.event', (e) => { void this.onConnectorEvent(e.connector, e.event, e.data); });
-    // Al arrancar se recalcula la próxima ejecución: lo perdido con JARVIS apagado no se recupera en bloque.
-    for (const r of this.rows()) if (r.enabled) this.setNext(r.id, computeNextRun(this.parse(r).trigger, new Date()));
+    if (this.lease.acquire()) this.reschedule('JARVIS estaba apagado');
     this.timer = setInterval(() => { void this.tick(); }, tickMs);
     this.timer.unref();
   }
+
+  /** Recalcula las próximas ejecuciones: lo que tocaba mientras no se podía no se recupera en bloque, pero un aviso de una sola vez perdido se dice. */
+  reschedule(why: string, now = new Date()) {
+    for (const r of this.rows().filter((x) => x.enabled)) {
+      const t = this.parse(r).trigger;
+      const missed = t.type === 'once' && r.next_run_at && new Date(r.next_run_at) <= now;
+      // Los intervalos conservan su ritmo si aún no les tocaba.
+      if (!(t.type === 'interval' && r.next_run_at && new Date(r.next_run_at) > now)) this.setNext(r.id, computeNextRun(t, now, null, this.tz()));
+      if (!missed) continue;
+      this.db.prepare('UPDATE automations SET enabled = 0 WHERE id = ?').run(r.id);
+      this.record(r, randomUUID(), describeTrigger(t), null, 1, 'skipped', `No se hizo a su hora: ${why}`);
+      this.bus.emit('notification', { title: `No se hizo «${r.name}»`, body: `${describeTrigger(t)}. ${why}.`, source: 'automation' });
+    }
+  }
+
+  private tz(): string { return this.ai.budget.getSettings().timezone; }
 
   stop() {
     if (this.timer) clearInterval(this.timer);
     this.timer = null;
     this.unsub?.();
     this.cancelAll();
+    this.lease.release();
   }
 
   cancelAll(): number {
@@ -192,11 +230,14 @@ export class AutomationManager {
     const r = this.mustRow(id);
     if (enabled && this.permissions.isLockdown()) throw new Error('Modo emergencia activo');
     if (enabled) {
+      const next = computeNextRun(this.parse(r).trigger, new Date(), null, this.tz());
+      // Antes de conceder nada: si no puede ejecutarse nunca, no se activa.
+      if (this.parse(r).trigger.type === 'once' && !next) throw new Error('Esa fecha y hora ya han pasado');
       const scopes = this.requiredScopes(this.parse(r));
       for (const s of scopes) this.permissions.grant(by, this.principal(id), s, 'allow');
       this.setGrants(id, scopes);
       this.db.prepare('UPDATE automations SET enabled = 1, proposed = 0, updated_at = ? WHERE id = ?').run(new Date().toISOString(), id);
-      this.setNext(id, computeNextRun(this.parse(r).trigger, new Date()));
+      this.setNext(id, next);
     } else {
       this.db.prepare('UPDATE automations SET enabled = 0, next_run_at = NULL, updated_at = ? WHERE id = ?').run(new Date().toISOString(), id);
       this.running.get(id)?.abort();
@@ -241,15 +282,17 @@ export class AutomationManager {
 
   /** Comprobación periódica (pública para pruebas). */
   async tick(now = new Date()): Promise<void> {
-    if (this.permissions.isLockdown()) return;
+    // Un solo JARVIS lleva el reloj, aunque haya dos abiertos con los mismos datos.
+    if (!this.lease.acquire() || this.permissions.isLockdown() || this.paused()) return;
     const rows = this.rows().filter((r) => r.enabled);
     const cpu = rows.some((r) => this.parse(r).trigger.type === 'condition') ? this.sampleCpu() : null;
     for (const r of rows) {
       const a = this.parse(r);
       const t = a.trigger;
-      if ((t.type === 'daily' || t.type === 'interval' || t.type === 'once') && r.next_run_at && new Date(r.next_run_at) <= now) {
-        // Primero la próxima, para no repetir si la ejecución tarda.
-        this.setNext(r.id, t.type === 'once' ? null : computeNextRun(t, now, t.type === 'interval' ? now : null));
+      if (TIMED.has(t.type) && r.next_run_at && new Date(r.next_run_at) <= now) {
+        // Primero la próxima, y solo si nadie la ha movido ya: así una misma hora nunca se ejecuta dos veces.
+        const next = t.type === 'once' ? null : computeNextRun(t, now, t.type === 'interval' ? now : null, this.tz());
+        if (!this.claim(r.id, r.next_run_at, next)) continue;
         const run = this.trigger(r.id, describeTrigger(t), null);
         // «Una vez»: tras dispararse queda desactivada.
         if (t.type === 'once') void run.finally(() => this.db.prepare('UPDATE automations SET enabled = 0 WHERE id = ?').run(r.id)).catch(() => undefined);
@@ -306,7 +349,7 @@ export class AutomationManager {
   }
 
   private async onConnectorEvent(connector: string, event: string, data: Record<string, unknown>) {
-    if (this.permissions.isLockdown()) return;
+    if (this.permissions.isLockdown() || this.paused()) return;
     if (connector === 'apps' && event === 'webhook') {
       for (const r of this.rows().filter((x) => x.enabled)) {
         const t = this.parse(r).trigger;
@@ -340,13 +383,7 @@ export class AutomationManager {
   async trigger(id: string, label: string, event: Record<string, unknown> | null, attempt = 1): Promise<AutomationRunView> {
     const r = this.mustRow(id);
     const runId = randomUUID();
-    const now = new Date();
-    const insert = (status: AutomationRunStatus, error: string | null) => {
-      this.db.prepare('INSERT INTO automation_runs (id, automation_id, attempt, trigger_label, event, status, started_at, finished_at, error) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)')
-        .run(runId, id, attempt, label, event ? JSON.stringify(event) : null, status, now.toISOString(), status === 'running' ? null : now.toISOString(), error);
-      this.bus.emit('automation.run', { automationId: id, runId, status, name: r.name });
-      return this.run(runId)!;
-    };
+    const insert = (status: AutomationRunStatus, error: string | null) => this.record(r, runId, label, event, attempt, status, error);
     if (this.permissions.isLockdown()) return insert('skipped', 'Modo emergencia activo');
     if (!r.enabled) return insert('skipped', 'Automatización desactivada');
     if (this.running.has(id)) return insert('skipped', 'La ejecución anterior aún no ha terminado');
@@ -376,7 +413,7 @@ export class AutomationManager {
         let last = '';
         for (const [i, step] of a.action.steps.entries()) {
           if (ctrl.signal.aborted) throw new Error('cancelled');
-          const args = renderTemplate(step.args, { event, last, now: new Date() });
+          const args = renderTemplate(step.args, { event, last, now: new Date(), tz: this.tz() });
           push('tool', `Paso ${i + 1}: ${step.tool}`);
           let res = await this.tools.invoke(this.principal(id), step.tool, args, { interactive: true, signal: ctrl.signal });
           if (res.status === 'pending_approval') res = await this.awaitApproval(r.name, res.approvalId, setStatus, push, ctrl.signal);
@@ -410,7 +447,7 @@ export class AutomationManager {
 
     // Reintento seguro: solo si falló antes de hacer nada con efectos.
     if (status === 'error' && attempt <= r.retries && !sideEffectsDone && !this.permissions.isLockdown()) {
-      const t = setTimeout(() => { void this.trigger(id, `${label} (reintento ${attempt})`, event, attempt + 1).catch(() => undefined); }, this.retryDelayMs * attempt);
+      const t = setTimeout(() => { if (!this.paused()) void this.trigger(id, `${label} (reintento ${attempt})`, event, attempt + 1).catch(() => undefined); }, this.retryDelayMs * attempt);
       t.unref();
       this.push(runId, 'info', `Se reintentará en ${Math.round((this.retryDelayMs * attempt) / 1000)} s`);
     } else if (status === 'error' && sideEffectsDone) {
@@ -440,7 +477,7 @@ export class AutomationManager {
 
   private async runAi(id: string, action: Extract<AutomationAction, { mode: 'ai' }>, event: Record<string, unknown> | null, label: string, signal: AbortSignal,
     push: (l: AutomationRunView['log'][number]['level'], t: string) => void, setStatus: (s: AutomationRunStatus) => void, onSideEffect: () => void) {
-    const message = `${action.instructions}\n\n[Disparador: ${label}]${event ? `\n[Datos del evento: ${JSON.stringify(event).slice(0, 4000)}]` : ''}\n[Fecha y hora: ${new Date().toLocaleString('es-ES')}]`;
+    const message = `${action.instructions}\n\n[Disparador: ${label}]${event ? `\n${wrapExternal('evento', JSON.stringify(event).slice(0, 4000))}` : ''}\n[Fecha y hora: ${new Date().toLocaleString('es-ES', { timeZone: this.tz() })}]`;
     const plan = this.ai.plan(message);
     if (!plan.candidates.length) throw new Error('El cerebro no está configurado (falta una clave de IA)');
     const history: ChatMessage[] = [{ role: 'user', content: [{ type: 'text', text: message }] }];
@@ -515,6 +552,17 @@ export class AutomationManager {
   private setNext(id: string, d: Date | null) {
     this.db.prepare('UPDATE automations SET next_run_at = ? WHERE id = ?').run(d ? d.toISOString() : null, id);
   }
+  /** Compara y cambia en una sola sentencia: solo uno consigue una misma ejecución. */
+  private claim(id: string, seen: string, next: Date | null): boolean {
+    return this.db.prepare('UPDATE automations SET next_run_at = ? WHERE id = ? AND enabled = 1 AND next_run_at = ?').run(next ? next.toISOString() : null, id, seen).changes === 1;
+  }
+  private record(r: Row, runId: string, label: string, event: Record<string, unknown> | null, attempt: number, status: AutomationRunStatus, error: string | null): AutomationRunView {
+    const now = new Date().toISOString();
+    this.db.prepare('INSERT INTO automation_runs (id, automation_id, attempt, trigger_label, event, status, started_at, finished_at, error) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)')
+      .run(runId, r.id, attempt, label, event ? JSON.stringify(event) : null, status, now, status === 'running' ? null : now, error);
+    this.bus.emit('automation.run', { automationId: r.id, runId, status, name: r.name });
+    return this.run(runId)!;
+  }
   private setGrants(id: string, scopes: string[]) {
     this.db.prepare('UPDATE automations SET grants = ? WHERE id = ?').run(JSON.stringify(scopes), id);
   }
@@ -522,8 +570,7 @@ export class AutomationManager {
     this.db.prepare('UPDATE automations SET state = ? WHERE id = ?').run(JSON.stringify(st), id);
   }
   private runsToday(id: string): number {
-    const d = new Date();
-    const start = new Date(d.getFullYear(), d.getMonth(), d.getDate()).toISOString();
+    const start = startOfDay(new Date(), this.tz()).toISOString();
     return (this.db.prepare("SELECT COUNT(*) AS n FROM automation_runs WHERE automation_id = ? AND started_at >= ? AND status <> 'skipped'").get(id, start) as { n: number }).n;
   }
   private view(r: Row): AutomationView {

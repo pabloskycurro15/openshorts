@@ -2,8 +2,16 @@
 
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/); versionado semántico.
 
-## [Sin publicar]
+## [1.5.0] — 2026-12-23
 ### Añadido
+- **Piloto automático**: escribes objetivos permanentes y JARVIS los repasa en su horario y propone tareas. Apagado por
+  defecto, con su propio tope de gasto. Puede encargarlas él si lo permites; lo de riesgo alto sigue pidiendo permiso.
+- **Automatizaciones con tus palabras** («el día 25 de cada mes a las 10…») y cadencia mensual.
+- **Telegram**: notas de voz (transcritas en tu equipo), órdenes `/status`, `/tasks`, `/report`, `/pause`… y botones
+  para aprobar o denegar. Informe diario opcional.
+- Panel de cola, preferencias de avisos por canal, aplicaciones propias, catálogo de modelos por papel e instrucciones
+  por agente. Niveles de autorización 1, 2 y 3 visibles; el 3 se confirma dos veces.
+- Archivos para instalar JARVIS en un servidor ([SERVIDOR.md](SERVIDOR.md)). No se ha contratado ninguno.
 - **Jarvis Home**: ocho agentes domésticos (Home Manager, Shopping, Kitchen, Maintenance, Family Assistant, Smart Home,
   Home Finance y Personal Assistant) sobre el mismo núcleo que JARVIS PF. Apagado hasta que un adulto lo activa con PIN.
 - Sección **Hogar**: tareas, averías, compra, despensa, precios, menú y recetas, mantenimiento, agenda y personas,
@@ -14,10 +22,20 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/); v
 - Temas claro y automático.
 
 ### Cambiado
+- El conector de CityPulse usa su API real: negocios candidatos, zonas, comparativas, oportunidades e informes.
+- Lo que viene de fuera (correos, webs, archivos, avisos de apps) llega a la IA marcado como contenido ajeno, sin
+  autoridad para dar órdenes.
+- Las horas de las automatizaciones son siempre las de España peninsular, aunque el equipo use otra zona.
+- El tope de gasto por tarea (0,50 $ por defecto) ahora se cumple: al llegar, la tarea entrega lo hecho y para.
 - Acento azul eléctrico en lugar de naranja (se puede volver a elegir). Inicio y Agentes rehechos con datos reales.
 - La memoria distingue general, PF y hogar, y rechaza contraseñas y claves.
 
+### Corregido
+- Con dos JARVIS sobre los mismos datos, solo uno ejecuta lo programado.
+- La base de datos solo la puede leer el usuario que ejecuta JARVIS (Linux y Mac).
+
 ### Al actualizar
+- Si usabas Telegram en un **grupo**, hay que volver a autorizarlo en Conectores. Los chats privados siguen igual.
 - Google Tasks necesita volver a pulsar «Conectar con Google», porque añade un permiso.
 
 ## [1.4.0] — 2026-12-16

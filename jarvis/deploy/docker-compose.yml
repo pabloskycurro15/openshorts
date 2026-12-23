@@ -1,0 +1,19 @@
+# El puerto solo se abre dentro del propio servidor (127.0.0.1). Desde fuera se entra con Tailscale: ver SERVIDOR.md.
+name: jarvis
+services:
+  jarvis:
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile
+    restart: unless-stopped
+    init: true
+    stop_grace_period: 30s
+    ports:
+      - '127.0.0.1:7777:7777'
+    volumes:
+      - datos:/data
+    security_opt:
+      - no-new-privileges:true
+    cap_drop: [ALL]
+volumes:
+  datos:

@@ -1,4 +1,15 @@
 import type {
+  AppInput,
+  AutopilotGoal,
+  AutopilotGoalInput,
+  AutopilotProposal,
+  AutopilotSettings,
+  AutopilotView,
+  Capability,
+  NotifySettings,
+  ParsedSchedule,
+  QueueView,
+  RiskLevel,
   AiSettings,
   AiStatus,
   ChatEvent,
@@ -144,6 +155,16 @@ export class CoreClient {
   resolveApproval = (id: string, decision: 'approved' | 'approved_always' | 'denied') =>
     this.withPin((adultPin) => this.req<ToolResult>(`/api/approvals/${id}`, { method: 'POST', body: JSON.stringify({ decision, adultPin }) }));
 
+  /** Decisión del usuario. Lo de nivel 3 (crítico) se confirma dos veces. */
+  decide = async (a: { id: string; tool: string; risk: RiskLevel }, decision: 'approved' | 'approved_always' | 'denied'): Promise<ToolResult | null> => {
+    if (decision !== 'denied' && a.risk === 'critical' && !window.confirm(`Nivel 3 · acción crítica (${a.tool}).\n\nPuede no tener vuelta atrás. ¿Seguro que quieres hacerla?`)) return null;
+    return this.resolveApproval(a.id, decision);
+  };
+
+  /** Igual que `decide`, cuando solo se conoce el identificador de la confirmación. */
+  decideById = async (id: string, decision: 'approved' | 'approved_always' | 'denied'): Promise<ToolResult | null> =>
+    this.decide(await this.req<ApprovalRequest>(`/api/approvals/${id}`), decision);
+
   /** Ejecuta una herramienta como usuario. Si pide confirmación, `confirm` la resuelve en el momento. */
   run = async <T = unknown>(tool: string, args: unknown = {}, confirm?: string): Promise<T> => {
     let r = await this.invoke(tool, args);
@@ -191,6 +212,7 @@ export class CoreClient {
   // ── Agentes y tareas ──
   agents = () => this.req<AgentInfo[]>('/api/agents');
   setAgentEnabled = (id: string, enabled: boolean) => this.req<{ enabled: boolean }>(`/api/agents/${id}`, { method: 'PUT', body: JSON.stringify({ enabled }) });
+  configureAgent = (id: string, patch: { instructions?: string; model?: string }) => this.req<AgentInfo>(`/api/agents/${id}`, { method: 'PUT', body: JSON.stringify(patch) });
   tasks = () => this.req<TaskView[]>('/api/tasks');
   agentHistory = (id: string) => this.req<AgentHistoryEntry[]>(`/api/agents/${id}/history`);
   createTask = (goal: string, o: { division?: Exclude<TaskDivision, 'general'>; priority?: TaskPriority } = {}) => this.req<TaskView>('/api/tasks', { method: 'POST', body: JSON.stringify({ goal, ...o }) });
@@ -259,6 +281,30 @@ export class CoreClient {
   setAutomationEnabled = (id: string, enabled: boolean) => this.req<AutomationView>(`/api/automations/${id}/enabled`, { method: 'POST', body: JSON.stringify({ enabled }) });
   runAutomation = (id: string) => this.req<AutomationRunView | { started: true }>(`/api/automations/${id}/run`, { method: 'POST', body: '{}' });
   deleteAutomation = (id: string) => this.req<{ deleted: boolean }>(`/api/automations/${id}`, { method: 'DELETE' });
+
+  parseSchedule = (text: string) => this.req<ParsedSchedule>('/api/automations/parse', { method: 'POST', body: JSON.stringify({ text }) });
+
+  // ── Piloto automático, cola de trabajos y avisos ──
+  autopilot = () => this.req<AutopilotView>('/api/autopilot');
+  setAutopilot = (patch: Partial<AutopilotSettings>) => this.req<AutopilotSettings>('/api/autopilot/settings', { method: 'PUT', body: JSON.stringify(patch) });
+  addGoal = (g: Partial<AutopilotGoalInput>) => this.req<AutopilotGoal>('/api/autopilot/goals', { method: 'POST', body: JSON.stringify(g) });
+  updateGoal = (id: string, g: Partial<AutopilotGoalInput>) => this.req<AutopilotGoal>(`/api/autopilot/goals/${id}`, { method: 'PUT', body: JSON.stringify(g) });
+  deleteGoal = (id: string) => this.req<{ deleted: boolean }>(`/api/autopilot/goals/${id}`, { method: 'DELETE' });
+  resolveProposal = (id: string, accept: boolean) => this.req<AutopilotProposal>(`/api/autopilot/proposals/${id}`, { method: 'POST', body: JSON.stringify({ accept }) });
+  runAutopilot = () => this.req<{ started: true }>('/api/autopilot/run', { method: 'POST', body: '{}' });
+  report = () => this.req<{ text: string }>('/api/report');
+  queue = () => this.req<QueueView>('/api/queue');
+  setPaused = (paused: boolean) => this.req<{ paused: boolean }>('/api/proactive', { method: 'POST', body: JSON.stringify({ paused }) });
+  notifySettings = () => this.req<NotifySettings>('/api/notify');
+  setNotifySettings = (patch: Partial<NotifySettings>) => this.req<NotifySettings>('/api/notify', { method: 'PUT', body: JSON.stringify(patch) });
+
+  // ── Aplicaciones propias ──
+  capabilities = () => this.req<Capability[]>('/api/capabilities');
+  saveApp = (a: Partial<AppInput>) => this.req<Capability>('/api/apps', { method: 'POST', body: JSON.stringify(a) });
+  setAppEnabled = (id: string, enabled: boolean) => this.req<{ enabled: boolean }>(`/api/apps/${id}`, { method: 'PUT', body: JSON.stringify({ enabled }) });
+  setAppToken = (id: string, token: string | null) => this.req<{ ok: boolean }>(`/api/apps/${id}/token`, { method: 'PUT', body: JSON.stringify({ token }) });
+  newWebhookSecret = (id: string) => this.req<{ url: string; secret: string }>(`/api/apps/${id}/webhook-secret`, { method: 'POST', body: '{}' });
+  deleteApp = (id: string) => this.req<{ deleted: boolean }>(`/api/apps/${id}`, { method: 'DELETE' });
 
   // ── Memoria ──
   memories = (o: { q?: string; category?: string; status?: string } = {}) => {

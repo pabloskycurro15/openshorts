@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Mic, Send, ShieldQuestion, Square } from 'lucide-react';
-import type { ChatEvent } from '@jarvis/shared';
+import type { ChatEvent, RiskLevel } from '@jarvis/shared';
 import { core } from '../lib/api';
+import { levelText } from '../lib/labels';
 import { readStore, writeStore } from '../lib/storage';
 import { useVoice } from '../voice/VoiceProvider';
 import { ModelSwitch } from './ModelSwitch';
@@ -16,7 +17,7 @@ export function CommandBar({ onSubtitle, onRoute }: { onSubtitle: (text: string,
   const voice = useVoice();
   const [input, setInput] = useState('');
   const [busy, setBusy] = useState(false);
-  const [approval, setApproval] = useState<{ approvalId: string; tool: string; risk: string } | null>(null);
+  const [approval, setApproval] = useState<{ approvalId: string; tool: string; risk: RiskLevel } | null>(null);
   const conv = useRef<string | null>(readStore<string | null>(CONV_KEY, null));
   const text = useRef('');
 
@@ -121,10 +122,10 @@ export function CommandBar({ onSubtitle, onRoute }: { onSubtitle: (text: string,
       {approval && (
         <div className="holo-pill mb-2 flex flex-wrap items-center gap-2 rounded-2xl px-4 py-2 text-sm" role="group" aria-label="Confirmación requerida">
           <ShieldQuestion size={16} className="text-accent" aria-hidden />
-          <span className="flex-1">JARVIS pide permiso para usar <span className="font-mono text-amber-200">{approval.tool}</span></span>
-          <button type="button" className="rounded-full bg-accent px-3 py-1 text-xs font-semibold text-on-accent" onClick={() => void core.resolveApproval(approval.approvalId, 'approved')}>Aprobar</button>
-          {(approval.risk === 'low' || approval.risk === 'medium') && <button type="button" className="rounded-full border border-accent/60 px-3 py-1 text-xs text-accent" onClick={() => void core.resolveApproval(approval.approvalId, 'approved_always')}>Siempre</button>}
-          <button type="button" className="rounded-full border border-danger/60 px-3 py-1 text-xs text-danger" onClick={() => void core.resolveApproval(approval.approvalId, 'denied')}>Denegar</button>
+          <span className="flex-1">JARVIS pide permiso para usar <span className="font-mono text-amber-200">{approval.tool}</span> <span className="text-xs text-muted">({levelText(approval.risk).toLowerCase()})</span></span>
+          <button type="button" className="rounded-full bg-accent px-3 py-1 text-xs font-semibold text-on-accent" onClick={() => void core.decide({ id: approval.approvalId, tool: approval.tool, risk: approval.risk }, 'approved')}>Aprobar</button>
+          {(approval.risk === 'low' || approval.risk === 'medium') && <button type="button" className="rounded-full border border-accent/60 px-3 py-1 text-xs text-accent" onClick={() => void core.decide({ id: approval.approvalId, tool: approval.tool, risk: approval.risk }, 'approved_always')}>Siempre</button>}
+          <button type="button" className="rounded-full border border-danger/60 px-3 py-1 text-xs text-danger" onClick={() => void core.decide({ id: approval.approvalId, tool: approval.tool, risk: approval.risk }, 'denied')}>Denegar</button>
         </div>
       )}
       <form onSubmit={submit} className="holo-pill flex items-center gap-2 rounded-full py-1.5 pr-1.5 pl-5">

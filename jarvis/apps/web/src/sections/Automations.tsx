@@ -20,6 +20,7 @@ const ALL_DAYS = [1, 2, 3, 4, 5, 6, 7];
 export function describeTrigger(t: Trigger): string {
   switch (t.type) {
     case 'daily': return t.days.length === 7 ? `Cada día a las ${t.time}` : `${t.days.map((d) => DAYS[d - 1]).join(' ')} a las ${t.time}`;
+    case 'monthly': return `${t.day === 31 ? 'El último día' : `El día ${t.day}`} de cada mes a las ${t.time}`;
     case 'interval': return t.minutes % 60 === 0 ? `Cada ${t.minutes / 60} h` : `Cada ${t.minutes} min`;
     case 'once': return `Una vez: ${t.at.replace('T', ' ')}`;
     case 'whatsapp': return `WhatsApp recibido${t.from ? ` de «${t.from}»` : ''}${t.contains ? ` con «${t.contains}»` : ''}`;
@@ -29,7 +30,7 @@ export function describeTrigger(t: Trigger): string {
     case 'webhook': return `Webhook de «${t.app}»${t.event ? ` (${t.event})` : ''}`;
   }
 }
-const TRIGGER_ICON: Record<Trigger['type'], typeof Clock> = { daily: CalendarClock, interval: Clock, once: CalendarClock, whatsapp: MessageCircle, gmail: Mail, condition: Cpu, manual: Play, webhook: Webhook };
+const TRIGGER_ICON: Record<Trigger['type'], typeof Clock> = { daily: CalendarClock, interval: Clock, monthly: CalendarClock, once: CalendarClock, whatsapp: MessageCircle, gmail: Mail, condition: Cpu, manual: Play, webhook: Webhook };
 
 const TEMPLATES: { title: string; hint: string; draft: Draft }[] = [
   { title: 'Buenos días por teléfono', hint: 'IA · 7:15 · te llama con el día', draft: { name: 'Buenos días por teléfono', description: 'Cambia TU_CIUDAD por tu ciudad o pueblo antes de guardar.', retries: 1, maxRunsPerDay: 1,
@@ -53,6 +54,31 @@ const TEMPLATES: { title: string; hint: string; draft: Draft }[] = [
 ];
 
 const EMPTY: Draft = { name: '', description: '', retries: 1, maxRunsPerDay: 24, trigger: { type: 'daily', time: '09:00', days: ALL_DAYS }, action: { mode: 'steps', steps: [{ tool: 'notify.send', args: { title: 'Recordatorio', body: '' } }] } };
+
+/** «Cada lunes a las 9 recuérdame…» → borrador para revisar. Se interpreta en el núcleo, sin IA ni coste. */
+function Phrase({ onDraft }: { onDraft: (d: Draft) => void }) {
+  const [text, setText] = useState('');
+  const [note, setNote] = useState<string | null>(null);
+  const submit = async (e: FormEvent) => {
+    e.preventDefault();
+    setNote(null);
+    try {
+      const r = await core.parseSchedule(text);
+      if (r.draft) onDraft({ ...r.draft });
+      else setNote(`Entiendo «${r.description}», pero falta qué tengo que hacer.`);
+    } catch (err) { setNote((err as Error).message); }
+  };
+  return (
+    <form onSubmit={submit}>
+      <label htmlFor="frase" className="mb-1 block text-sm text-ink">Escríbelo con tus palabras</label>
+      <div className="flex flex-wrap gap-2">
+        <input id="frase" className={`${input} min-w-0 flex-1 basis-64`} value={text} onChange={(e) => setText(e.target.value)} maxLength={1000} placeholder="Cada lunes a las 9 recuérdame revisar las facturas" />
+        <Button type="submit" tone="accent" disabled={text.trim().length < 5}>Preparar</Button>
+      </div>
+      {note ? <p role="alert" className="mt-1.5 text-xs text-warn">{note}</p> : <p className="mt-1.5 text-xs text-dim">También vale «el día 25 de cada mes a las 10», «mañana a las 5 de la tarde» o «cada 2 horas». Lo revisas antes de activarlo.</p>}
+    </form>
+  );
+}
 
 export function AutomationsSection() {
   const { data, error, refresh } = useCoreData(() => core.automations(), [], 4000);
@@ -89,6 +115,8 @@ export function AutomationsSection() {
         <Editor initial={editing.draft} id={editing.id} tools={tools ?? []} onClose={() => { setEditing(null); void refresh(); }} />
       ) : (
         <Panel title="Nueva automatización" icon={Sparkles} actions={<Button tone="accent" onClick={() => setEditing({ id: null, draft: structuredClone(EMPTY) })}><Plus size={14} aria-hidden /> Crear desde cero</Button>}>
+          <Phrase onDraft={(draft) => setEditing({ id: null, draft })} />
+          <p className="mt-5 mb-2 text-xs text-muted">O empieza con una plantilla:</p>
           <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
             {TEMPLATES.map((t) => (
               <button key={t.title} type="button" onClick={() => setEditing({ id: null, draft: structuredClone(t.draft) })}
@@ -213,7 +241,7 @@ function Editor({ initial, id, tools, onClose }: { initial: Draft; id: string | 
 
   const setTrigger = (type: Trigger['type']) => {
     const defs: Record<Trigger['type'], Trigger> = {
-      daily: { type: 'daily', time: '09:00', days: ALL_DAYS }, interval: { type: 'interval', minutes: 60 }, once: { type: 'once', at: new Date(Date.now() + 3600_000 - new Date().getTimezoneOffset() * 60_000).toISOString().slice(0, 16) },
+      daily: { type: 'daily', time: '09:00', days: ALL_DAYS }, interval: { type: 'interval', minutes: 60 }, monthly: { type: 'monthly', day: 1, time: '09:00' }, once: { type: 'once', at: new Date(Date.now() + 3600_000 - new Date().getTimezoneOffset() * 60_000).toISOString().slice(0, 16) },
       whatsapp: { type: 'whatsapp' }, gmail: { type: 'gmail', query: 'is:unread' }, condition: { type: 'condition', metric: 'cpu', above: 90, forMinutes: 5 }, manual: { type: 'manual' }, webhook: { type: 'webhook', app: 'mi-app' },
     };
     set({ trigger: defs[type] });
@@ -248,9 +276,9 @@ function Editor({ initial, id, tools, onClose }: { initial: Draft; id: string | 
         <fieldset className="space-y-2">
           <legend className="mb-1 text-xs font-medium tracking-wider text-accent-soft uppercase">Cuándo</legend>
           <div className="flex flex-wrap gap-1.5">
-            {(['daily', 'interval', 'once', 'gmail', 'whatsapp', 'condition', 'webhook', 'manual'] as const).map((k) => (
+            {(['daily', 'monthly', 'interval', 'once', 'gmail', 'whatsapp', 'condition', 'webhook', 'manual'] as const).map((k) => (
               <button key={k} type="button" onClick={() => setTrigger(k)} className={`rounded-full border px-2.5 py-1 text-xs ${t.type === k ? 'border-accent bg-accent/15 text-ink' : 'border-navy-600 text-muted hover:text-ink'}`}>
-                {{ daily: 'A una hora', interval: 'Cada cierto tiempo', once: 'Una vez', gmail: 'Correo nuevo', whatsapp: 'WhatsApp recibido', condition: 'Estado del equipo', webhook: 'Webhook de una app', manual: 'Manual' }[k]}
+                {{ daily: 'A una hora', monthly: 'Cada mes', interval: 'Cada cierto tiempo', once: 'Una vez', gmail: 'Correo nuevo', whatsapp: 'WhatsApp recibido', condition: 'Estado del equipo', webhook: 'Webhook de una app', manual: 'Manual' }[k]}
               </button>
             ))}
           </div>
@@ -262,6 +290,13 @@ function Editor({ initial, id, tools, onClose }: { initial: Draft; id: string | 
                   <input type="checkbox" className="sr-only" checked={t.days.includes(i + 1)} onChange={(e) => { const days = e.target.checked ? [...t.days, i + 1].sort() : t.days.filter((x) => x !== i + 1); if (days.length) set({ trigger: { ...t, days } }); }} />{label}
                 </label>
               ))}
+            </div>
+          )}
+          {t.type === 'monthly' && (
+            <div className="flex flex-wrap items-center gap-2 text-xs text-muted">
+              El día <select aria-label="Día del mes" className={input} value={t.day} onChange={(e) => set({ trigger: { ...t, day: Number(e.target.value) } })}>{Array.from({ length: 31 }, (_, i) => <option key={i} value={i + 1}>{i === 30 ? 'último' : i + 1}</option>)}</select>
+              a las <input aria-label="Hora" type="time" className={input} value={t.time} onChange={(e) => set({ trigger: { ...t, time: e.target.value } })} />
+              {t.day > 28 && t.day < 31 && <span className="text-dim">En los meses más cortos, el último día.</span>}
             </div>
           )}
           {t.type === 'interval' && <label className="flex items-center gap-2 text-xs text-muted">Cada <input type="number" min={5} className={`${input} w-24`} value={t.minutes} onChange={(e) => set({ trigger: { ...t, minutes: Number(e.target.value) } })} /> minutos {d.action.mode === 'ai' && <span className="text-dim">(mín. 30 con IA)</span>}</label>}

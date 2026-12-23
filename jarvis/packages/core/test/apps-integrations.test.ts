@@ -75,28 +75,34 @@ describe('Bóveda (solo lectura, con su API real de sesión)', () => {
   });
 });
 
-describe('CityPulse (API diseñada en su docs/04-integraciones.md)', () => {
-  it('envía la clave cp_ como Bearer y usa las rutas documentadas; 404 explica que aún no está publicada', async () => {
-    let published = false;
+describe('CityPulse (API v1 real: citypulse/supabase/functions/api-v1)', () => {
+  it('pide posibles clientes y locales con los parámetros de la API, y cuenta el motivo real de cada error', async () => {
+    const key = `cp_0a1b2c3d_${'e'.repeat(64)}`;
+    const err = (status: number, code: string, message: string) => ({ status, body: { error: { code, message } } });
     const api = await fakeApi((req) => {
-      if (!published) return { status: 404, body: { error: 'not_found' } };
-      if (req.headers.authorization !== 'Bearer cp_abc123_0123456789abcdefXYZ') return { status: 401 };
-      if (req.url === '/v1/data-status') return { status: 200, body: { sources: [] } };
-      if (req.url?.startsWith('/v1/opportunities?')) return { status: 200, body: { items: [{ id: 'o1', nature: 'hipótesis' }] } };
+      if (req.headers.authorization !== `Bearer ${key}`) return err(401, 'unauthorized', 'Clave de API no válida');
+      if (req.url === '/v1/data-status') return { status: 200, body: { data: { sources: [] } } };
+      if (req.url?.startsWith('/v1/prospects?')) return { status: 200, body: { data: { items: [{ ref: 'est:x', name: 'Bar Ejemplo' }], nextOffset: 20 } } };
+      if (req.url?.startsWith('/v1/places?')) return err(400, 'bad_request', 'sector no válido; valores: food_drink, accommodation');
+      if (req.method === 'POST') return err(403, 'forbidden', 'La clave no tiene el permiso prospects:write');
       return { status: 404 };
     });
     const j = setup(() => api.url);
     await j.start();
-    j.connectors.configure(USER, 'citypulse', { baseUrl: 'https://api.test', apiKey: 'cp_abc123_0123456789abcdefXYZ' });
-    const t = await j.connectors.enable(USER, 'citypulse');
-    expect(t.ok).toBe(false);
-    expect(t.detail).toMatch(/Fase 10/);
-    published = true;
+    j.connectors.configure(USER, 'citypulse', { baseUrl: 'https://api.test', apiKey: 'cp_mala' });
+    expect((await j.connectors.enable(USER, 'citypulse')).ok).toBe(false);
+    j.connectors.configure(USER, 'citypulse', { apiKey: `cp_0a1b2c3d_${'f'.repeat(64)}` });
+    expect((await j.connectors.enable(USER, 'citypulse')).detail).toMatch(/Clave de API no válida/);
+    j.connectors.configure(USER, 'citypulse', { apiKey: key });
     expect((await j.connectors.enable(USER, 'citypulse')).ok).toBe(true);
-    expect(await j.tools.invoke(USER, 'citypulse.opportunities', { city: 'nerja', sector: 'hosteleria' })).toMatchObject({ status: 'ok', output: { items: [{ id: 'o1' }] } });
-    expect(api.seen.at(-1)!.url).toBe('/v1/opportunities?city=nerja&sector=hosteleria');
+    expect(await j.tools.invoke(USER, 'citypulse.prospects', { cities: ['nerja', 'torrox'], needs: ['restauracion'], perNeed: 50 })).toMatchObject({ status: 'ok', output: { data: { nextOffset: 20 } } });
+    expect(api.seen.at(-1)!.url).toBe('/v1/prospects?cities=nerja%2Ctorrox&limit=20&need=restauracion&per_need=50');
+    expect(await j.tools.invoke(USER, 'citypulse.places', { city: 'nerja', sector: 'bares' })).toMatchObject({ status: 'error', error: expect.stringContaining('valores: food_drink') });
     expect(await j.tools.invoke(USER, 'citypulse.stats', { city: 'Nerja!' })).toMatchObject({ status: 'error' });
-    // El agente CityPulse queda disponible al activar su conector.
+    // Marcar un cliente es un cambio: un agente tiene que pedir permiso.
+    const id = '11111111-2222-4333-8444-555555555555';
+    expect((await j.tools.invoke({ kind: 'agent', id: 'citypulse' }, 'citypulse.mark_prospect', { id, status: 'client' }, { interactive: true })).status).toBe('pending_approval');
+    expect(await j.tools.invoke(USER, 'citypulse.mark_prospect', { id: `est:${id}`, status: 'client' })).toMatchObject({ status: 'error', error: expect.stringContaining('prospects:write') });
     expect(j.tasks.agents().find((a) => a.id === 'citypulse')!.status).toBe('idle');
   });
 });

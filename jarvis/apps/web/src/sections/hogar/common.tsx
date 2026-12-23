@@ -52,8 +52,12 @@ export interface FieldDef {
   /** Al vaciarlo se manda null (borra el dato) en lugar de omitirlo. */
   nullable?: boolean;
   wide?: boolean;
+  /** Dos por fila. */
+  half?: boolean;
   min?: number;
   step?: string;
+  /** No se ve al escribirlo. */
+  secret?: boolean;
 }
 
 const parse = (f: FieldDef, v: Value | undefined, had = false): unknown => {
@@ -94,11 +98,11 @@ export function Form({ id, fields, initial = {}, submit = 'Añadir', onSubmit, o
         if (f.type === 'check') return <label key={f.key} className="col-span-2 flex items-center gap-2 py-1.5 text-sm text-muted"><input type="checkbox" className="h-4 w-4 accent-[var(--accent)]" checked={!!v[f.key]} onChange={(e) => set(f.key, e.target.checked)} />{f.label}</label>;
         const common = { id: fid, required: f.required, value: String(v[f.key] ?? ''), className: inputCls };
         return (
-          <div key={f.key} className={f.wide ? 'col-span-2 sm:col-span-6' : f.type === undefined || f.type === 'text' || f.type === 'list' ? 'col-span-2 sm:col-span-3' : 'col-span-1 sm:col-span-2'}>
+          <div key={f.key} className={f.wide ? 'col-span-2 sm:col-span-6' : f.half ? 'col-span-1 sm:col-span-3' : f.type === undefined || f.type === 'text' || f.type === 'list' ? 'col-span-2 sm:col-span-3' : 'col-span-1 sm:col-span-2'}>
             <label htmlFor={fid} className="mb-1 block text-xs text-muted">{f.label}</label>
             {f.type === 'select' ? <select {...common} onChange={(e) => set(f.key, e.target.value)}>{f.options!.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select>
               : f.type === 'area' ? <textarea {...common} rows={4} placeholder={f.placeholder} onChange={(e) => set(f.key, e.target.value)} />
-                : <input {...common} type={f.type === 'date' ? 'date' : f.type === 'time' ? 'time' : 'text'} inputMode={f.type === 'number' ? 'decimal' : undefined} pattern={f.type === 'number' ? '[0-9]+([.,][0-9]+)?' : f.type === 'month-day' ? '[0-9]{1,2}[/\\-][0-9]{1,2}' : undefined}
+                : <input {...common} type={f.secret ? 'password' : f.type === 'date' ? 'date' : f.type === 'time' ? 'time' : 'text'} autoComplete={f.secret ? 'off' : undefined} inputMode={f.type === 'number' ? 'decimal' : undefined} pattern={f.type === 'number' ? '[0-9]+([.,][0-9]+)?' : f.type === 'month-day' ? '[0-9]{1,2}[/\\-][0-9]{1,2}' : undefined}
                   title={f.type === 'number' ? 'Un número' : f.type === 'month-day' ? 'Día/mes, por ejemplo 24/06' : undefined} placeholder={f.placeholder} onChange={(e) => set(f.key, e.target.value)} />}
           </div>
         );

@@ -21,6 +21,7 @@ import { TasksSection } from './sections/Tasks';
 import { AgentsSection } from './sections/Agents';
 import { ConnectorsSection } from './sections/Connectors';
 import { AutomationsSection } from './sections/Automations';
+import { AutopilotSection } from './sections/Autopilot';
 import { HogarSection } from './sections/Hogar';
 import { AdultPinHost } from './components/PinDialog';
 import { Toasts } from './components/Toasts';
@@ -57,6 +58,7 @@ export function App() {
       case 'hogar': return <HogarSection navigate={navigate} />;
       case 'conectores': return <ConnectorsSection />;
       case 'automatizaciones': return <AutomationsSection />;
+      case 'piloto': return <AutopilotSection navigate={navigate} />;
       case 'conversacion': return <ConversationSection navigate={navigate} />;
       default: return <PlannedSection section={section} />;
     }

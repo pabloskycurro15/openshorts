@@ -13,7 +13,7 @@ import { telegramConnector } from '../src/connectors/telegram';
 import { normalizePhone, whatsappConnector, WA_PREFIX, type WaRuntime, type WaSocket } from '../src/connectors/whatsapp';
 import { crc32, zipDirectory } from '../src/connectors/zip';
 import type { ConnectorDef } from '../src/connectors/framework';
-import { ScriptedProvider, text } from './fakes';
+import { ScriptedProvider, text, toolCall } from './fakes';
 import { tmpDir } from './helpers';
 
 const USER: Principal = { kind: 'user', id: 'owner' };
@@ -193,6 +193,176 @@ describe('Conectores: Telegram', () => {
     await vi_waitFor(() => sent.some((s) => s.text === 'Son las 10.'));
     expect(j.connectors.list()[0]!.status.pendingChats).toHaveLength(1);
     await j.connectors.disable(USER, 'telegram');
+  });
+});
+
+/** Telegram simulado: cola de entradas y registro de todo lo que manda el bot. */
+async function telegram(script: ConstructorParameters<typeof ScriptedProvider>[0] = [], chat: { id: number; type: string } = { id: 42, type: 'private' }) {
+  const queue: object[][] = [];
+  const api: { method: string; body: Record<string, unknown> }[] = [];
+  let n = 100;
+  const { f, calls } = fakeFetch((c) => {
+    const method = c.url.split('/').at(-1)!;
+    if (c.url.includes('/file/bot')) return { json: { audio: 'x' } };
+    if (method === 'getUpdates') return { json: { ok: true, result: queue.shift() ?? [] } };
+    api.push({ method, body: c.body as Record<string, unknown> });
+    if (method === 'getMe') return { json: { ok: true, result: { username: 'jarvis_bot' } } };
+    if (method === 'getFile') return { json: { ok: true, result: { file_path: 'voice/nota.oga' } } };
+    return { json: { ok: true, result: { message_id: ++n } } };
+  });
+  const { j, provider } = await setup({ connectors: [telegramConnector({ baseUrl: 'https://tg.test', pollTimeoutSec: 0 })], fetch: f, script });
+  j.ai.setApiKey(USER, 'sk-ant-api03-PRUEBA-0000000000000000');
+  j.connectors.configure(USER, 'telegram', { botToken: '123:ABC' });
+  await j.connectors.enable(USER, 'telegram');
+  let u = 0;
+  const from = { id: 42, first_name: 'Pablo' };
+  const say = (t: string, user = from) => queue.push([{ update_id: ++u, message: { message_id: u, chat, from: user, text: t } }]);
+  const tap = (data: string, user = from) => queue.push([{ update_id: ++u, callback_query: { id: `q${u}`, from: user, data, message: { message_id: 1, chat } } }]);
+  const voice = (v: object) => queue.push([{ update_id: ++u, message: { message_id: u, chat, from, voice: { file_id: 'f1', ...v } } }]);
+  const texts = () => api.filter((a) => a.method === 'sendMessage').map((a) => String(a.body.text));
+  return { j, provider, api, calls, say, tap, voice, texts };
+}
+
+describe('Conectores: Telegram 2.0', () => {
+  const authorize = (t: Awaited<ReturnType<typeof telegram>>) => t.j.connectors.action(USER, 'telegram', 'authorize', { chatId: '42' });
+  const buttons = (t: Awaited<ReturnType<typeof telegram>>) => t.api.filter((a) => a.method === 'sendMessage' && a.body.reply_markup).at(-1)?.body.reply_markup as { inline_keyboard: { text: string; callback_data: string }[][] };
+
+  it('órdenes: estado, tareas, programar un recordatorio, pausa y emergencia', async () => {
+    const t = await telegram();
+    await authorize(t);
+    for (const c of ['/status', '/agentes', '/models@jarvis_bot', '/tasks', '/report', '/autopilot', '/noexiste', '/constructor']) t.say(c);
+    await vi_waitFor(() => t.texts().length >= 9);
+    const all = t.texts().join('\n---\n');
+    expect(all).toContain('🟢 Funcionando');
+    expect(all).toContain('Claude Opus');
+    expect(all).toContain('Piloto automático: apagado');
+    expect(all).toContain('No conozco /noexiste');
+    expect(all).toContain('No conozco /constructor');
+    expect(t.provider.calls).toHaveLength(0); // las órdenes no gastan IA
+    t.say('/schedule cada lunes a las 9 recuérdame revisar las facturas');
+    await vi_waitFor(() => t.texts().some((x) => x.startsWith('✅ L a las 09:00')));
+    const a = t.j.automations.list()[0]!;
+    expect(a).toMatchObject({ enabled: true, action: { steps: [{ tool: 'telegram.send', args: { text: '⏰ Revisar las facturas' } }] } });
+    expect((await t.j.automations.runNow(USER, a.id)).status).toBe('ok');
+    expect(t.texts().at(-1)).toBe('⏰ Revisar las facturas');
+    t.say('/schedule cada día a las 8 hazme un resumen del correo');
+    await vi_waitFor(() => t.texts().some((x) => x.startsWith('📝')));
+    expect(t.j.automations.list().find((x) => x.action.mode === 'ai')!.enabled).toBe(false);
+    t.say('/schedule algún día');
+    await vi_waitFor(() => t.texts().some((x) => x.startsWith('No veo cuándo')));
+    t.say('/pause');
+    await vi_waitFor(() => t.j.proactive.paused());
+    t.say('/resume');
+    await vi_waitFor(() => !t.j.proactive.paused());
+    expect(t.j.audit.list({ limit: 50 }).find((e) => e.action === 'proactive.pause')!.principal).toEqual({ kind: 'user', id: 'telegram' });
+    t.j.permissions.setLockdown(USER, true);
+    t.say('/pause');
+    await vi_waitFor(() => t.texts().some((x) => x.includes('modo emergencia. Desactívalo')));
+    expect(t.j.proactive.paused()).toBe(false);
+  });
+
+  it('aprueba con un botón mientras la respuesta espera (sin bloquearse); nadie más puede pulsar', async () => {
+    const t = await telegram([toolCall('t1', 'fs.make_dir', { path: 'x' }), text('Listo.')]);
+    await authorize(t);
+    // Una herramienta que pide permiso: enviarse un Telegram.
+    (t.provider as unknown as { script: unknown[] }).script[0] = toolCall('t1', 'telegram.send', { text: 'hola' });
+    t.say('mándame un hola');
+    await vi_waitFor(() => !!buttons(t));
+    const [ok, no] = buttons(t).inline_keyboard[0]!;
+    expect([ok!.text, no!.text]).toEqual(['✅ Aprobar', '❌ Rechazar']);
+    expect(t.texts().at(-1)).toMatch(/JARVIS necesita tu permiso \(nivel 1\)[\s\S]*telegram\.send[\s\S]*hola/);
+    t.tap(ok!.callback_data, { id: 666, first_name: 'Intruso' });
+    await vi_waitFor(() => t.api.some((a) => a.method === 'answerCallbackQuery' && a.body.text === 'No tienes permiso.'));
+    expect(t.j.tools.listApprovals('pending')).toHaveLength(1);
+    t.tap(ok!.callback_data);
+    await vi_waitFor(() => t.texts().includes('Listo.'));
+    expect(t.texts()).toContain('hola');
+    expect(t.api.find((a) => a.method === 'editMessageText')!.body.text).toMatch(/✅ Aprobada$/);
+    // Pulsar otra vez no la repite.
+    t.tap(ok!.callback_data);
+    await vi_waitFor(() => t.api.some((a) => a.method === 'answerCallbackQuery' && String(a.body.text).includes('ya no está pendiente')));
+    expect(t.texts().filter((x) => x === 'hola')).toHaveLength(1);
+  });
+
+  it('nivel 3 pide dos toques; lo del PIN de un adulto no se aprueba por aquí; lo resuelto en la app se actualiza', async () => {
+    const t = await telegram();
+    await authorize(t);
+    const { defineTool } = await import('../src/tools/registry');
+    const { z } = await import('zod');
+    let done = 0;
+    const base = { parameters: z.object({}), sideEffects: true, risks: ['Se borra'], returns: 'x', execute: () => { done++; } };
+    t.j.tools.register(defineTool({ ...base, name: 'prueba.critica', description: 'Borra todo', permissions: ['prueba.critica'], risk: 'critical' }));
+    t.j.tools.register(defineTool({ ...base, name: 'prueba.puerta', description: 'Abre la puerta', permissions: ['prueba.puerta'], risk: 'high', space: 'home', adult: () => true }));
+    await t.j.tools.invoke(AGENT, 'prueba.critica', {}, { interactive: true });
+    await vi_waitFor(() => !!buttons(t));
+    t.tap(buttons(t).inline_keyboard[0]![0]!.callback_data);
+    await vi_waitFor(() => t.api.some((a) => a.method === 'editMessageReplyMarkup'));
+    expect(done).toBe(0);
+    const sure = (t.api.find((a) => a.method === 'editMessageReplyMarkup')!.body.reply_markup as ReturnType<typeof buttons>).inline_keyboard[0]![0]!;
+    t.tap(sure.callback_data);
+    await vi_waitFor(() => done === 1);
+    const r = await t.j.tools.invoke(AGENT, 'prueba.puerta', {}, { interactive: true }) as { approvalId: string };
+    await vi_waitFor(() => t.texts().at(-1)!.includes('prueba.puerta'));
+    expect(t.texts().at(-1)).toMatch(/datos de casa[\s\S]*PIN/);
+    expect(buttons(t).inline_keyboard[0]!.map((b) => b.text)).toEqual(['❌ Rechazar']);
+    t.tap(`a:${r.approvalId}`); // aunque alguien fabrique el botón
+    await vi_waitFor(() => t.texts().some((x) => x.includes('PIN de un adulto: apruébala')));
+    expect(done).toBe(1);
+    await t.j.tools.resolveApproval(USER, r.approvalId, 'denied');
+    await vi_waitFor(() => t.api.filter((a) => a.method === 'editMessageText').some((a) => String(a.body.text).endsWith('❌ Rechazada')));
+  });
+
+  it('notas de voz: se transcriben aquí y se contestan; las demasiado largas no', async () => {
+    const t = await telegram([text('Tienes una reunión.')]);
+    await authorize(t);
+    t.j.transcriber.transcribe = async (a) => { expect(a.length).toBeGreaterThan(0); return '¿Qué tengo hoy?'; };
+    t.voice({ duration: 900 });
+    await vi_waitFor(() => t.texts().some((x) => x.includes('muy larga')));
+    t.voice({ duration: 4, file_size: 9000 });
+    await vi_waitFor(() => t.texts().includes('Tienes una reunión.'));
+    expect(t.texts()).toContain('🎙 «¿Qué tengo hoy?»');
+    expect(t.calls.some((c) => c.url === 'https://tg.test/file/bot123:ABC/voice/nota.oga')).toBe(true);
+  });
+
+  it('en un grupo solo obedece a quien lo autorizó; los avisos llegan según tus preferencias', async () => {
+    const t = await telegram([], { id: -77, type: 'group' });
+    await expect(t.j.connectors.action(USER, 'telegram', 'authorize', { chatId: '-77' })).rejects.toThrow(/escribe antes/);
+    t.say('hola');
+    await vi_waitFor(() => (t.j.connectors.list()[0]!.status.pendingChats as unknown[]).length === 1);
+    await t.j.connectors.action(USER, 'telegram', 'authorize', { chatId: '-77' });
+    t.say('/status', { id: 666, first_name: 'Otro' });
+    await vi_waitFor(() => (t.j.connectors.list()[0]!.status.pendingChats as unknown[]).length === 1);
+    expect(t.texts()).toHaveLength(1);
+    t.say('/status');
+    await vi_waitFor(() => t.texts().length === 2);
+    t.j.bus.emit('notification', { title: 'Copia fallida', body: 'Sin espacio', source: 'backup' });
+    t.j.bus.emit('notification', { title: 'Rutina', body: '', source: 'automation' });
+    await vi_waitFor(() => t.texts().length === 3);
+    expect(t.texts().at(-1)).toBe('🔔 Copia fallida\nSin espacio');
+    t.j.notify.set(USER, { automation: { push: true, telegram: true } });
+    t.j.bus.emit('notification', { title: 'Rutina', body: '', source: 'automation' });
+    await vi_waitFor(() => t.texts().at(-1) === '🔔 Rutina');
+  });
+});
+
+describe('Transcripción local de audio', () => {
+  it('convierte con FFmpeg a 16 kHz y borra los temporales; sin FFmpeg lo explica', async () => {
+    const { LocalTranscriber } = await import('../src/voice/transcriber');
+    const { nodePlatform } = await import('../src/control/platform');
+    const ff = (await nodePlatform.run('ffmpeg', ['-version'], { timeoutMs: 8000, maxBytes: 4000 })).exitCode === 0;
+    await expect(new LocalTranscriber(tmpDir(), async () => null, nodePlatform).transcribe(new Uint8Array(10))).rejects.toThrow(/FFmpeg/);
+    if (!ff) return;
+    // 1 s de tono en WAV a 8 kHz: debe llegar como 16 000 muestras.
+    const pcm = Buffer.alloc(16_000);
+    for (let i = 0; i < 8000; i++) pcm.writeInt16LE(Math.round(8000 * Math.sin(i / 3)), i * 2);
+    const h = Buffer.alloc(44);
+    h.write('RIFF', 0); h.writeUInt32LE(36 + pcm.length, 4); h.write('WAVEfmt ', 8); h.writeUInt32LE(16, 16); h.writeUInt16LE(1, 20); h.writeUInt16LE(1, 22);
+    h.writeUInt32LE(8000, 24); h.writeUInt32LE(16_000, 28); h.writeUInt16LE(2, 32); h.writeUInt16LE(16, 34); h.write('data', 36); h.writeUInt32LE(pcm.length, 40);
+    let samples = 0;
+    const t = new LocalTranscriber(tmpDir(), async () => 'ffmpeg', nodePlatform, async () => async (a) => { samples = a.length; return 'hola'; });
+    expect(await t.transcribe(Buffer.concat([h, pcm]))).toBe('hola');
+    expect(Math.abs(samples - 16_000)).toBeLessThan(200);
+    await expect(t.transcribe(new Uint8Array(500))).rejects.toThrow(/No he podido leer/);
   });
 });
 

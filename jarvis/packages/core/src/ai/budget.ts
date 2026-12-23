@@ -53,6 +53,11 @@ export class Budget {
     return r.s;
   }
 
+  /** Gasto registrado con una etiqueta («tarea:<id>», «autopilot»…). */
+  spentBy(tag: string, since = ''): number {
+    return (this.db.prepare('SELECT COALESCE(SUM(cost_usd), 0) AS s FROM ai_usage WHERE conversation_id = ? AND ts >= ?').get(tag, since) as { s: number }).s;
+  }
+
   state(now = new Date()) {
     const limit = this.getSettings().monthlyLimitUsd;
     const spent = this.monthSpend(now);

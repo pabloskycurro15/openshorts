@@ -4,6 +4,7 @@ import type { AiProviderStatus, AiStatus, Effort } from '@jarvis/shared';
 import { Badge, Button, ErrorNote, Meter, Panel } from '../components/ui';
 import { core, formatUsd } from '../lib/api';
 import { useConnection } from '../lib/connection';
+import { ModelCatalogue } from '../components/ModelCatalogue';
 
 const EFFORTS: { v: Effort; label: string; hint: string }[] = [
   { v: 'low', label: 'Rápido', hint: 'Menos razonamiento, más barato' },
@@ -146,6 +147,8 @@ export function AiSettingsPanel() {
             })}
           </div>
         </fieldset>
+
+        <ModelCatalogue s={s} run={run} />
 
         <fieldset>
           <legend className="mb-2 text-xs tracking-wider text-dim uppercase">Nivel de razonamiento</legend>

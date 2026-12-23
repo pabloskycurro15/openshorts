@@ -21,6 +21,7 @@ import { registerHomeRoutes } from './home-routes';
 import { AdultAuthError } from '../home/access';
 import { registerConnectorRoutes } from './connector-routes';
 import { registerAutomationRoutes } from './automation-routes';
+import { registerAutopilotRoutes } from './autopilot-routes';
 import { registerDeviceRoutes } from './device-routes';
 import { registerMaintenanceRoutes } from './maintenance-routes';
 import { AuthThrottle } from '../security/devices';
@@ -176,6 +177,7 @@ export async function buildServer(j: Jarvis, token: string): Promise<FastifyInst
   } });
   registerConnectorRoutes(app, j);
   registerAutomationRoutes(app, j);
+  registerAutopilotRoutes(app, j);
   registerDeviceRoutes(app, j);
   registerMaintenanceRoutes(app, j);
 
