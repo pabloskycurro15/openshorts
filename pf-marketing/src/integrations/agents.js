@@ -3,11 +3,11 @@
 //  · PF PROJECT MANAGER: crear el proyecto de producción de una campaña (POST /v1/projects).
 //  · PF COMMERCE: importar un cliente desde una oportunidad (GET /v1/opportunities?q=).
 //  · JARVIS: avisos (POST /v1/agent-results). SUPOSICIÓN hasta conocer su API.
-// PF DESIGN y el agente de Investigación aún no existen: reciben solicitudes por GET /v1/handoffs (vía JARVIS).
+// PF DESIGN y PF RESEARCH recogen sus encargos en GET /v1/handoffs y los devuelven en /v1/handoffs/{id}/complete.
 import { IntegrationError, agentRequest } from './http.js'
 
-export const AGENT_NAMES = { 'pf-quality': 'PF QUALITY', 'pf-project-manager': 'PF PROJECT MANAGER', 'pf-commerce': 'PF COMMERCE', 'pf-design': 'PF DESIGN', 'research-agent': 'Agente de Investigación', jarvis: 'JARVIS' }
-export const EXISTS = { 'pf-quality': true, 'pf-project-manager': true, 'pf-commerce': true, 'pf-design': false, 'research-agent': false, jarvis: true }
+export const AGENT_NAMES = { 'pf-quality': 'PF QUALITY', 'pf-project-manager': 'PF PROJECT MANAGER', 'pf-commerce': 'PF COMMERCE', 'pf-design': 'PF DESIGN', 'research-agent': 'PF RESEARCH (Investigación)', jarvis: 'JARVIS' }
+export const EXISTS = { 'pf-quality': true, 'pf-project-manager': true, 'pf-commerce': true, 'pf-design': true, 'research-agent': true, jarvis: true }
 
 export class Integrations {
   constructor(config, { fetchImpl, sleep } = {}) {

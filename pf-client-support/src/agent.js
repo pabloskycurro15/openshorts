@@ -27,7 +27,7 @@ export class TaskError extends Error {
 }
 const uid = (p) => `${p}_${crypto.randomUUID()}`
 const J = (s, d = null) => (s ? JSON.parse(s) : d)
-const str = (v, max) => (v === undefined || v === null ? null : String(v).trim().slice(0, max) || null)
+const str = (v, max) => (v === undefined || v === null || typeof v === 'object' ? null : String(v).trim().slice(0, max) || null)
 const sha = (s) => crypto.createHash('sha256').update(String(s)).digest('hex')
 const oneOf = (v, map, field) => {
   if (v === undefined || v === null || v === '') return null
@@ -106,7 +106,7 @@ export class Agent {
 
   // ---------- historial por consulta ----------
   history(ticketId, clientId, action, detail, actor) {
-    this.db.prepare('insert into history (ticket_id, client_id, action, detail, actor, at) values (?, ?, ?, ?, ?, ?)').run(ticketId, clientId, action, detail ? String(detail).slice(0, 1000) : null, String(actor).slice(0, 80), this.now())
+    this.db.prepare('insert into history (ticket_id, client_id, action, detail, actor, at) values (?, ?, ?, ?, ?, ?)').run(ticketId, clientId, action, detail ? String(detail).slice(0, 5000) : null, String(actor).slice(0, 80), this.now())
   }
 
   // ---------- clientes (solo lo necesario: nombre del negocio y, opcional, el nombre de pila del contacto) ----------
@@ -486,7 +486,7 @@ export class Agent {
     if (!text) throw new TaskError(400, 'Falta text')
     const author = str(body.author ?? by, 80)
     const shareable = body.shareable !== false
-    this.history(id, t.client_id, shareable ? 'confirmado_responsable' : 'informe_interno', JSON.stringify({ text: maskPersonal(text).text, author }), author)
+    this.history(id, t.client_id, shareable ? 'confirmado_responsable' : 'informe_interno', JSON.stringify({ text: maskPersonal(text).text.slice(0, 2000), author }), author)
     if (t.status === 'nueva' || t.status === 'pendiente') this.db.prepare("update tickets set status = 'en_curso', version = version + 1, updated_at = ? where id = ?").run(this.now(), id)
     this.publish({ status: 'completado', taskId: id, activity: `${author} informó sobre «${t.subject}»`, progress: 100 })
     return this.getTicket(id)
@@ -560,7 +560,7 @@ export class Agent {
       const { system, prompt } = modelPrompt({ ...base, messages: ctx.messages })
       const out = await this.models.run({ role: 'respuesta', system, prompt, maxTokens: 700, taskId: t.id })
       if (out.text) {
-        const w = checkDraft(out.text, { sourcesText: ctx.sourcesText, otherClientNames: ctx.otherClientNames })
+        const w = checkDraft(out.text, { sourcesText: ctx.sourcesText, otherClientNames: ctx.otherClientNames, quoted: t.subject })
         if (w.some((x) => x.blocking)) notes.push(`El texto de ${out.modelId} se descartó (${w.map((x) => `${x.label}: «${x.text}»`).join('; ')}); se usa la plantilla`)
         else {
           body = out.text.trim()
@@ -568,7 +568,7 @@ export class Agent {
         }
       } else notes.push(`Sin modelo disponible (${out.tried.map((x) => `${x.id}: ${x.skipped ?? x.error}`).join('; ') || 'ninguno configurado'}); se usa la plantilla`)
     }
-    const warnings = checkDraft(body, { sourcesText: ctx.sourcesText, otherClientNames: ctx.otherClientNames })
+    const warnings = checkDraft(body, { sourcesText: ctx.sourcesText, otherClientNames: ctx.otherClientNames, quoted: t.subject })
     const id = uid('drf')
     const now = this.now()
     tx(this.db, () => {
@@ -592,7 +592,7 @@ export class Agent {
     if (!text) throw new TaskError(400, 'Falta el texto')
     const t = this.requireTicket(d.ticket_id)
     const ctx = this.draftContext(t)
-    const warnings = checkDraft(text, { sourcesText: ctx.sourcesText, otherClientNames: ctx.otherClientNames })
+    const warnings = checkDraft(text, { sourcesText: ctx.sourcesText, otherClientNames: ctx.otherClientNames, quoted: t.subject })
     const now = this.now()
     tx(this.db, () => {
       this.db.prepare("update drafts set body = ?, version = version + 1, warnings_json = ?, status = 'borrador', hash = ?, approved_by = null, approved_at = null, approved_hash = null, quality_json = null, updated_at = ? where id = ?").run(text, JSON.stringify(warnings), sha(text), now, id)
@@ -629,6 +629,9 @@ export class Agent {
     const who = this.verifyAuthorizer(passphrase)
     const t = this.requireTicket(d.ticket_id)
     const now = this.now()
+    // Solo una respuesta aprobada por consulta: la anterior sin enviar queda sustituida (evita mandar dos).
+    const replaced = this.db.prepare("update drafts set status = 'sustituida', updated_at = ? where ticket_id = ? and status = 'aprobada' and id != ?").run(now, t.id, id).changes
+    if (replaced) this.history(t.id, t.client_id, 'sustituida', 'La respuesta aprobada anterior (sin enviar) queda sustituida por esta', who)
     this.db.prepare("update drafts set status = 'aprobada', approved_by = ?, approved_at = ?, approved_hash = ?, decision_note = ?, updated_at = ? where id = ?").run(who, now, d.hash, str(note, 500), now, id)
     this.history(t.id, t.client_id, 'aprobada', `Borrador v${d.version} aprobado por ${who}${blocking.length ? ` asumiendo: ${blocking.map((w) => `«${w.text}»`).join(', ')}` : ''}. PF CLIENT SUPPORT no lo envía: lo envía una persona.`, who)
     this.publish({ status: 'completado', taskId: id, activity: `Respuesta aprobada por ${who}: lista para que una persona la envíe`, progress: 100 })
@@ -715,7 +718,7 @@ export class Agent {
       throw new TaskError(502, e.message)
     }
     if (typeof r?.body !== 'string' || typeof r?.subject !== 'string') throw new TaskError(502, 'PF EMAIL WRITER no devolvió asunto y texto')
-    const out = this.editDraft(id, { body: r.body, reason: `Correo preparado por PF EMAIL WRITER (${r.generator ?? 'plantilla'})` }, by)
+    const out = this.editDraft(id, { body: r.body, version: d.version, reason: `Correo preparado por PF EMAIL WRITER (${r.generator ?? 'plantilla'})` }, by)
     const writer = { id: r.id ?? null, generator: r.generator ?? null, checks: Array.isArray(r.checks) ? r.checks : [], notes: Array.isArray(r.notes) ? r.notes : [], version: out.version, at: this.now() }
     // Lo que el Writer bloquea también bloquea aquí la aprobación, hasta que una persona corrija el texto.
     const writerBlocks = writer.checks.filter((c) => c.level === 'bloqueo').map((c) => ({ code: `writer_${c.code}`, label: `PF EMAIL WRITER: ${c.message}`, text: '', blocking: true }))
@@ -735,7 +738,7 @@ export class Agent {
     const body = {
       sourceAgent: AGENT_ID, workType: 'email', project: t.project_id ? this.requireProject(t.project_id).name : client.name, title: `Respuesta de soporte · ${t.subject}`,
       request: { text: `Responder a esta consulta de un cliente de PF Digital:\n${first}`, requirements: [{ text: 'No inventar soluciones, plazos ni compromisos que no estén en las fuentes', essential: true }, { text: 'No pedir contraseñas', essential: true }, { text: 'Tono claro, cercano y profesional' }, { text: 'Pedir la información que falte' }], demo: Boolean(t.example) },
-      result: { body: d.body, sources: J(d.sources_json, []) }, meta: { businessName: client.name }, example: Boolean(t.example),
+      result: { subject: d.email_subject ?? `Re: ${t.subject}`, body: d.body, sources: J(d.sources_json, []) }, meta: { businessName: client.name, purpose: 'soporte' }, example: Boolean(t.example),
     }
     let r
     try {

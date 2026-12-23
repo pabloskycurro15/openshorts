@@ -1,5 +1,6 @@
 // Entrada de negocios: API de CITYPULSE, CSV (el que exporta CITYPULSE u otro), JSON manual y ejemplos.
 // Solo se guardan los datos del negocio necesarios para investigarlo.
+import { CITYPULSE_HELP, citypulseFilter, cityCodes, collectProspects } from './citypulse.js'
 import crypto from 'node:crypto'
 import { parseCsv } from './csv.js'
 import { norm, normalizeUrl } from './normalize.js'
@@ -133,16 +134,27 @@ export function parseRows(kind, payload) {
 // GET /v1/prospects de CITYPULSE (solo lectura; necesita una clave con places:read).
 export async function fetchCitypulseProspects(config, query = {}, fetchImpl = globalThis.fetch) {
   if (!config.citypulse.url || !config.citypulse.key) throw new ImportError('Falta CITYPULSE_API_URL o CITYPULSE_API_KEY en la configuración')
-  const qs = new URLSearchParams()
+  // «peluquerías» o «Nerja» se traducen a los códigos de CITYPULSE; si no se distingue ese tipo, se dice.
+  const filter = query.sector ? citypulseFilter(query.sector) : null
+  if (query.sector && !filter) throw new ImportError(`«${str(query.sector, 60)}»: ${CITYPULSE_HELP}`)
+  const cities = query.cities ? cityCodes(query.cities) : ''
+  if (query.cities && !cities) throw new ImportError('Municipio no válido')
   const limit = Math.min(100, Math.max(1, Number.parseInt(query.limit ?? 20, 10) || 20))
-  qs.set('limit', String(limit))
-  if (query.cities) qs.set('cities', String(query.cities))
-  if (query.offset) qs.set('offset', String(Number.parseInt(query.offset, 10) || 0))
-  if (query.need) qs.set('need', String(query.need))
-  if (query.sector) qs.set('sector', String(query.sector))
+  const offset = Math.max(0, Number.parseInt(query.offset, 10) || 0)
+  if (filter?.categories) {
+    const r = await collectProspects((params) => prospectsPage(config, params, fetchImpl), { cities, filter, limit, offset })
+    // Solo se sabe el total de la categoría si se ha leído la lista entera.
+    return { items: r.items, nextOffset: r.nextOffset, candidates: r.complete && !offset ? r.items.length : null }
+  }
+  const need = query.need || filter?.need
+  const body = await prospectsPage(config, { limit: String(limit), ...(cities ? { cities } : {}), ...(offset ? { offset: String(offset) } : {}), ...(need ? { need: String(need) } : {}), ...(filter?.sector ? { sector: filter.sector } : {}) }, fetchImpl)
+  return { items: body.items, nextOffset: body.nextOffset ?? null, candidates: body.candidates ?? null }
+}
+
+async function prospectsPage(config, params, fetchImpl) {
   let res
   try {
-    res = await fetchImpl(`${config.citypulse.url}/v1/prospects?${qs}`, {
+    res = await fetchImpl(`${config.citypulse.url}/v1/prospects?${new URLSearchParams(params)}`, {
       headers: { authorization: `Bearer ${config.citypulse.key}`, accept: 'application/json' },
       signal: AbortSignal.timeout(30000),
     })
@@ -155,5 +167,5 @@ export async function fetchCitypulseProspects(config, query = {}, fetchImpl = gl
   if (res.status === 403) throw new ImportError('La clave de CITYPULSE no tiene el permiso places:read (403)')
   if (res.status === 429) throw new ImportError('Límite de llamadas de CITYPULSE alcanzado (429): espera un minuto')
   if (res.status !== 200 || !Array.isArray(body?.items)) throw new ImportError(`CITYPULSE respondió HTTP ${res.status}`)
-  return { items: body.items, nextOffset: body.nextOffset ?? null, candidates: body.candidates ?? null }
+  return body
 }

@@ -29,7 +29,7 @@ test('Resend: 5xx y red → incierto; 4xx → rechazado; sin exponer la clave', 
   const r = await resend(fakeFetch(() => ({ status: 403, json: { message: `domain not verified for ${KEY}` } }))).send(msg)
   assert.equal(r.outcome, 'rechazado')
   assert.doesNotMatch(r.detail, /re_FAKE/)
-  assert.equal((await resend(fakeFetch(() => ({ status: 409, json: { message: 'idempotency conflict' } }))).send(msg)).outcome, 'rechazado')
+  assert.equal((await resend(fakeFetch(() => ({ status: 409, json: { message: 'idempotency conflict' } }))).send(msg)).outcome, 'incierto') // hubo otro intento: pudo salir
 })
 
 test('Resend: comprobar un incierto buscando en la lista de envíos', async () => {

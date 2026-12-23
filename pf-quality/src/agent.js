@@ -38,7 +38,10 @@ export class Agent {
     Object.assign(this, { db, config, models, integrations, weights, now })
     this.queue = Promise.resolve()
     this.listeners = new Set()
-    // Revisiones cortadas por un reinicio: quedan en error (se pueden repetir).
+  }
+
+  // Solo al arrancar el servidor (no desde la consola). Revisiones cortadas por un reinicio: quedan en error (se pueden repetir).
+  recoverInterrupted() {
     const cut = this.db.prepare("select id, chain_id from reviews where status in ('pendiente', 'revisando')").all()
     for (const r of cut) {
       this.db.prepare("update reviews set status = 'error', error = 'Interrumpida por un reinicio del servidor', finished_at = ? where id = ?").run(this.now(), r.id)
@@ -102,6 +105,11 @@ export class Agent {
     return a.name
   }
 
+  // Rondas gastadas: una revisión que falló por un error técnico (agente caído, reinicio) no cuenta.
+  completedRounds(chainId) {
+    return this.db.prepare("select count(*) n from reviews where chain_id = ? and status = 'completada'").get(chainId).n
+  }
+
   // ---------- recepción de trabajos ----------
   requireChain(id) {
     const c = this.db.prepare('select * from chains where id = ?').get(id)
@@ -124,7 +132,7 @@ export class Agent {
     if (body.chainId) {
       chain = this.requireChain(String(body.chainId))
       const rounds = chain.max_rounds + chain.extra_rounds
-      const done = this.db.prepare('select count(*) n from reviews where chain_id = ?').get(chain.id).n
+      const done = this.completedRounds(chain.id)
       if (chain.status === 'esperando_humano') throw new TaskError(409, `Se alcanzó el límite de ${rounds} ronda(s). Hace falta que una persona decida (ronda extra, aceptar o cerrar).`)
       if (chain.status === 'en_revision') throw new TaskError(409, 'La versión anterior todavía se está revisando')
       if (!OPEN_FOR_VERSION.includes(chain.status)) throw new TaskError(409, `Este trabajo está cerrado (${CHAIN_STATUS[chain.status]}): no admite nuevas versiones`)
@@ -276,7 +284,8 @@ export class Agent {
       }
       const rounds = chain.max_rounds + chain.extra_rounds
       const approved = ['APPROVED', 'APPROVED_WITH_NOTES'].includes(dec.decision)
-      const limit = !approved && row.version >= rounds
+      const used = this.completedRounds(chain.id) + 1
+      const limit = !approved && used >= rounds
       const requiresHuman = limit || dec.decision === 'INSUFFICIENT_EVIDENCE' || issues.some((i) => i.check === 'credenciales' || (i.severity === 'critico' && i.origin !== 'automática'))
       const chainStatus = dec.decision === 'APPROVED' ? 'aprobado' : dec.decision === 'APPROVED_WITH_NOTES' ? 'aprobado_con_notas' : limit ? 'esperando_humano' : dec.decision === 'INSUFFICIENT_EVIDENCE' ? 'evidencia_insuficiente' : 'pendiente_correccion'
       if (limit) dec.reasons.push(`Se han agotado las ${rounds} ronda(s) de corrección: el ciclo se detiene y decide una persona`)
@@ -284,7 +293,7 @@ export class Agent {
       const out = {
         version: row.version, workType: sub.workType, sourceAgent: sub.sourceAgent, score: sc.score, coverage: sc.coverage, criteria: sc.criteria, unevaluated: sc.unevaluated,
         decision: dec.decision, decisionLabel: DECISIONS[dec.decision], reasons: dec.reasons, requirementsMet: dec.requirementsMet, requiresHuman,
-        issues, requirements, constraints, checks: results, pending: pend, comparison, roundsUsed: row.version, roundsMax: rounds,
+        issues, requirements, constraints, checks: results, pending: pend, comparison, roundsUsed: used, roundsMax: rounds,
         model: { ...model, calls: usage.calls, costUsd: usage.cost }, context: { format: ctx.format, chars: ctx.text.length, items: ctx.items?.length ?? null, files: Object.keys(ctx.files).length },
         example: Boolean(sub.example),
       }
@@ -400,7 +409,7 @@ export class Agent {
     const o = JSON.parse(r.result_json)
     const by = {}
     for (const i of o.issues) (by[i.responsible] ??= []).push({ id: i.id, severity: i.severity, description: i.description, fix: i.fix, part: i.location })
-    const left = c.max_rounds + c.extra_rounds - r.version
+    const left = c.max_rounds + c.extra_rounds - this.completedRounds(c.id)
     return {
       chainId: c.id, version: r.version, decision: o.decision, byAgent: by, acceptsNewVersion: OPEN_FOR_VERSION.includes(c.status), roundsLeft: Math.max(0, left), chainStatus: c.status,
       instructions: OPEN_FOR_VERSION.includes(c.status) ? 'Envía la versión corregida a POST /v1/reviews con { chainId, result }.' : c.status === 'esperando_humano' ? 'Límite de rondas alcanzado: una persona debe decidir (POST /v1/chains/{id}/decision).' : 'El trabajo no necesita más versiones.',

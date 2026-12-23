@@ -56,7 +56,7 @@ test('API: token, envío, informe, correcciones, exportaciones y manifiesto', as
   assert.equal((await call('/v1/reviews/rev_no')).status, 404)
   assert.equal((await call('/v1/nada')).status, 404)
   const st = await call('/v1/status')
-  assert.equal(st.body.integrations.length, 13)
+  assert.equal(st.body.integrations.length, 14)
   assert.ok(st.body.models.models.every((m) => !m.available || m.provider === 'ollama'))
 })
 

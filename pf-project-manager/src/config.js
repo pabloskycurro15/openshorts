@@ -17,7 +17,7 @@ export const PLANNERS = ['plantilla', 'auto', 'modelo']
 // En v0.1 solo se llama de verdad a PF QUALITY (revisiones) y a JARVIS (avisos); el resto recibe sus
 // tareas a través de JARVIS (GET /v1/assignments), que sigue siendo el coordinador principal.
 export const AGENT_ENV = {
-  'research-agent': 'RESEARCH_AGENT', 'programming-agent': 'PROGRAMMING_AGENT', 'documents-agent': 'DOCUMENTS_AGENT', 'productivity-agent': 'PRODUCTIVITY_AGENT',
+  'pf-design': 'DESIGN', 'research-agent': 'RESEARCH_AGENT', 'programming-agent': 'PROGRAMMING_AGENT', 'documents-agent': 'DOCUMENTS_AGENT', 'productivity-agent': 'PRODUCTIVITY_AGENT',
   'analysis-agent': 'ANALYSIS_AGENT', 'system-agent': 'SYSTEM_AGENT', 'automation-agent': 'AUTOMATION_AGENT', 'integrations-agent': 'INTEGRATIONS_AGENT',
   'pf-commerce': 'COMMERCE', 'pf-contact-researcher': 'CR', 'pf-email-writer': 'WRITER', 'pf-email-sender': 'SENDER', 'pf-quality': 'QUALITY',
   'pf-prompt': 'PF_PROMPT', citypulse: 'CITYPULSE', jarvis: 'JARVIS',

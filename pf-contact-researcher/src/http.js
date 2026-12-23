@@ -17,11 +17,16 @@ export function isPrivateAddress(ip) {
   if (net.isIPv4(ip)) {
     const [a, b] = ip.split('.').map(Number)
     return a === 10 || a === 127 || a === 0 || (a === 169 && b === 254) || (a === 172 && b >= 16 && b <= 31) ||
-      (a === 192 && b === 168) || (a === 100 && b >= 64 && b <= 127) || a >= 224
+      (a === 192 && b === 168) || (a === 100 && b >= 64 && b <= 127) || (a === 198 && (b === 18 || b === 19)) || a >= 224
   }
   const v = ip.toLowerCase()
-  if (v.startsWith('::ffff:')) return isPrivateAddress(v.slice(7))
-  return v === '::1' || v === '::' || v.startsWith('fc') || v.startsWith('fd') || v.startsWith('fe80')
+  // IPv4 dentro de IPv6 (::ffff:127.0.0.1, que las URL escriben ::ffff:7f00:1, y 64:ff9b::/96).
+  const m = /^(?:::(?:ffff:(?:0:)?)?|64:ff9b::)(?:(\d+\.\d+\.\d+\.\d+)|([0-9a-f]{1,4}):([0-9a-f]{1,4}))$/.exec(v)
+  if (m) {
+    const [hi, lo] = [parseInt(m[2], 16), parseInt(m[3], 16)]
+    return isPrivateAddress(m[1] ?? `${hi >> 8}.${hi & 255}.${lo >> 8}.${lo & 255}`)
+  }
+  return !/^[23][0-9a-f]{3}:/.test(v) // solo 2000::/3 es público: fuera quedan ::1, fc00::/7, fe80::/10, multidifusión…
 }
 
 // Ritmo mínimo entre peticiones a la misma clave (fuente o dominio).
@@ -63,10 +68,12 @@ export function createHttp({ fetchImpl = globalThis.fetch, lookup = dns.lookup, 
   }
 
   // Descarga texto siguiendo hasta 5 redirecciones, comprobando cada salto.
-  async function fetchText(url, { timeoutMs = 12000, maxBytes = 1_500_000, accept = 'text/html,application/xhtml+xml', headers = {}, method = 'GET', body } = {}) {
+  async function fetchText(url, { timeoutMs = 12000, maxBytes = 1_500_000, accept = 'text/html,application/xhtml+xml', headers = {}, method = 'GET', body, robots = false } = {}) {
     let current = url
     for (let hop = 0; hop <= 5; hop++) {
       await assertPublic(current)
+      // Con robots: true, cada salto se comprueba antes de leerlo.
+      if (robots && !(await robotsAllows(current))) throw new SourceError('robots', `el robots.txt de ${hostLabel(current)} no permite leer esa página (o no se ha podido comprobar)`)
       const ctrl = new AbortController()
       const timer = setTimeout(() => ctrl.abort(), timeoutMs)
       let res
@@ -78,7 +85,12 @@ export function createHttp({ fetchImpl = globalThis.fetch, lookup = dns.lookup, 
       }
       if (res.status >= 300 && res.status < 400 && res.headers.get('location')) {
         clearTimeout(timer)
-        current = new URL(res.headers.get('location'), current).toString()
+        await res.body?.cancel().catch(() => {})
+        const next = URL.parse(res.headers.get('location'), current)
+        if (!next) throw new SourceError('bad_response', `${hostLabel(current)} redirige a una dirección no válida`)
+        // Las cabeceras con claves no se mandan a otro servidor.
+        if (next.origin !== new URL(current).origin) headers = {}
+        current = next.toString()
         method = 'GET'
         body = undefined
         continue
@@ -174,17 +186,32 @@ export function parseRobots(text, userAgent) {
       if (current && (field === 'allow' || field === 'disallow')) current.rules.push({ allow: field === 'allow', path: value })
     }
   }
-  const mine = groups.filter((g) => g.agents.some((a) => a !== '*' && token.includes(a)))
+  const mine = groups.filter((g) => g.agents.some((a) => a && a !== '*' && token.includes(a)))
   const chosen = mine.length ? mine : groups.filter((g) => g.agents.includes('*'))
   // «Disallow:» vacío significa «todo permitido»: no aporta reglas.
   return chosen.flatMap((g) => g.rules).filter((r) => r.path !== '')
 }
 
+// Patrón de robots.txt («*» y «$» final) sin expresiones regulares: un robots.txt malicioso no puede bloquear el proceso.
+function pathMatches(pattern, path) {
+  const end = pattern.endsWith('$')
+  const parts = (end ? pattern.slice(0, -1) : pattern).split('*')
+  if (!path.startsWith(parts[0])) return false
+  let pos = parts[0].length
+  for (const part of parts.slice(1, -1)) {
+    const at = path.indexOf(part, pos)
+    if (at < 0) return false
+    pos = at + part.length
+  }
+  if (parts.length === 1) return !end || path.length === pos
+  const last = parts.at(-1)
+  return end ? path.length - last.length >= pos && path.endsWith(last) : path.indexOf(last, pos) >= 0
+}
+
 export function robotsDecision(rules, path) {
   let best = null
   for (const r of rules) {
-    const re = new RegExp('^' + r.path.replace(/[.+?^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '.*').replace(/\\\$$/, '$'))
-    if (re.test(path) && (!best || r.path.length > best.path.length || (r.path.length === best.path.length && r.allow))) best = r
+    if (pathMatches(r.path, path) && (!best || r.path.length > best.path.length || (r.path.length === best.path.length && r.allow))) best = r
   }
   return best ? best.allow : true
 }

@@ -1,6 +1,7 @@
 // Web oficial del negocio: solo se lee si alguna fuente la ha señalado (CITYPULSE/OSM/Google).
 // Se comprueba que la web menciona el negocio antes de tomar ningún dato de ella.
 // Como máximo 3 páginas por web (inicio + contacto), respetando robots.txt y 1,5 s entre peticiones.
+import { cut, dropComments } from '../html.js'
 import { SourceError } from '../http.js'
 import {
   NAME_MATCH, addressMatches, displayPhone, emailKind, extractEmails, hostOf, isDirectoryHost, norm, normalizeEmail, normalizePhone,
@@ -97,9 +98,14 @@ export function createWebsiteProvider({ id = 'website', label = 'Web oficial', o
 async function fetchPage(http, url) {
   const u = normalizeUrl(url)
   if (!u) return { skip: `URL no válida: ${url}` }
-  if (!(await http.robotsAllows(u))) return { skip: `${hostOf(u)}: robots.txt no permite leer ${new URL(u).pathname}` }
   await http.limiter.wait(`site:${hostOf(u)}`, 1500)
-  const r = await http.fetchText(u)
+  let r
+  try {
+    r = await http.fetchText(u, { robots: true })
+  } catch (e) {
+    if (e.code !== 'robots') throw e
+    return { skip: `${hostOf(u)}: robots.txt no permite leer ${new URL(u).pathname}` }
+  }
   if (r.status >= 500) throw new SourceError('http', `${hostOf(u)} respondió HTTP ${r.status}`, { retryable: true, status: r.status })
   if (r.status !== 200) return { skip: `${hostOf(u)}: HTTP ${r.status}` }
   if (!/html/i.test(r.contentType) && !/^\s*</.test(r.text)) return { skip: `${hostOf(u)}: no es una página HTML` }
@@ -113,7 +119,7 @@ export const decodeEntities = (s) => String(s).replace(/&(#x[0-9a-f]+|#\d+|[a-z]
     const n = e[1].toLowerCase() === 'x' ? Number.parseInt(e.slice(2), 16) : Number.parseInt(e.slice(1), 10)
     return Number.isFinite(n) && n > 0 && n < 0x110000 ? String.fromCodePoint(n) : m
   }
-  return ENT[e] ?? m
+  return Object.hasOwn(ENT, e) ? ENT[e] : m
 })
 
 // Cloudflare oculta los correos como data-cfemail="<hex>".
@@ -127,15 +133,28 @@ export function decodeCfEmail(hex) {
 
 const PHONE_CONTEXT = /(?:tel[eé]fono|tel[eé]f\.?|tlf\.?|tfno\.?|tel\.|tel:|phone|m[oó]vil|whatsapp|ll[aá]manos|call us|reservas|reservations|☎|📞)\s*[:.]?\s*((?:\+|00)?\s?(?:34)?[\s.\-]?\(?[6789](?:[\s.\-)]?\d){8})/gi
 
+// Un enlace mal escrito («mailto:%») no debe tirar la lectura de toda la página.
+const safeDecode = (s) => {
+  try {
+    return decodeURIComponent(s)
+  } catch {
+    return s
+  }
+}
+
 export function parseHtml(html, pageUrl) {
-  const raw = String(html ?? '')
-  const titleM = /<title[^>]*>([\s\S]*?)<\/title>/i.exec(raw)
+  // Sin comentarios: un teléfono dentro de un comentario no está publicado.
+  const raw = dropComments(String(html ?? ''))
+  const scripts = []
+  const visible = cut(raw, 'script|style|noscript|svg|template', (tag, content) => scripts.push([tag, content]))
+  const titleM = /<title[^<>]*>([^<]{0,1000})/i.exec(visible)
   const title = titleM ? decodeEntities(titleM[1]).replace(/\s+/g, ' ').trim() : ''
 
   const ld = []
-  for (const m of raw.matchAll(/<script[^>]+type\s*=\s*["']application\/ld\+json["'][^>]*>([\s\S]*?)<\/script>/gi)) {
+  for (const [tag, content] of scripts) {
+    if (!/^<script[^>]+application\/ld\+json/i.test(tag)) continue
     try {
-      ld.push(JSON.parse(m[1].trim()))
+      ld.push(JSON.parse(content.trim()))
     } catch {
       /* JSON-LD mal formado: se ignora */
     }
@@ -151,7 +170,7 @@ export function parseHtml(html, pageUrl) {
   walk(ld)
 
   const links = []
-  for (const m of raw.matchAll(/<a\b[^>]*?\bhref\s*=\s*(["'])(.*?)\1[^>]*>([\s\S]*?)<\/a>/gi)) {
+  for (const m of visible.matchAll(/<a\b[^<>]{0,500}?\bhref\s*=\s*(["'])([^"'<>]{0,2000})\1[^<>]{0,2000}>([\s\S]{0,2000}?)<\/a>/gi)) {
     const href = decodeEntities(m[2]).trim()
     let abs
     try {
@@ -159,13 +178,12 @@ export function parseHtml(html, pageUrl) {
     } catch {
       continue
     }
-    links.push({ href: abs, text: decodeEntities(m[3].replace(/<[^>]+>/g, ' ')).replace(/\s+/g, ' ').trim() })
+    links.push({ href: abs, text: decodeEntities(m[3].replace(/<[^<>]+>/g, ' ')).replace(/\s+/g, ' ').trim() })
   }
 
-  const body = raw
-    .replace(/<(script|style|noscript|svg|template)\b[\s\S]*?<\/\1>/gi, ' ')
+  const body = visible
     .replace(/<br\s*\/?>/gi, '\n')
-    .replace(/<[^>]+>/g, ' ')
+    .replace(/<[^<>]+>/g, ' ')
   const text = decodeEntities(body).replace(/[ \t\f\v\u00a0]+/g, ' ').replace(/\s*\n\s*/g, '\n').trim()
 
   const phones = new Set()
@@ -173,10 +191,10 @@ export function parseHtml(html, pageUrl) {
   const social = new Map()
   for (const l of links) {
     if (/^tel:/i.test(l.href)) {
-      const p = normalizePhone(decodeURIComponent(l.href))
+      const p = normalizePhone(safeDecode(l.href))
       if (p) phones.add(p)
     } else if (/^mailto:/i.test(l.href)) {
-      const e = normalizeEmail(decodeURIComponent(l.href))
+      const e = normalizeEmail(safeDecode(l.href))
       if (e) emails.add(e)
     } else if (/cdn-cgi\/l\/email-protection#([0-9a-f]+)/i.test(l.href)) {
       const e = normalizeEmail(decodeCfEmail(/#([0-9a-f]+)/i.exec(l.href)[1]))
@@ -219,13 +237,11 @@ export function parseHtml(html, pageUrl) {
   }
 
   let hasContactForm = false
-  for (const m of raw.matchAll(/<form\b([^>]*)>([\s\S]*?)<\/form>/gi)) {
-    const attrs = m[1]
-    const inner = m[2]
+  cut(visible, 'form', (attrs, inner) => {
     const looksContact = /<textarea\b/i.test(inner) || /type\s*=\s*["']?email/i.test(inner)
-    const notContact = /search|buscar|newsletter|suscri|subscribe|login|password|mailchimp|cart|carrito|coupon|cupon/i.test(attrs + inner.replace(/<textarea[\s\S]*?<\/textarea>/gi, ''))
+    const notContact = /search|buscar|newsletter|suscri|subscribe|login|password|mailchimp|cart|carrito|coupon|cupon/i.test(attrs + cut(inner, 'textarea'))
     if (looksContact && (!notContact || /<textarea\b/i.test(inner))) hasContactForm = true
-  }
+  })
 
   return { title, text, links, phones: [...phones], emails: [...emails], social: [...social.values()], ldNames, ldAddresses, hasContactForm, display: (p) => displayPhone(p) }
 }

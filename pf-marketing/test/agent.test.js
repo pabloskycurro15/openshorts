@@ -166,7 +166,7 @@ test('datos: sin datos personales, hechos con fuente, métricas solo aportadas e
   assert.throws(() => agent.createClient({ name: 'Xy', notes: 'juan@correo.es' }), /datos personales/)
   const c = await campaign(agent)
   assert.throws(() => agent.addCompetitor(c.id, { name: 'Comp', findings: [{ text: 'Tiene 3 locales', type: 'hecho' }] }), /necesita fuente/)
-  agent.addCompetitor(c.id, { name: 'Comp', findings: [{ text: 'Tiene web con reservas', type: 'hecho', source: 'https://comp.example' }, { text: 'Invierte en anuncios', type: 'invento' }] })
+  agent.addCompetitor(c.id, { name: 'Comp', findings: [{ text: 'Tiene web con reservas', type: 'hecho', source: 'https://comp.org' }, { text: 'Invierte en anuncios', type: 'invento' }] })
   assert.equal(agent.competitors(c.id)[0].findings[1].type, 'hipótesis')
   assert.throws(() => agent.addMetrics(c.id, [{ date: '04/01/2027', metric: 'clics', value: 3 }]), /AAAA-MM-DD/)
   assert.throws(() => agent.addMetrics(c.id, [{ date: '2027-01-05', metric: 'likes', value: 3 }]), /desconocida/)
@@ -190,8 +190,11 @@ test('encargos: el agente de Investigación entrega competidores con fuentes', a
   const { agent } = makeAgent({ now: clock() })
   const c = await campaign(agent)
   const h = agent.listHandoffs({ agent: 'research-agent' })[0]
-  assert.equal(h.agentExists, false)
+  assert.equal(h.agentExists, true)
+  assert.ok(h.payload.business.name)
   assert.throws(() => agent.completeHandoff(h.id, { result: {} }), /competitors/)
+  assert.throws(() => agent.completeHandoff(h.id, { result: { competitors: [{ name: 'Bueno' }, { name: 'Malo', findings: [null] }] } }), /Cada dato/)
+  assert.equal(agent.competitors(c.id).length, 0)
   const done = agent.completeHandoff(h.id, { result: { competitors: [{ name: 'Salón X', website: 'https://x.example', findings: [{ text: 'Abre domingos', type: 'hecho', source: 'https://x.example/horario' }] }] } }, 'research-agent')
   assert.equal(done.status, 'completado')
   assert.equal(agent.competitors(c.id)[0].name, 'Salón X')
@@ -201,14 +204,15 @@ test('encargos: el agente de Investigación entrega competidores con fuentes', a
 test('lectura de la web de un competidor desde la campaña (respeta robots.txt)', async () => {
   const f = fakeFetch((url) => (url.endsWith('/robots.txt') ? { text: 'User-agent: *\nDisallow: /privado', type: 'text/plain' } : { text: '<title>Comp</title><h1>Hola</h1>' }))
   const { agent } = makeAgent({ now: clock(), fetchImpl: f })
+  agent.lookup = async () => [{ address: '93.184.216.34' }]
   const c = await campaign(agent)
-  const r = await agent.readCompetitorWeb(c.id, { name: 'Comp', url: 'https://comp.example/' }, 'test')
-  assert.equal(r.competitors[0].website, 'https://comp.example/')
+  const r = await agent.readCompetitorWeb(c.id, { name: 'Comp', url: 'https://comp.org/' }, 'test')
+  assert.equal(r.competitors[0].website, 'https://comp.org/')
   assert.ok(agent.getCampaign(c.id).sources.some((s) => s.kind === 'web_publica'))
-  await assert.rejects(() => agent.readCompetitorWeb(c.id, { url: 'https://comp.example/privado/x' }), /no permite/)
+  await assert.rejects(() => agent.readCompetitorWeb(c.id, { url: 'https://comp.org/privado/x' }), /no permite/)
   const { agent: off } = makeAgent({ env: { ALLOW_WEB_FETCH: 'false' } })
   const c2 = await campaign(off)
-  await assert.rejects(() => off.readCompetitorWeb(c2.id, { url: 'https://comp.example/' }), /desactivada/)
+  await assert.rejects(() => off.readCompetitorWeb(c2.id, { url: 'https://comp.org/' }), /desactivada/)
 })
 
 test('demo: ejemplos FICTICIOS identificados e idempotentes', async () => {
@@ -220,4 +224,48 @@ test('demo: ejemplos FICTICIOS identificados e idempotentes', async () => {
   assert.ok(agent.exportMetrics().every((m) => /\[DEMO\]/.test(m.source)))
   assert.equal((await agent.loadDemo(loadDemo)).length, 3)
   assert.equal(agent.listClients().length, 3)
+})
+
+test('métricas: volver a subir el mismo CSV sustituye, no duplica; varias filas del mismo envío sí suman', async () => {
+  const { agent } = makeAgent({ now: clock() })
+  const c = await campaign(agent)
+  const csv = 'fecha;canal;metrica;valor;fuente\n2027-01-05;google_ads;clics;10;Google Ads\n2027-01-05;google_ads;clics;5;Google Ads\n'
+  assert.equal(agent.importMetricsCsv(c.id, csv).totals.clics, 15)
+  assert.equal(agent.importMetricsCsv(c.id, csv).totals.clics, 15)
+  assert.equal(agent.addMetrics(c.id, [{ date: '2027-01-05', channel: 'google_ads', metric: 'clics', value: 3, source: 'llamadas' }]).totals.clics, 18)
+})
+
+test('PF QUALITY: un borrador editado durante la revisión no queda aprobado; un solo proyecto en PM', async () => {
+  let onReview = () => {}
+  const f = fakeFetch((url, init) => {
+    if (url.startsWith('http://pm.test')) return { status: 201, json: { id: 'prj_1' } }
+    if (init.method === 'POST') return { status: 202, json: { id: 'rev_1', chainId: 'chn_1' } }
+    onReview()
+    return { json: { status: 'completada', review: { decision: 'APPROVED', score: 95, issues: [] } } }
+  })
+  const { agent } = makeAgent({ now: clock(), fetchImpl: f, env: { QUALITY_URL: 'http://quality.test', PM_URL: 'http://pm.test' } })
+  const c = await campaign(agent)
+  const d = c.drafts.find((x) => x.kind === 'post' && x.checks.ok)
+  await agent.submitDraftReview(d.id, 'test')
+  onReview = () => agent.updateDraft(d.id, { content: { visual: 'Otra foto' } }, 'test')
+  await agent.tick()
+  assert.equal(agent.getDraft(d.id).status, 'borrador')
+  assert.equal(agent.getDraft(d.id).review.decision, undefined)
+  const [a, b] = await Promise.allSettled([agent.createPmProject(c.id), agent.createPmProject(c.id)])
+  assert.equal(a.status, 'fulfilled')
+  assert.match(b.reason.message, /se está creando/)
+  assert.equal(f.calls.filter((x) => x.url.startsWith('http://pm.test')).length, 1)
+})
+
+test('campaña cancelada: sus autorizaciones pendientes se anulan y no se piden más', async () => {
+  const { agent } = makeAgent({ now: clock() })
+  agent.setAuthorizer('Ana', PASS)
+  const c = await campaign(agent)
+  agent.requestCampaignApproval(c.id)
+  const d = c.drafts.find((x) => x.checks.ok)
+  agent.requestDraftApproval(d.id)
+  agent.setCampaignStatus(c.id, { status: 'cancelada', passphrase: PASS })
+  assert.equal(agent.listAuthorizations({ status: 'pendiente' }).length, 0)
+  assert.throws(() => agent.requestCampaignApproval(c.id), /cerrada/)
+  assert.throws(() => agent.requestDraftApproval(d.id), /cancelada/)
 })

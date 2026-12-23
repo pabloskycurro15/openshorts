@@ -47,6 +47,14 @@ export function createRateLimiter(limit, windowMs = 60_000, now = Date.now) {
   }
 }
 
+function pathId(s) {
+  try {
+    return decodeURIComponent(s)
+  } catch {
+    throw new TaskError(400, 'Identificador no válido')
+  }
+}
+
 export function createServer(agent, config, { fetchImpl = globalThis.fetch } = {}) {
   const limiter = createRateLimiter(config.apiRateLimit ?? 240)
   const tokenOk = (req) => {
@@ -58,7 +66,7 @@ export function createServer(agent, config, { fetchImpl = globalThis.fetch } = {
 
   const send = (res, status, body, type = 'application/json; charset=utf-8', extra = {}) => {
     const data = typeof body === 'string' || Buffer.isBuffer(body) ? body : JSON.stringify(body)
-    res.writeHead(status, { 'content-type': type, 'cache-control': 'no-store', 'x-content-type-options': 'nosniff', ...extra })
+    res.writeHead(status, { 'content-type': type, 'cache-control': 'no-store', 'x-content-type-options': 'nosniff', ...(status === 413 ? { connection: 'close' } : {}), ...extra })
     res.end(data)
   }
   const fail = (res, status, code, message) => send(res, status, { error: { code, message } })
@@ -68,16 +76,22 @@ export function createServer(agent, config, { fetchImpl = globalThis.fetch } = {
     const chunks = []
     for await (const c of req) {
       size += c.length
-      if (size > max) throw new TaskError(413, 'Cuerpo demasiado grande (máx. 2 MB)')
-      chunks.push(c)
+      // Se termina de recibir sin guardarlo: si se corta aquí, el cliente ve un error de red en vez del 413.
+      if (size > max * 4) throw new TaskError(413, 'Cuerpo demasiado grande (máx. 2 MB)')
+      if (size <= max) chunks.push(c)
     }
+    if (size > max) throw new TaskError(413, 'Cuerpo demasiado grande (máx. 2 MB)')
     const text = Buffer.concat(chunks).toString('utf8')
     if (!text) return {}
+    let value
     try {
-      return JSON.parse(text)
+      // Claves que cambiarían el comportamiento del objeto ({"toString": 1}, "__proto__"…): fuera.
+      value = JSON.parse(text, (k, v) => (['__proto__', 'constructor', 'prototype', 'toString', 'valueOf'].includes(k) ? undefined : v))
     } catch {
       throw new TaskError(400, 'JSON no válido')
     }
+    if (value === null || typeof value !== 'object') throw new TaskError(400, 'El cuerpo debe ser un objeto JSON')
+    return value
   }
 
   const routes = [
@@ -126,12 +140,12 @@ export function createServer(agent, config, { fetchImpl = globalThis.fetch } = {
     ['GET', /^\/v1\/fichas$/, (req, res) => send(res, 200, { items: agent.listFichas() })],
     ['GET', /^\/v1\/fichas\.csv$/, (req, res) => send(res, 200, agent.fichasCsv(agent.listFichas()), 'text/csv; charset=utf-8', { 'content-disposition': 'attachment; filename="fichas.csv"' })],
     ['GET', /^\/v1\/fichas\/(.+)$/, (req, res, m) => {
-      const f = agent.getFicha(decodeURIComponent(m[1]))
+      const f = agent.getFicha(pathId(m[1]))
       return f ? send(res, 200, f) : fail(res, 404, 'not_found', 'Ficha no encontrada')
     }],
-    ['DELETE', /^\/v1\/businesses\/([^/]+)$/, (req, res, m, q) => send(res, 200, agent.forget(decodeURIComponent(m[1]), { exclude: q.get('exclude') !== 'false' }))],
+    ['DELETE', /^\/v1\/businesses\/([^/]+)$/, (req, res, m, q) => send(res, 200, agent.forget(pathId(m[1]), { exclude: q.get('exclude') !== 'false' }))],
     ['GET', /^\/v1\/exclusions$/, (req, res) => send(res, 200, { count: agent.exclusionsCount() })],
-    ['DELETE', /^\/v1\/exclusions\/(.+)$/, (req, res, m) => send(res, 200, agent.unexclude(decodeURIComponent(m[1])))],
+    ['DELETE', /^\/v1\/exclusions\/(.+)$/, (req, res, m) => send(res, 200, agent.unexclude(pathId(m[1])))],
     ['POST', /^\/v1\/maintenance\/purge$/, (req, res) => send(res, 200, agent.purge())],
     ['GET', /^\/v1\/logs$/, (req, res) => send(res, 200, { items: agent.logs({ limit: 300 }) })],
     ['GET', /^\/v1\/status$/, (req, res) => send(res, 200, { sources: agent.sourcesStatus(), usage: agent.usage(), citypulseConfigured: Boolean(config.citypulse.url && config.citypulse.key), model: agent.model.id, fichaTtlDays: config.fichaTtlDays, retention: config.retention, exclusions: agent.exclusionsCount() })],

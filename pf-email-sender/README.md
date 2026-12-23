@@ -50,7 +50,7 @@ cd pf-email-sender
 cp .env.example .env          # en local se puede dejar todo como está (simulación)
 npm run aprobadores           # el usuario y el adulto escriben, cada uno, su nombre y SU PROPIA clave (10+ caracteres)
 npm start                     # http://127.0.0.1:8792
-npm test                      # 29 pruebas, todas en simulación o con un Resend falso
+npm test                      # 32 pruebas, todas en simulación o con un Resend falso
 ```
 
 La interfaz tiene tres secciones: **Envíos pendientes**, **Historial de envíos** y **Configuración de la cuenta**.
@@ -121,7 +121,7 @@ constancia del permiso, pero la responsabilidad de que ese permiso sea real es d
 
 ## Qué está probado y qué necesita una cuenta real
 
-Probado (29 pruebas automáticas + prueba en navegador, todo en simulación o con un Resend falso):
+Probado (32 pruebas automáticas + prueba en navegador, todo en simulación o con un Resend falso):
 bloqueo sin permiso, sin aprobación (del Writer y de las dos personas), duplicados, contenido modificado, baja, cuenta sin
 autorizar, ejemplos en modo real, límite diario; anulación de aprobaciones por cambios; claves incorrectas y bloqueo tras 5
 intentos; el token de la API no aprueba; rechazo → error → reaprobar; incierto → comprobar sin reenviar; petición a Resend

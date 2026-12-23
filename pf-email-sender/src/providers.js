@@ -86,7 +86,9 @@ export class ResendProvider {
     if (res.status === 200 && typeof data.id === 'string') return { outcome: 'aceptado', messageId: data.id, detail: 'Aceptado por Resend', status: 200 }
     const msgText = redact(data?.message ?? data?.name ?? '')
     if (res.status >= 500) return { outcome: 'incierto', detail: `Resend respondió HTTP ${res.status}: ${msgText}`, status: res.status }
-    // 4xx: rechazado, no se ha enviado (400/422 datos, 401/403 clave o dominio, 409 idempotencia, 429 límite).
+    // 409: Resend ya conoce esta clave de idempotencia (otro intento en curso o anterior): pudo haberse enviado.
+    if (res.status === 409) return { outcome: 'incierto', detail: `Resend ya tiene un intento de este correo (HTTP 409): ${msgText}`, status: 409 }
+    // Resto de 4xx: rechazado, no se ha enviado (400/422 datos, 401/403 clave o dominio, 429 límite).
     return { outcome: 'rechazado', detail: `Resend rechazó el envío (HTTP ${res.status}): ${msgText}`, status: res.status }
   }
   async lookup(messageId) {

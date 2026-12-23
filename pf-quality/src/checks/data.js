@@ -75,8 +75,10 @@ export const DATA = [
       if (!ctx.items?.length) return na('No hay lista de elementos')
       const without = ctx.items.map((it, i) => [it, i]).filter(([it]) => !hasSource(it))
       const unsourced = []
+      // Un dato con varias entradas (redes sociales) lleva la fuente en cada una.
+      const sourced = (f) => (Array.isArray(f.sources) && f.sources.length > 0) || (Array.isArray(f.items) && f.items.length > 0 && f.items.every((x) => x?.status !== 'confirmado' || (Array.isArray(x.sources) && x.sources.length > 0)))
       for (const [i, it] of ctx.items.entries()) {
-        for (const [k, f] of Object.entries(it.fields ?? {})) if (f?.status === 'confirmado' && !(Array.isArray(f.sources) && f.sources.length)) unsourced.push(`#${i + 1} ${k}`)
+        for (const [k, f] of Object.entries(it.fields ?? {})) if (f?.status === 'confirmado' && !sourced(f)) unsourced.push(`#${i + 1} ${k}`)
       }
       const issues = []
       if (without.length) issues.push({ severity: 'alto', key: 'sin-fuente', description: `${without.length} de ${ctx.items.length} elemento(s) sin fuente`, evidence: without.slice(0, 5).map(([it, i]) => item.name(it) ?? `#${i + 1}`).join(', '), location: 'elementos', fix: 'Indicar de dónde sale cada dato (fuente o evidencia)', responsible: ctx.sourceAgent === 'pf-commerce' ? 'pf-contact-researcher' : undefined })
@@ -146,6 +148,7 @@ export const DATA = [
   {
     id: 'ana_conclusiones', label: 'Conclusiones útiles', criterion: 'utilidad', types: ['analisis', 'documento', 'investigacion'],
     run: (ctx) => {
+      if (ctx.items?.length && ctx.items.every((it) => it?.fields)) return na('Fichas de contacto: no llevan conclusiones')
       if (words(ctx.text).length < 150) return na('Texto corto: no se exige apartado de conclusiones')
       return /(conclusion|resumen|recomendacion|recomendamos|proximos pasos|siguientes pasos)/.test(ctx.folded)
         ? pass('Incluye conclusiones, resumen o recomendaciones')

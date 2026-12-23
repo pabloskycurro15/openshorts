@@ -67,8 +67,8 @@ PF PROJECT MANAGER ◀──── proyecto de producción de la campaña (opcio
 | **PF QUALITY** | Llamada directa: `POST /v1/reviews` (workType `diseno` o `email`) y consulta cada `SYNC_SECONDS`. Las nuevas versiones van en la misma cadena (`chainId`). | API conocida |
 | **PF PROJECT MANAGER** | Llamada directa: `POST /v1/projects` crea el proyecto de producción de la campaña. | API conocida |
 | **PF COMMERCE** | Llamada directa: `GET /v1/opportunities?q=` para importar un cliente (nombre, sector y municipio). | API conocida |
-| **PF DESIGN** | Encargo `creatividades` en `/v1/handoffs`. | aún no existe |
-| **Agente de Investigación** | Encargo `investigacion_competidores`. Devuelve `POST /v1/handoffs/{id}/complete {result: {competitors: [{name, website, findings: [{text, type, source}]}]}}`. | aún no existe |
+| **PF DESIGN** | Encargo `creatividades` en `/v1/handoffs`. | PF DESIGN y PF RESEARCH leen aquí sus encargos: basta con darles `MARKETING_URL` |
+| **Agente de Investigación** | Encargo `investigacion_competidores`. Devuelve `POST /v1/handoffs/{id}/complete {result: {competitors: [{name, website, findings: [{text, type, source}]}]}}`. | igual que PF DESIGN |
 
 Ningún otro agente se ha modificado.
 
@@ -96,7 +96,7 @@ cp .env.example .env          # ajusta lo que necesites; no subas .env
 npm install                   # sin dependencias obligatorias; el SDK de Claude es opcional
 npm run autorizador           # persona que autoriza publicaciones, envíos y gastos (solo por consola)
 npm start                     # http://127.0.0.1:8796
-npm run check                 # sintaxis + 33 pruebas
+npm run check                 # sintaxis + 37 pruebas
 ```
 
 - Con Docker: `docker build -t pf-marketing . && docker run -p 8796:8796 -e AGENT_TOKEN=… -v pfmk:/data pf-marketing`.
@@ -138,4 +138,4 @@ npm run check                 # sintaxis + 33 pruebas
 - El análisis del briefing usa reglas en español. Un briefing muy libre deja más preguntas que datos, a propósito.
 - Las plantillas de textos son un punto de partida: hay que completar los marcadores con información real del negocio y aportar las fotos o vídeos.
 - No se conecta a las APIs de Meta, Google Ads, Search Console ni Analytics, ni lee métricas por sí mismo. Esas integraciones de lectura llegarán cuando se decidan, con autorización y sin gasto.
-- La ruta de avisos a JARVIS es una suposición, y PF DESIGN y el agente de Investigación aún no existen.
+- La ruta de avisos a JARVIS es una suposición porque su API aún no se conoce.

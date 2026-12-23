@@ -1,6 +1,7 @@
 // Requisitos y restricciones del encargo: se extraen y se comprueban contra el resultado.
 // Cada comprobación dice CÓMO se ha comprobado: estructura (HTML, archivos, pruebas) o coincidencia de texto.
 // Lo que no se puede comprobar queda como «no_verificable», nunca como cumplido.
+import { unsourcedClaims } from './claims.js'
 import { fold, snippet, words } from './content.js'
 
 const STOP = new Set(fold(`a al algo algun alguna algunas alguno algunos ante antes aqui asi aun cada como con contra cual cuando de del desde donde dos el ella ellas ellos en entre era es esa esas ese eso esos esta estas este esto estos ha hace hacer han hasta hay la las le les lo los mas me mi mis mucho muy nada ni no nos o otra otro para pero poco por porque que quien se sea segun ser si sin sobre son su sus tambien tan te tener tiene todo todos tu un una unas uno unos y ya debe deben debera tenga tengan incluir incluya incluye quiero necesito haz hazme crea crear preparar prepara realiza realizar entregar entrega cliente usuario favor puede pueda puedan
@@ -9,6 +10,8 @@ const ESSENTIAL = /\b(imprescindible|obligatori[oa]s?|esencial(es)?|debe[n]?|tie
  // Frases que describen el encargo en sí («Crea una web…», «Busca 20…»): se comprueban, pero si no aparecen
 // literalmente no se cuenta como fallo (las cubren las comprobaciones del tipo de trabajo).
 const ORDER_VERB = /^\s*(crea|crear|prepara|preparar|haz|hazme|escribe|redacta|disena|desarrolla|busca|buscar|elabora|genera|realiza|quiero|necesito|revisa|analiza)\b/i
+// Requisitos sobre la forma de trabajar o el estilo: no aparecen como palabras en el resultado.
+const STYLE = /^\s*(tono|estilo|clar[oa]s?|claridad|sencill\w*|comprensible|cercan\w*|profesional|pedir|respetar|evitar|mantener|usar|utilizar|cuidar|adaptar|explicar|responder)\b/
 const CONSTRAINT = /^\s*(no\s|sin\s|nunca\s|m[aá]ximo|como m[aá]ximo|menos de|no m[aá]s de|en (espa[nñ]ol|ingl[eé]s|catal[aá]n))/i
 
 export const keyTerms = (text) => [...new Set(words(fold(text).replace(/[^\p{L}\p{N}\s-]/gu, ' ')).filter((w) => w.length >= 4 && !STOP.has(w)))]
@@ -37,7 +40,8 @@ export function extractRequirements(request) {
       // Con requisitos explícitos, el texto solo aporta restricciones.
       if (explicit) continue
       const essential = ESSENTIAL.test(seg)
-      const soft = ORDER_VERB.test(fold(seg)) || (isFirst && !/^\s*(incluy|anad|agreg|pon|tenga|debe|que )/i.test(fold(seg)))
+      // Una pregunta («¿cómo evoluciona cada mes?») se responde; no aparece literalmente en el resultado.
+      const soft = /[¿?]/.test(seg) || ORDER_VERB.test(fold(seg)) || (isFirst && !/^\s*(incluy|anad|agreg|pon|tenga|debe|que )/i.test(fold(seg)))
       // «Una web con inicio, servicios, galería y contacto» → un requisito por elemento de la lista.
       const m = /^(.*?\b(?:con|incluya|incluye|incluir|que tenga|:))\s+(.+)$/i.exec(seg)
       const list = m ? m[2].split(/,\s*|\s+y\s+|\s+e\s+/).map((x) => x.trim()).filter(Boolean) : []
@@ -73,6 +77,15 @@ const headings = (html) => [...String(html).matchAll(/<h[1-6][^>]*>([\s\S]*?)<\/
 const ids = (html) => [...String(html).matchAll(/\sid=["']([^"']+)["']/gi)].map((m) => fold(m[1]))
 
 const STRUCTURAL = [
+  {
+    // «aviso-legal.html»: un archivo pedido por su nombre se busca entre los entregados.
+    re: /^\s*([\w./-]+\.(?:html?|css|m?js|json|xml|txt|md|svg|png|webmanifest))\s*$/i,
+    when: (ctx) => Object.keys(ctx.files).length > 0,
+    check: (ctx, m) => {
+      const hit = Object.keys(ctx.files).find((p) => p === m[1] || p.endsWith(`/${m[1]}`))
+      return hit ? { status: 'cumplido', evidence: `Archivo entregado: ${hit}` } : { status: 'incumplido', evidence: `No se ha entregado el archivo «${m[1]}»` }
+    },
+  },
   {
     re: /\b(adaptable|responsive|responsiv[oa]|m[oó]vil(es)?|movil(es)?)\b/i,
     when: (ctx) => Boolean(ctx.html),
@@ -140,6 +153,8 @@ const STRUCTURAL = [
 
 // ---------- comprobación de un requisito ----------
 export function verifyRequirement(req, ctx) {
+  // «Sin testimonios inventados», «No promete resultados»… como requisito: se comprueba como restricción (que NO aparezca).
+  if (CONSTRAINT.test(req.text) && !/^\s*sin conexi/i.test(req.text)) return { method: 'texto', ...verifyConstraint(req.text, ctx) }
   for (const s of STRUCTURAL) {
     const m = s.re.exec(req.text)
     if (m && s.when(ctx)) return { ...s.check(ctx, m), method: 'estructura', note: s.note ?? null }
@@ -153,7 +168,7 @@ export function verifyRequirement(req, ctx) {
     return { status: 'cumplido', evidence: `Aparece en el resultado: «${snippet(ctx.text, i)}»`, method: 'texto', note: 'Coincidencia de texto: indica que se trata, no que esté bien hecho.' }
   }
   if (!found.length) {
-    if (req.soft) return { status: 'no_verificable', evidence: `Describe el encargo y no aparece literalmente (${terms.slice(0, 6).join(', ')}): lo cubren las comprobaciones del tipo de trabajo`, method: 'texto' }
+    if (req.soft || /[¿?]/.test(req.text) || STYLE.test(fold(req.text))) return { status: 'no_verificable', evidence: `Describe el encargo y no aparece literalmente (${terms.slice(0, 6).join(', ')}): lo cubren las comprobaciones del tipo de trabajo`, method: 'texto' }
     return { status: 'no_encontrado', evidence: `Ninguno de estos términos aparece: ${terms.slice(0, 6).join(', ')}`, method: 'texto' }
   }
   return { status: 'no_verificable', evidence: `Solo aparecen ${found.length} de ${terms.length} términos (${found.join(', ')})`, method: 'texto', note: 'Coincidencia parcial: hace falta revisarlo a mano o con un modelo.' }
@@ -182,12 +197,28 @@ export function verifyConstraint(c, ctx) {
     const ok = m[1] === 'espanol' ? isEs : en > es * 2
     return ok ? { status: 'cumplido', evidence: `Idioma coherente (${es} palabras frecuentes en español, ${en} en inglés)` } : { status: 'incumplido', evidence: `No parece estar en ${m[1] === 'espanol' ? 'español' : 'inglés'} (${es} es / ${en} en)` }
   }
-  m = /^(?:no|sin|nunca)\s+(?:incluir|incluyas|mencionar|menciones|usar|uses|poner|pongas|hablar de|hables de|dar|des)?\s*(.+)$/.exec(f)
+  // «No inventar datos», «no prometer resultados»: se buscan afirmaciones y cifras sin fuente (lo que se ve en el texto).
+  if (/^(no|sin|nunca)\b.*(invent|promet|garantiz)/.test(f)) {
+    const claims = unsourcedClaims(ctx.text, 1)
+    return claims.length
+      ? { status: 'incumplido', evidence: `Afirmación sin fuente (${claims[0].what}): «${claims[0].sentence.slice(0, 120)}»` }
+      : { status: 'cumplido', evidence: 'No se ven promesas, superlativos ni cifras sin fuente', note: 'Comprobación de texto: no demuestra que cada dato sea cierto.' }
+  }
+  const sentences = ctx.folded.split(/(?<=[.!?])\s+|\n+/)
+  m = /^(?:no|sin|nunca)\s+(?:pedir|pidas|pide|solicitar|solicites)\s+(.+)$/.exec(f)
+  if (m) {
+    const terms = keyTerms(m[1])
+    const hit = sentences.find((s) => terms.some((t) => s.includes(stem(t))) && /\b(envia|enviar|enviame|envianos|indica|dinos|dime|danos|facilita|pasa|manda|escribe|necesitamos|cual es)/.test(s) && !/\b(no|nunca|jamas)\b/.test(s))
+    return hit ? { status: 'incumplido', evidence: `Lo pide: «${hit.trim().slice(0, 120)}»` } : { status: 'cumplido', evidence: `No pide ${terms.join(', ')}` }
+  }
+  m = /^(?:no|sin|nunca)\s+(?:se\s+)?(?:incluir|incluyas|mencionar|menciones|usar|uses|poner|pongas|hablar de|hables de|dar|des)?\s*(.+)$/.exec(f)
   if (m) {
     const terms = keyTerms(m[1])
     if (!terms.length) return { status: 'no_verificable', evidence: 'Restricción sin términos comprobables' }
     const priceLike = /precio|importe|coste|tarifa|euros?/.test(m[1])
-    const hit = terms.find((t) => ctx.folded.includes(stem(t))) ?? (priceLike && /\d\s?(€|eur\b|euros)/i.test(ctx.text) ? 'cifra en euros' : null)
+    // Cada alternativa («precios ni descuentos») cuenta si aparecen TODAS sus palabras en una frase que no la niega.
+    const alternatives = m[1].split(/,|\bni\b|\bo\b|\by\b/).map(keyTerms).filter((a) => a.length)
+    const hit = alternatives.find((a) => sentences.some((s) => a.every((t) => s.includes(stem(t))) && !new RegExp(`\\b(no|nunca|jamas|sin|ni)\\b[^,;:]{0,40}${stem(a[0])}`).test(s)))?.join(' ') ?? (priceLike && /\d\s?(€|eur\b|euros)/i.test(ctx.text) ? 'cifra en euros' : null)
     return hit ? { status: 'incumplido', evidence: `Aparece «${hit}» en el resultado` } : { status: 'cumplido', evidence: `No aparece ${terms.join(', ')}` }
   }
   return { status: 'no_verificable', evidence: 'No hay una comprobación automática para esta restricción' }

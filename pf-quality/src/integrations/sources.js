@@ -5,11 +5,12 @@ import { IntegrationError, agentRequest } from './http.js'
 
 export const AGENTS = {
   jarvis: { name: 'JARVIS', role: 'Coordinador: envía trabajos a revisar y recibe los informes', implemented: false },
-  'research-agent': { name: 'Agente de Investigación', role: 'Investigaciones', implemented: false },
-  'programming-agent': { name: 'Agente de Programación', role: 'Webs, apps y código', implemented: false },
+  'research-agent': { name: 'PF RESEARCH', role: 'Investigaciones', implemented: true },
+  'programming-agent': { name: 'PF DEV', role: 'Webs y revisiones de webs', implemented: true },
+  'pf-design': { name: 'PF DESIGN', role: 'Guías de estilo, maquetas y piezas para redes', implemented: true },
   'documents-agent': { name: 'Agente de Documentos', role: 'Documentos e informes', implemented: false },
   'productivity-agent': { name: 'Agente de Productividad', role: 'Tareas y organización', implemented: false },
-  'analysis-agent': { name: 'Agente de Análisis', role: 'Análisis de datos', implemented: false },
+  'analysis-agent': { name: 'PF ANALYSIS', role: 'Análisis de datos', implemented: true },
   'system-agent': { name: 'Agente de Sistema', role: 'Sistema y mantenimiento', implemented: false },
   'automation-agent': { name: 'Agente de Automatización', role: 'Automatizaciones y flujos', implemented: false },
   'integrations-agent': { name: 'Agente de Integraciones', role: 'Conexiones con servicios', implemented: false },

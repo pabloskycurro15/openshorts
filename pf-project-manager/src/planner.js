@@ -41,7 +41,13 @@ export const addDays = (isoDate, n) => {
 }
 
 // Fecha límite escrita en el encargo. Devuelve { date, text } o null.
+// Fecha AAAA-MM-DD que existe de verdad (2026-02-31 no).
+export const isDay = (v) => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v) && !Number.isNaN(Date.parse(v)) && new Date(v).toISOString().slice(0, 10) === v
 export function parseDeadline(text, today) {
+  const d = findDeadline(text, today)
+  return d && isDay(d.date) ? d : null
+}
+function findDeadline(text, today) {
   const f = fold(text)
   let m = /\b(\d{4})-(\d{2})-(\d{2})\b/.exec(f)
   if (m) return { date: `${m[1]}-${m[2]}-${m[3]}`, text: m[0] }

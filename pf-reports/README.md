@@ -22,7 +22,7 @@ Módulo de informes de PF Digital, pensado para integrarse en JARVIS. Reúne los
 - No envía, publica ni comparte informes. «Aprobar» solo deja la versión disponible para que JARVIS la recoja.
 - No inventa datos para completar informes. Lo que falta aparece como «sin dato», nunca como 0, y en «Datos contradictorios o incompletos». La falta de datos de un agente no se presenta como falta de actividad.
 - No duplica cálculos. Márgenes, salud, progreso y medias son los de cada agente; PF REPORTS solo cuenta elementos (por ejemplo, «3 problemas abiertos»).
-- No simula el agente de Análisis, que todavía no existe. Cuando exista, sus resultados aparecerán en la sección «Análisis».
+- No analiza datos por su cuenta: los resultados de PF ANALYSIS aparecen en la sección «Análisis».
 - No modifica JARVIS ni los demás agentes: solo los lee.
 - No usa IA, para que los informes sean reproducibles y no dependan de un proveedor.
 
@@ -39,7 +39,7 @@ npm start                   # http://127.0.0.1:8799
 
 En el panel, «Conexiones y registro» tiene los botones «Cargar demostración» y «Leer ahora».
 
-Pruebas: `npm run check` (sintaxis y 11 pruebas con agentes falsos, sin red ni secretos).
+Pruebas: `npm run check` (sintaxis y 15 pruebas con agentes falsos, sin red ni secretos).
 
 Docker: `docker build -t pf-reports . && docker run -p 8799:8799 -e AGENT_TOKEN=… -v pfrep:/data pf-reports`. La imagen no incluye navegador, así que no exporta a PDF (ver «PDF»).
 
@@ -156,13 +156,12 @@ Cada cambio de actividad publica un evento con este formato:
 - un resultado sin asignar;
 - datos generales de la agencia.
 
-No incluye resultados del agente de Análisis, porque ese agente no existe. Los informes con estos datos llevan el aviso FICTICIO. `POST /v1/demo/clear` borra solo los datos ficticios.
+No incluye resultados de PF ANALYSIS. Los informes con estos datos llevan el aviso FICTICIO. `POST /v1/demo/clear` borra solo los datos ficticios.
 
 ## Limitaciones conocidas
 
 - Solo 3 datos se comparan entre agentes. Otras contradicciones (por ejemplo, fechas distintas en el PM y en un agente futuro) no se detectan hasta que se acuerden datos comunes.
 - La unificación por nombre es exacta. Los nombres parecidos solo generan un aviso, y la decisión la toma una persona.
 - PF COMMERCE no tiene datos por proyecto, solo generales. PF QUALITY guarda el proyecto como texto libre, por eso algunas revisiones quedan sin asignar.
-- El agente de Análisis, PF DESIGN y el agente de desarrollo todavía no existen.
 - El PDF depende de que haya Chromium o Chrome instalado en el servidor.
 - La integración real con JARVIS está pendiente de conocer su arquitectura.

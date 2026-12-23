@@ -58,7 +58,7 @@ test('API: token, encargo de JARVIS, asignaciones, informes, autorizaciones, exp
   assert.equal((await call(`/v1/projects/${pid}/budget`, { method: 'POST', body: { amountEur: 900, passphrase: 'mala-mala-1' } })).status, 403)
   assert.equal((await call(`/v1/projects/${pid}/budget`, { method: 'POST', body: { amountEur: 900, passphrase: PASS } })).body.budgetEur, 900)
   assert.equal((await call('/v1/calendar?from=2020-01-01&to=2035-01-01')).body.items.length > 5, true)
-  assert.ok((await call('/v1/agents')).body.items.some((a) => a.id === 'programming-agent' && !a.implemented))
+  assert.ok((await call('/v1/agents')).body.items.some((a) => a.id === 'programming-agent' && a.implemented))
   const csv = await call('/v1/export/tasks.csv')
   assert.match(csv.headers.get('content-disposition'), /attachment/)
   assert.match(csv.body, /Sección de blog/)

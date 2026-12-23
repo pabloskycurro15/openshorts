@@ -2,7 +2,7 @@
 // deja todo preparado y pide autorización (clave de la persona responsable). No inventa métricas, testimonios,
 // resultados ni datos de clientes: lo que falta queda como pregunta o [MARCADOR].
 import crypto from 'node:crypto'
-import { BriefError, CHANNELS, OBJECTIVES, analyzeBriefing } from './briefing.js'
+import { BriefError, CHANNELS, OBJECTIVES, analyzeBriefing, isDay } from './briefing.js'
 import { DRAFT_KINDS, checkDraft, draftFromTemplate, kindFor, parseModelDraft } from './copy.js'
 import { AGENT_NAMES, EXISTS } from './integrations/agents.js'
 import { DERIVED_LABEL, METRICS, STATUS_LABEL, compare, derive, normMetric, parseMetricsCsv, totals, validateMetric } from './metrics.js'
@@ -30,13 +30,14 @@ export class TaskError extends Error {
 }
 const uid = (p) => `${p}_${crypto.randomUUID()}`
 const J = (s, d = null) => (s ? JSON.parse(s) : d)
-const str = (v, max) => (v === undefined || v === null ? null : String(v).trim().slice(0, max) || null)
+const str = (v, max) => (v === undefined || v === null || typeof v === 'object' ? null : String(v).trim().slice(0, max) || null)
 
 export class Agent {
   constructor({ db, config, models, integrations, now = () => new Date().toISOString() }) {
     Object.assign(this, { db, config, models, integrations, now })
     this.listeners = new Set()
     this.background = new Set()
+    this.creatingPm = new Set()
   }
 
   today() {
@@ -176,8 +177,8 @@ export class Agent {
       if (e instanceof BriefError) throw new TaskError(400, e.message)
       throw e
     }
-    const dateOk = (d) => !d || /^\d{4}-\d{2}-\d{2}$/.test(d)
-    if (!dateOk(body.startDate) || !dateOk(body.endDate)) throw new TaskError(400, 'Fechas con formato AAAA-MM-DD')
+    const dateOk = (d) => !d || isDay(d)
+    if (!dateOk(body.startDate) || !dateOk(body.endDate)) throw new TaskError(400, 'Fechas reales con formato AAAA-MM-DD')
     if (body.budgetEur !== undefined && body.budgetEur !== null) a.budget = { amount: Number(body.budgetEur), monthly: false, text: 'indicado al crear la campaña' }
     if (a.budget && !(a.budget.amount >= 0)) throw new TaskError(400, 'budgetEur no válido')
     const start = body.startDate ?? a.period?.start ?? this.today()
@@ -210,9 +211,10 @@ export class Agent {
     const first = this.db.prepare('select * from calendar_items where campaign_id = ? order by date limit ?').all(id, Math.max(0, Math.min(30, body.drafts ?? 8)))
     for (const it of first) await this.generateDraft(it.id, { by: AGENT_ID })
     for (const s of strategy.budgetSplit) await this.createAdDraft(id, s.channel)
-    // Encargos para agentes que aún no existen o no se llaman directamente (los reparte JARVIS).
-    this.handoff(id, 'pf-design', 'creatividades', { request: 'Preparar imágenes y vídeos para los borradores aprobados. Usar fotos reales del negocio; nada de imágenes que aparenten ser del cliente sin serlo.', items: first.map((x) => ({ date: x.date, channel: x.channel, format: x.format, topic: x.topic })) })
-    this.handoff(id, 'research-agent', 'investigacion_competidores', { request: `Identificar 3–5 competidores de ${client.name}${a.location ? ` en ${a.location}` : ''} (${a.sectorName}) con fuentes públicas autorizadas. Para cada dato: texto, tipo (hecho/estimación/hipótesis) y fuente.`, reportTo: 'POST /v1/handoffs/{id}/complete {result: {competitors: [{name, website, findings: [{text, type, source}]}]}}' })
+    // Encargos que recogen PF DESIGN y PF RESEARCH (GET /v1/handoffs). «business» va aparte del texto para no tener que interpretarlo.
+    const business = { name: client.name, sector: a.sectorName ?? client.sector ?? null, city: a.location ?? client.location ?? null, website: client.website ?? null }
+    this.handoff(id, 'pf-design', 'creatividades', { business, request: 'Preparar imágenes y vídeos para los borradores aprobados. Usar fotos reales del negocio; nada de imágenes que aparenten ser del cliente sin serlo.', items: first.map((x) => ({ date: x.date, channel: x.channel, format: x.format, topic: x.topic })) })
+    this.handoff(id, 'research-agent', 'investigacion_competidores', { business, request: `Identificar 3–5 competidores de ${client.name}${a.location ? ` en ${a.location}` : ''} (${a.sectorName}) con fuentes públicas autorizadas. Para cada dato: texto, tipo (hecho/estimación/hipótesis) y fuente.`, reportTo: 'POST /v1/handoffs/{id}/complete {result: {competitors: [{name, website, findings: [{text, type, source}]}]}}' })
     this.history(id, by, 'campana_creada', `${title} · ${items.length} publicaciones en el calendario`)
     this.log(id, 'info', `Campaña creada: ${title}`)
     this.publishCampaign(id, 'esperando')
@@ -339,13 +341,15 @@ export class Agent {
     const content = J(d.content_json)
     const body = prev?.chainId
       ? { chainId: prev.chainId, result: content }
-      : { sourceAgent: AGENT_ID, workType: d.kind === 'newsletter' ? 'email' : 'diseno', project: c.title, title: `${client.name} · ${CHANNELS[d.channel]} · ${DRAFT_KINDS[d.kind]}`, request: { text: `${c.briefing}\n\nCanal: ${CHANNELS[d.channel]} (${DRAFT_KINDS[d.kind]}). No inventar cifras, testimonios ni datos del cliente.`, requirements: [{ text: 'Sin cifras, testimonios ni resultados inventados', essential: true }, { text: 'Respetar los límites de caracteres del canal' }], demo: Boolean(c.example) }, result: content, meta: { businessName: client.name }, example: Boolean(c.example) }
+      : { sourceAgent: AGENT_ID, workType: d.kind === 'newsletter' ? 'email' : 'diseno', project: c.title, title: `${client.name} · ${CHANNELS[d.channel]} · ${DRAFT_KINDS[d.kind]}`, request: { text: `${c.briefing}\n\nCanal: ${CHANNELS[d.channel]} (${DRAFT_KINDS[d.kind]}). No inventar cifras, testimonios ni datos del cliente.`, requirements: [{ text: 'Sin cifras, testimonios ni resultados inventados', essential: true }], demo: Boolean(c.example) }, result: content, meta: { businessName: client.name }, example: Boolean(c.example) }
     let r
     try {
       r = await this.integrations.submitReview(body)
     } catch (e) {
       throw new TaskError(502, e.message)
     }
+    // Si el borrador se editó mientras se enviaba, la revisión es de la versión anterior: la nueva tendrá que enviarse.
+    if (this.requireDraft(d.id).version !== d.version) throw new TaskError(409, 'El borrador cambió mientras se enviaba a PF QUALITY: vuelve a pedir la revisión')
     this.db.prepare("update drafts set status = 'en_revision', review_json = ?, updated_at = ? where id = ?").run(JSON.stringify({ reviewId: r.id, chainId: r.chainId, sentAt: this.now(), version: d.version }), this.now(), d.id)
     this.history(d.campaign_id, by, 'revision_solicitada', `PF QUALITY ${r.id}`)
     this.publishCampaign(d.campaign_id, 'revisando')
@@ -359,6 +363,8 @@ export class Agent {
       const rv = J(d.review_json, {})
       try {
         const st = await this.integrations.reviewState(rv.reviewId)
+        const cur = this.requireDraft(d.id)
+        if (cur.status !== 'en_revision' || J(cur.review_json, {}).reviewId !== rv.reviewId) continue // editado mientras tanto
         if (!st.done) {
           if (st.status === 'error') this.applyReview(d.id, { decision: 'INSUFFICIENT_EVIDENCE', issues: [{ severity: 'medio', description: `PF QUALITY no pudo revisar: ${st.error ?? 'error'}` }] }, 'pf-quality')
           continue
@@ -390,6 +396,7 @@ export class Agent {
     const rv = J(d.review_json)
     if (this.integrations.configured('pf-quality') && !(rv && APPROVED.includes(rv.decision) && rv.version === d.version)) throw new TaskError(409, 'Antes de pedir la aprobación, PF QUALITY debe aprobar esta versión')
     const c = this.requireCampaign(d.campaign_id)
+    if (c.status === 'cancelada') throw new TaskError(409, 'La campaña está cancelada')
     const kind = d.kind === 'newsletter' ? 'envio' : ['anuncio_busqueda', 'anuncio_social'].includes(d.kind) ? 'gasto' : 'publicacion'
     const split = (J(c.strategy_json).budgetSplit ?? []).find((s) => s.channel === d.channel)
     const aid = uid('aut')
@@ -404,6 +411,7 @@ export class Agent {
 
   requestCampaignApproval(id, by = 'api') {
     const c = this.requireCampaign(id)
+    if (['finalizada', 'cancelada'].includes(c.status)) throw new TaskError(409, 'La campaña ya está cerrada')
     if (c.approval === 'pendiente' || c.approval === 'aprobada') throw new TaskError(409, `La campaña ya está ${APPROVAL[c.approval].toLowerCase()}`)
     const kind = c.budget_eur > 0 ? 'gasto' : 'campana'
     this.db.prepare('insert into authorizations (id, campaign_id, target_id, kind, description, amount_eur, status, requested_by, created_at) values (?, ?, ?, ?, ?, ?, ?, ?, ?)')
@@ -456,6 +464,11 @@ export class Agent {
       by = this.verifyAuthorizer(passphrase)
     } else throw new TaskError(400, 'status debe ser en_curso, finalizada o cancelada')
     this.db.prepare('update campaigns set status = ?, updated_at = ? where id = ?').run(status, this.now(), c.id)
+    if (status === 'cancelada') {
+      this.db.prepare("update authorizations set status = 'anulada', note = 'Campaña cancelada', decided_at = ? where campaign_id = ? and status = 'pendiente'").run(this.now(), c.id)
+      this.db.prepare("update drafts set status = 'revisado', updated_at = ? where campaign_id = ? and status = 'pendiente_aprobacion'").run(this.now(), c.id)
+      if (c.approval === 'pendiente') this.db.prepare("update campaigns set approval = 'rechazada' where id = ?").run(c.id)
+    }
     this.history(c.id, by, `campana_${status}`, str(note, 500))
     if (status === 'finalizada') this.notify({ agent: AGENT_ID, type: 'campaign_report', campaign_id: c.id, report: this.report(c.id) })
     this.publishCampaign(c.id)
@@ -463,11 +476,13 @@ export class Agent {
   }
 
   // ---------- competidores y fuentes ----------
-  addCompetitor(campaignId, { name, website, findings = [] }, by = 'api') {
+  addCompetitor(campaignId, body, by = 'api') {
+    const { name, website, findings = [] } = body && typeof body === 'object' ? body : {}
     const c = this.requireCampaign(campaignId)
     if (!str(name, 120)) throw new TaskError(400, 'Falta el nombre del competidor')
     if (!Array.isArray(findings)) throw new TaskError(400, 'findings debe ser una lista')
     const clean = findings.slice(0, 50).map((f) => {
+      if (!f || typeof f !== 'object') throw new TaskError(400, 'Cada dato debe ser {text, type, source}')
       const type = FACT_TYPES.includes(f.type) ? f.type : 'hipótesis'
       const text = str(f.text, 500)
       if (!text) throw new TaskError(400, 'Cada dato necesita texto')
@@ -487,7 +502,7 @@ export class Agent {
     if (!this.config.allowWebFetch) throw new TaskError(409, 'La lectura de webs públicas está desactivada (ALLOW_WEB_FETCH=false)')
     let r
     try {
-      r = await readCompetitorPage(url, { fetchImpl: this.integrations.fetchImpl ?? fetch, timeoutMs: this.config.fetchTimeoutMs, maxKb: this.config.maxPageKb, now: this.now() })
+      r = await readCompetitorPage(url, { fetchImpl: this.integrations.fetchImpl ?? fetch, lookup: this.lookup, timeoutMs: this.config.fetchTimeoutMs, maxKb: this.config.maxPageKb, now: this.now() })
     } catch (e) {
       if (e instanceof ResearchError) throw new TaskError(422, e.message)
       throw new TaskError(502, `No se pudo leer la página: ${e.message}`)
@@ -512,10 +527,24 @@ export class Agent {
       const err = validateMetric(m)
       if (err) throw new TaskError(400, `Fila ${i + 1}: ${err}`)
     })
+    const rows = items.map((m) => ({ date: m.date, channel: str(m.channel, 40) ?? 'general', metric: normMetric(m.metric), value: Number(String(m.value).replace(',', '.')), source: str(m.source, 200) ?? `aportado por ${by}` }))
     const ins = this.db.prepare('insert into metrics (campaign_id, date, channel, metric, value, source, created_at) values (?, ?, ?, ?, ?, ?, ?)')
-    for (const m of items) ins.run(c.id, m.date, str(m.channel, 40) ?? 'general', normMetric(m.metric), Number(String(m.value).replace(',', '.')), str(m.source, 200) ?? `aportado por ${by}`, this.now())
-    this.source(c.id, 'metricas', `Métricas aportadas por ${by}`, `${items.length} fila(s)`)
-    this.history(c.id, by, 'metricas_anadidas', `${items.length} fila(s)`)
+    const del = this.db.prepare('delete from metrics where campaign_id = ? and date = ? and channel = ? and metric = ? and source = ?')
+    let replaced = 0
+    this.db.exec('begin immediate')
+    try {
+      // Volver a subir el mismo dato (fecha, canal, métrica y fuente) lo sustituye: así un CSV repetido no duplica los totales.
+      // Dentro de un mismo envío sí se suman (p. ej. varios anuncios del mismo canal y día).
+      for (const m of rows) replaced += Number(del.run(c.id, m.date, m.channel, m.metric, m.source).changes)
+      for (const m of rows) ins.run(c.id, m.date, m.channel, m.metric, m.value, m.source, this.now())
+      this.db.exec('commit')
+    } catch (e) {
+      this.db.exec('rollback')
+      throw e
+    }
+    const detail = `${rows.length} fila(s)${replaced ? `, ${replaced} anterior(es) sustituida(s)` : ''}`
+    this.source(c.id, 'metricas', `Métricas aportadas por ${by}`, detail)
+    this.history(c.id, by, 'metricas_anadidas', detail)
     this.publishCampaign(c.id, 'analizando')
     return this.results(c.id)
   }
@@ -562,24 +591,36 @@ export class Agent {
     if (!['completado', 'rechazado'].includes(status)) throw new TaskError(400, 'status debe ser completado o rechazado')
     if (h.kind === 'investigacion_competidores' && status === 'completado') {
       if (!Array.isArray(result?.competitors)) throw new TaskError(400, 'result.competitors debe ser una lista')
-      for (const comp of result.competitors.slice(0, 20)) this.addCompetitor(h.campaign_id, comp, by)
     }
-    this.db.prepare('update handoffs set status = ?, result_json = ?, updated_at = ? where id = ?').run(status, JSON.stringify(result ?? null), this.now(), h.id)
-    this.history(h.campaign_id, by, 'encargo_' + status, `${AGENT_NAMES[h.agent]}: ${h.kind}`)
+    // Todo o nada: si un competidor no es válido no se guarda ninguno y el encargo sigue pendiente.
+    this.db.exec('begin immediate')
+    try {
+      if (h.kind === 'investigacion_competidores' && status === 'completado') for (const comp of result.competitors.slice(0, 20)) this.addCompetitor(h.campaign_id, comp, by)
+      this.db.prepare('update handoffs set status = ?, result_json = ?, updated_at = ? where id = ?').run(status, JSON.stringify(result ?? null), this.now(), h.id)
+      this.history(h.campaign_id, by, 'encargo_' + status, `${AGENT_NAMES[h.agent]}: ${h.kind}`)
+      this.db.exec('commit')
+    } catch (e) {
+      this.db.exec('rollback')
+      throw e
+    }
     return this.listHandoffs().find((x) => x.id === h.id)
   }
 
   async createPmProject(campaignId, by = 'api') {
     const c = this.requireCampaign(campaignId)
     if (c.pm_project_id) throw new TaskError(409, `Ya tiene proyecto en PF PROJECT MANAGER (${c.pm_project_id})`)
+    if (this.creatingPm.has(c.id)) throw new TaskError(409, 'El proyecto ya se está creando')
     const s = J(c.strategy_json)
     const n = this.db.prepare('select count(*) n from calendar_items where campaign_id = ?').get(c.id).n
     const request = `Campaña de marketing «${c.title}». ${s.summary} Producir ${n} publicaciones del calendario editorial y las creatividades, revisar con PF QUALITY y preparar la publicación (requiere autorización). Del ${c.start_date} al ${c.end_date}.`
     let r
+    this.creatingPm.add(c.id)
     try {
       r = await this.integrations.createProject({ request, title: c.title, deadline: c.start_date, budgetEur: c.budget_eur ?? undefined, type: 'generico', requestedBy: AGENT_ID })
     } catch (e) {
       throw new TaskError(502, e.message)
+    } finally {
+      this.creatingPm.delete(c.id)
     }
     this.db.prepare('update campaigns set pm_project_id = ?, updated_at = ? where id = ?').run(r.id, this.now(), c.id)
     this.history(c.id, by, 'proyecto_creado_pm', r.id)

@@ -283,7 +283,7 @@ Las propuestas incluyen estos avisos. PF COMMERCE no automatiza ninguna comunica
 ## Pruebas
 
 ```bash
-npm run check      # sintaxis + 21 pruebas
+npm run check      # sintaxis + 32 pruebas
 ```
 
 Las pruebas usan fuentes, agentes y modelos falsos: no necesitan claves ni gastan nada. Cubren:

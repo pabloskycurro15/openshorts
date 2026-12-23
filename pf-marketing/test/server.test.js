@@ -26,7 +26,7 @@ test('API: token, cliente, campaña, borradores, métricas, aprobaciones, inform
   const man = await call('/agent', { token: null })
   assert.equal(man.body.id, 'pf-marketing')
   assert.match(man.body.role, /NO publica/)
-  assert.ok(man.body.worksWith.some((a) => a.id === 'pf-design' && !a.exists))
+  assert.ok(man.body.worksWith.some((a) => a.id === 'pf-design' && a.exists))
   assert.ok(man.body.limits.doesNot.some((x) => /Inventar métricas/.test(x)))
   assert.equal((await call('/openapi.json', { token: null })).body.openapi, '3.1.0')
   assert.equal((await call('/v1/clients', { method: 'POST', body: { name: 'A' } })).status, 400)

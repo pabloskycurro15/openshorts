@@ -331,3 +331,26 @@ test('robots.txt que prohíbe la web: no se lee y se anota', async () => {
   assert.equal(task.items[0].status, 'completado')
   assert.match(agent.getFicha(id).sources.find((s) => s.provider === 'website').note, /robots\.txt no permite/)
 })
+
+test('si ninguna fuente responde, no se pisa la ficha buena ni se da por buena la vacía', async () => {
+  let down = false
+  const { agent } = makeAgent({ routes: { [OSM('node/102')]: () => (down ? { status: 503 } : osmJson({ name: 'Bar Sol', phone: '952111222' })), [OSM('node/101')]: { status: 503 } } })
+  const [sol, lola] = importCp(agent, [cpItem(UUID2, { name: 'Bar Sol', originalId: 'node/102' }), cpItem(UUID1)])
+  await runTask(agent, [sol, lola])
+  down = true
+  const t = await runTask(agent, [sol, lola], { force: true })
+  assert.equal(t.status, 'error')
+  assert.equal(agent.getFicha(sol).fields.telefono.value, '+34952111222', 'se conserva la anterior')
+  // La que nunca respondió no cuenta como vigente: el siguiente encargo la vuelve a buscar.
+  assert.notEqual((await runTask(agent, [lola])).items[0].status, 'reutilizado')
+})
+
+test('CITYPULSE: «peluquerías» y «Nerja» se traducen a códigos y se filtra por categoría', async () => {
+  const cfg = { citypulse: { url: 'https://cp.test', key: 'k' } }
+  const seen = []
+  const f = async (url) => { seen.push(url); return { status: 200, json: async () => ({ data: { items: [{ name: 'A', category: 'hairdresser' }, { name: 'B', category: 'dentist' }], nextOffset: null, candidates: 2 } }) } }
+  const r = await fetchCitypulseProspects(cfg, { cities: 'Nerja', sector: 'peluquerías', limit: 20 }, f)
+  assert.deepEqual(seen, ['https://cp.test/v1/prospects?limit=100&cities=nerja&offset=0&need=citas'])
+  assert.deepEqual([r.items.map((x) => x.name), r.candidates], [['A'], 1])
+  await assert.rejects(fetchCitypulseProspects(cfg, { sector: 'pizzerías' }, f), /no distingue ese tipo/)
+})

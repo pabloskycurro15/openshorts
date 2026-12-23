@@ -173,3 +173,43 @@ test('plantillas: secciones y título configurables; cada cambio sube la versió
   assert.equal(agent.generateReport({ type: 'proyecto', project: pid, templateId: custom.id }).report.content.title, 'Breve · Web Rizos')
   err(() => agent.generateReport({ type: 'diario', templateId: custom.id }), 400, /tipo/)
 })
+
+test('reinicio: un encargo que se quedó a medias se vuelve a lanzar al arrancar el servidor', async () => {
+  const { agent } = setup()
+  agent.ingest(base())
+  const t = agent.createTask({ type: 'generar_informe', input: { type: 'proyecto', project: agent.listProjects()[0].id } })
+  await agent.idle()
+  const before = agent.getTask(t.id)
+  assert.equal(before.status, 'completada', JSON.stringify(before.error))
+  agent.db.prepare("update tasks set status = 'en_curso', progress = 40 where id = ?").run(t.id)
+  agent.recoverInterrupted()
+  await agent.idle()
+  assert.equal(agent.getTask(t.id).status, 'completada')
+})
+
+test('unir proyectos: las lecturas siguientes y los informes van al proyecto unido; dos de PM con igual nombre no se mezclan', () => {
+  const { agent } = setup()
+  const a = agent.ingest(base()).result.projectId
+  const twin = agent.ingest(base({ externalRef: 'pm9', project: { ref: 'pm9', name: 'Web Rizos' } }))
+  assert.notEqual(twin.result.projectId, a)
+  assert.ok(twin.notes.some((n) => /Posible duplicado/.test(n)))
+  const rep = agent.generateReport({ type: 'proyecto', project: twin.result.projectId }).report
+  agent.mergeProjects(twin.result.projectId, a, 'ana')
+  const next = agent.ingest(base({ externalRef: 'pm9', project: { ref: 'pm9', name: 'Web Rizos' }, title: 'Estado nuevo', producedAt: '2026-12-22T11:00:00Z' }))
+  assert.equal(next.result.projectId, a)
+  assert.equal(agent.listProjects().length, 1)
+  assert.equal(agent.getReport(rep.id).projectId, a)
+})
+
+test('un resultado mal formado no detiene la lectura de los demás', async () => {
+  const integrations = { configured: (a) => a === 'pf-project-manager', pull: async () => [base({ producedAt: '2099-01-01T00:00:00Z' }), base()] }
+  const { config } = setup()
+  const agent = new (setup().agent.constructor)({ db: openDb(':memory:'), config, integrations, now: () => NOW })
+  const out = (await agent.sync({})).agents.find((x) => x.agent === 'pf-project-manager')
+  assert.deepEqual([out.ok, out.changed, out.rejected], [true, 1, 1])
+})
+
+test('fechas que no existen: 400, no un error interno', () => {
+  const { agent } = setup()
+  for (const date of ['2026-13-45', '2026-02-31']) for (const type of ['diario', 'semanal']) assert.throws(() => agent.generateReport({ type, date }), (e) => e.status === 400)
+})

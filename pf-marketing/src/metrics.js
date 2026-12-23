@@ -1,5 +1,6 @@
 // Métricas aportadas por el usuario (nunca inventadas), indicadores derivados y comparación con objetivos.
 import { parseCsv } from './csv.js'
+import { isDay } from './briefing.js'
 
 export const METRICS = {
   impresiones: 'Impresiones', alcance: 'Alcance', clics: 'Clics', gasto: 'Gasto (€)', leads: 'Contactos', conversiones: 'Conversiones', reservas: 'Reservas', ventas: 'Ventas',
@@ -79,7 +80,7 @@ export function parseMetricsCsv(text) {
   return { items, errors }
 }
 export function validateMetric(m) {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(m.date ?? '')) return 'fecha con formato AAAA-MM-DD'
+  if (!isDay(m.date)) return 'fecha con formato AAAA-MM-DD'
   if (!normMetric(m.metric)) return `métrica desconocida «${m.metric}» (válidas: ${Object.keys(METRICS).join(', ')})`
   const v = Number(String(m.value ?? '').replace(',', '.'))
   if (!Number.isFinite(v) || v < 0) return 'valor numérico no negativo'

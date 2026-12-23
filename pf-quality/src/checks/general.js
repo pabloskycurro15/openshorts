@@ -1,4 +1,5 @@
 // Comprobaciones comunes a cualquier tipo de trabajo.
+import { unsourcedClaims } from '../claims.js'
 import { fold, snippet, words } from '../content.js'
 import { extractRequirements, verifyConstraint, verifyRequirement } from '../requirements.js'
 
@@ -19,8 +20,14 @@ const SECRETS = [
   [/\bxox[abposr]-[A-Za-z0-9-]{10,}/g, 'token de Slack'],
   [/\bAIza[0-9A-Za-z_-]{35}\b/g, 'clave de Google'],
   [/-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----/g, 'clave privada'],
-  [/\b(?:password|passwd|contrase[ñn]a|api[_-]?key|secret|token)\s*[:=]\s*["']?[^\s"'<>]{8,}/gi, 'contraseña o clave escrita en claro'],
+  [/\b(?:password|passwd|contrase[ñn]a|api[_-]?key|secret|token)\s*[:=]\s*["']?[^\s"'<>]{8,}/gi, 'contraseña o clave escrita en claro', isLiteralSecret],
 ]
+// «const token = crypto.randomUUID()», «password: process.env.X» o «contraseña: obligatoria» no son claves escritas.
+function isLiteralSecret(s) {
+  const [, quote, value] = /[:=]\s*(["']?)(.*)$/s.exec(s)
+  if (/[()]|^(process|os|env|import|document|config|req|await|function|this|self)\b|^[$<{%]|^\*+$|^(tu|your|xxx|ejemplo|example|cambia)/i.test(value)) return false
+  return Boolean(quote) ? !/^[a-záéíóúñ]+$/i.test(value) || value.length >= 16 : /\d/.test(value)
+}
 export const redact = (s) => (s.length <= 8 ? '••••' : `${s.slice(0, 4)}••••${s.slice(-2)}`)
 
 const PERSONAL = [
@@ -29,16 +36,6 @@ const PERSONAL = [
   [/\bES\d{2}(?:\s?\d{4}){5}\b/g, 'IBAN'],
   [/\b(?:\d{4}[ -]?){3}\d{4}\b/g, 'número de tarjeta'],
 ]
-
-// Afirmaciones que necesitan fuente (o no deberían hacerse).
-const CLAIMS = [
-  [/\b(?:el|la|los|las)\s+(?:mejor(?:es)?|n[uú]mero\s+uno|l[ií]der(?:es)?)\b/gi, 'superlativo sin respaldo'],
-  [/\bgarantiza(?:do|da|mos|n)?\b|\bgarant[ií]a\s+(?:total|absoluta)\b/gi, 'garantía'],
-  [/\b\d+(?:[.,]\d+)?\s?%/g, 'porcentaje'],
-  [/\bm[aá]s de\s+\d[\d.]*\s+(?:clientes|negocios|empresas|proyectos|usuarios|a[nñ]os)\b/gi, 'cifra de experiencia o clientes'],
-  [/\b(?:aumenta|duplica|triplica|multiplica)(?:r[aá]s?|mos)?\s+(?:tus|sus|vuestras?|las)\s+\w+/gi, 'promesa de resultados'],
-]
-const SOURCED = /(https?:\/\/|\bfuente\b|\bseg[uú]n\b|\bdatos de\b|\bestudio\b|\binforme\b|\[\d+\])/i
 
 export const GENERAL = [
   {
@@ -110,7 +107,8 @@ export const GENERAL = [
     run: (ctx) => {
       const all = [ctx.text, ctx.html, ...Object.values(ctx.files)].join('\n')
       const issues = []
-      for (const [re, what] of SECRETS) for (const m of all.matchAll(re)) {
+      for (const [re, what, isReal] of SECRETS) for (const m of all.matchAll(re)) {
+        if (isReal && !isReal(m[0])) continue
         issues.push({ severity: 'critico', key: `secreto:${what}`, description: `Hay una ${what} escrita en el resultado`, evidence: `«${redact(m[0])}» (oculta)`, location: 'contenido', fix: 'Quitarla, moverla a variables de entorno y cambiarla (puede estar comprometida)' })
         break
       }
@@ -132,30 +130,16 @@ export const GENERAL = [
   {
     id: 'afirmaciones', label: 'Afirmaciones sin verificar', criterion: 'exactitud', types: TEXT_TYPES.concat(['web']),
     run: (ctx) => {
-      const sentences = ctx.text.split(/(?<=[.!?])\s+|\n+/)
-      const issues = []
-      for (const s of sentences) {
-        if (SOURCED.test(s)) continue
-        for (const [re, what] of CLAIMS) {
-          re.lastIndex = 0
-          const m = re.exec(s)
-          // Un porcentaje de pago, IVA o descuento no es una afirmación que necesite fuente.
-          if (m && what === 'porcentaje' && /(iva|pago|descuento|anticipo|entrega|al empezar|impuesto|tax|comision|interes)/i.test(fold(s))) continue
-          if (m) {
-            // Todas las afirmaciones de la frase (superlativo, cifra y garantía pueden ir juntas).
-            issues.push({ severity: ctx.workType === 'analisis' && what === 'porcentaje' ? 'alto' : 'medio', key: `afirmacion:${fold(m[0])}`, description: `Afirmación sin fuente (${what}): «${m[0]}»`, evidence: `«${s.trim().slice(0, 160)}»`, location: 'contenido', fix: 'Citar la fuente o quitar/suavizar la afirmación' })
-          }
-        }
-        if (issues.length >= 8) break
-      }
+      // Todas las afirmaciones de la frase (superlativo, cifra y garantía pueden ir juntas).
+      const issues = unsourcedClaims(ctx.text).map(({ match, what, sentence }) => ({ severity: ctx.workType === 'analisis' && what === 'porcentaje' ? 'alto' : 'medio', key: `afirmacion:${fold(match)}`, description: `Afirmación sin fuente (${what}): «${match}»`, evidence: `«${sentence.slice(0, 160)}»`, location: 'contenido', fix: 'Citar la fuente o quitar/suavizar la afirmación' }))
       return issues.length ? fail(`${issues.length} afirmación(es) sin fuente`, issues) : pass('No hay superlativos, garantías ni cifras sin fuente')
     },
   },
   {
     id: 'claridad', label: 'Claridad de la redacción', criterion: 'claridad', types: ['documento', 'email', 'propuesta', 'investigacion', 'analisis', 'diseno'],
     run: (ctx) => {
-      const prose = ctx.text.split(/\n{2,}/).join(' ')
-      const sentences = prose.split(/(?<=[.!?])\s+/).filter((s) => words(s).length >= 3)
+      // Un título o un elemento de lista acaba con la línea aunque no lleve punto; una línea que sigue en minúscula es la misma frase.
+      const sentences = ctx.text.split(/(?<=[.!?])\s+|\n{2,}|\n(?=\s*[^\sa-záéíóúñ])/).filter((s) => words(s).length >= 3)
       if (sentences.length < 2) return unverifiable('Texto demasiado corto para medir la claridad')
       const avg = sentences.reduce((a, s) => a + words(s).length, 0) / sentences.length
       const long = sentences.filter((s) => words(s).length > 40)

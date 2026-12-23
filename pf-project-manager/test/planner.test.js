@@ -92,7 +92,11 @@ test('asignación: prefiere agentes que existen y conectados; avisa si no hay ni
   assert.equal(r.warning, 'agente_no_conectado')
   const p = chooseAgent('desarrollo_web', { configured: () => false, load: () => 0, maxActive: 3 })
   assert.equal(p.agent, 'programming-agent')
-  assert.equal(p.warning, 'agente_no_existe')
+  assert.equal(p.warning, 'agente_no_conectado')
+  assert.equal(chooseAgent('diseno_web').agent, 'pf-design')
+  assert.equal(chooseAgent('redaccion').warning, 'agente_no_existe')
+  // Ningún agente hace aplicaciones: van a una persona, con aviso.
+  assert.deepEqual([chooseAgent('desarrollo_app').agent, chooseAgent('desarrollo_app').warning], ['persona', 'sin_agente'])
   assert.equal(chooseAgent('decision', { configured: () => false, load: () => 0, maxActive: 3 }).agent, 'persona')
   assert.equal(chooseAgent('revision_calidad', { configured: (a) => a === 'pf-quality', load: () => 0, maxActive: 3 }).warning, null)
 })

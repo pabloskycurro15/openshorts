@@ -190,8 +190,12 @@ export class Agent {
     if (draft.status !== 'aprobado') throw new TaskError(400, `El borrador no está aprobado en PF EMAIL WRITER (estado «${draft.status ?? 'desconocido'}»)`)
 
     // Si ya existe la solicitud de esta versión, no se duplica.
-    const same = this.db.prepare('select id from sends where draft_id = ? and draft_version = ? and writer_hash = ?').get(draft.draftId, draft.version, draft.hash)
+    // (Una prueba en SIMULACIÓN no cuenta como envío: con la cuenta real se crea otra solicitud, que hay que aprobar.)
+    const real = !this.provider.account().simulated
+    const same = this.db.prepare(`select id from sends where draft_id = ? and draft_version = ? and writer_hash = ?${real ? ` and not (status in ('enviado','incierto') and coalesce(simulated, 0) = 1)` : ''} order by created_at desc limit 1`).get(draft.draftId, draft.version, draft.hash)
     if (same) return { send: this.getSend(same.id), created: false }
+    const newer = this.db.prepare('select max(draft_version) v from sends where draft_id = ?').get(draft.draftId).v
+    if (newer !== null && newer > draft.version) throw new TaskError(409, `Ya se recibió la versión ${newer} de este borrador: la ${draft.version} está anticuada`)
 
     const id = `send_${crypto.randomUUID()}`
     const now = this.now()
@@ -231,7 +235,8 @@ export class Agent {
     // 4. Baja.
     if (this.isSuppressed(s.recipient)) add('baja', 'El destinatario pidió no recibir más mensajes')
     // 5. Duplicado.
-    const dup = this.db.prepare(`select id, status from sends where id != ? and status in ('enviando','enviado','incierto')
+    // Con la cuenta real, una prueba en simulación no es un duplicado (no salió ningún correo).
+    const dup = this.db.prepare(`select id, status from sends where id != ? and status in ('enviando','enviado','incierto')${acc.simulated ? '' : ' and coalesce(simulated, 0) = 0'}
       and (draft_id = ? or (recipient = ? and writer_hash = ?))`).get(s.id, s.draft_id, s.recipient, s.writer_hash)
     if (dup) add('duplicado', `Ya hay un envío de este borrador o de este mismo correo (${dup.id}, ${dup.status})`)
     // 6. Cuenta autorizada.
@@ -333,6 +338,18 @@ export class Agent {
       .run(status, r.messageId ?? null, JSON.stringify(result), status === 'enviado' ? this.now() : null, this.now(), id)
     this.event(id, status, result.detail, actor)
     return this.getSend(id)
+  }
+
+  // Al arrancar el servidor: lo que quedó «enviando» (el proceso se cortó a mitad) pudo haber salido o no.
+  // Pasa a «incierto» para que alguien lo compruebe; nunca se reenvía solo.
+  recoverInterrupted() {
+    const rows = this.db.prepare("select id from sends where status = 'enviando'").all()
+    for (const { id } of rows) {
+      const detail = 'El servicio se detuvo mientras se enviaba: no se sabe si salió. Compruébalo con el proveedor.'
+      this.db.prepare("update sends set status = 'incierto', provider_json = ?, updated_at = ? where id = ? and status = 'enviando'").run(JSON.stringify({ outcome: 'incierto', accepted: false, messageId: null, httpStatus: null, detail, at: this.now() }), this.now(), id)
+      this.event(id, 'incierto', detail)
+    }
+    return rows.length
   }
 
   // Resultado incierto: primero se pregunta al proveedor. Solo si consta con seguridad que NO salió,

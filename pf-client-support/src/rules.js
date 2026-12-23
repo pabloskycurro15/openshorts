@@ -169,18 +169,19 @@ const COMMIT_RULES = [
   ['plazo', /\b(en|dentro de|antes de) (\d+|un|una|dos|tres|cuatro|cinco|unos?|unas?|pocas?|pocos?) (minutos?|horas?|dias?|días?|semanas?|meses?)\b/gi],
   ['plazo', /\b(hoy mismo|mañana|manana|esta tarde|esta semana|la semana que viene|la proxima semana|la próxima semana|antes del? (lunes|martes|miércoles|miercoles|jueves|viernes|sábado|sabado|domingo|fin de semana|\d+)|el (lunes|martes|miércoles|miercoles|jueves|viernes)|en breve|enseguida|cuanto antes|lo antes posible|\d{1,2}\/\d{1,2}(\/\d{2,4})?)\b/gi],
   ['promesa', /\b(garantiz\w*|te prometo|prometemos|os prometemos|sin (ningún )?coste|gratis|gratuit\w*|reembols\w*|descuento\w*|compensaci[oó]n|abonaremos|devolveremos|no se volverá a repetir|no volverá a pasar)\b/gi],
+  ['precio', /(?:\d[\d.,]*\s?(?:€|euros?\b|eur\b)|€\s?\d[\d.,]*)/gi],
   ['solucion', /\b(ya (está|esta|lo hemos|la hemos|se ha) (arreglad|solucionad|resuelt|corregid)\w*|hemos (arreglado|solucionado|corregido|resuelto)|(está|esta|quedó|queda) (arreglad|solucionad|resuelt|corregid)\w*|la causa (es|era|ha sido))\b/gi],
 ]
-export const COMMIT_LABEL = { plazo: 'Plazo o fecha', promesa: 'Promesa económica o garantía', solucion: 'Afirma una solución o causa' }
+export const COMMIT_LABEL = { precio: 'Importe', plazo: 'Plazo o fecha', promesa: 'Promesa económica o garantía', solucion: 'Afirma una solución o causa' }
 // Devuelve los compromisos del texto que no aparecen en las fuentes confirmadas (documentación autorizada o
 // información del responsable). Lo que está en las fuentes no se marca: no es inventado.
 export function findCommitments(text, sourcesText = '') {
-  const src = norm(sourcesText)
+  const src = ` ${norm(sourcesText)} ` // con espacios: se comparan palabras completas («50 €» no está en «150 €»)
   const out = []
   for (const [kind, re] of COMMIT_RULES) {
     for (const m of String(text).matchAll(re)) {
       const phrase = m[0]
-      if (src && src.includes(norm(phrase))) continue
+      if (src.includes(` ${norm(phrase)} `)) continue
       if (!out.some((o) => o.text.toLowerCase() === phrase.toLowerCase())) out.push({ kind, label: COMMIT_LABEL[kind], text: phrase })
     }
   }

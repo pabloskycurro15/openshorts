@@ -381,8 +381,10 @@ export class Agent {
       }
       const r = await researchBusiness({ ...b, example: Boolean(b.example) }, ctx)
       for (const l of r.logs) this.log(taskId, businessId, l.level, `${b.name}: ${l.message}`)
+      // Si no respondió ninguna fuente, no se pisa una ficha anterior con datos.
+      const keep = r.itemStatus === 'error' && this.db.prepare('select 1 from fichas where business_id = ?').get(businessId)
       tx(this.db, () => {
-        this.db.prepare(`insert into fichas (business_id, data_json, researched_at, expires_at, task_id, example) values (?, ?, ?, ?, ?, ?)
+        if (!keep) this.db.prepare(`insert into fichas (business_id, data_json, researched_at, expires_at, task_id, example) values (?, ?, ?, ?, ?, ?)
           on conflict(business_id) do update set data_json = excluded.data_json, researched_at = excluded.researched_at, expires_at = excluded.expires_at, task_id = excluded.task_id`)
           .run(businessId, JSON.stringify(r.ficha), r.ficha.researchedAt, r.ficha.expiresAt, taskId, b.example)
         this.db.prepare('update task_items set status = ?, sources_json = ?, finished_at = ?, error = ? where task_id = ? and business_id = ?')

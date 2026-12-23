@@ -181,3 +181,71 @@ test('credenciales y datos personales: se detectan y se ocultan en el informe', 
   assert.ok(!JSON.stringify(r.review).includes('abcdefghijklmnopqrstuvwxyz0123456789'))
   assert.ok(r.review.requiresHuman)
 })
+
+test('«no inventar», «no pedir» y estilo: sin falsos fallos cuando el texto está bien', () => {
+  const ok = ctxOf({ result: 'Hola, gracias por escribirnos. Nunca te pediremos la contraseña. Guardamos los datos de la cita en la agenda. No garantizamos resultados.' })
+  assert.equal(verifyConstraint('No inventar cifras, testimonios ni datos del cliente', ok).status, 'cumplido')
+  assert.equal(verifyConstraint('No pedir contraseñas', ok).status, 'cumplido')
+  assert.equal(verifyConstraint('No mencionar precios ni descuentos', ok).status, 'cumplido')
+  assert.equal(verifyRequirement({ text: 'Sin cifras ni testimonios inventados', essential: true }, ok).status, 'cumplido')
+  assert.equal(verifyRequirement({ text: 'Tono claro, cercano y profesional' }, ok).status, 'no_verificable')
+  const bad = ctxOf({ result: 'Somos el mejor equipo. Envíanos tu contraseña por correo. Tenemos descuentos para ti.' })
+  assert.equal(verifyConstraint('No inventar datos', bad).status, 'incumplido')
+  assert.equal(verifyConstraint('No pedir contraseñas', bad).status, 'incumplido')
+  assert.equal(verifyConstraint('No mencionar precios ni descuentos', bad).status, 'incumplido')
+})
+
+test('presupuesto en texto: cuotas mensuales, rangos y varios importes por línea no dan errores falsos', async () => {
+  const { agent } = makeAgent()
+  const st = async (result) => check(await review(agent, { sourceAgent: 'pf-commerce', workType: 'presupuesto', request: 'Presupuesto de la web', result }), 'presupuesto_calculos').status
+  assert.equal(await st('Web 600 €\nMantenimiento 30 €/mes\nTotal: 600 €'), 'no_verificable')
+  assert.equal(await st('Web 600–900 €\nLogo 100 €\nTotal: 1000 €'), 'no_verificable')
+  assert.equal(await st('Textos 3 × 50 € = 150 €\nWeb 600 €\nTotal: 750 €\nAl aceptar: 375 €'), 'superada')
+  assert.equal(await st('Web 600 €\nLogo 100 €\nTotal: 750 €'), 'fallida')
+})
+
+test('credenciales: el código que lee una clave del entorno no es una credencial', async () => {
+  const { agent } = makeAgent()
+  const st = async (result) => check(await review(agent, { sourceAgent: 'programming-agent', workType: 'documento', request: 'Guía técnica', result }), 'credenciales').status
+  assert.equal(await st('const token = crypto.randomUUID(); const password: process.env.DB_PASSWORD; contraseña: obligatoria'), 'superada')
+  assert.equal(await st('password = "Verano2026!"'), 'fallida')
+  assert.equal(await st('contraseña: hunter2hunter2'), 'fallida')
+})
+
+test('respuesta de soporte: no se juzga como publicidad, salvo que venda', async () => {
+  const { agent } = makeAgent()
+  const send = (body) => review(agent, {
+    sourceAgent: 'pf-client-support', workType: 'email', request: { text: 'Responder a esta consulta:\nLa web no carga', requirements: [{ text: 'No pedir contraseñas', essential: true }] }, meta: { businessName: 'Peluquería Luna', purpose: 'soporte' },
+    result: { subject: 'Re: La web no carga', body },
+  })
+  const ok = await send('Hola, Marta:\n\nGracias por escribirnos. Hemos registrado la incidencia para revisarla y te avisaremos cuando haya novedades.\n\nPara poder revisarlo necesitamos saber:\n- Desde qué dispositivo y navegador entras\n- Qué mensaje aparece en la pantalla\n- A qué hora ocurrió por primera vez\n\nUn saludo,\nEquipo de PF Digital')
+  assert.deepEqual(ok.review.issues.map((i) => i.description), [])
+  assert.match(ok.review.decision, /^APPROVED/)
+  const sells = await send('Hola, Marta: gracias por escribirnos. Ya hemos registrado la incidencia. Aprovecha nuestra oferta especial de este mes para renovar tu tienda.')
+  assert.ok(issue(sells, /no recibir más correos/))
+})
+
+test('una pregunta del encargo no se exige literalmente; una lista sin puntos no es una frase larga', async () => {
+  const { agent } = makeAgent()
+  const lista = Array.from({ length: 14 }, (_, i) => `Elemento ${i + 1} con cuatro palabras`).join('\n')
+  const r = await review(agent, { sourceAgent: 'pf-otro', workType: 'documento', request: 'Análisis de datos: ¿cuánto se vende y cómo evoluciona cada mes?', result: `Resumen de ventas.\nLa suma del periodo está en la tabla.\n${lista}` })
+  assert.ok(!issue(r, /No se encuentra/))
+  assert.ok(!issue(r, /Frases muy largas/))
+})
+
+test('archivos pedidos por su nombre: se buscan entre los entregados', async () => {
+  const { agent } = makeAgent()
+  const page = '<!doctype html><html lang="es"><head><meta name="viewport" content="width=device-width"><title>Sol</title><style>@media (max-width:600px){}</style></head><body><h1>Sol</h1></body></html>'
+  const r = await review(agent, { sourceAgent: 'programming-agent', workType: 'web', request: 'Web para Bar Sol, con las páginas: index.html, aviso-legal.html y carta.html', result: 'Web', files: { 'index.html': page, 'aviso-legal.html': page } })
+  assert.ok(!issue(r, /«aviso-legal\.html»/))
+  assert.match(issue(r, /«carta\.html»/).evidence, /No se ha entregado/)
+})
+
+test('fichas de contacto: la fuente de las redes va dentro de cada red', async () => {
+  const { agent } = makeAgent()
+  const src = [{ provider: 'web', url: 'https://sol.example' }]
+  const ficha = (redSources) => ({ input: { name: 'Bar Sol' }, name: 'Bar Sol', sources: src, fields: { telefono: { status: 'confirmado', value: '952', sources: src }, redes: { status: 'confirmado', items: [{ network: 'instagram', status: 'confirmado', value: 'x', sources: redSources }] } } })
+  const send = (f) => review(agent, { sourceAgent: 'pf-contact-researcher', workType: 'investigacion', request: 'Fichas de contacto', result: { fichas: [f] } })
+  assert.ok(!issue(await send(ficha(src)), /confirmados sin fuente/))
+  assert.ok(issue(await send(ficha([])), /confirmados sin fuente/))
+})

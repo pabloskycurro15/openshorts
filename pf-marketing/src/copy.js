@@ -31,7 +31,7 @@ export function draftFromTemplate({ client, analysis, strategy, item }) {
     return { kind, content: { primary: `${cap(service)}${where ? ` en ${where}` : ''} con ${client.name}. ${analysis.mentionsOffer ? `${OFFER}. ` : ''}${cta}.`, headline: cta, description: client.name, visual, audience: where ? `Personas en ${where} y alrededores${analysis.audience?.ages ? `, ${analysis.audience.ages}` : ''}` : '[ZONA A CONFIRMAR]', cta } }
   }
   if (kind === 'newsletter') {
-    return { kind, content: { subject: `Novedades de ${client.name}`, preheader: `${item.pillar} y lo que viene este mes`, body: `Hola,\n\n${item.topic ?? item.pillar}.\n\n[CONTENIDO A COMPLETAR CON DATOS REALES]\n\n${cta}: ${client.website ?? '[ENLACE]'}\n\n—\n${client.name} · [DIRECCIÓN Y DATOS DEL REMITENTE]\nSi no quieres recibir más correos, date de baja aquí: [ENLACE DE BAJA]`, consentRequired: true } }
+    return { kind, content: { subject: `Novedades de ${client.name}`, preheader: `${item.pillar} y lo que viene este mes`, body: `Hola,\n\n${item.topic ?? item.pillar}.\n\n[CONTENIDO A COMPLETAR CON DATOS REALES]\n\n${cta}: ${client.website ?? '[ENLACE]'}\n\n—\nComunicación comercial de ${client.name} · [DIRECCIÓN Y DATOS DEL REMITENTE]\nSi no quieres recibir más correos, date de baja aquí: [ENLACE DE BAJA]`, consentRequired: true } }
   }
   if (kind === 'articulo') {
     const title = `${item.topic ?? item.pillar}`.slice(0, 60)
@@ -78,6 +78,7 @@ export function checkDraft({ kind, channel, content }, { facts = [], sector } = 
     if ((content.subject ?? '').length > L.subject) add('medio', 'longitud', `Asunto de más de ${L.subject} caracteres`)
     const body = fold(content.body ?? '')
     if (!/\bbaja\b/.test(body)) add('critico', 'lssi', 'Falta el enlace para darse de baja (LSSI art. 22)')
+    if (!/publicidad|publi\b|comunicacion comercial/.test(`${body} ${fold(content.subject ?? '')}`)) add('medio', 'lssi', 'El correo no se identifica como comunicación comercial (LSSI art. 20)')
     if ((content.body ?? '').trim().length < 40) add('alto', 'vacio', 'El cuerpo del correo está casi vacío')
   } else if (kind === 'articulo') {
     if ((content.title ?? '').length > L.title) add('bajo', 'seo', `Título de más de ${L.title} caracteres`)

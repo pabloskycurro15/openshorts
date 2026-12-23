@@ -222,10 +222,15 @@ export class Agent {
     const service = agency.services.find((s) => s.id === serviceId)
     if (!service) throw new TaskError(400, `Servicio desconocido: ${serviceId}. Disponibles: ${agency.services.map((s) => s.id).join(', ')}`)
     const lang = language || business.language || 'es'
-    const existing = this.db.prepare("select * from drafts where business_id = ? and service_id = ? and language = ? and status != 'descartado' order by created_at desc limit 1").get(businessId, serviceId, lang)
+    const findActive = () => this.db.prepare("select * from drafts where business_id = ? and service_id = ? and language = ? and status != 'descartado' order by created_at desc limit 1").get(businessId, serviceId, lang)
+    let existing = findActive()
     if (existing && !force) return { result: 'omitido', draftId: existing.id, message: 'Ya tiene un borrador para este servicio' }
     const ctx = { business, service, agency, language: lang }
     const content = await this.writeContent({ ...ctx, generator, modelId })
+    // Mientras se redactaba (el modelo tarda), el negocio pudo borrarse o el borrador crearse, editarse o aprobarse.
+    if (!this.getBusiness(businessId)) throw new TaskError(409, 'El negocio se borró mientras se redactaba')
+    existing = findActive()
+    if (existing && !force) return { result: 'omitido', draftId: existing.id, message: 'Ya tiene un borrador para este servicio' }
     const recipient = business.emails.verified[0] ?? ''
     let draft = existing
     if (!draft) {
@@ -279,7 +284,9 @@ export class Agent {
     if (confirm.length && confirmUnverifiedRecipient !== true) throw new TaskError(409, `Hay que confirmarlo expresamente: ${confirm.map((c) => c.message).join(' · ')}`, { issues: confirm })
     const now = this.now()
     tx(this.db, () => {
-      this.db.prepare('insert into approvals (draft_id, version, hash, approved_by, approved_at, acknowledged) values (?, ?, ?, ?, ?, ?)')
+      // La misma versión puede volver a aprobarse si el borrador se descartó y se reabrió.
+      this.db.prepare(`insert into approvals (draft_id, version, hash, approved_by, approved_at, acknowledged) values (?, ?, ?, ?, ?, ?)
+        on conflict(draft_id, version) do update set hash = excluded.hash, approved_by = excluded.approved_by, approved_at = excluded.approved_at, acknowledged = excluded.acknowledged, revoked_at = null`)
         .run(id, v.version, v.hash, String(approvedBy).slice(0, 80), now, JSON.stringify(checks.filter((c) => c.level !== 'bloqueo')))
       this.db.prepare("update drafts set status = 'aprobado', updated_at = ? where id = ?").run(now, id)
     })

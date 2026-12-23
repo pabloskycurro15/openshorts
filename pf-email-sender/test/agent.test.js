@@ -5,7 +5,7 @@ import { openDb } from '../src/db.js'
 import { exampleConsents, exampleDrafts } from '../src/importers.js'
 import { createProvider } from '../src/providers.js'
 import { Agent } from '../src/agent.js'
-import { PASS, approveBoth, consentFor, makeAgent, ready, setupApprovers, writerDraft } from './helpers.js'
+import { PASS, approveBoth, consentFor, fakeFetch, makeAgent, ready, setupApprovers, writerDraft } from './helpers.js'
 
 const codes = (s) => s.reasons.map((r) => r.code)
 const rejects = async (fn, status, re) => {
@@ -291,4 +291,41 @@ test('historial sin cuerpo ni credenciales; persistencia tras reiniciar', async 
   assert.equal(a2.getSend(s.id).status, 'enviado')
   assert.equal(a2.account().authorized, true)
   assert.equal(a2.approvers().filter((x) => x.configured).length, 2)
+})
+
+test('envío interrumpido al apagarse el servicio: queda incierto, no bloqueado ni reenviado', async () => {
+  const { agent, db } = makeAgent()
+  const s = ready(agent)
+  approveBoth(agent, s.id)
+  db.prepare("update sends set status = 'enviando', attempt_at = ?, simulated = 1 where id = ?").run(agent.now(), s.id)
+  assert.equal(agent.recoverInterrupted(), 1)
+  assert.equal(agent.getSend(s.id).status, 'incierto')
+  assert.equal(agent.recoverInterrupted(), 0)
+  const v = await agent.verify(s.id) // no consta en el proveedor → hay que aprobar de nuevo
+  assert.equal(v.status, 'pendiente_aprobacion')
+  assert.ok(v.approvals.every((a) => !a.valid))
+})
+
+test('una versión anterior del borrador no sustituye a otra más nueva', () => {
+  const { agent } = makeAgent()
+  ready(agent, writerDraft({ version: 2, body: 'Versión dos. Si no queréis recibir más correos, responded BAJA.' }))
+  assert.throws(() => agent.prepare(writerDraft({ version: 1 }), 't'), (e) => e.status === 409 && /anticuada/.test(e.message))
+})
+
+test('lo probado en simulación se puede enviar después con la cuenta real (con aprobaciones nuevas)', async () => {
+  const { agent, db, dataDir } = makeAgent()
+  const s = ready(agent)
+  approveBoth(agent, s.id)
+  assert.equal((await agent.send(s.id)).status, 'enviado')
+  db.close()
+  const env = { EMAIL_PROVIDER: 'resend', RESEND_API_KEY: 're_FAKE_1234567890', SENDER_FROM: 'PF <hola@pf.example>', SENDER_REPLY_TO: 'hola@pf.example' }
+  const { agent: a2 } = makeAgent({ env, dir: dataDir, fetchImpl: fakeFetch(() => ({ json: { id: 'em_1' } })) })
+  a2.authorizeAccount(PASS)
+  const r = a2.prepare(writerDraft(), 't')
+  assert.equal(r.created, true)
+  assert.equal(r.send.status, 'pendiente_aprobacion')
+  approveBoth(a2, r.send.id)
+  const sent = await a2.send(r.send.id)
+  assert.deepEqual([sent.status, sent.simulated], ['enviado', false])
+  assert.equal(a2.prepare(writerDraft(), 't').created, false) // ya enviado de verdad: no se repite
 })

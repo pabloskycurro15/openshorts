@@ -217,3 +217,32 @@ test('demo FICTICIA: identificada, idempotente y con los casos de prueba', () =>
   assert.ok(agent.aiSummary().estimates.some((e) => e.superseded))
   assert.equal(agent.summary().total.resultCash, 91660)
 })
+
+test('marcar como cobrada una factura antigua usa la fecha de hoy, no la de la factura', () => {
+  const { agent } = makeAgent({ now: clock() })
+  const m = agent.createMovement({ kind: 'ingreso', status: 'facturado', amount: '500', date: '2026-10-05', concept: 'Web cliente', invoiceRef: 'F-1' })
+  assert.equal(agent.updateMovement(m.id, { status: 'cobrado' }).paidDate, '2027-01-15')
+  assert.equal(agent.getMovement(m.id).month, '2027-01')
+  assert.equal(agent.updateMovement(m.id, { notes: 'x', concept: 'Web cliente final' }).paidDate, '2027-01-15')
+})
+
+test('importar 5000 filas no bloquea el servicio y avisa de los duplicados', () => {
+  const { agent } = makeAgent({ now: clock() })
+  const rows = Array.from({ length: 4999 }, (_, i) => `2026-0${1 + (i % 9)}-1${i % 10};gasto;pagado;${10 + i},00;Gasto ${i};Proveedor ${i % 50}`)
+  rows.push('2026-01-11;gasto;pagado;10,00;Otro concepto;Proveedor 0')
+  const t0 = Date.now()
+  const r = agent.importMovementsCsv(`fecha;tipo;estado;importe;concepto;contraparte\n${rows.join('\n')}`)
+  assert.equal(r.created, 5000)
+  assert.equal(r.possibleDuplicates, 1)
+  assert.ok(Date.now() - t0 < 15_000, `${Date.now() - t0} ms`)
+})
+
+test('reinicio: una importación cortada queda en error, pero abrir la base desde la consola no toca nada', () => {
+  const { agent, db, config } = makeAgent()
+  const job = agent.startJob('importacion_csv', 'test')
+  const other = new agent.constructor({ db, config, integrations: agent.integrations })
+  const status = () => db.prepare('select status from jobs where id = ?').get(job.id).status
+  assert.equal(status(), 'en_curso')
+  other.recoverInterrupted()
+  assert.equal(status(), 'error')
+})

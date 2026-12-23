@@ -286,3 +286,45 @@ test('evidencias añadidas a mano: solo las verificadas (con fuente) aparecen en
   assert.doesNotMatch(draft.body, /tienda online/)
   await agent.stop()
 })
+
+test('descartar, reabrir y volver a aprobar la misma versión', async () => {
+  const { agent } = makeAgent()
+  agent.importBusinesses(parseBusinesses([realBusiness()]).ok)
+  const { draftId: id } = await agent.generate({ businessId: 'est:real-1', serviceId: 'web' })
+  agent.approve(id, { version: 1, approvedBy: 'Pablo' })
+  assert.equal(agent.discard(id).approval.valid, false)
+  agent.reopen(id)
+  const d = agent.approve(id, { version: 1, approvedBy: 'Pablo' })
+  assert.equal(d.status, 'aprobado')
+  assert.equal(d.approval.valid, true)
+})
+
+test('mientras el modelo redacta: ni borradores dobles, ni aprobación que sobreviva, ni negocio borrado que vuelva', async () => {
+  let release
+  const gate = () => new Promise((r) => (release = r))
+  let wait = gate()
+  const impl = async () => {
+    await wait
+    return new Response(JSON.stringify({ subject: 'Página web', body: 'Hola, hacemos páginas web para negocios locales.' }), { status: 200, headers: { 'content-type': 'application/json' } })
+  }
+  const { agent } = makeAgent({ env: { MODEL_ENDPOINT: 'http://modelo.test/x' }, fetchImpl: impl })
+  agent.importBusinesses(parseBusinesses([realBusiness()]).ok)
+  const p = { businessId: 'est:real-1', serviceId: 'web' }
+  const both = [agent.generate(p), agent.generate(p)]
+  release()
+  const r = await Promise.all(both)
+  assert.deepEqual(r.map((x) => x.result).sort(), ['creado', 'omitido'])
+  const id = r[0].draftId
+  wait = gate()
+  const again = agent.generate({ ...p, force: true })
+  agent.approve(id, { version: agent.getDraft(id).version, approvedBy: 'Pablo' })
+  release()
+  await again
+  assert.equal(agent.getDraft(id).status, 'pendiente_revision')
+  wait = gate()
+  const last = agent.generate({ ...p, force: true })
+  agent.forgetBusiness('est:real-1')
+  release()
+  await assert.rejects(last, (e) => e.status === 409)
+  assert.equal(agent.listDrafts().length, 0)
+})

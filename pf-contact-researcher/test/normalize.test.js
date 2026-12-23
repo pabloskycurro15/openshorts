@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { emailKind, extractEmails, nameSimilarity, normalizePhone, normalizeUrl, socialFromTag, socialProfile, textMentions, addressMatches, isDirectoryHost } from '../src/normalize.js'
 import { parseRobots, robotsDecision, isPrivateAddress } from '../src/http.js'
+import { parseHtml } from '../src/providers/website.js'
 import { parseCsv, toCsv } from '../src/csv.js'
 
 test('teléfonos españoles a E.164', () => {
@@ -64,12 +65,23 @@ test('robots.txt', () => {
 })
 
 test('direcciones privadas bloqueadas', () => {
-  for (const ip of ['127.0.0.1', '10.1.2.3', '192.168.1.1', '172.20.0.1', '169.254.169.254', '::1', 'fd00::1', '::ffff:10.0.0.1']) assert.ok(isPrivateAddress(ip), ip)
-  assert.ok(!isPrivateAddress('93.184.216.34'))
+  for (const ip of ['127.0.0.1', '10.1.2.3', '192.168.1.1', '172.20.0.1', '169.254.169.254', '::1', 'fd00::1', '::ffff:10.0.0.1', '::ffff:7f00:1', '64:ff9b::a9fe:a9fe', 'ff02::1', '::7f00:1']) assert.ok(isPrivateAddress(ip), ip)
+  for (const ip of ['93.184.216.34', '::ffff:93.184.216.34', '2606:2800:220:1:248:1893:25c8:1946']) assert.ok(!isPrivateAddress(ip), ip)
 })
 
 test('CSV: ida y vuelta con fórmulas neutralizadas', () => {
   const csv = toCsv(['a', 'b'], [['=HACK()', 'x;y'], ['línea\nnueva', '"comillas"']])
   assert.ok(csv.startsWith('\uFEFF'))
   assert.deepEqual(parseCsv(csv), [{ a: '=HACK()', b: 'x;y' }, { a: 'línea\nnueva', b: '"comillas"' }])
+})
+
+test('páginas raras: enlaces mal escritos, comentarios y HTML malicioso', () => {
+  const p = parseHtml('<title>Bar</title><a href="mailto:%">x</a><a href="tel:%E0%">y</a><!-- tel. 952 11 22 33 --><p>Tel. 952 52 15 55</p><form action="/x"><textarea></textarea></form>', 'https://a.org/')
+  assert.deepEqual(p.phones, ['+34952521555'])
+  assert.equal(p.hasContactForm, true)
+  for (const x of ['<a href="', '<form>', '<script>', '<!--', '<title>', '<a href="a">', '<', '<meta ']) {
+    const t = Date.now()
+    parseHtml(x.repeat(60_000), 'https://a.org/')
+    assert.ok(Date.now() - t < 2500, `${x} tarda ${Date.now() - t} ms`)
+  }
 })

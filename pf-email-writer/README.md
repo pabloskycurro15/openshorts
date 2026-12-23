@@ -95,7 +95,7 @@ Authorization: Bearer <token>        (si se configuró)
 
 ## Cómo probarlo
 
-- **Pruebas automáticas:** `npm run check` (21 pruebas). No necesitan red ni claves; el modelo de IA de las pruebas es falso.
+- **Pruebas automáticas:** `npm run check` (23 pruebas). No necesitan red ni claves; el modelo de IA de las pruebas es falso.
 - **A mano:**
   1. «Cargar ejemplos ficticios».
   2. Selecciona los negocios, elige servicio y pulsa «Redactar seleccionados».

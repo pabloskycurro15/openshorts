@@ -5,7 +5,7 @@
 import crypto from 'node:crypto'
 import { AGENTS, CAPABILITIES, PERSON, SELF, agentName, chooseAgent } from './catalog.js'
 import { readJsonFile } from './config.js'
-import { PROJECT_TYPES, PlanError, TEMPLATES, buildPlanPrompt, parseModelPlan, parseRequest, topoOrder, validatePlan } from './planner.js'
+import { PROJECT_TYPES, PlanError, TEMPLATES, buildPlanPrompt, isDay, parseModelPlan, parseRequest, topoOrder, validatePlan } from './planner.js'
 import { computeSchedule, workdaysBetween } from './schedule.js'
 
 export const AGENT_ID = SELF
@@ -158,8 +158,9 @@ export class Agent {
     }
     const type = PROJECT_TYPES[body.type] ? body.type : parsed.type
     const deadline = body.deadline ?? parsed.deadline?.date ?? null
-    if (deadline && !/^\d{4}-\d{2}-\d{2}$/.test(deadline)) throw new TaskError(400, 'deadline debe tener el formato AAAA-MM-DD')
-    const startDate = body.startDate && /^\d{4}-\d{2}-\d{2}$/.test(body.startDate) ? body.startDate : today
+    if (deadline && !isDay(deadline)) throw new TaskError(400, 'deadline debe ser una fecha real con formato AAAA-MM-DD')
+    if (body.startDate && !isDay(body.startDate)) throw new TaskError(400, 'startDate debe ser una fecha real con formato AAAA-MM-DD')
+    const startDate = body.startDate || today
     const budget = body.budgetEur !== undefined && body.budgetEur !== null ? Number(body.budgetEur) : parsed.budgetEur ?? this.config.defaultBudgetEur
     if (budget !== null && !(budget >= 0)) throw new TaskError(400, 'budgetEur no válido')
     const id = uid('prj')
@@ -376,9 +377,12 @@ export class Agent {
   // ---------- PF QUALITY ----------
   sourceResult(tasks, t) {
     const meta = J(t.review_json, {})
+    // Trabajos añadidos por un cambio de alcance: se revisan junto con el entregable principal.
+    const extras = tasks.filter((x) => meta.extraKeys?.includes(x.key) && !x.parent_id && x.status === 'completada' && x.result_json)
     const corr = tasks.find((x) => x.kind === 'correccion' && x.status === 'completada' && x.result_json && x.round === meta.rounds?.length)
     const src = tasks.find((x) => x.key === meta.sourceKey && !x.parent_id)
-    return { meta, data: corr && meta.rounds?.length ? J(corr.result_json) : src ? J(src.result_json) : null, src }
+    const main = corr && meta.rounds?.length ? corr : src
+    return { meta, data: main ? (extras.length ? this.mergeResults([main, ...extras]) : J(main.result_json)) : null, src }
   }
 
   async requestReview(p, t, tasks) {
@@ -398,6 +402,7 @@ export class Agent {
       : { sourceAgent: src?.agent ?? 'pf-project-manager', workType: t.work_type ?? 'generico', project: p.title, title: `${p.title} · ${src?.title ?? 'entregable'}`, request: { text: p.request, requirements: J(p.requirements_json, []).map((r) => ({ text: r.text })), demo: Boolean(p.example) }, result: data.result ?? null, files: data.files, artifacts: data.artifacts, example: Boolean(p.example), requestedBy: AGENT_ID }
     try {
       const r = await this.integrations.submitReview(body)
+      if (this.requireProject(p.id).status !== 'en_curso') return // cerrado mientras se enviaba
       rounds.push({ reviewId: r.id, at: this.now() })
       this.setTask(t.id, { status: 'en_revision', started_at: t.started_at ?? this.now(), blocker: null, review_json: JSON.stringify({ ...meta, chainId: r.chainId, rounds }) })
       this.history(p.id, t.id, SELF, 'revision_solicitada', `PF QUALITY, ronda ${rounds.length} (${r.id})`)
@@ -419,7 +424,9 @@ export class Agent {
           if (st.status === 'error') this.setTask(t.id, { status: 'bloqueada', blocker: `PF QUALITY no pudo revisar: ${st.error ?? 'error'}` })
           continue
         }
-        await this.applyReview(this.requireProject(t.project_id), this.requireTask(t.id), { decision: st.decision, score: st.score, chainStatus: st.chainStatus, requiresHuman: st.requiresHuman, corrections: flattenCorrections(st.corrections), reviewId: last.reviewId }, 'pf-quality')
+        const cur = this.requireTask(t.id)
+        if (cur.status !== 'en_revision' || J(cur.review_json, {}).rounds?.at(-1)?.reviewId !== last.reviewId) continue // resuelta a mano mientras tanto
+        await this.applyReview(this.requireProject(t.project_id), cur, { decision: st.decision, score: st.score, chainStatus: st.chainStatus, requiresHuman: st.requiresHuman, corrections: flattenCorrections(st.corrections), reviewId: last.reviewId }, 'pf-quality')
       } catch (e) {
         this.log(t.id, 'error', `Consulta a PF QUALITY: ${e.message}`)
       }
@@ -449,14 +456,16 @@ export class Agent {
         this.setTask(t.id, { status: 'bloqueada', blocker: `Se agotaron las ${rounds.length} ronda(s) de revisión sin aprobación: decide una persona (cerrar el proyecto con tu clave o conceder otra ronda en PF QUALITY)`, review_json: JSON.stringify({ ...meta, rounds, last }) })
       } else {
         this.setTask(t.id, { status: 'esperando_correcciones', review_json: JSON.stringify({ ...meta, rounds, last }) })
-        if (corr) {
-          this.setTask(corr.id, { status: 'asignada', round: rounds.length, progress: 0, finished_at: null, result_json: null, blocker: null, review_json: JSON.stringify({ ...J(corr.review_json, {}), corrections: r.corrections ?? [] }) })
-          this.history(p.id, corr.id, SELF, 'correcciones_asignadas', `${(r.corrections ?? []).length} corrección(es) → ${agentName(corr.agent)}`)
-          this.notify('/v1/agent-tasks', { agent_id: AGENT_ID, project_id: p.id, task_id: corr.id, assigned_agent: corr.agent, title: corr.title, instructions: this.instructions(p, this.tasksOf(p.id).find((x) => x.id === corr.id)), report_to: `/v1/tasks/${corr.id}/report` })
-        }
+        if (corr) this.assignCorrections(p, corr, rounds.length, r.corrections ?? [])
       }
     }
     await this.advance(p.id)
+  }
+
+  assignCorrections(p, corr, round, corrections) {
+    this.setTask(corr.id, { status: 'asignada', round, progress: 0, finished_at: null, result_json: null, blocker: null, review_json: JSON.stringify({ ...J(corr.review_json, {}), corrections }) })
+    this.history(p.id, corr.id, SELF, 'correcciones_asignadas', `${corrections.length} corrección(es) → ${agentName(corr.agent)}`)
+    this.notify('/v1/agent-tasks', { agent_id: AGENT_ID, project_id: p.id, task_id: corr.id, assigned_agent: corr.agent, title: corr.title, instructions: this.instructions(p, this.tasksOf(p.id).find((x) => x.id === corr.id)), report_to: `/v1/tasks/${corr.id}/report` })
   }
 
   // ---------- informes de avance (JARVIS o el propio agente) ----------
@@ -492,7 +501,7 @@ export class Agent {
       const result = { result: body.result ?? null, files: body.files && typeof body.files === 'object' ? body.files : undefined, artifacts: body.artifacts ?? undefined, note }
       if (needsDeliverable && (result.result === null || result.result === '') && !result.files) throw new TaskError(400, 'Esta tarea entrega un trabajo que revisará PF QUALITY: informa result o files')
       if (t.capability === 'decision' && Array.isArray(body.requirements)) {
-        const reqs = body.requirements.map((r) => ({ text: String(r.text ?? r).slice(0, 300), source: 'confirmado por una persona' })).filter((r) => r.text)
+        const reqs = body.requirements.map((r) => ({ text: String(r?.text ?? r ?? '').trim().slice(0, 300), source: 'confirmado por una persona' })).filter((r) => r.text)
         this.db.prepare('update projects set requirements_json = ? where id = ?').run(JSON.stringify(reqs), p.id)
         this.decision(p.id, 'decision', 'Requisitos confirmados', { detail: reqs.map((r) => `· ${r.text}`).join('\n'), by })
       }
@@ -515,11 +524,22 @@ export class Agent {
     const p = this.requireProject(t.project_id)
     if (t.status === 'fallida') {
       const name = this.verifyAuthorizer(passphrase)
-      this.setTask(t.id, { status: 'asignada', blocker: null, attempts: Math.max(0, this.config.maxAttempts - 1) })
+      this.setTask(t.id, { status: 'lista', blocker: null, attempts: Math.max(0, this.config.maxAttempts - 1) })
       this.decision(p.id, 'decision', `${name} concede otro intento a «${t.title}»`, { detail: note ?? null, by: name })
     } else if (t.status === 'bloqueada') {
-      this.setTask(t.id, { status: t.kind === 'revision' && J(t.review_json)?.rounds?.length >= this.config.maxReviewRounds ? 'bloqueada' : 'lista', blocker: null })
-      this.history(p.id, t.id, 'api', 'reintento', t.title)
+      const rv = J(t.review_json, {})
+      const rounds = rv.rounds ?? []
+      const corr = this.tasksOf(p.id).find((x) => x.kind === 'correccion' && J(x.review_json)?.sourceKey === rv.sourceKey)
+      // Rondas agotadas: solo una persona concede otra, y el trabajo vuelve antes a quien debe corregirlo.
+      if (t.kind === 'revision' && corr && rounds.at(-1)?.decision && rounds.length >= this.config.maxReviewRounds && !(corr.status === 'completada' && corr.round === rounds.length)) {
+        const name = this.verifyAuthorizer(passphrase)
+        this.setTask(t.id, { status: 'esperando_correcciones', blocker: null })
+        this.assignCorrections(p, corr, rounds.length, rv.last?.corrections ?? [])
+        this.decision(p.id, 'decision', `${name} concede otra ronda de corrección`, { detail: note ?? 'Si PF QUALITY también ha agotado sus rondas, concédela allí también', by: name })
+      } else {
+        this.setTask(t.id, { status: 'lista', blocker: null })
+        this.history(p.id, t.id, 'api', 'reintento', t.title)
+      }
     } else throw new TaskError(409, 'Solo se reintentan tareas bloqueadas o fallidas')
     await this.advance(p.id)
     return this.getTask(id)
@@ -528,9 +548,11 @@ export class Agent {
   async reassignTask(id, { agent, reason, by = 'api' } = {}) {
     const t = this.requireTask(id)
     if (!AGENTS[agent]) throw new TaskError(400, 'Agente desconocido')
-    if (DONE.includes(t.status) || t.agent === SELF) throw new TaskError(409, 'Esta tarea no se puede reasignar')
+    if (DONE.includes(t.status) || t.agent === SELF || t.kind === 'revision') throw new TaskError(409, 'Esta tarea no se puede reasignar')
+    if (agent === SELF) throw new TaskError(400, 'PF PROJECT MANAGER coordina: no hace el trabajo de otros agentes')
+    if (this.tasksOf(t.project_id).some((c) => c.parent_id === t.id)) throw new TaskError(409, 'Esta tarea se divide en subtareas: reasigna cada subtarea')
     const fit = AGENTS[agent].capabilities.includes(t.capability) || agent === PERSON
-    this.setTask(t.id, { agent, assign_reason: `Reasignada a ${agentName(agent)}${reason ? `: ${reason}` : ''}${fit ? '' : ' (sin esa capacidad declarada)'}`, status: ['asignada', 'en_curso', 'fallida', 'bloqueada'].includes(t.status) ? 'asignada' : t.status, blocker: null, attempts: 0 })
+    this.setTask(t.id, { agent, assign_reason: `Reasignada a ${agentName(agent)}${reason ? `: ${reason}` : ''}${fit ? '' : ' (sin esa capacidad declarada)'}`, status: ['asignada', 'en_curso', 'fallida', 'bloqueada'].includes(t.status) ? 'lista' : t.status, blocker: null, attempts: 0 })
     this.decision(t.project_id, 'decision', `«${t.title}»: ${agentName(t.agent)} → ${agentName(agent)}`, { detail: reason ?? null, by })
     await this.advance(t.project_id)
     return this.getTask(id)
@@ -575,6 +597,7 @@ export class Agent {
     if (!a) throw new TaskError(404, 'Autorización no encontrada')
     if (a.status !== 'pendiente') throw new TaskError(409, `Ya está ${a.status}`)
     const p = this.requireProject(a.project_id)
+    if (p.status !== 'en_curso') throw new TaskError(409, `El proyecto ya está ${PROJECT_STATUS[p.status].toLowerCase()}`)
     if (approve && a.amount_eur !== null && a.amount_eur > 0) {
       if (p.budget_eur === null) throw new TaskError(409, 'El proyecto no tiene presupuesto: fija uno antes de aprobar gastos')
       const c = this.costs(p)
@@ -647,7 +670,7 @@ export class Agent {
     const delivery = this.tasksOf(p.id).find((t) => t.key === 'entrega' && !DONE.includes(t.status))
     if (delivery) {
       const all = this.tasksOf(p.id)
-      const leaves = newOnes.filter((n) => !n.requiresAuth && !all.some((o) => o.deps.includes(n.key))).map((n) => n.key)
+      const leaves = newOnes.filter((n) => !n.requiresAuth && !all.some((o) => o.deps.includes(n.key)) && !n.deps.includes('entrega')).map((n) => n.key)
       if (leaves.length) this.setTask(delivery.id, { deps_json: JSON.stringify([...new Set([...delivery.deps, ...leaves])]) })
     }
     const after = { schedule: this.schedule(this.requireProject(p.id)), costs: this.costs(this.requireProject(p.id)), hours: this.tasksOf(p.id).filter((t) => !t.parent_id && t.status !== 'cancelada').reduce((a, t) => a + t.hours, 0) }
@@ -656,8 +679,19 @@ export class Agent {
     if (p.quality_approved && newOnes.length) {
       this.db.prepare('update projects set quality_approved = 0 where id = ?').run(p.id)
       this.decision(p.id, 'calidad', 'El alcance ha cambiado después de la aprobación de PF QUALITY: hará falta una nueva revisión', { by: SELF })
-      const rev = this.tasksOf(p.id).find((t) => t.kind === 'revision')
-      if (rev) this.setTask(rev.id, { status: 'pendiente', deps_json: JSON.stringify([...new Set([...rev.deps, ...newOnes.filter((n) => !n.requiresAuth).map((n) => n.key)])]) })
+    }
+    // El trabajo añadido también pasa por PF QUALITY (salvo lo que por su orden va después de la revisión).
+    const rev = this.tasksOf(p.id).find((t) => t.kind === 'revision' && !t.parent_id)
+    if (rev && (p.quality_approved || ['pendiente', 'lista'].includes(rev.status))) {
+      const byKey = new Map(this.tasksOf(p.id).filter((t) => !t.parent_id).map((t) => [t.key, t]))
+      const after = (key, seen = new Set()) => key === rev.key || (!seen.has(key) && Boolean(seen.add(key)) && (byKey.get(key)?.deps ?? []).some((d) => after(d, seen)))
+      const work = newOnes.filter((n) => !n.requiresAuth && !after(n.key)).map((n) => n.key)
+      const meta = J(rev.review_json, {})
+      const fields = { deps_json: JSON.stringify([...new Set([...rev.deps, ...work])]) }
+      // Tras una aprobación, PF QUALITY ya cerró aquel trabajo: se abre una revisión nueva.
+      if (p.quality_approved && newOnes.length) Object.assign(fields, { status: 'pendiente', progress: 0, finished_at: null, result_json: null })
+      const base = p.quality_approved && newOnes.length ? { sourceKey: meta.sourceKey, rounds: [], extraKeys: meta.extraKeys, previousRounds: [...(meta.previousRounds ?? []), ...(meta.rounds ?? [])] } : meta
+      this.setTask(rev.id, { ...fields, review_json: JSON.stringify({ ...base, extraKeys: [...new Set([...(meta.extraKeys ?? []), ...work])] }) })
     }
     await this.advance(p.id)
     return { project: this.getProject(p.id), impact }
@@ -681,6 +715,7 @@ export class Agent {
     if (!['completar', 'cancelar'].includes(action)) throw new TaskError(400, 'action debe ser completar o cancelar')
     const name = this.verifyAuthorizer(passphrase)
     for (const t of this.tasksOf(p.id)) if (!DONE.includes(t.status)) this.setTask(t.id, { status: 'cancelada', blocker: `Proyecto ${action === 'completar' ? 'cerrado' : 'cancelado'} por ${name}`, finished_at: this.now() })
+    this.db.prepare("update authorizations set status = 'rechazada', decided_by = ?, note = 'Proyecto cerrado sin decidirla', decided_at = ? where project_id = ? and status = 'pendiente'").run(name, this.now(), p.id)
     this.db.prepare('update projects set status = ?, closed_at = ?, updated_at = ? where id = ?').run(action === 'completar' ? 'completado' : 'cancelado', this.now(), this.now(), p.id)
     const without = action === 'completar' && !p.quality_approved
     this.decision(p.id, 'cierre', `${name} ${action === 'completar' ? 'da el proyecto por terminado' : 'cancela el proyecto'}${without ? ' SIN la aprobación de PF QUALITY' : ''}`, { detail: note ?? null, by: name })
@@ -710,9 +745,13 @@ export class Agent {
       else estimated += amount
     }
     const actual = tasks.reduce((a, t) => a + (t.actual_cost_eur ?? 0), 0)
-    const approvedExternal = auths.filter((a) => a.status === 'aprobada').reduce((s, a) => s + (a.amount_eur ?? 0), 0)
+    const approved = auths.filter((a) => a.status === 'aprobada')
+    const approvedExternal = approved.reduce((s, a) => s + (a.amount_eur ?? 0), 0)
+    // Lo ya gastado de un importe autorizado no se cuenta dos veces.
+    const spent = new Map(tasks.map((t) => [t.id, t.actual_cost_eur ?? 0]))
+    const pendingExternal = approved.reduce((s, a) => s + Math.max(0, (a.amount_eur ?? 0) - (spent.get(a.task_id) ?? 0)), 0)
     const modelUsd = this.db.prepare('select coalesce(sum(cost_usd), 0) c from model_usage where task_id = ?').get(p.id).c
-    return { estimatedEur: round2(estimated), unknownItems: unknown, actualEur: round2(actual), approvedExternalEur: round2(approvedExternal), committedEur: round2(actual + approvedExternal), budgetEur: p.budget_eur, exampleRates: Boolean(rates.example), ratesConfigured: this.rates.configured, modelUsd: round2(modelUsd), overBudget: p.budget_eur !== null && estimated > p.budget_eur }
+    return { estimatedEur: round2(estimated), unknownItems: unknown, actualEur: round2(actual), approvedExternalEur: round2(approvedExternal), committedEur: round2(actual + pendingExternal), budgetEur: p.budget_eur, exampleRates: Boolean(rates.example), ratesConfigured: this.rates.configured, modelUsd: round2(modelUsd), overBudget: p.budget_eur !== null && estimated > p.budget_eur }
   }
 
   alerts(p, tasks, sched) {

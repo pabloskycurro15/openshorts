@@ -35,7 +35,8 @@ export function localDate(iso, tz) {
   if (Number.isNaN(d.getTime())) return null
   return new Intl.DateTimeFormat('sv-SE', { timeZone: tz, year: 'numeric', month: '2-digit', day: '2-digit' }).format(d)
 }
-export const DATE = /^\d{4}-\d{2}-\d{2}$/
+// Fecha AAAA-MM-DD que existe de verdad (2026-02-31 no).
+export const DATE = { test: (v) => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v) && !Number.isNaN(Date.parse(v)) && new Date(v).toISOString().slice(0, 10) === v }
 export function addDays(date, n) {
   const d = new Date(`${date}T12:00:00Z`)
   d.setUTCDate(d.getUTCDate() + n)

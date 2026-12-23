@@ -182,3 +182,24 @@ test('entrada no válida y límites', () => {
   assert.throws(() => agent.submit({ sourceAgent: 'aa', workType: 'web', request: 'x', result: 'y'.repeat(20000) }), (e) => e.status === 400 || e.status === 413)
   assert.throws(() => agent.submit({ chainId: 'chn_no', result: 'y' }), (e) => e.status === 404)
 })
+
+test('un error técnico no gasta ronda y el reinicio solo se recupera desde el servidor', async () => {
+  const { agent, db } = makeAgent({ env: { MAX_ROUNDS: '3' } })
+  const v1 = await review(agent, emailBody(BAD_EMAIL))
+  for (const v of [2, 3]) {
+    const r = agent.submit({ chainId: v1.chainId, result: BAD_EMAIL })
+    await agent.idle()
+    db.prepare("update reviews set status = 'error' where id = ?").run(r.id)
+    db.prepare("update chains set status = 'pendiente_correccion' where id = ?").run(v1.chainId)
+    assert.equal(r.version, v)
+  }
+  const v4 = await review(agent, { chainId: v1.chainId, result: GOOD_EMAIL })
+  assert.equal(v4.review.roundsUsed, 2)
+  assert.match(v4.chainStatus, /^aprobado/)
+  // Abrir la base desde la consola (npm run autorizador) no toca una revisión en marcha; el servidor, al arrancar, sí.
+  db.prepare("update reviews set status = 'revisando' where id = ?").run(v4.id)
+  const other = new agent.constructor({ db, config: agent.config, models: agent.models, integrations: agent.integrations, weights: agent.weights })
+  assert.equal(agent.getReview(v4.id).status, 'revisando')
+  other.recoverInterrupted()
+  assert.notEqual(agent.getReview(v4.id).status, 'revisando')
+})

@@ -36,7 +36,7 @@ JARVIS ◀─ POST /v1/agent-results (si JARVIS_URL) · GET /v1/projects/{id}/re
 - **Plantillas por tipo de proyecto:** web, app, captación comercial, documento, análisis, automatización y genérico. Todas incluyen la revisión de PF QUALITY, y en todas lo externo necesita autorización.
 - **Planificador con IA opcional:** con `PLANNER=auto` solo se usa para encargos sin tipo claro, y con `modelo` siempre. Por defecto el presupuesto de IA es 0, así que no se llama a ningún modelo de pago. El plan del modelo se valida: capacidades conocidas, sin ciclos, con revisión de calidad y con autorización en lo externo. Si falla, se usa la plantilla. Admite Claude, GPT, Gemini u Ollama: no depende de un solo proveedor.
 - **Dependencias y ruta crítica:** calendario de lunes a viernes con `WORK_HOURS_PER_DAY`. Calcula el inicio y el fin previstos, la fecha límite de cada tarea, la holgura y el fin previsto del proyecto.
-- **Asignación por capacidades:** prefiere los agentes que existen, después los conectados y después los menos cargados. Si el agente adecuado aún no existe (Programación, Documentos, Análisis…), se asigna igualmente y se avisa: JARVIS tendrá que darle la tarea a otro agente o a una persona.
+- **Asignación por capacidades:** prefiere los agentes que existen, después los conectados y después los menos cargados. Si el agente adecuado aún no existe (Documentos, Sistema, Automatización…), se asigna igualmente y se avisa: JARVIS tendrá que darle la tarea a otro agente o a una persona.
 - **Estados de tarea:** pendiente, lista, asignada, en curso, en revisión, esperando correcciones, bloqueada, esperando autorización, completada, fallida y cancelada.
 - **Reintentos limitados:** con `MAX_ATTEMPTS=3`, una tarea que falla vuelve a asignarse. Al tercer fallo queda *fallida*, y solo una persona puede concederle otro intento, con su clave.
 - **Alertas:** bloqueos, fallos, tareas retrasadas, proyectos en riesgo (el fin previsto supera la fecha límite), tareas sin noticias (`STALE_HOURS`), agentes inexistentes o sobrecargados (`MAX_ACTIVE_PER_AGENT`), coste por encima del presupuesto y gastos sin presupuesto.
@@ -107,7 +107,7 @@ npm install                 # el SDK de Claude es opcional
 cp .env.example .env        # ajusta lo que necesites; nunca subas .env
 npm run autorizador         # persona que autoriza gastos, publicaciones y acciones externas
 npm start                   # http://127.0.0.1:8795
-npm run check               # sintaxis + 25 pruebas (sin red ni gasto)
+npm run check               # sintaxis + 30 pruebas (sin red ni gasto)
 ```
 
 Con Docker:
@@ -146,7 +146,7 @@ Una suscripción a la aplicación de Claude, ChatGPT o Gemini **no incluye la AP
 
 ## Limitaciones de la versión 0.1
 
-- Los agentes de Investigación, Programación, Documentos, Productividad, Análisis, Sistema, Automatización, Integraciones y PF PROMPT **todavía no existen**: sus tareas se asignan y se avisa de ello.
+- Los agentes de Documentos, Productividad, Sistema, Automatización, Integraciones y PF PROMPT **todavía no existen**: sus tareas se asignan y se avisa de ello.
 - La integración con JARVIS se basa en suposiciones (ver arriba).
 - Las horas de las plantillas son orientativas, y el calendario no tiene en cuenta festivos ni vacaciones.
 - Un único servidor con SQLite: no está pensado para varias instancias a la vez.

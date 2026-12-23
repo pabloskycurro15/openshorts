@@ -114,31 +114,37 @@ export function monthly(movements, aiRows, { from, to }) {
 
 // Posibles duplicados: mismo tipo e importe, misma contraparte (normalizada) y fechas a ≤ 3 días; o mismo nº de factura
 // y contraparte. Se SEÑALAN; nunca se borran solos. Las parejas descartadas por una persona no se repiten.
+// Solo se comparan los que comparten importe o factura (agrupados), para que importar miles de filas no bloquee el servicio.
 export function findDuplicates(movements, { dismissed = new Set(), days = 3 } = {}) {
-  const live = movements.filter((m) => !m.voided)
-  const out = []
   const dayN = (d) => Math.floor(Date.parse(`${d}T00:00:00Z`) / 86_400_000)
-  for (let i = 0; i < live.length; i++) {
-    for (let j = i + 1; j < live.length; j++) {
-      const a = live[i]
-      const b = live[j]
-      if (a.kind !== b.kind) continue
-      const key = [a.id, b.id].sort().join('|')
-      if (dismissed.has(key)) continue
-      const cpA = normName(a.counterparty)
-      const cpB = normName(b.counterparty)
-      const sameCp = cpA && cpA === cpB
-      const sameInvoice = a.invoiceRef && b.invoiceRef && normName(a.invoiceRef) === normName(b.invoiceRef) && (sameCp || (!cpA && !cpB))
-      const near = Math.abs(dayN(a.date) - dayN(b.date)) <= days
-      const sameAmount = a.amountCents === b.amountCents
-      const sameConcept = !cpA && !cpB && normName(a.concept) && normName(a.concept) === normName(b.concept)
-      let reason = null
-      if (sameInvoice) reason = 'mismo número de factura y contraparte'
-      else if (sameAmount && near && (sameCp || sameConcept)) reason = `mismo importe y ${sameCp ? 'contraparte' : 'concepto'} con ${Math.abs(dayN(a.date) - dayN(b.date))} día(s) de diferencia`
-      if (reason) out.push({ key, a: a.id, b: b.id, kind: a.kind, amountCents: a.amountCents, reason })
+  const live = movements.filter((m) => !m.voided).map((m, i) => {
+    const cp = normName(m.counterparty)
+    return { m, i, day: dayN(m.date), who: cp ? `cp:${cp}` : `co:${normName(m.concept)}`, cp, inv: m.invoiceRef ? normName(m.invoiceRef) : '' }
+  })
+  const pairs = new Map() // «i|j» → motivo; el nº de factura tiene prioridad
+  const group = (keyOf) => {
+    const g = new Map()
+    for (const x of live) {
+      const k = keyOf(x)
+      if (!k) continue
+      if (g.has(k)) g.get(k).push(x)
+      else g.set(k, [x])
+    }
+    return [...g.values()].filter((xs) => xs.length > 1)
+  }
+  for (const xs of group((x) => x.inv && `${x.m.kind}|${x.inv}|${x.cp}`)) {
+    for (let i = 0; i < xs.length; i++) for (let j = i + 1; j < xs.length; j++) pairs.set(`${xs[i].i}|${xs[j].i}`, [xs[i], xs[j], 'mismo número de factura y contraparte'])
+  }
+  for (const xs of group((x) => x.who !== 'co:' && `${x.m.kind}|${x.m.amountCents}|${x.who}`)) {
+    for (let i = 0; i < xs.length; i++) for (let j = i + 1; j < xs.length; j++) {
+      const gap = Math.abs(xs[i].day - xs[j].day)
+      const k = `${xs[i].i}|${xs[j].i}`
+      if (gap <= days && !pairs.has(k)) pairs.set(k, [xs[i], xs[j], `mismo importe y ${xs[i].cp ? 'contraparte' : 'concepto'} con ${gap} día(s) de diferencia`])
     }
   }
-  return out
+  return [...pairs.values()].sort((p, q) => p[0].i - q[0].i || p[1].i - q[1].i)
+    .map(([a, b, reason]) => ({ key: [a.m.id, b.m.id].sort().join('|'), a: a.m.id, b: b.m.id, kind: a.m.kind, amountCents: a.m.amountCents, reason }))
+    .filter((d) => !dismissed.has(d.key))
 }
 
 // Desviaciones y avisos. Cada aviso lleva gravedad, tipo, texto y referencia; los importes vienen de los datos.

@@ -23,8 +23,8 @@ export const ASSIGNABLE_AGENTS = {
   'pf-commerce': { name: 'PF COMMERCE', exists: true },
   'pf-finance': { name: 'PF FINANCE', exists: true },
   'pf-email-writer': { name: 'PF EMAIL WRITER', exists: true },
-  'pf-design': { name: 'PF DESIGN', exists: false },
-  'pf-dev': { name: 'Agente de desarrollo web', exists: false },
+  'pf-design': { name: 'PF DESIGN', exists: true },
+  'pf-dev': { name: 'PF DEV (desarrollo web)', exists: true },
 }
 
 export class Integrations {

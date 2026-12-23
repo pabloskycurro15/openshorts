@@ -48,7 +48,7 @@ export function checkVersion({ recipient, subject, body }, { business, service, 
 
   // Enlaces, correos y teléfonos que no salen ni de la ficha ni de la agencia (posible invención).
   const knownUrls = [agency.website, business.web?.url, ...business.socials.map((s) => s.url)].filter(Boolean).map(norm)
-  for (const u of body.match(URL_RE) ?? []) if (!knownUrls.some((k) => norm(u).startsWith(k))) add('aviso', 'enlace_desconocido', `Enlace que no está en la ficha ni en los datos de la agencia: ${u}`)
+  for (const u of body.match(URL_RE) ?? []) if (!knownUrls.some((k) => norm(u) === k || ['/', '?', '#'].some((c) => norm(u).startsWith(k + c)))) add('aviso', 'enlace_desconocido', `Enlace que no está en la ficha ni en los datos de la agencia: ${u}`)
   const knownEmails = [agency.email, ...business.emails.verified, ...business.emails.unverified].filter(Boolean).map(normEmail)
   for (const e of body.match(EMAIL_IN_TEXT) ?? []) if (!knownEmails.includes(normEmail(e))) add('aviso', 'correo_desconocido', `Correo que no está en la ficha ni en los datos de la agencia: ${e}`)
   const knownPhones = [agency.phone].filter(Boolean).map(digits)

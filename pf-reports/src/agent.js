@@ -115,7 +115,9 @@ export class Agent {
       const hit = this.db.prepare('select id from projects where norm_key = ?').get(key)
       const aliasHit = hit ? null : this.db.prepare('select project_id, name from project_aliases where name is not null').all().find((a) => norm(a.name) === key)
       const found = hit?.id ?? aliasHit?.project_id
-      if (found) {
+      // Dos proyectos distintos de PF PROJECT MANAGER con el mismo nombre no son el mismo: se crea otro y se avisa.
+      const other = found && agent === 'pf-project-manager' && project.ref && this.db.prepare('select 1 from project_aliases where project_id = ? and agent = ? and ref is not null and ref != ?').get(found, agent, project.ref)
+      if (found && !other) {
         addAlias(found, 'nombre')
         return { projectId: found, method: 'nombre', notes: [] }
       }
@@ -171,11 +173,9 @@ export class Agent {
     const b = this.requireProject(into)
     tx(this.db, () => {
       this.db.prepare('update results set project_id = ?, link_method = ? where project_id = ?').run(b.id, 'unido_por_persona', a.id)
-      for (const al of this.db.prepare('select * from project_aliases where project_id = ?').all(a.id)) {
-        const clash = al.ref && this.db.prepare('select 1 from project_aliases where agent = ? and ref = ? and project_id = ?').get(al.agent, al.ref, b.id)
-        if (!clash) this.db.prepare('insert into project_aliases (project_id, agent, ref, name, method, created_at) values (?, ?, ?, ?, ?, ?) on conflict do nothing').run(b.id, al.agent, al.ref, al.name, 'unido_por_persona', this.now())
-      }
-      this.db.prepare('update reports set project_id = null where project_id = ?').run(a.id)
+      // Las referencias pasan al destino: así los próximos resultados de ese agente siguen llegando al proyecto unido.
+      this.db.prepare("update project_aliases set project_id = ?, name = coalesce(name, ?), method = 'unido_por_persona' where project_id = ?").run(b.id, a.name, a.id)
+      this.db.prepare('update reports set project_id = ? where project_id = ?').run(b.id, a.id)
       this.db.prepare('delete from projects where id = ?').run(a.id)
       this.db.prepare('update projects set updated_at = ? where id = ?').run(this.now(), b.id)
     })
@@ -279,11 +279,20 @@ export class Agent {
       try {
         const items = await this.integrations.pull(a, { now: this.now(), today: this.today() })
         let fresh = 0
-        for (const it of items) if (this.ingest(it, { origin: 'pull', by }).status !== 'sin_cambios') fresh++
-        this.db.prepare('insert into sync_runs (agent, at, ok, received, new_count) values (?, ?, 1, ?, ?)').run(a, this.now(), items.length, fresh)
-        out.push({ agent: a, name: agentName(a), ok: true, received: items.length, changed: fresh })
+        const rejected = []
+        for (const it of items) {
+          try {
+            if (this.ingest(it, { origin: 'pull', by }).status !== 'sin_cambios') fresh++
+          } catch (e) {
+            // Un resultado mal formado no impide leer los demás ni a los otros agentes.
+            if (!(e instanceof TaskError)) throw e
+            rejected.push(e.message)
+            this.log(taskId, 'error', `Resultado de ${agentName(a)} descartado: ${e.message}`)
+          }
+        }
+        this.db.prepare('insert into sync_runs (agent, at, ok, received, new_count, error) values (?, ?, 1, ?, ?, ?)').run(a, this.now(), items.length, fresh, rejected.length ? `${rejected.length} descartado(s): ${rejected[0]}`.slice(0, 300) : null)
+        out.push({ agent: a, name: agentName(a), ok: true, received: items.length, changed: fresh, ...(rejected.length ? { rejected: rejected.length, error: rejected[0] } : {}) })
       } catch (e) {
-        if (e instanceof TaskError) throw e
         this.db.prepare('insert into sync_runs (agent, at, ok, error) values (?, ?, 0, ?)').run(a, this.now(), String(e.message).slice(0, 300))
         this.log(taskId, 'error', `Lectura de ${agentName(a)}: ${e.message}`)
         out.push({ agent: a, name: agentName(a), ok: false, error: e.message })
@@ -543,10 +552,19 @@ export class Agent {
     const id = uid('task')
     const ext = body.task_id ? String(body.task_id).slice(0, 120) : null
     this.db.prepare('insert into tasks (id, external_id, type, input_json, status, progress, current, requested_by, created_at) values (?, ?, ?, ?, ?, 0, ?, ?, ?)').run(id, ext, body.type, JSON.stringify(input), 'pendiente', 'En cola', String(by).slice(0, 80), this.now())
+    this.launch(id)
+    return this.getTask(id)
+  }
+
+  // Al arrancar el servidor: los encargos que se cortaron a mitad se vuelven a lanzar (leer y generar no duplica nada).
+  recoverInterrupted() {
+    for (const { id } of this.db.prepare("select id from tasks where status in ('pendiente', 'en_curso') order by created_at").all()) this.launch(id)
+  }
+
+  launch(id) {
     const p = this.runTask(id).catch((e) => this.log(id, 'error', e.message))
     this.background.add(p)
     p.finally(() => this.background.delete(p))
-    return this.getTask(id)
   }
 
   async runTask(id) {

@@ -1,6 +1,6 @@
 // Datos FICTICIOS de demostración ([DEMO]). Todos los resultados llevan example: true y se pueden borrar
 // con POST /v1/demo/clear. Incluyen a propósito dos contradicciones, un proyecto sin datos de finanzas y una revisión
-// sin proyecto asignado, para ver cómo los señala PF REPORTS. No hay resultados del agente de Análisis porque aún no existe.
+// sin proyecto asignado, para ver cómo los señala PF REPORTS. No incluye resultados del agente de Análisis.
 const DEMO_NOTE = 'Datos FICTICIOS de demostración ([DEMO]).'
 
 export function loadDemo(agent, by = 'demo') {

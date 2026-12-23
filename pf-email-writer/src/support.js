@@ -38,12 +38,14 @@ export function supportChecks({ subject, body }, { sourcesText, agency, otherCli
   const issues = []
   const add = (level, code, message) => issues.push({ level, code, message })
   const text = `${subject}\n${body}`
-  const src = norm(sourcesText)
+  // Palabras completas: «50 €» no está respaldado por «150 €».
+  const src = ` ${norm(sourcesText)} `
+  const has = (s) => src.includes(` ${norm(s)} `)
   for (const [kind, re] of COMMIT_RULES) {
-    for (const m of text.matchAll(re)) if (!src.includes(norm(m[0])) && !issues.some((i) => i.message.endsWith(`«${m[0]}»`))) add('bloqueo', `compromiso_${kind}`, `${LABEL[kind]} que no está en las fuentes: «${m[0]}»`)
+    for (const m of text.matchAll(re)) if (!has(m[0]) && !issues.some((i) => i.message.endsWith(`«${m[0]}»`))) add('bloqueo', `compromiso_${kind}`, `${LABEL[kind]} que no está en las fuentes: «${m[0]}»`)
   }
   const price = text.match(PRICE)
-  if (price && !src.includes(norm(price[0]))) add('bloqueo', 'precio', `Menciona un importe que no está en las fuentes: «${price[0]}»`)
+  if (price && !has(price[0])) add('bloqueo', 'precio', `Menciona un importe que no está en las fuentes: «${price[0]}»`)
   if (ASKS_PASSWORD.test(text)) add('bloqueo', 'pide_clave', 'Pide una contraseña')
   const low = text.toLowerCase()
   for (const n of otherClientNames) if (n.length >= 4 && low.includes(n.toLowerCase())) add('bloqueo', 'otro_cliente', `Menciona a otro cliente: ${n}`)

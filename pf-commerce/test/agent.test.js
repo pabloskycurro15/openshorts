@@ -277,3 +277,14 @@ test('propuesta: sin precios no hay cifras; con modelo y presupuesto se mejora e
   assert.ok(p2.content.warnings.some((w) => /revísalo/.test(w)))
   assert.ok(a2.getTask(t2.id).cost.c > 0)
 })
+
+test('encargos: cifras antes que «una», minúsculas, sin número y sin inventar municipio', () => {
+  const p = (t) => (({ count, category, municipality, service }) => [count, category, municipality, service])(parseRequest(t))
+  assert.deepEqual(p('Necesito una web para 20 peluquerías de Nerja'), [20, 'peluquerías', 'Nerja', 'web'])
+  assert.deepEqual(p('busca 20 bares en nerja que necesiten una web'), [20, 'bares', 'Nerja', 'web'])
+  assert.deepEqual(p('Busca peluquerías en Nerja que necesiten una web'), [20, 'peluquerías', 'Nerja', 'web'])
+  assert.deepEqual(p('dame 5 talleres en torre del mar'), [5, 'talleres', 'Torre del Mar', null])
+  assert.deepEqual(p('Busca 10 talleres de coches de Vélez-Málaga').slice(0, 3), [10, 'talleres de coches', 'Vélez-Málaga'])
+  assert.equal(parseRequest('20 talleres de coches').complete, false)
+  assert.equal(parseRequest('hola, qué tal').complete, false)
+})

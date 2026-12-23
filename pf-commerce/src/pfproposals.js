@@ -49,6 +49,7 @@ export class Proposals {
   constructor(agent) {
     this.agent = agent
     this.db = agent.db
+    this.creatingPm = new Set()
   }
 
   err(status, message) {
@@ -287,6 +288,7 @@ export class Proposals {
     } catch (e) {
       throw this.err(502, `PF QUALITY: ${e instanceof IntegrationError ? e.message : 'error al enviar'}`)
     }
+    if (this.state(oppId)?.current_version !== st.current_version) throw this.err(409, 'La propuesta cambió mientras se enviaba a PF QUALITY: vuelve a pedir la revisión')
     quality.chainId = r?.chainId ?? quality.chainId
     quality.rounds.push({ reviewId: r?.id ?? null, version: st.current_version, at: this.now() })
     this.setState(oppId, { status: 'en_revision', quality_json: JSON.stringify(quality) })
@@ -403,6 +405,16 @@ export class Proposals {
     const pm = this.agent.integrations.projectManager
     if (!pm?.configured()) throw this.err(409, 'PF PROJECT MANAGER no está conectado (PM_URL)')
     const name = this.agent.verifyAuthorizer(passphrase)
+    if (this.creatingPm.has(oppId)) throw this.err(409, 'El proyecto ya se está creando en PF PROJECT MANAGER')
+    this.creatingPm.add(oppId) // dos pulsaciones seguidas no crean dos proyectos
+    try {
+      return await this.sendPmProject(oppId, st, pm, name)
+    } finally {
+      this.creatingPm.delete(oppId)
+    }
+  }
+
+  async sendPmProject(oppId, st, pm, name) {
     const p = this.get(oppId, { version: st.approved_version })
     const d = p.doc
     const text = [`Proyecto aceptado por ${d.client.name} (propuesta v${st.approved_version} de PF COMMERCE).`, ...d.services.map((s) => `${s.name}: ${s.scope.deliverables.join('; ')}. Plazo orientativo: ${s.scope.weeksText}. ${s.scope.revisionsText}.`)].join('\n')

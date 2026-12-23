@@ -1,0 +1,13 @@
+{
+  "name": "pf-core",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Núcleo común de PF RESEARCH, PF ANALYSIS, PF DESIGN y PF DEV. Se copia a cada agente con «node sync.mjs».",
+  "type": "module",
+  "engines": { "node": ">=22.5" },
+  "scripts": {
+    "sync": "node sync.mjs",
+    "test": "node --disable-warning=ExperimentalWarning --test --test-concurrency=1 \"test/*.test.js\"",
+    "check": "node sync.mjs --check && node --check public/app.js && npm test"
+  }
+}

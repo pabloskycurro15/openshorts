@@ -44,6 +44,14 @@ export function createRateLimiter(limit, windowMs = 60_000, now = Date.now) {
   }
 }
 
+function pathId(s) {
+  try {
+    return decodeURIComponent(s)
+  } catch {
+    throw new TaskError(400, 'Identificador no válido')
+  }
+}
+
 export function createServer(agent, config, { fetchImpl = globalThis.fetch } = {}) {
   const limiter = createRateLimiter(config.apiRateLimit ?? 240)
   const tokenOk = (req) => {
@@ -54,7 +62,7 @@ export function createServer(agent, config, { fetchImpl = globalThis.fetch } = {
   }
   const send = (res, status, body, type = 'application/json; charset=utf-8', extra = {}) => {
     const data = typeof body === 'string' || Buffer.isBuffer(body) ? body : JSON.stringify(body)
-    res.writeHead(status, { 'content-type': type, 'cache-control': 'no-store', 'x-content-type-options': 'nosniff', ...extra })
+    res.writeHead(status, { 'content-type': type, 'cache-control': 'no-store', 'x-content-type-options': 'nosniff', ...(status === 413 ? { connection: 'close' } : {}), ...extra })
     res.end(data)
   }
   const fail = (res, status, code, message, details) => send(res, status, { error: { code, message, ...(details ?? {}) } })
@@ -64,16 +72,22 @@ export function createServer(agent, config, { fetchImpl = globalThis.fetch } = {
     const chunks = []
     for await (const c of req) {
       size += c.length
-      if (size > max) throw new TaskError(413, 'Cuerpo demasiado grande (máx. 2 MB)')
-      chunks.push(c)
+      // Se termina de recibir sin guardarlo: si se corta aquí, el cliente ve un error de red en vez del 413.
+      if (size > max * 4) throw new TaskError(413, 'Cuerpo demasiado grande (máx. 2 MB)')
+      if (size <= max) chunks.push(c)
     }
+    if (size > max) throw new TaskError(413, 'Cuerpo demasiado grande (máx. 2 MB)')
     const text = Buffer.concat(chunks).toString('utf8')
     if (!text) return {}
+    let value
     try {
-      return JSON.parse(text)
+      // Claves que cambiarían el comportamiento del objeto ({"toString": 1}, "__proto__"…): fuera.
+      value = JSON.parse(text, (k, v) => (['__proto__', 'constructor', 'prototype', 'toString', 'valueOf'].includes(k) ? undefined : v))
     } catch {
       throw new TaskError(400, 'JSON no válido')
     }
+    if (value === null || typeof value !== 'object') throw new TaskError(400, 'El cuerpo debe ser un objeto JSON')
+    return value
   }
   const actor = (req, body) => String(body?.actor ?? body?.requestedBy ?? req.headers['x-requested-by'] ?? 'api').slice(0, 80)
   const support = new SupportWriter(agent)
@@ -102,9 +116,9 @@ export function createServer(agent, config, { fetchImpl = globalThis.fetch } = {
     }],
     ['PUT', r('/v1/businesses/([^/]+)/evidences'), async (req, m) => {
       const b = await readBody(req)
-      return agent.setEvidences(decodeURIComponent(m[1]), b.evidences, actor(req, b))
+      return agent.setEvidences(pathId(m[1]), b.evidences, actor(req, b))
     }],
-    ['DELETE', r('/v1/businesses/([^/]+)'), (req, m) => agent.forgetBusiness(decodeURIComponent(m[1]))],
+    ['DELETE', r('/v1/businesses/([^/]+)'), (req, m) => agent.forgetBusiness(pathId(m[1]))],
     ['POST', r('/v1/tasks'), async (req) => {
       const body = await readBody(req)
       let ids = Array.isArray(body.businessIds) ? body.businessIds.map(String) : []

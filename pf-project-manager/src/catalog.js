@@ -32,11 +32,13 @@ export const CAPABILITIES = {
 export const AGENTS = {
   [SELF]: { name: 'PF PROJECT MANAGER', implemented: true, capabilities: ['gestion'], note: 'Este agente: requisitos, entrega e informes' },
   [PERSON]: { name: 'Persona (tú o el cliente)', implemented: true, capabilities: ['decision'], note: 'Decisiones y datos que solo puede dar una persona' },
-  'research-agent': { name: 'Agente de Investigación', implemented: false, capabilities: ['investigacion'] },
-  'programming-agent': { name: 'Agente de Programación', implemented: false, capabilities: ['diseno_web', 'desarrollo_web', 'desarrollo_app', 'pruebas', 'correcciones'] },
+  'research-agent': { name: 'PF RESEARCH (Investigación)', implemented: true, capabilities: ['investigacion'] },
+  'pf-design': { name: 'PF DESIGN', implemented: true, capabilities: ['diseno_web'] },
+  // PF DEV hace webs estáticas. Las aplicaciones (servidor, cuentas, pagos) no las hace ningún agente: van a una persona.
+  'programming-agent': { name: 'PF DEV (Desarrollo web)', implemented: true, capabilities: ['desarrollo_web', 'pruebas', 'correcciones'] },
   'documents-agent': { name: 'Agente de Documentos', implemented: false, capabilities: ['redaccion', 'correcciones'] },
   'productivity-agent': { name: 'Agente de Productividad', implemented: false, capabilities: ['organizacion'] },
-  'analysis-agent': { name: 'Agente de Análisis', implemented: false, capabilities: ['analisis_datos'] },
+  'analysis-agent': { name: 'PF ANALYSIS (Análisis)', implemented: true, capabilities: ['analisis_datos'] },
   'system-agent': { name: 'Agente de Sistema', implemented: false, capabilities: ['sistema'] },
   'automation-agent': { name: 'Agente de Automatización', implemented: false, capabilities: ['automatizacion', 'correcciones'] },
   'integrations-agent': { name: 'Agente de Integraciones', implemented: false, capabilities: ['integraciones', 'publicacion'] },

@@ -16,7 +16,7 @@ const bool = (v, def) => (v === undefined || v === '' ? def : ['1', 'true', 'si'
 // Agentes con los que PF MARKETING trabaja (<PREFIJO>_URL y <PREFIJO>_TOKEN).
 // Llamadas directas en v0.1: PF QUALITY (revisión de textos), PF PROJECT MANAGER (proyecto de la campaña),
 // PF COMMERCE (importar un cliente desde una oportunidad) y JARVIS (avisos, suposición).
-// PF DESIGN y el agente de Investigación aún no existen: se les dejan solicitudes que reparte JARVIS.
+// PF DESIGN y PF RESEARCH recogen sus encargos en GET /v1/handoffs.
 export const AGENT_ENV = {
   'pf-quality': 'QUALITY', 'pf-project-manager': 'PM', 'pf-commerce': 'COMMERCE', 'pf-design': 'DESIGN', 'research-agent': 'RESEARCH_AGENT', jarvis: 'JARVIS',
 }

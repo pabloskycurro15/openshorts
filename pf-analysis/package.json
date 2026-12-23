@@ -1,0 +1,19 @@
+{
+  "name": "pf-analysis",
+  "version": "0.1.0",
+  "private": true,
+  "description": "PF ANALYSIS: agente de Análisis de PF Digital. Calcula sobre tablas, separa hechos, estimaciones e hipótesis y alimenta PF REPORTS.",
+  "type": "module",
+  "engines": {
+    "node": ">=22.5"
+  },
+  "scripts": {
+    "start": "node --disable-warning=ExperimentalWarning src/server.js",
+    "autorizador": "node --disable-warning=ExperimentalWarning src/cli.js autorizador",
+    "test": "node --disable-warning=ExperimentalWarning --test --test-concurrency=1 \"test/*.test.js\"",
+    "check": "node --check src/server.js && node --check src/cli.js && node --check public/app.js && npm test"
+  },
+  "optionalDependencies": {
+    "@anthropic-ai/sdk": "^1.24.0"
+  }
+}

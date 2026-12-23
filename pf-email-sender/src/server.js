@@ -51,7 +51,7 @@ export function createServer(agent, config, { fetchImpl = globalThis.fetch } = {
   }
   const send = (res, status, body, type = 'application/json; charset=utf-8', extra = {}) => {
     const data = typeof body === 'string' || Buffer.isBuffer(body) ? body : JSON.stringify(body)
-    res.writeHead(status, { 'content-type': type, 'cache-control': 'no-store', 'x-content-type-options': 'nosniff', ...extra })
+    res.writeHead(status, { 'content-type': type, 'cache-control': 'no-store', 'x-content-type-options': 'nosniff', ...(status === 413 ? { connection: 'close' } : {}), ...extra })
     res.end(data)
   }
   async function readBody(req, max = 2_000_000) {
@@ -59,16 +59,22 @@ export function createServer(agent, config, { fetchImpl = globalThis.fetch } = {
     const chunks = []
     for await (const c of req) {
       size += c.length
-      if (size > max) throw new TaskError(413, 'Cuerpo demasiado grande (máx. 2 MB)')
-      chunks.push(c)
+      // Se termina de recibir sin guardarlo: si se corta aquí, el cliente ve un error de red en vez del 413.
+      if (size > max * 4) throw new TaskError(413, 'Cuerpo demasiado grande (máx. 2 MB)')
+      if (size <= max) chunks.push(c)
     }
+    if (size > max) throw new TaskError(413, 'Cuerpo demasiado grande (máx. 2 MB)')
     const text = Buffer.concat(chunks).toString('utf8')
     if (!text) return {}
+    let value
     try {
-      return JSON.parse(text)
+      // Claves que cambiarían el comportamiento del objeto ({"toString": 1}, "__proto__"…): fuera.
+      value = JSON.parse(text, (k, v) => (['__proto__', 'constructor', 'prototype', 'toString', 'valueOf'].includes(k) ? undefined : v))
     } catch {
       throw new TaskError(400, 'JSON no válido')
     }
+    if (value === null || typeof value !== 'object') throw new TaskError(400, 'El cuerpo debe ser un objeto JSON')
+    return value
   }
   const actor = (req, b) => String(b?.actor ?? b?.requestedBy ?? req.headers['x-requested-by'] ?? 'api').slice(0, 80)
   const S = '(send_[\\w-]+)'
@@ -195,6 +201,8 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === path.resolve(process.a
   }
   const db = openDb(config.dataDir)
   const agent = createAgent({ config, db })
+  const interrupted = agent.recoverInterrupted()
+  if (interrupted) console.warn(`  · ${interrupted} envío(s) interrumpido(s) quedan como «incierto»: compruébalos en el panel`)
   const server = createServer(agent, config)
   server.listen(config.port, config.host, () => {
     const acc = agent.account()

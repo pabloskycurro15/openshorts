@@ -29,7 +29,7 @@ npm install            # el SDK de Claude es opcional
 cp .env.example .env   # opcional: ajustes, tokens de agentes, claves de modelos
 npm start              # http://127.0.0.1:8794
 npm run autorizador    # una vez: persona que decide al agotar las rondas (clave ≥ 10 caracteres)
-npm run check          # comprobación de sintaxis + 31 pruebas automáticas
+npm run check          # comprobación de sintaxis + 39 pruebas automáticas
 ```
 
 En el panel, el botón **«Cargar ejemplos FICTICIOS (A–E)»** revisa cinco trabajos inventados (ver más abajo). Así ves el circuito completo sin datos reales.
@@ -205,7 +205,8 @@ Si `JARVIS_URL` está configurado, cada informe se envía también a `POST {JARV
 | Agente | Estado | Variables |
 |---|---|---|
 | PF COMMERCE, PF CONTACT RESEARCHER, PF EMAIL WRITER | Existen: lectura de su API ya implementada | `COMMERCE_*`, `CR_*`, `WRITER_*` |
-| Investigación, Programación, Documentos, Productividad, Análisis, Sistema, Automatización, Integraciones, PF PROMPT | Aún no existen: usan la interfaz común (envían el resultado en la petición o exponen `/v1/tasks/{id}/results`) | `RESEARCH_AGENT_*`, `PROGRAMMING_AGENT_*`… |
+| PF RESEARCH, PF ANALYSIS, PF DESIGN, PF DEV | Envían el trabajo en la petición y consultan la decisión | no hace falta |
+| Documentos, Productividad, Sistema, Automatización, Integraciones, PF PROMPT | Aún no existen: usan la interfaz común (envían el resultado en la petición o exponen `/v1/tasks/{id}/results`) | `DOCUMENTS_AGENT_*`… |
 | JARVIS | Coordinador: envía trabajos y recibe informes | `JARVIS_*` |
 
 ## Ejemplos ficticios

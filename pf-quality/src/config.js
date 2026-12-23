@@ -15,7 +15,7 @@ export const DEPTHS = ['basica', 'estandar', 'profunda']
 
 // Agentes de PF Digital / JARVIS con los que PF QUALITY puede hablar (variables <PREFIJO>_URL y <PREFIJO>_TOKEN).
 export const AGENT_ENV = {
-  'research-agent': 'RESEARCH_AGENT', 'programming-agent': 'PROGRAMMING_AGENT', 'documents-agent': 'DOCUMENTS_AGENT', 'productivity-agent': 'PRODUCTIVITY_AGENT',
+  'pf-design': 'DESIGN', 'research-agent': 'RESEARCH_AGENT', 'programming-agent': 'PROGRAMMING_AGENT', 'documents-agent': 'DOCUMENTS_AGENT', 'productivity-agent': 'PRODUCTIVITY_AGENT',
   'analysis-agent': 'ANALYSIS_AGENT', 'system-agent': 'SYSTEM_AGENT', 'automation-agent': 'AUTOMATION_AGENT', 'integrations-agent': 'INTEGRATIONS_AGENT',
   'pf-commerce': 'COMMERCE', 'pf-contact-researcher': 'CR', 'pf-email-writer': 'WRITER', 'pf-prompt': 'PF_PROMPT', jarvis: 'JARVIS',
 }

@@ -52,9 +52,15 @@ export const addDays = (iso, n) => {
   d.setUTCDate(d.getUTCDate() + n)
   return d.toISOString().slice(0, 10)
 }
+// Fecha AAAA-MM-DD que existe de verdad (2026-02-31 no).
+export const isDay = (v) => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v) && !Number.isNaN(Date.parse(v)) && new Date(v).toISOString().slice(0, 10) === v
 const ddmm = (d, m, y) => `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`
 
 function parsePeriod(f, today) {
+  const p = findPeriod(f, today)
+  return p && isDay(p.start) && isDay(p.end) ? p : null
+}
+function findPeriod(f, today) {
   let m = /\bdel? (\d{1,2})\/(\d{1,2})\/(\d{4}) al (\d{1,2})\/(\d{1,2})\/(\d{4})/.exec(f)
   if (m) return { start: ddmm(m[1], m[2], m[3]), end: ddmm(m[4], m[5], m[6]), text: m[0] }
   m = /\b(\d{4}-\d{2}-\d{2}) (?:al|a|hasta(?: el)?) (\d{4}-\d{2}-\d{2})\b/.exec(f)

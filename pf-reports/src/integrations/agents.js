@@ -7,7 +7,7 @@
 //   PF FINANCE          GET /v1/projects · GET /v1/summary
 //   PF COMMERCE         GET /v1/stats · GET /v1/summary/daily
 //   PF QUALITY          GET /v1/reviews · GET /v1/stats
-//   Agente de Análisis  aún no existe: solo se comprueba GET /agent. Sus resultados pueden llegar por POST /v1/results.
+//   Agente de Análisis  solo se comprueba GET /agent. Envía sus resultados con POST /v1/results.
 //   JARVIS              API desconocida: solo se comprueba GET /agent. Lee los eventos y los informes aprobados.
 import { agentRequest } from './http.js'
 
@@ -16,7 +16,7 @@ export const KNOWN_AGENTS = {
   'pf-finance': { name: 'PF FINANCE', pull: true },
   'pf-commerce': { name: 'PF COMMERCE', pull: true },
   'pf-quality': { name: 'PF QUALITY', pull: true },
-  'analysis-agent': { name: 'Agente de Análisis', pull: false, note: 'Aún no existe. Cuando exista podrá enviar resultados con POST /v1/results; PF REPORTS no calcula estadísticas por su cuenta.' },
+  'analysis-agent': { name: 'PF ANALYSIS (Análisis)', pull: false, note: 'Envía sus resultados con POST /v1/results; PF REPORTS no calcula estadísticas por su cuenta.' },
   jarvis: { name: 'JARVIS', pull: false, note: 'API desconocida: solo comprobación de conexión. JARVIS puede enviar resultados (POST /v1/results), pedir informes (POST /v1/tasks) y recoger los aprobados.' },
   'pf-marketing': { name: 'PF MARKETING', pull: false },
   'pf-client-support': { name: 'PF CLIENT SUPPORT', pull: false },

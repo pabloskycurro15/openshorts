@@ -316,7 +316,7 @@ function preview(c) {
       for (const t of c.tablas) out.push(h('h3', {}, t.title, t.project ? ` · ${t.project}` : ''), table(t.columns, t.rows.map((r) => h('tr', {}, r.map((x) => h('td', {}, x))))), h('p', { class: 'meta' }, `Fuente: ${t.agentName}`))
     } else if (s === 'graficos') out.push(...(c.graficos.length ? c.graficos.map(chart) : [h('p', { class: 'muted small' }, 'Sin datos suficientes para gráficos.')]))
     else if (s === 'analisis') {
-      if (!c.analisis.length) out.push(h('p', { class: 'muted small' }, 'Sin resultados del agente de Análisis (todavía no existe). PF REPORTS no calcula estadísticas por su cuenta.'))
+      if (!c.analisis.length) out.push(h('p', { class: 'muted small' }, 'Sin resultados del agente de Análisis. PF REPORTS no calcula estadísticas por su cuenta.'))
       for (const a of c.analisis) out.push(h('h3', {}, a.title), table(['Dato', 'Valor', 'Base'], a.facts.map((x) => h('tr', {}, h('td', {}, x.label), h('td', {}, x.display), h('td', {}, badge(x.basis, x.basisLabel))))), ...a.series.map(chart))
     } else if (s === 'calidad_datos') {
       const q = c.calidad_datos
@@ -400,7 +400,7 @@ function renderTemplates() {
 async function renderSettings(probe = false) {
   const ag = await api(`/v1/agents${probe ? '?probe=1' : ''}`)
   $('#integrations').replaceChildren(table(['Agente', 'Configurado', 'Qué hace PF REPORTS', 'Conexión'], ag.items.map((i) => h('tr', {}, h('td', {}, i.name), h('td', {}, i.configured ? 'sí' : 'no'), h('td', { class: 'small' }, i.reads ? 'Lee sus resultados (solo GET)' : i.note ?? 'Puede enviar resultados'), h('td', {}, i.reachable === null ? '—' : i.reachable ? badge('aprobado', 'responde') : badge('rechazado', i.error ?? 'no responde'))))))
-  $('#syncRuns').replaceChildren(ag.syncRuns.length ? table(['Agente', 'Cuándo', 'Resultado'], ag.syncRuns.map((s) => h('tr', {}, h('td', {}, s.name), h('td', {}, fmt(s.at)), h('td', {}, s.ok ? `${s.received} leídos, ${s.new_count} con cambios` : h('span', { class: 'b-bad' }, s.error))))) : empty('Aún no se ha leído ningún agente.'))
+  $('#syncRuns').replaceChildren(ag.syncRuns.length ? table(['Agente', 'Cuándo', 'Resultado'], ag.syncRuns.map((s) => h('tr', {}, h('td', {}, s.name), h('td', {}, fmt(s.at)), h('td', {}, s.ok ? `${s.received} leídos, ${s.new_count} con cambios${s.error ? ` · ${s.error}` : ''}` : h('span', { class: 'b-bad' }, s.error))))) : empty('Aún no se ha leído ningún agente.'))
   $('#pdfInfo').textContent = status.stats.pdf.available ? `Disponible: ${status.stats.pdf.tool}. ${status.stats.pdf.note}` : status.stats.pdf.note
   $('#authInfo').textContent = status.authorizer.configured ? `${status.authorizer.name} (desde ${fmt(status.authorizer.since)}). Solo esta persona aprueba informes, con su clave.` : 'Sin configurar. En el servidor: npm run autorizador. Sin ella no se puede aprobar ningún informe.'
   const logs = await api('/v1/logs')

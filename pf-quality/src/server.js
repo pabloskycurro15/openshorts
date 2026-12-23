@@ -24,7 +24,9 @@ export function createAgent({ config, db, fetchImpl, modelAdapters, sleep }) {
   const weights = loadWeights(config.criteriaFile)
   const models = new ModelRouter({ db, config, adapters: modelAdapters })
   const integrations = new Integrations(config, { fetchImpl, sleep })
-  return new Agent({ db, config, models, integrations, weights })
+  const agent = new Agent({ db, config, models, integrations, weights })
+  agent.recoverInterrupted()
+  return agent
 }
 
 export function createRateLimiter(limit, windowMs = 60_000, now = Date.now) {
@@ -58,7 +60,7 @@ export function createServer(agent, config) {
   }
   const send = (res, status, body, type = 'application/json; charset=utf-8', extra = {}) => {
     const data = typeof body === 'string' || Buffer.isBuffer(body) ? body : JSON.stringify(body)
-    res.writeHead(status, { 'content-type': type, 'cache-control': 'no-store', 'x-content-type-options': 'nosniff', ...extra })
+    res.writeHead(status, { 'content-type': type, 'cache-control': 'no-store', 'x-content-type-options': 'nosniff', ...(status === 413 ? { connection: 'close' } : {}), ...extra })
     res.end(data)
   }
   async function readBody(req, max = config.maxResultBytes + 200_000) {
@@ -66,16 +68,22 @@ export function createServer(agent, config) {
     const chunks = []
     for await (const c of req) {
       size += c.length
-      if (size > max) throw new TaskError(413, `Cuerpo demasiado grande (máx. ${Math.round(max / 1024)} KB)`)
-      chunks.push(c)
+      // Se termina de recibir sin guardarlo: si se corta aquí, el cliente ve un error de red en vez del 413.
+      if (size > max * 4) throw new TaskError(413, `Cuerpo demasiado grande (máx. ${Math.round(max / 1024)} KB)`)
+      if (size <= max) chunks.push(c)
     }
+    if (size > max) throw new TaskError(413, `Cuerpo demasiado grande (máx. ${Math.round(max / 1024)} KB)`)
     const text = Buffer.concat(chunks).toString('utf8')
     if (!text) return {}
+    let value
     try {
-      return JSON.parse(text)
+      // Claves que cambiarían el comportamiento del objeto ({"toString": 1}, "__proto__"…): fuera.
+      value = JSON.parse(text, (k, v) => (['__proto__', 'constructor', 'prototype', 'toString', 'valueOf'].includes(k) ? undefined : v))
     } catch {
       throw new TaskError(400, 'JSON no válido')
     }
+    if (value === null || typeof value !== 'object') throw new TaskError(400, 'El cuerpo debe ser un objeto JSON')
+    return value
   }
   const actor = (req, b) => String(b?.requestedBy ?? b?.actor ?? req.headers['x-requested-by'] ?? 'api').slice(0, 80)
   const r = (s) => new RegExp(`^${s}$`)

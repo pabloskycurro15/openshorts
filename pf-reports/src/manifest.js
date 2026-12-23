@@ -40,7 +40,7 @@ export function manifest(agent) {
     currentStatus: agent.currentStatus(),
     limits: {
       doesNot: ['Publicar o enviar informes', 'Aprobar sus propios informes', 'Recalcular importes, márgenes, puntuaciones o estadísticas de otros agentes', 'Inventar datos para completar un informe', 'Escribir en otros agentes (solo lectura)', 'Contratar servicios'],
-      analysis: 'El agente de Análisis aún no existe. Cuando exista, sus resultados se incluirán tal cual (POST /v1/results con sourceAgent "analysis-agent"); hasta entonces los informes avisan de que no hay análisis.',
+      analysis: 'PF ANALYSIS envía sus resultados (POST /v1/results con sourceAgent "analysis-agent") y se incluyen tal cual; si no hay ninguno, el informe lo avisa.',
       privacy: 'Oculta emails, teléfonos, documentos, tarjetas, IBAN y contraseñas al recibir resultados. No lee datos de contacto de oportunidades ni clientes.',
     },
     auth: 'Authorization: Bearer <AGENT_TOKEN>',

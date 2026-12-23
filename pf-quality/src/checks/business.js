@@ -9,6 +9,10 @@ export function emailParts(ctx) {
   const m = /^\s*(?:asunto|subject)\s*:\s*(.+)$/im.exec(t)
   return { subject: m ? m[1].trim() : '', body: m ? t.slice(m.index + m[0].length).trim() : t, recipient: /^\s*para\s*:\s*(\S+)/im.exec(t)?.[1] ?? null, business: ctx.meta.businessName ?? null }
 }
+// Respuesta a una consulta de un cliente (meta.purpose: 'soporte'): no es publicidad, así que no se le piden la baja ni
+// la identificación comercial, salvo que aproveche para vender.
+const SELLS = /\b(oferta especial|descuento|promocion|contrata(r|nos)?|te proponemos|nuevos servicios)\b/
+const isSupport = (ctx) => ctx.meta.purpose === 'soporte' && !SELLS.test(fold(emailParts(ctx).body))
 const businessName = (ctx) => ctx.meta.businessName ?? ctx.json?.businessName ?? ctx.json?.business?.name ?? null
 const nameTokens = (name) => fold(String(name).replace(/\[DEMO\]/gi, '')).split(/\s+/).filter((w) => w.length >= 4)
 
@@ -39,6 +43,7 @@ export const BUSINESS = [
       const body = fold(ctx.workType === 'email' ? emailParts(ctx).body : ctx.text)
       const issues = []
       if (/\b(estimado cliente|estimado senor|a quien corresponda|querido cliente)\b/.test(body)) issues.push({ severity: 'bajo', key: 'saludo-generico', description: 'Saludo genérico', evidence: 'Usa un saludo impersonal', location: 'saludo', fix: 'Dirigirse al negocio por su nombre' })
+      if (isSupport(ctx)) return issues.length ? fail('Saludo genérico', issues) : pass('Respuesta a una consulta: basta con dirigirse a la persona')
       if (!name) return issues.length ? fail('Saludo genérico; no se sabe el nombre del negocio', issues) : unverifiable('No se indicó el negocio destinatario (meta.businessName): no se puede comprobar la personalización')
       const toks = nameTokens(name)
       if (toks.length && !toks.some((t) => body.includes(t))) issues.push({ severity: 'medio', key: 'sin-nombre', description: `No menciona al negocio (${name})`, evidence: 'El nombre no aparece en el texto', location: 'cuerpo', fix: 'Mencionar el negocio y algo concreto de él' })
@@ -48,6 +53,7 @@ export const BUSINESS = [
   {
     id: 'email_legal', label: 'Requisitos legales del correo comercial', criterion: 'cumplimiento', types: ['email'],
     run: (ctx) => {
+      if (isSupport(ctx)) return na('Responde a una consulta del cliente: no es una comunicación comercial')
       const body = fold(emailParts(ctx).body)
       const issues = []
       if (!/(darte de baja|darse de baja|darme de baja|no (quieres|desea|deseas) recibir|no volver a (escribir|contactar)|responde .{0,20}baja|oponerte)/.test(body)) {
@@ -78,6 +84,7 @@ export const BUSINESS = [
   {
     id: 'email_destinatario', label: 'Destinatario', criterion: 'integridad', types: ['email'],
     run: (ctx) => {
+      if (isSupport(ctx)) return na('Se responde por el mismo canal de la consulta')
       const { recipient } = emailParts(ctx)
       if (!recipient) return unverifiable('Sin destinatario: no se puede comprobar a quién va', [{ severity: 'bajo', key: 'sin-destinatario', description: 'El borrador no tiene destinatario', evidence: 'Campo vacío', location: 'destinatario', fix: 'Indicar un correo de contacto confirmado del negocio' }])
       return /^[^@\s]+@[^@\s]+\.[a-z]{2,}$/i.test(recipient) ? pass('Dirección con formato válido (no se comprueba que exista)') : fail('Dirección no válida', [{ severity: 'alto', key: 'destinatario', description: 'La dirección del destinatario no es válida', evidence: recipient, location: 'destinatario', fix: 'Corregir la dirección' }])
@@ -94,7 +101,7 @@ export const BUSINESS = [
         ['servicio propuesto', j.service || j.serviceName || /(proponemos|propuesta|servicio)/.test(f)],
         ['beneficios', j.arguments?.length || /(beneficio|ganariais|ganaria|ventaja|conseguir)/.test(f)],
         ['precio o presupuesto', j.budget || /(presupuesto|precio|€|eur\b|euros|inversion)/.test(f)],
-        ['siguiente paso', j.nextSteps?.length || /(siguiente paso|proximo paso|llamada|reunion|os lo explicamos|contactanos|respondenos)/.test(f)],
+        ['siguiente paso', j.nextSteps?.length || /(siguientes? pasos?|proximos? pasos?|llamada|reunion|os lo explicamos|contactanos|respondenos)/.test(f)],
       ]
       const missing = parts.filter(([, ok]) => !ok).map(([n]) => n)
       return missing.length ? fail(`Faltan: ${missing.join(', ')}`, missing.map((n) => ({ severity: n === 'servicio propuesto' ? 'alto' : 'medio', key: `seccion:${n}`, description: `A la propuesta le falta ${n}`, evidence: 'No se encuentra en el texto', location: 'propuesta', fix: `Añadir ${n}` }))) : pass('Diagnóstico, servicio, beneficios, precio y siguiente paso')
@@ -147,15 +154,25 @@ export const BUSINESS = [
       // Presupuesto en texto: «Concepto ... 120 €» y «Total: 360 €».
       const lines = ctx.text.split('\n')
       const amounts = []
+      const mixed = new Set()
       let total = null
+      let totals = 0
       for (const l of lines) {
-        const m = /(\d[\d.,]*)\s?(€|eur\b|euros)/i.exec(l)
+        // El importe de una línea es el último («3 × 50 € = 150 €»).
+        const m = [...l.matchAll(/(\d[\d.,]*)\s?(€|eur\b|euros)/gi)].at(-1)
         if (!m) continue
-        if (/\btotal\b/i.test(l)) total = { v: parseMoney(m[1]), l }
-        else if (!/\b(iva|subtotal|base|descuento)\b/i.test(l)) amounts.push(parseMoney(m[1]))
+        if (/\btotal\b/i.test(l)) {
+          total = { v: parseMoney(m[1]), l }
+          totals++
+        } else if (!/\b(iva|subtotal|base|descuento)\b/i.test(l) && !total) {
+          amounts.push(parseMoney(m[1]))
+          // Rangos («600–900 €») y cuotas periódicas no se pueden sumar con importes únicos.
+          if (/\d\s?€?\s?(?:[–—-]|\ba\b)\s?\d[\d.,]*\s?(?:€|eur)/i.test(l)) mixed.add('rango')
+          mixed.add(/€\s?\/|\b(al|por|cada) (mes|a[nñ]o|semana)\b|\bmensual|\banual/i.test(l) ? 'periódico' : 'único')
+        }
       }
       if (ctx.workType === 'propuesta' && !total) return na('Propuesta sin desglose de importes')
-      if (!total || amounts.length < 2 || /\biva\b/i.test(ctx.text)) return unverifiable('No hay un desglose que se pueda sumar automáticamente (o incluye IVA en texto): envía el presupuesto en JSON (items, subtotal, taxRate, tax, total) para verificarlo')
+      if (!total || totals > 1 || mixed.size > 1 || amounts.length < 2 || /\biva\b/i.test(ctx.text)) return unverifiable('No hay un desglose que se pueda sumar automáticamente (o incluye IVA en texto): envía el presupuesto en JSON (items, subtotal, taxRate, tax, total) para verificarlo')
       const sum = amounts.reduce((a, b) => a + b, 0)
       return near(total.v, sum) ? pass(`Las ${amounts.length} líneas suman el total (${total.v})`) : fail('El total no coincide con la suma', [{ severity: 'critico', key: 'total-texto', description: `El total (${total.v}) no coincide con la suma de las líneas (${sum.toFixed(2)})`, evidence: `«${total.l.trim()}»`, location: 'totales', fix: 'Corregir el total o las líneas' }])
     },

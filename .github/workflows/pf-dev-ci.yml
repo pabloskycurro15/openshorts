@@ -1,0 +1,30 @@
+# PF DEV · pruebas automáticas. Con agentes falsos: sin secretos, envíos ni gasto real.
+name: PF DEV · CI
+
+on:
+  push:
+    paths: ['pf-dev/**', 'pf-design/**', 'pf-core/**', '.github/workflows/pf-dev-ci.yml']
+  pull_request:
+    paths: ['pf-dev/**', 'pf-design/**', 'pf-core/**', '.github/workflows/pf-dev-ci.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pfdev-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: pf-dev
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm run check
+      - run: node ../pf-core/sync.mjs --check

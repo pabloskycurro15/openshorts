@@ -145,5 +145,8 @@ export async function researchBusiness(b, ctx) {
   const ran = sources.filter((s) => ['ok', 'sin_resultados', 'ambiguo'].includes(s.status)).length
   if (!ran && !failures) log('aviso', 'Ninguna fuente activa pudo buscar este negocio (sin referencia OSM ni web, y sin Google configurado)')
   const itemStatus = failures && !ran ? 'error' : failures || budgetLimited || !ran ? 'parcial' : 'completado'
+  // Una ficha incompleta por un fallo o por falta de presupuesto se vuelve a investigar pronto, no se da por buena un mes.
+  if (itemStatus === 'error') ficha.expiresAt = now
+  else if (failures || budgetLimited) ficha.expiresAt = new Date(Math.min(Date.parse(ficha.expiresAt), Date.parse(now) + 86400e3)).toISOString()
   return { ficha, itemStatus, sources, logs }
 }

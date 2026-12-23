@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Agente · PF Digital</title>
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <header>
+    <h1 id="name">PF <span>…</span></h1>
+    <span class="sub" id="tagline"></span>
+    <span class="chip" id="chip"><span class="dot"></span><span id="chipText">…</span></span>
+  </header>
+  <nav role="tablist">
+    <button role="tab" data-tab="nuevo" aria-selected="true">Nuevo encargo</button>
+    <button role="tab" data-tab="trabajos" aria-selected="false">Trabajos <span class="count" id="cWorks">0</span></button>
+    <button role="tab" data-tab="trabajo" aria-selected="false" hidden id="workTab">Trabajo abierto</button>
+    <button role="tab" data-tab="ajustes" aria-selected="false">Conexiones y registro</button>
+  </nav>
+  <main>
+    <section id="tab-nuevo">
+      <div class="card" id="inbox" hidden></div>
+      <form class="card" id="form"></form>
+    </section>
+    <section id="tab-trabajos" hidden>
+      <div class="card">
+        <div class="bar"><h2>Trabajos</h2><input id="fQ" placeholder="Buscar en el título" aria-label="Buscar"><select id="fStatus" aria-label="Estado"><option value="">Todos los estados</option></select></div>
+        <div id="works"></div>
+      </div>
+      <div class="card"><h2>Encargos</h2><div id="tasks"></div></div>
+    </section>
+    <section id="tab-trabajo" hidden></section>
+    <section id="tab-ajustes" hidden></section>
+  </main>
+  <div id="toast" role="status" aria-live="polite" hidden></div>
+  <script type="module" src="/app.js"></script>
+</body>
+</html>

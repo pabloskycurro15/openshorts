@@ -49,7 +49,11 @@ export class Agent {
     this.listeners = new Set()
     this.running = null
     this.queue = Promise.resolve()
-    // Tareas que quedaron a medias si el proceso se paró: se marcan como error (se pueden reintentar).
+  }
+
+  // Solo al arrancar el servidor (no al configurar la clave desde la consola, que se puede hacer con el servicio en marcha):
+  // las tareas que quedaron a medias se marcan como error y se pueden reintentar.
+  recoverInterrupted() {
     this.db.prepare("update tasks set status = 'error', error = 'El agente se reinició durante la tarea', updated_at = ? where status in ('pendiente','en_curso')").run(this.now())
   }
 
@@ -143,6 +147,7 @@ export class Agent {
       if (b.researchedAt && (!old.researchedAt || b.researchedAt > old.researchedAt)) {
         this.db.prepare('update opportunities set business_json = ?, updated_at = ? where id = ?').run(JSON.stringify(business), now, existing)
         if (this.db.prepare('select status from opportunities where id = ?').get(existing).status === 'nuevo') this.setStatus(existing, 'investigado', 'sistema', 'Llegaron datos investigados')
+        this.scoreOpportunity(existing) // la puntuación tiene que salir de los datos nuevos
       }
       for (const k of keys) this.db.prepare('insert into opportunity_keys (key, opportunity_id) values (?, ?) on conflict(key) do nothing').run(k, existing)
       return { id: existing, duplicate: true }
@@ -342,6 +347,10 @@ export class Agent {
   async authorizeAction(id, passphrase) {
     const a = this.getAction(id)
     if (a.status !== 'pendiente_autorizacion') throw new TaskError(409, `La acción ya está en estado «${a.status}»`)
+    if (a.type === 'propuesta') {
+      const ps = this.db.prepare('select status, approved_hash from proposal_state where opportunity_id = ?').get(a.opportunityId)
+      if (ps?.status !== 'aprobada' || !String(a.detail ?? '').includes(ps.approved_hash.slice(0, 12))) throw new TaskError(409, 'La propuesta cambió desde que se pidió este envío: rechaza esta acción y vuelve a pedirla con la versión aprobada')
+    }
     const name = this.verifyAuthorizer(passphrase)
     const claimed = this.db.prepare("update actions set status = 'autorizada', authorized_by = ?, authorized_at = ?, updated_at = ? where id = ? and status = 'pendiente_autorizacion'").run(name, this.now(), this.now(), id).changes
     if (!claimed) throw new TaskError(409, 'La acción ya se está procesando')
@@ -405,6 +414,7 @@ export class Agent {
 
   createTask({ request, fichas, requestedBy = 'api' }) {
     if (!request && !Array.isArray(fichas)) throw new TaskError(400, 'Envía request (texto o {count, category, municipality, service}) y/o fichas')
+    if (request && typeof request !== 'string' && (typeof request !== 'object' || Array.isArray(request))) throw new TaskError(400, 'request debe ser un texto o {count, category, municipality, service}')
     if (Array.isArray(fichas) && fichas.length > 500) throw new TaskError(400, 'Máximo 500 fichas por encargo')
     const id = `task_${crypto.randomUUID()}`
     const steps = STEPS.map(([key, label, weight]) => ({ key, label, weight, status: 'pendiente', fraction: 0, detail: null, startedAt: null, finishedAt: null }))
@@ -607,7 +617,7 @@ export class Agent {
 
   // ---------- resumen diario, estadísticas y exportaciones ----------
   dailySummary(date = this.now().slice(0, 10)) {
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) throw new TaskError(400, 'Fecha AAAA-MM-DD')
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || Number.isNaN(Date.parse(date)) || new Date(date).toISOString().slice(0, 10) !== date) throw new TaskError(400, 'Fecha AAAA-MM-DD')
     const from = `${date}T00:00:00.000Z`
     const to = `${date}T23:59:59.999Z`
     const created = this.db.prepare('select count(*) n from opportunities where created_at between ? and ?').get(from, to).n

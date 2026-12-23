@@ -67,8 +67,10 @@ export function modelPrompt({ ticket, client, contactName, messages, matches, co
 }
 
 // Comprueba un texto (generado o editado): compromisos no respaldados, otros clientes, contraseñas.
-export function checkDraft(text, { sourcesText = '', otherClientNames = [] } = {}) {
-  const warnings = findCommitments(text, sourcesText).map((c) => ({ code: `compromiso_${c.kind}`, label: c.label, text: c.text, blocking: true }))
+// quoted: asunto del cliente; citarlo entre «» no es un compromiso nuestro.
+export function checkDraft(text, { sourcesText = '', otherClientNames = [], quoted = '' } = {}) {
+  const own = quoted ? String(text).split(`«${quoted}»`).join('«»') : text
+  const warnings = findCommitments(own, sourcesText).map((c) => ({ code: `compromiso_${c.kind}`, label: c.label, text: c.text, blocking: true }))
   const low = String(text).toLowerCase()
   for (const n of otherClientNames) {
     const name = clean(n).toLowerCase()

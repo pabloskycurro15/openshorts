@@ -59,7 +59,7 @@ Agente de **atención al cliente** de PF Digital, pensado para integrarse en JAR
 | PF QUALITY | `POST /v1/reviews` (tipo `email`) y consulta del resultado. Revisa, pero **no sustituye** la aprobación humana | Funciona con su API actual |
 | PF EMAIL WRITER | Modo soporte (`POST /v1/drafts/{id}/writer` → Writer `POST /v1/support/emails`). Da forma de correo al borrador: asunto `Re: …` y firma de `agencia.json`. Con `useModel`, el Writer reescribe con su modelo, y si añade compromisos se descarta. El resultado entra como versión nueva y pasa por los mismos controles. Un bloqueo del Writer también bloquea aquí la aprobación | Funciona (modo añadido al Writer el 22/12/2026 con tu autorización). Al Writer no le llega el correo ni el teléfono del cliente. **PF EMAIL SENDER sigue sin enviar respuestas de soporte**: no las ve y no tienen destinatario. Las envía una persona |
 | JARVIS | `POST /v1/agent-results` cuando hay un borrador pendiente de aprobación | **Suposición**: la API real de JARVIS aún no se conoce. JARVIS también puede leer los eventos y `GET /v1/assignments` |
-| Agentes responsables | Asignación por id (`pf-project-manager`, `pf-quality`, `pf-finance`, `pf-commerce`, `pf-marketing`…) | `pf-design` y `pf-dev` aparecen como «aún no existe»: los atiende una persona |
+| Agentes responsables | Asignación por id (`pf-project-manager`, `pf-quality`, `pf-finance`, `pf-commerce`, `pf-marketing`…) | Los que aún no existen se marcan y los atiende una persona |
 
 El agente no recibe credenciales de Supabase ni de otras bases de datos: solo habla por HTTP con tokens propios de cada agente.
 

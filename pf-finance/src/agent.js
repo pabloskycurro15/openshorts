@@ -26,7 +26,7 @@ export class TaskError extends Error {
 }
 const uid = (p) => `${p}_${crypto.randomUUID()}`
 const J = (s, d = null) => (s ? JSON.parse(s) : d)
-const str = (v, max) => (v === undefined || v === null ? null : String(v).trim().slice(0, max) || null)
+const str = (v, max) => (v === undefined || v === null || typeof v === 'object' ? null : String(v).trim().slice(0, max) || null)
 const validDate = (d) => DATE.test(d) && !Number.isNaN(Date.parse(`${d}T00:00:00Z`)) && new Date(`${d}T00:00:00Z`).toISOString().slice(0, 10) === d
 const money = (v, field) => {
   try {
@@ -143,7 +143,7 @@ export class Agent {
   }
 
   requireClient(id) {
-    const c = this.db.prepare('select * from clients where id = ?').get(id)
+    const c = typeof id === 'string' ? this.db.prepare('select * from clients where id = ?').get(id) : null
     if (!c) throw new TaskError(404, 'Cliente no encontrado')
     return c
   }
@@ -179,7 +179,7 @@ export class Agent {
   }
 
   requireProject(id) {
-    const p = this.db.prepare('select * from projects where id = ?').get(id)
+    const p = typeof id === 'string' ? this.db.prepare('select * from projects where id = ?').get(id) : null
     if (!p) throw new TaskError(404, 'Proyecto no encontrado')
     return p
   }
@@ -269,7 +269,7 @@ export class Agent {
     let paidDate = b.paidDate !== undefined ? b.paidDate || null : (base?.paidDate ?? null)
     const settled = status === 'cobrado' || status === 'pagado'
     if (!settled) paidDate = null
-    else if (!paidDate) paidDate = date
+    else if (!paidDate) paidDate = base ? this.today() : date // al marcarlo después como cobrado/pagado, la fecha es la de hoy, no la de la factura
     if (paidDate && !validDate(paidDate)) throw new TaskError(400, 'paidDate: usa AAAA-MM-DD')
     const defCat = kind === 'ingreso' ? 'servicio' : 'otros_gastos'
     const category = b.category ?? (base && base.kind === kind ? base.category : defCat)
@@ -307,7 +307,8 @@ export class Agent {
       .run(id, v.kind, v.status, v.amountCents, v.vatPct, v.date, v.dueDate, v.paidDate, v.category, v.projectId, v.clientId, v.counterparty, v.concept, v.invoiceRef, v.coversMonth, v.estimate ? 1 : 0, v.estimateBasis, source, sourceRef, example ? 1 : 0, String(by).slice(0, 80), now, now)
     const m = this.getMovementRow(id)
     this.change('movimiento', id, 'alta', null, snapshot(m), by)
-    const dups = findDuplicates(this.movements(), { dismissed: this.dismissedSet() }).filter((d) => d.a === id || d.b === id)
+    // En una importación (quiet) los duplicados se buscan una sola vez al final.
+    const dups = quiet ? [] : findDuplicates(this.movements(), { dismissed: this.dismissedSet() }).filter((d) => d.a === id || d.b === id)
     if (!quiet) this.publish({ status: 'registrando', taskId: id, activity: `${KINDS[v.kind]} ${STATUS[v.kind][v.status].toLowerCase()}: ${v.concept} · ${fmt(v.amountCents)}${dups.length ? ' · posible duplicado' : ''}`, progress: 100 })
     return { ...m, possibleDuplicates: dups }
   }
@@ -410,12 +411,18 @@ export class Agent {
           existing.add(exactKey(v))
           out.created++
           out.ids.push(m.id)
-          if (m.possibleDuplicates.length) out.possibleDuplicates++
         } catch (e) {
           if (!(e instanceof TaskError)) throw e
           out.errors.push({ line, message: e.message })
         }
       })
+      const order = new Map(out.ids.map((id, i) => [id, i]))
+      const dup = new Set()
+      for (const d of findDuplicates(this.movements(), { dismissed: this.dismissedSet() })) {
+        const [a, b] = [order.get(d.a) ?? -1, order.get(d.b) ?? -1]
+        if (a >= 0 || b >= 0) dup.add(Math.max(a, b)) // de cada pareja cuenta el que llegó después
+      }
+      out.possibleDuplicates = dup.size
       this.db.exec('commit')
     } catch (e) {
       this.db.exec('rollback')
@@ -444,6 +451,11 @@ export class Agent {
     this.log(job.id, 'error', message)
     this.publish({ status: 'error', taskId: job.id, startedAt: job.startedAt, activity: message, progress: 100 })
     throw new TaskError(status, message)
+  }
+
+  // Al arrancar el servidor: importaciones o lecturas que se cortaron a mitad quedan en error (se pueden repetir sin duplicar).
+  recoverInterrupted() {
+    this.db.prepare("update jobs set status = 'error', error = 'Interrumpido por un reinicio del servicio', finished_at = ? where status = 'en_curso'").run(this.now())
   }
 
   jobs() {
@@ -479,6 +491,7 @@ export class Agent {
     const out = { created: 0, duplicates: 0, errors: [] }
     items.forEach((it, i) => {
       try {
+        if (!it || typeof it !== 'object') throw new TaskError(400, 'cada consumo debe ser un objeto')
         const agent = str(it.agent, 40)
         const model = str(it.model, 80)
         const ref = str(it.ref, 200)
@@ -538,7 +551,7 @@ export class Agent {
               res.created++
             }
           } else if (micros > snap.micros) {
-            this.insertAi({ agent: s.id, model, date: this.today(), calls: Math.max(0, calls - snap.calls), micros: micros - snap.micros, projectId: null, source: `sync:${s.id}`, ref: `${s.id}:${model}:${role}:${micros}:${calls}` })
+            this.insertAi({ agent: s.id, model, date: this.today(), calls: Math.max(0, calls - snap.calls), micros: micros - snap.micros, projectId: null, source: `sync:${s.id}`, ref: `${s.id}:${model}:${role}:${micros}:${calls}:${job.id}` })
             res.created++
           } else if (micros < snap.micros) {
             this.log(job.id, 'warn', `${s.id}/${model}: el contador bajó (¿base de datos reiniciada?). Se toma como nueva referencia sin restar nada.`)
@@ -689,6 +702,7 @@ export class Agent {
   }
 
   reopenMonth({ month: mo, passphrase, reason } = {}) {
+    if (!MONTH.test(mo ?? '')) throw new TaskError(400, 'month: AAAA-MM')
     if (!this.db.prepare('select 1 from closed_months where month = ?').get(mo)) throw new TaskError(404, 'Ese mes no está cerrado')
     if (!str(reason, 300)) throw new TaskError(400, 'Reabrir exige un motivo (reason)')
     const by = this.verifyAuthorizer(passphrase)

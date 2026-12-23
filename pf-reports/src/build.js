@@ -44,7 +44,7 @@ export function findGaps(results, { expectedAgents = [], keyFacts = [], now, sta
     const found = results.flatMap((r) => r.facts.filter((x) => x.key === k).map((x) => ({ ...x, agent: r.sourceAgent })))
     if (found.length && found.every((x) => x.value === null)) incomplete.push({ kind: 'dato_vacio', key: k, text: `Dato no disponible: ${found[0].label} (${found.map((x) => agentName(x.agent)).join(', ')}).` })
   }
-  if (needAnalysis && !have.has('analysis-agent')) incomplete.push({ kind: 'sin_analisis', agent: 'analysis-agent', text: 'Sin resultados del agente de Análisis (todavía no existe). PF REPORTS no calcula estadísticas por su cuenta.' })
+  if (needAnalysis && !have.has('analysis-agent')) incomplete.push({ kind: 'sin_analisis', agent: 'analysis-agent', text: 'Sin resultados del agente de Análisis. PF REPORTS no calcula estadísticas por su cuenta.' })
   if (unassigned) incomplete.push({ kind: 'sin_proyecto', text: `${unassigned} resultado(s) recibidos sin proyecto asignado: no se incluyen en informes de proyecto hasta asignarlos.` })
   const stale = results.filter((r) => daysBetween(r.producedAt, now) > staleDays).map((r) => ({ resultId: r.id, agent: r.sourceAgent, title: r.title, days: daysBetween(r.producedAt, now), text: `«${r.title}» (${agentName(r.sourceAgent)}) tiene ${daysBetween(r.producedAt, now)} días.` }))
   const ex = results.filter((r) => r.example).length

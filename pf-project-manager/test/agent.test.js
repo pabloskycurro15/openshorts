@@ -37,7 +37,7 @@ test('flujo completo del ejemplo «web para una peluquería»: plan, delegación
   assert.equal(agent.getProject(p.id).requirements[0].source, 'confirmado por una persona')
   // 3. Diseño: tarea con subtareas, asignadas a los agentes por capacidad
   const asg = agent.assignments()
-  assert.deepEqual(asg.map((a) => a.agent).sort(), ['documents-agent', 'programming-agent', 'programming-agent'])
+  assert.deepEqual(asg.map((a) => a.agent).sort(), ['documents-agent', 'pf-design', 'pf-design'])
   assert.equal(task(agent, p.id, 'diseno').status, 'en_curso')
   for (const k of ['estructura', 'textos', 'estilo']) await report(agent, p.id, k, { status: 'completada', result: `${k} lista` })
   assert.equal(task(agent, p.id, 'diseno').status, 'completada')
@@ -308,4 +308,90 @@ test('eventos para JARVIS HQ: forma y progreso real; demo identificada; exportac
   assert.equal(after.qualityApproved, false)
   assert.ok(after.tasks.find((t) => t.key === 'revision').deps.includes('tienda'))
   assert.ok(after.decisions.some((d) => /nueva revisión/.test(d.title)))
+})
+
+const MANUAL = 'Redacta un manual de bienvenida para empleados nuevos.'
+async function upToReview(agent, result = 'v1') {
+  agent.setAuthorizer('Ana', PASS)
+  const p = await agent.createProject({ request: MANUAL })
+  for (const k of ['confirmar', 'investigar']) await report(agent, p.id, k, { status: 'completada', result: 'ok' })
+  await report(agent, p.id, 'redactar', { status: 'completada', result })
+  return p
+}
+
+test('rondas agotadas: una persona concede otra con su clave y el trabajo vuelve a corregirse', async () => {
+  const { agent } = makeAgent({ env: { MAX_REVIEW_ROUNDS: '1' }, now: clock() })
+  const p = await upToReview(agent)
+  await report(agent, p.id, 'revision', { decision: 'NEEDS_REVISION', corrections: [{ description: 'Falta el índice' }] })
+  const id = task(agent, p.id, 'revision').id
+  assert.equal(task(agent, p.id, 'revision').status, 'bloqueada')
+  await assert.rejects(() => agent.retryTask(id, { passphrase: 'incorrecta-1' }), /incorrecta/)
+  await agent.retryTask(id, { passphrase: PASS })
+  assert.equal(task(agent, p.id, 'correcciones').status, 'asignada')
+  assert.match(task(agent, p.id, 'correcciones').review_json, /Falta el índice/)
+  await report(agent, p.id, 'correcciones', { status: 'completada', result: 'v2' })
+  await report(agent, p.id, 'revision', { decision: 'APPROVED' })
+  assert.equal(agent.getProject(p.id).qualityApproved ?? agent.requireProject(p.id).quality_approved === 1, true)
+})
+
+test('trabajo añadido: también pasa por PF QUALITY, junto con el entregable; tras una aprobación se abre otra revisión', async () => {
+  const f = fakeFetch((url, init) => (init.method === 'POST' ? { status: 202, json: { id: `rev_${f.calls.length}`, chainId: `chn_${f.calls.length}` } } : { json: { status: 'revisando' } }))
+  const { agent } = makeAgent({ now: clock(), fetchImpl: f, env: { QUALITY_URL: 'http://quality.test' } })
+  const p = await agent.createProject({ request: MANUAL })
+  await agent.changeScope(p.id, { add: [{ key: 'traducir', title: 'Traducir al inglés', capability: 'redaccion', hours: 2, deps: ['redactar'] }], reason: 'cliente' })
+  for (const k of ['confirmar', 'investigar', 'redactar']) await report(agent, p.id, k, { status: 'completada', result: `res ${k}` })
+  assert.equal(f.calls.length, 0, 'espera a la traducción')
+  await report(agent, p.id, 'traducir', { status: 'completada', result: 'translated text' })
+  assert.match(f.calls[0].body.result, /res redactar[\s\S]*translated text/)
+  await report(agent, p.id, 'revision', { decision: 'APPROVED' })
+  await agent.changeScope(p.id, { add: [{ key: 'anexo', title: 'Añadir un anexo', capability: 'redaccion', hours: 1, deps: ['revision'] }], reason: 'cliente' }).catch((e) => assert.match(e.message, /no está en curso/))
+})
+
+test('alcance tras la aprobación: nueva cadena de revisión y sin bloqueos circulares', async () => {
+  const f = fakeFetch((url, init) => (init.method === 'POST' ? { status: 202, json: { id: `rev_${f.calls.length}`, chainId: `chn_${f.calls.length}` } } : { json: { status: 'revisando' } }))
+  const { agent } = makeAgent({ now: clock(), fetchImpl: f, env: { QUALITY_URL: 'http://quality.test' } })
+  const p = await agent.createProject({ request: 'Desarrolla una web para una peluquería con inicio y contacto.' })
+  for (let i = 0; i < 20 && !f.calls.length; i++) {
+    const t = agent.tasksOf(p.id).find((x) => x.status === 'asignada')
+    if (!t) break
+    await agent.reportTask(t.id, { status: 'completada', result: `hecho ${t.key}` })
+  }
+  await report(agent, p.id, 'revision', { decision: 'APPROVED' })
+  assert.equal(agent.requireProject(p.id).status, 'en_curso', 'queda la publicación por autorizar')
+  await agent.changeScope(p.id, { add: [{ key: 'blog', title: 'Añadir un blog', capability: 'desarrollo_web', hours: 4, deps: ['revision'] }], reason: 'cliente' })
+  assert.equal(task(agent, p.id, 'revision').status, 'en_revision')
+  assert.equal(f.calls.at(-1).body.chainId, undefined, 'la cadena aprobada está cerrada: se abre otra')
+  await agent.changeScope(p.id, { add: [{ key: 'faq', title: 'Añadir preguntas frecuentes', capability: 'desarrollo_web', hours: 1 }], reason: 'cliente' })
+  assert.equal(task(agent, p.id, 'faq').status, 'asignada')
+})
+
+test('reasignar: ni a quien coordina, ni la revisión, ni una tarea con subtareas; JARVIS recibe el nuevo encargo', async () => {
+  const f = fakeFetch(() => ({ json: { ok: true } }))
+  const { agent } = makeAgent({ now: clock(), fetchImpl: f, env: { JARVIS_URL: 'http://jarvis.test' } })
+  const p = await agent.createProject({ request: MANUAL })
+  await report(agent, p.id, 'confirmar', { status: 'completada', result: 'ok' })
+  const t = task(agent, p.id, 'investigar')
+  await assert.rejects(() => agent.reassignTask(t.id, { agent: 'pf-project-manager' }), /coordina/)
+  await assert.rejects(() => agent.reassignTask(task(agent, p.id, 'revision').id, { agent: 'persona' }), /no se puede reasignar/)
+  await agent.reassignTask(t.id, { agent: 'persona' })
+  await agent.idle()
+  assert.equal(task(agent, p.id, 'investigar').status, 'asignada')
+  assert.ok(f.calls.some((c) => c.body?.task_id === t.id && c.body.assigned_agent === 'persona'))
+  const w = await agent.createProject({ request: 'Desarrolla una web para un bar con inicio y contacto.' })
+  await assert.rejects(() => agent.reassignTask(task(agent, w.id, 'desarrollo').id, { agent: 'persona' }), /subtarea/)
+})
+
+test('costes: lo gastado de un importe autorizado no cuenta dos veces; al cerrar no quedan autorizaciones vivas', async () => {
+  const { agent, db } = makeAgent({ now: clock() })
+  agent.setAuthorizer('Ana', PASS)
+  const p = await agent.createProject({ request: MANUAL, budgetEur: 100 })
+  const t = task(agent, p.id, 'investigar')
+  const ins = db.prepare("insert into authorizations (id, project_id, task_id, kind, description, amount_eur, status, created_at) values (?, ?, ?, 'gasto', 'x', 60, ?, '2027-01-04')")
+  ins.run('aut_1', p.id, t.id, 'aprobada')
+  ins.run('aut_2', p.id, null, 'pendiente')
+  assert.equal(agent.costs(agent.requireProject(p.id)).committedEur, 60)
+  agent.setTask(t.id, { actual_cost_eur: 50 })
+  assert.equal(agent.costs(agent.requireProject(p.id)).committedEur, 60)
+  await agent.closeProject(p.id, { action: 'cancelar', passphrase: PASS })
+  assert.equal(agent.listAuthorizations({ status: 'pendiente' }).length, 0)
 })

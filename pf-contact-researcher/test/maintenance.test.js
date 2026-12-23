@@ -65,12 +65,13 @@ test('la retención borra fichas caducadas, registros y tareas viejas, y negocio
 
   const realNow = agent.now
   const days = (n) => () => new Date(Date.parse(realNow()) + n * 86400e3).toISOString()
-  // Fichas vigentes 90 días + 30 de margen: a los 100 días aún no se borran, a los 200 sí.
+  // Fichas vigentes 90 días + 30 de margen: a los 100 días aún no se borran, a los 200 sí. La de un negocio cuya
+  // fuente falló solo vale un día (para volver a investigarlo pronto), así que se borra antes.
   agent.now = days(100)
-  assert.equal(agent.purge().fichas, 0)
+  assert.equal(agent.purge().fichas, 1)
   agent.now = days(config.fichaTtlDays + config.retention.expiredFichaDays + 1)
   const r = agent.purge()
-  assert.equal(r.fichas, ids.length)
+  assert.equal(r.fichas, ids.length - 1)
   assert.equal(r.tasks, 0)
   assert.equal(r.businesses, 0) // el suelto aún no lleva 180 días sin uso; los demás siguen en una tarea
   agent.now = days(config.retention.taskDays + 1 + 200)
