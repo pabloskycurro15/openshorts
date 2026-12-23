@@ -185,7 +185,7 @@ describe('Procesos, ventanas y CPU', () => {
     const list = (r as { output: { pid: number; name: string }[] }).output;
     expect(list.length).toBeGreaterThan(0);
     expect(list[0]!.pid).toBeGreaterThan(0);
-  }, 20_000); // PowerShell en frío puede tardar; la herramienta se da 15 s.
+  }, 45_000); // PowerShell en frío puede tardar; la herramienta se da 40 s.
 
   it('analiza la salida de PowerShell y de ps', () => {
     expect(parseWindowsProcesses('{"Id":4,"ProcessName":"System","CPU":12.345,"WorkingSet64":1024}')).toEqual([{ pid: 4, name: 'System', cpu: 12.3, memoryBytes: 1024 }]);

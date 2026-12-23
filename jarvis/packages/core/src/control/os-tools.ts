@@ -241,7 +241,7 @@ export function createOsTools(getConfig: () => ControlConfig, platform: Platform
     returns: 'Procesos con PID, nombre, CPU y memoria.',
     execute: async ({ limit }) => {
       if (isWin) {
-        const r = await platform.run('powershell.exe', powershellArgs(`Get-Process | Sort-Object CPU -Descending | Select-Object -First ${limit} Id,ProcessName,CPU,WorkingSet64 | ConvertTo-Json -Compress`), { timeoutMs: 15_000, maxBytes: 200_000 });
+        const r = await platform.run('powershell.exe', powershellArgs(`Get-Process | Sort-Object CPU -Descending | Select-Object -First ${limit} Id,ProcessName,CPU,WorkingSet64 | ConvertTo-Json -Compress`), { timeoutMs: 40_000, maxBytes: 200_000 });
         if (r.exitCode !== 0) throw new Error(r.stderr || 'No se pudieron leer los procesos');
         return parseWindowsProcesses(r.stdout);
       }
