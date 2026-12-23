@@ -8,13 +8,25 @@ export type PfId = (typeof PF_IDS)[number];
 
 /**
  * Agentes que pueden apoyarse en IA y para qué tipos de trabajo (los nombres son los suyos, de su `modelos.json`).
- * Los que tienen la lista vacía usan un punto de acceso genérico. PF FINANCE, REPORTS y EMAIL SENDER no usan IA.
+ * Los que tienen la lista vacía usan un punto de acceso genérico. PF FINANCE, REPORTS y EMAIL SENDER no usan IA, y
+ * PF DESIGN y DEV no la llaman nunca (trabajan con plantillas), así que no se les ofrece un modelo que no usarían.
  * PF QUALITY pediría una «segunda opinión» a otro modelo: aquí sería el mismo, pagado dos veces, y no se le ofrece.
  */
 export const PF_AI: Partial<Record<PfId, string[]>> = {
   'contact-researcher': [], 'email-writer': [], commerce: ['planificacion', 'analisis', 'propuestas', 'clasificacion', 'complementario', 'economico'],
   'project-manager': ['planificacion_compleja', 'planificacion_general', 'economica'], quality: ['revision_compleja', 'revision_general', 'comprobacion_sencilla', 'economica'],
-  research: ['resumen'], analysis: ['resumen'], design: ['resumen'], dev: ['resumen'], marketing: ['estrategia', 'redaccion', 'economica'], 'client-support': ['respuesta'],
+  research: ['resumen'], analysis: ['resumen'], marketing: ['estrategia', 'redaccion', 'economica'], 'client-support': ['respuesta'],
+};
+
+/**
+ * Reparto recomendado: el modelo caro donde un fallo cuesta dinero o tiempo, el medio para escribir a clientes y los
+ * baratos para trabajos cortos. A PF QUALITY le toca otra marca que a quienes redactan, para que no se corrija a sí misma.
+ */
+export const PF_BEST: Partial<Record<PfId, string>> = {
+  commerce: 'claude-opus-5-5', 'project-manager': 'claude-opus-5-5',
+  'email-writer': 'claude-sonnet-5-5', marketing: 'claude-sonnet-5-5', 'client-support': 'claude-sonnet-5-5',
+  quality: 'gpt-6.1-terra', 'contact-researcher': 'claude-haiku-5-5',
+  analysis: 'gemini-3.8-flash', research: 'gemini-3.5-flash-lite',
 };
 
 export interface PfSpec {

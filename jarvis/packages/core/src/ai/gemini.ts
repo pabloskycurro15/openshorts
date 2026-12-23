@@ -69,7 +69,7 @@ export function fromGeminiParts(parts: Part[], idBase: string): ContentBlock[] {
 function mapError(status: number, body: string): ProviderError {
   if (status === 400 && /api key|API_KEY/i.test(body)) return new ProviderError('La clave de Gemini no es válida.', 'auth');
   if (status === 401 || status === 403) return new ProviderError('La clave de Gemini no es válida o no tiene acceso a este modelo.', 'auth');
-  if (status === 429) return new ProviderError('Gemini: cupo gratuito agotado por ahora (se renueva cada día).', 'rate_limit');
+  if (status === 429) return new ProviderError('Gemini: cupo agotado por ahora (el gratuito se renueva cada día).', 'rate_limit');
   if (status >= 500) return new ProviderError('Gemini está saturado o con errores.', 'overloaded');
   return new ProviderError(`Gemini rechazó la petición (${status}): ${body.slice(0, 300)}`, 'bad_request');
 }

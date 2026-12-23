@@ -3,7 +3,7 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 
 const status = {
   on: true, keys: {}, notices: [{ at: '2026-12-23T10:00:00Z', from: 'research', title: 'Precios de cursos', needsYou: true }], agency: null, prices: null, units: { web: 'proyecto', reservas: 'mes' }, citypulse: false, realSending: false, pdf: true,
-  ai: { on: false, model: '', perAgent: {}, monthlyUsd: 2, uses: ['commerce', 'research'], spentUsd: 0, byAgent: {}, error: null },
+  ai: { on: false, model: '', perAgent: {}, best: { commerce: 'claude-opus-5-5', research: 'gpt-6.1-terra' }, monthlyUsd: 2, uses: ['commerce', 'research'], spentUsd: 0, byAgent: {}, error: null },
   agents: [
     { id: 'commerce', name: 'PF COMMERCE', role: 'Ventas', missing: ['Tus precios'], installed: true, running: true, starting: false, busy: false, lastError: null },
     { id: 'research', name: 'PF RESEARCH', role: 'Investiga', missing: [], installed: true, running: false, starting: false, busy: false, lastError: null },
@@ -65,14 +65,20 @@ describe('Agentes PF en la interfaz', () => {
     vi.spyOn(core, 'aiStatus').mockResolvedValue(aiStatus as never);
     render(<PfAgents navigate={() => undefined} />);
     fireEvent.click(await screen.findByLabelText(/Dejar que los agentes usen IA/));
-    const all = screen.getByLabelText('Modelo para todos') as HTMLSelectElement;
+    const all = screen.getByLabelText('Modelo general') as HTMLSelectElement;
     expect(all.value).toBe('claude-sonnet-5-5');
     expect([...all.options].find((o) => o.value === 'gpt-6.1-terra')!.disabled).toBe(true);
     fireEvent.change(screen.getByLabelText('PF COMMERCE'), { target: { value: 'gemini-3.5-flash-lite' } });
-    expect(screen.getByText(/Google puede usar lo que reciba/)).toBeTruthy();
+    expect(screen.getByText(/^Gemini gratis: Google puede usar/)).toBeTruthy();
     fireEvent.change(screen.getByLabelText('PF COMMERCE'), { target: { value: 'off' } });
     fireEvent.change(screen.getByLabelText(/Tope al mes/), { target: { value: '1,5' } });
     fireEvent.click(screen.getAllByText('Guardar').at(-1)!);
     await waitFor(() => expect(calls).toContainEqual(['saveAi', { on: true, model: 'claude-sonnet-5-5', perAgent: { commerce: '' }, monthlyUsd: 1.5 }]));
+
+    // El reparto recomendado pone un modelo a cada agente y dice qué clave falta.
+    fireEvent.click(screen.getByText('Usar el reparto recomendado'));
+    expect(screen.getByText(/Falta la clave de gpt-6.1-terra/).textContent).toContain('PF RESEARCH');
+    fireEvent.click(screen.getAllByText('Guardar').at(-1)!);
+    await waitFor(() => expect(calls).toContainEqual(['saveAi', { on: true, model: 'claude-sonnet-5-5', perAgent: { commerce: 'claude-opus-5-5', research: 'gpt-6.1-terra' }, monthlyUsd: 1.5 }]));
   });
 });

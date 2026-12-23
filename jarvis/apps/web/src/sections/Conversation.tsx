@@ -70,7 +70,7 @@ function NotConfigured({ goSettings }: { goSettings: () => void }) {
     <div className="mx-auto mt-10 max-w-md panel p-6 text-center">
       <KeyRound size={28} className="mx-auto text-accent" aria-hidden />
       <h2 className="mt-3 font-display text-sm tracking-[0.2em] uppercase">Cerebro sin configurar</h2>
-      <p className="mt-2 text-sm text-muted">Para conversar, JARVIS necesita al menos una clave: Anthropic (Claude), OpenAI (GPT) o Google (Gemini, gratis). Se guardan cifradas en tu equipo.</p>
+      <p className="mt-2 text-sm text-muted">Para conversar, JARVIS necesita al menos una clave: Anthropic (Claude), OpenAI (GPT) o Google (Gemini, con nivel gratis). Se guardan cifradas en tu equipo.</p>
       <ol className="mt-4 list-decimal space-y-1 pl-5 text-left text-sm text-muted">
         <li>Carga crédito en <a className="text-accent-soft underline" href="https://platform.claude.com/settings/billing" target="_blank" rel="noreferrer">platform.claude.com</a> (sin recarga automática).</li>
         <li>Crea una clave en <a className="text-accent-soft underline" href="https://platform.claude.com/settings/keys" target="_blank" rel="noreferrer">API Keys</a>.</li>

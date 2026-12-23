@@ -216,6 +216,8 @@ export const AiSettings = z.object({
   model: z.string().min(1),
   /** Permitir el nivel gratuito de Gemini para tareas sencillas (Google puede usar esos datos). */
   allowFreeGoogle: z.boolean().default(true),
+  /** El proyecto de Google tiene la facturación activada: Gemini se cobra (y Google no usa los datos). Lo dice el usuario: la API no lo indica. */
+  googlePaid: z.boolean().default(false),
   /** Búsqueda web (Claude): desactivada hasta que el usuario la active (cuesta 10 $ por cada 1.000 búsquedas). */
   webSearch: z.boolean().default(false),
   webSearchMaxUses: z.number().int().min(1).max(20).default(5),

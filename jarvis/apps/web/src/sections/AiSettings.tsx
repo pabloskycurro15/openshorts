@@ -15,8 +15,23 @@ const EFFORTS: { v: Effort; label: string; hint: string }[] = [
 const PROVIDER_NOTE: Record<string, string> = {
   anthropic: 'Claude Opus, Sonnet y Haiku. Prepago en platform.claude.com.',
   openai: 'GPT-6.1 Terra (1 $ / 5 $). Prepago en platform.openai.com.',
-  google: 'Gemini Flash-Lite y Flash gratis con límite diario. Sin tarjeta. Google puede usar estos datos.',
+  google: 'Gemini 3.5 Flash-Lite y 3.8 Flash. Gratis con límite diario, o de pago activando la facturación en AI Studio.',
 };
+
+/** La clave de Google es la misma gratis o de pago y la API no dice cuál es: lo indica la persona. */
+export function GooglePaid({ s, onChange }: { s: AiStatus; onChange: (msg: { ok: boolean; text: string }) => void }) {
+  if (!s.providers.some((p) => p.id === 'google' && p.configured)) return null;
+  return (
+    <label className="flex cursor-pointer items-start gap-3 text-sm">
+      <input type="checkbox" className="mt-1 accent-[var(--accent)]" checked={!!s.settings.googlePaid} onChange={async (e) => {
+        const googlePaid = e.target.checked;
+        try { await core.aiSettings({ googlePaid }); onChange({ ok: true, text: googlePaid ? 'Gemini de pago: su gasto ya cuenta en tus límites.' : 'Gemini gratis: con límite diario y sin gasto.' }); } catch (err) { onChange({ ok: false, text: (err as Error).message }); }
+      }} />
+      <span>Mi Gemini es de pago
+        <span className="block text-xs text-muted">Márcalo solo si has activado la facturación en Google AI Studio. Sin ella, Google puede usar lo que reciba para mejorar sus productos.</span></span>
+    </label>
+  );
+}
 
 export function ProviderCard({ p, onChange }: { p: AiProviderStatus; onChange: (msg: { ok: boolean; text: string }) => void }) {
   const [key, setKey] = useState('');
@@ -90,6 +105,7 @@ export function AiSettingsPanel() {
         <div className="space-y-2">
           <div className="text-xs tracking-wider text-dim uppercase">Proveedores</div>
           {s.providers.filter((p) => p.id !== 'ollama').map((p) => <ProviderCard key={p.id} p={p} onChange={(m) => { setMsg(m); void load(); }} />)}
+          <GooglePaid s={s} onChange={(m) => { setMsg(m); void load(); }} />
           <LocalAiCard s={s} onChange={(m) => { setMsg(m); void load(); }} />
           <p className="text-xs text-dim">Las claves se guardan cifradas (AES-256-GCM) en tu equipo y nunca se vuelven a mostrar.</p>
         </div>
@@ -106,7 +122,7 @@ export function AiSettingsPanel() {
           {s.settings.model === 'auto' && (
             <div className="mb-3 overflow-hidden rounded-lg border border-navy-700 text-xs">
               {[
-                ['Sencilla (saludos, hora, traducir, dudas cortas)', 'Gemini Flash-Lite gratis → Flash gratis → Haiku'],
+                ['Sencilla (saludos, hora, traducir, dudas cortas)', s.settings.googlePaid ? 'Haiku → Gemini Flash-Lite → Gemini Flash' : 'Gemini Flash-Lite gratis → Flash gratis → Haiku'],
                 ['Media (explicaciones, redacción)', 'GPT-6.1 Terra → Sonnet → Opus'],
                 ['Compleja (planificar, programar, crear webs, investigar)', 'Opus → Sonnet → Terra'],
                 ['Acciones en el equipo (archivos, apps, comandos)', 'Sonnet / Opus (usan mejor las herramientas)'],
@@ -118,9 +134,9 @@ export function AiSettingsPanel() {
             </div>
           )}
           <label className="mb-3 flex cursor-pointer items-start gap-3 text-sm">
-            <input type="checkbox" className="mt-1 accent-[var(--accent)]" checked={s.settings.allowFreeGoogle} onChange={(e) => run(async () => { await core.aiSettings({ allowFreeGoogle: e.target.checked }); return e.target.checked ? 'Gemini gratis permitido.' : 'Gemini gratis desactivado.'; })} />
-            <span>Usar Gemini gratis para tareas sencillas
-              <span className="flex items-start gap-1 text-xs text-warn"><ShieldAlert size={12} className="mt-0.5 shrink-0" aria-hidden /> En el nivel gratuito, Google puede usar esas conversaciones para mejorar sus productos. Lo sensible nunca se le envía.</span>
+            <input type="checkbox" className="mt-1 accent-[var(--accent)]" checked={s.settings.allowFreeGoogle} onChange={(e) => run(async () => { await core.aiSettings({ allowFreeGoogle: e.target.checked }); return e.target.checked ? 'Gemini permitido.' : 'Gemini desactivado.'; })} />
+            <span>Usar Gemini{s.settings.googlePaid ? '' : ' gratis'} para tareas sencillas
+              {!s.settings.googlePaid && <span className="flex items-start gap-1 text-xs text-warn"><ShieldAlert size={12} className="mt-0.5 shrink-0" aria-hidden /> En el nivel gratuito, Google puede usar esas conversaciones para mejorar sus productos. Lo sensible nunca se le envía.</span>}
             </span>
           </label>
           <label className="mb-3 flex cursor-pointer items-start gap-3 text-sm">

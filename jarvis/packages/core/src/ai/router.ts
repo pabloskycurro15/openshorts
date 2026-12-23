@@ -60,6 +60,9 @@ function withLocal(chain: RouteCandidate[], o: { settings: AiSettings; sensitive
   return [...chain, M.local];
 }
 
+/** Lo sencillo, del más barato al más caro. Con Gemini de pago, Haiku cuesta menos. */
+const simpleChain = (google: RouteCandidate[], s: AiSettings): RouteCandidate[] => (s.googlePaid ? [M.haiku, ...google, M.terra, M.sonnet] : [...google, M.haiku, M.terra, M.sonnet]);
+
 /** Cadena por nivel (la usan los agentes, que ya saben qué dificultad tiene su trabajo). */
 export function chainForTier(tier: Tier, o: { settings: AiSettings; configured: Set<string>; freeModels: string[]; coolingDown: (c: RouteCandidate) => boolean; web?: boolean; action?: boolean }): RouteCandidate[] {
   const free = o.settings.allowFreeGoogle ? o.freeModels.map((model) => ({ provider: 'google', model })) : [];
@@ -69,7 +72,7 @@ export function chainForTier(tier: Tier, o: { settings: AiSettings; configured: 
   const freeStrong = [...free].reverse();
   if (o.web && o.settings.webSearch) chain = [...(tier === 'complex' ? [M.opus, M.sonnet] : [M.sonnet, M.opus]), ...freeStrong];
   else if (o.action) chain = [...(tier === 'complex' ? [M.opus, M.sonnet, M.terra] : [M.sonnet, M.opus, M.terra]), ...freeStrong];
-  else if (tier === 'simple') chain = [...free, M.haiku, M.terra, M.sonnet];
+  else if (tier === 'simple') chain = simpleChain(free, o.settings);
   else if (tier === 'medium') chain = [M.terra, M.sonnet, M.opus, ...freeStrong];
   else chain = [M.opus, M.sonnet, M.terra, ...freeStrong];
   chain = withLocal(chain, { settings: o.settings, simple: tier === 'simple' });
@@ -95,7 +98,7 @@ export function route(
   } else if (c.action) {
     // Las herramientas las maneja mejor Claude; Gemini gratis como último respaldo.
     chain = [...(c.tier === 'complex' ? [M.opus, M.sonnet, M.terra] : [M.sonnet, M.opus, M.terra]), ...freeStrong];
-  } else if (c.tier === 'simple') chain = [...free, M.haiku, M.terra, M.sonnet];
+  } else if (c.tier === 'simple') chain = simpleChain(free, opts.settings);
   else if (c.tier === 'medium') chain = [M.terra, M.sonnet, M.opus, ...freeStrong];
   else chain = [M.opus, M.sonnet, M.terra, ...freeStrong];
   chain = withLocal(chain, { settings: opts.settings, sensitive: c.sensitive, simple: c.tier === 'simple' });

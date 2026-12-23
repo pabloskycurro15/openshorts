@@ -153,7 +153,9 @@ export async function runAgentLoop(d: LoopDeps, o: LoopOptions): Promise<LoopRes
     const provider = candidates[ci]!.provider;
     result.message.raw = result.message.raw ? { ...result.message.raw, model: result.servedModel } : { provider: provider.id, model: result.servedModel, blocks: [] };
 
-    const model = provider.models.find((m) => m.id === result.servedModel) ?? candidates[ci]!.model;
+    // El del catálogo manda: lleva los precios que valen para este usuario (p. ej. Gemini con facturación).
+    const asked = candidates[ci]!.model;
+    const model = asked.id === result.servedModel ? asked : provider.models.find((m) => m.id === result.servedModel) ?? asked;
     const cost = costUsd(model, result.usage) + (result.usage.webSearches ?? 0) * 0.01;
     total += cost;
     const wasWarn = b.warn;

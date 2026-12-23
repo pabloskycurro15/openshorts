@@ -361,6 +361,17 @@ describe('Agentes PF: funcionando con JARVIS', () => {
     expect(seen).toHaveLength(before);
     expect((await ai()).error?.text).toContain('tope mensual');
 
+    // Con el reparto recomendado cada agente usa el suyo, y Gemini de pago cuenta en el gasto.
+    const best = (await ai()).best as Record<string, string>;
+    expect(Object.keys(best).sort()).toEqual([...(await ai()).uses as string[]].sort());
+    await act('saveAi', { on: true, model: 'claude-sonnet-5-5', perAgent: best, monthlyUsd: 5 });
+    await ask('project-manager', '/v1/projects', plan);
+    expect(provider.calls.at(-1)).toMatchObject({ model: 'claude-opus-5-5' });
+    expect(j.ai.catalogue().find((m) => m.id === 'gemini-3.5-flash-lite')!.price.output).toBe(0);
+    j.ai.budget.updateSettings({ googlePaid: true });
+    expect(j.ai.catalogue().find((m) => m.id === 'gemini-3.5-flash-lite')).toMatchObject({ label: 'Gemini 3.5 Flash-Lite', price: { input: 0.3, output: 2.5 } });
+    seen.length = before;
+
     // Apagarla la quita de verdad, también a los que ya estaban en marcha.
     await act('saveAi', { on: false, model: 'claude-sonnet-5-5', perAgent: {}, monthlyUsd: 5 });
     await ask('project-manager', '/v1/projects', plan);

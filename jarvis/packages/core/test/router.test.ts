@@ -55,6 +55,8 @@ describe('Repartidor: cadenas', () => {
   });
   it('si el usuario desactiva Gemini gratis, no se usa', () => {
     expect(ids('Hola', all, { ...DEFAULT_AI_SETTINGS, allowFreeGoogle: false })[0]).toBe('claude-haiku-5-5');
+    // Con Gemini de pago, Haiku es más barato y va primero.
+    expect(ids('Hola', all, { ...DEFAULT_AI_SETTINGS, googlePaid: true }).slice(0, 2)).toEqual(['claude-haiku-5-5', 'gemini-3.5-flash-lite']);
   });
   it('búsqueda web: solo con la opción activada, y entonces a Claude', () => {
     const q = 'Busca en internet negocios de bares en Nerja';

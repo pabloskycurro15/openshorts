@@ -50,7 +50,7 @@ describe('API de IA', () => {
     expect((await app.inject({ method: 'PUT', url: '/api/ai/settings', headers: auth, payload: { model: 'gpt-9' } })).statusCode).toBe(400);
     expect((await app.inject({ method: 'PUT', url: '/api/ai/settings', headers: auth, payload: { monthlyLimitUsd: -3 } })).statusCode).toBe(400);
     const ok = await app.inject({ method: 'PUT', url: '/api/ai/settings', headers: auth, payload: { model: 'claude-sonnet-5-5', monthlyLimitUsd: 10 } });
-    expect(ok.json()).toEqual({ model: 'claude-sonnet-5-5', allowFreeGoogle: true, webSearch: false, webSearchMaxUses: 5, effort: 'medium', monthlyLimitUsd: 10, localModel: '', localUrl: 'http://127.0.0.1:11434', preferLocal: false,
+    expect(ok.json()).toEqual({ model: 'claude-sonnet-5-5', allowFreeGoogle: true, googlePaid: false, webSearch: false, webSearchMaxUses: 5, effort: 'medium', monthlyLimitUsd: 10, localModel: '', localUrl: 'http://127.0.0.1:11434', preferLocal: false,
       roles: { planner: 'claude-opus-5-5', analyst: 'gpt-6.1-terra', classifier: 'claude-haiku-5-5', fast: 'gemini-3.5-flash-lite', reviewer: 'claude-opus-5-5' },
       disabledModels: [], customModels: [], timezone: 'Europe/Madrid', taskLimitUsd: 0.5 });
     // JARVIS 2.0: papeles validados contra el catálogo; modelos añadidos por el usuario.

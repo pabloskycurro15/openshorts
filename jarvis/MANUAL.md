@@ -43,11 +43,13 @@ La primera vez, en esa misma pantalla:
 3. Si quieres negocios de CityPulse, actívalo en Conectores. Para enviar correos de verdad, pon ahí tu clave de Resend;
    mientras tanto los envíos son simulados.
 
-**¿Hay que contratar una IA para cada agente?** No. Una sola clave sirve para JARVIS y para todos.
+**¿Hay que contratar una IA para cada agente?** No. Cada uno puede usar un modelo distinto, pero basta
+una clave por empresa: la misma sirve para JARVIS y para todos.
 1. Crea la clave en platform.claude.com, platform.openai.com o aistudio.google.com. Una suscripción de Claude, ChatGPT o
    Gemini no vale: la clave de API va aparte y se paga por uso (la de Google tiene un nivel gratis).
 2. Pégala en **Agentes → Agentes PF → IA de los agentes**, o en Configuración → Cerebro IA: es el mismo sitio.
-3. Marca «Dejar que los agentes usen IA», elige el modelo y el tope al mes, y guarda.
+3. Marca «Dejar que los agentes usen IA» y pulsa «Usar el reparto recomendado», o elige tú el modelo de cada uno.
+4. Pon el tope al mes y guarda. Si tu Gemini es de pago, marca «Mi Gemini es de pago» para que cuente en el gasto.
 Sin IA también trabajan, con reglas y plantillas. Con Gemini gratis, Google puede usar los datos que reciba.
 
 ### Piloto automático

@@ -6,7 +6,7 @@ import type { AIService } from '../../ai/service';
 import { monthStart } from '../../ai/budget';
 import { costUsd } from '../../ai/pricing';
 import type { ConnectorCtx, ConnectorDef } from '../framework';
-import { PF_AGENTS, PF_AI, PF_IDS, classify, hasPassphrase, pfId, type PfId } from './catalog';
+import { PF_AGENTS, PF_AI, PF_BEST, PF_IDS, classify, hasPassphrase, pfId, type PfId } from './catalog';
 import { PfError, PfService } from './service';
 
 const MAX_TEXT = 40_000;
@@ -117,7 +117,7 @@ export function pfConnector(o: { dir?: string; citypulse?: () => { url: string; 
       if (paid && o.ai.budget.state().blocked) throw new Error('Se ha llegado al límite de gasto mensual de JARVIS');
       if (paid && spent() >= aiCfg(ctx).monthlyUsd) throw new Error('Se ha llegado al tope mensual de IA de los agentes');
       const r = await found.provider.runTurn({ model, system, messages: [{ role: 'user', content: [{ type: 'text', text: prompt }] }], tools: [], effort: 'low', signal });
-      const served = found.provider.models.find((m) => m.id === r.servedModel) ?? found.model;
+      const served = found.model.id === r.servedModel ? found.model : found.provider.models.find((m) => m.id === r.servedModel) ?? found.model;
       o.ai.budget.record({ conversationId: `pf:${id}`, provider: found.provider.id, model: r.servedModel, usage: r.usage, costUsd: costUsd(served, r.usage) });
       if (r.stopReason === 'refusal') throw new Error('El modelo no ha querido responder');
       if (ctx.get('aiError')) ctx.set('aiError', '');
@@ -293,7 +293,7 @@ export function pfConnector(o: { dir?: string; citypulse?: () => { url: string; 
       status: async (c) => ({
         on: !!svc, agents: overview(c), keys: keys(c), notices: list<Notice>(c, 'inbox').slice(0, 20),
         agency: readJson(agencyFile(c)), prices: (readJson(servicesFile(c))?.services as Schema | undefined) ?? null, units: PF_PRICES,
-        ai: { ...aiCfg(c), uses: PF_IDS.filter((id) => PF_AI[id]), spentUsd: spent(), byAgent: Object.fromEntries(PF_IDS.filter((id) => PF_AI[id]).map((id) => [id, spentBy(id)])), error: ((): unknown => { try { return JSON.parse(c.get('aiError') || 'null'); } catch { return null; } })() },
+        ai: { ...aiCfg(c), best: PF_BEST, uses: PF_IDS.filter((id) => PF_AI[id]), spentUsd: spent(), byAgent: Object.fromEntries(PF_IDS.filter((id) => PF_AI[id]).map((id) => [id, spentBy(id)])), error: ((): unknown => { try { return JSON.parse(c.get('aiError') || 'null'); } catch { return null; } })() },
         citypulse: !!o.citypulse?.(), realSending: !!(c.get('resendKey') && c.get('senderFrom')), pdf: !!browser(),
       }),
       start: async (_c, b) => { await live().ensure(one(b)); return { ok: true }; },
@@ -336,7 +336,8 @@ export function pfConnector(o: { dir?: string; citypulse?: () => { url: string; 
         if (v.on && !known.has(v.model)) throw new Error('Elige un modelo');
         if (v.on && !o.ai?.pick(v.model)) throw new Error('Antes pon la clave de ese modelo');
         const free = new Set(o.ai?.catalogue().filter((m) => m.provider === 'google').map((m) => m.id));
-        if (v.on && !o.ai?.budget.getSettings().allowFreeGoogle && [v.model, ...Object.values(perAgent)].some((m) => free.has(m!))) throw new Error('Tienes desactivado el Gemini gratis en Configuración → Cerebro IA');
+        const g = o.ai?.budget.getSettings();
+        if (v.on && !g?.allowFreeGoogle && !g?.googlePaid && [v.model, ...Object.values(perAgent)].some((m) => free.has(m!))) throw new Error('Tienes desactivado el Gemini gratis en Configuración → Cerebro IA');
         c.set('ai', JSON.stringify({ ...v, perAgent }));
         c.set('aiError', '');
         return { ok: true };

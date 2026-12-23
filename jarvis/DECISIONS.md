@@ -348,3 +348,17 @@ Electron. En Node 22 muestra un aviso «experimental» (silenciado); en Node 24 
 - La interfaz pide el estado del equipo cada pocos segundos. Eso enterraba lo importante en Actividad e Historial.
 - La auditoría sigue guardándolo todo. El historial lo oculta y tiene una casilla para verlo.
 - Saber la hora ya no pide permiso: es inofensivo. Consultar el equipo sí lo pide la primera vez.
+
+## ADR-042 · Un modelo por agente, una clave por empresa ✅ (petición del usuario)
+| Agente | Modelo | Por qué |
+|---|---|---|
+| PF COMMERCE, PF PROJECT MANAGER | Claude Opus 5.5 | Un fallo en una propuesta o un plan sale caro; se usan pocas veces |
+| PF EMAIL WRITER, PF MARKETING, PF CLIENT SUPPORT | Claude Sonnet 5.5 | Escriben lo que lee un cliente |
+| PF QUALITY | GPT-6.1 Terra | Revisa con otra marca, no con la que redactó |
+| PF CONTACT RESEARCHER | Claude Haiku 5.5 | Decisiones cortas y repetidas |
+| PF ANALYSIS | Gemini 3.8 Flash | Resume resultados que ya ha calculado el agente |
+| PF RESEARCH | Gemini 3.5 Flash-Lite | Resume hallazgos ya comprobados |
+
+- Los demás no usan IA. El reparto es una propuesta: se aplica con un botón y se cambia agente por agente.
+- La API de Google no dice si la clave es gratis o de pago, así que lo marca el usuario. Los datos del hogar siguen sin ir
+  a Gemini en ningún caso.

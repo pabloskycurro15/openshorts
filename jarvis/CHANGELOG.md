@@ -2,6 +2,14 @@
 
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/); versionado semántico.
 
+## [1.7.1] — 2026-12-23
+### Añadido
+- Botón «Usar el reparto recomendado»: un modelo para cada agente PF que usa IA. La pantalla dice qué claves faltan.
+- «Mi Gemini es de pago»: su gasto cuenta en los límites, con los precios de Google (el 3.8 Flash dobla el 1 de enero).
+
+### Corregido
+- PF DESIGN y PF DEV ya no salen en la lista de modelos: nunca llaman a una IA.
+
 ## [1.7.0] — 2026-12-23
 ### Añadido
 - **IA para los agentes PF**: en Agentes → Agentes PF pones la clave, eliges el modelo (para todos o por agente) y un tope

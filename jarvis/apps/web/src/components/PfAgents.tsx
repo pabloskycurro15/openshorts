@@ -5,13 +5,13 @@ import { core, formatUsd } from '../lib/api';
 import { useCoreData } from '../lib/connection';
 import { timeAgo } from '../lib/labels';
 import { inputCls } from '../sections/hogar/common';
-import { ProviderCard } from '../sections/AiSettings';
+import { GooglePaid, ProviderCard } from '../sections/AiSettings';
 import { Badge, Button, Empty, ErrorNote, Panel } from './ui';
 
 interface PfAgent { id: string; name: string; role: string; missing: string[]; installed: boolean; running: boolean; starting: boolean; busy: boolean; lastError: string | null }
 interface Service { id: string; name: string | { es?: string }; description: string | { es?: string }; price: string | null }
 interface Agency { name?: string; senderName?: string; senderRole?: string; email?: string; phone?: string; website?: string; services?: Service[] }
-interface PfAi { on: boolean; model: string; perAgent: Record<string, string>; monthlyUsd: number; uses: string[]; spentUsd: number; byAgent: Record<string, number>; error: { at: string; from: string; text: string } | null }
+interface PfAi { on: boolean; model: string; perAgent: Record<string, string>; best: Record<string, string>; monthlyUsd: number; uses: string[]; spentUsd: number; byAgent: Record<string, number>; error: { at: string; from: string; text: string } | null }
 interface Status {
   on: boolean; agents: PfAgent[]; keys: Record<string, string>; notices: { at: string; from: string; title: string; needsYou: boolean }[];
   agency: Agency | null; prices: Record<string, { min?: number; max?: number }> | null; units: Record<string, string>; citypulse: boolean; realSending: boolean; pdf: boolean;
@@ -112,16 +112,20 @@ function AgentsAi({ ai, nameOf, act }: { ai: PfAi; nameOf: (id: string) => strin
   const model = chosen || [...PREFER, ...usable.map((m) => m.id)].find((id) => usable.some((m) => m.id === id)) || '';
   const price = (m: AiStatus['models'][number]) => (m.provider === 'ollama' ? 'en tu equipo' : m.price.output === 0 ? 'gratis' : `${m.price.input} $ / ${m.price.output} $ por millón de tokens`);
   const options = s.models.map((m) => <option key={m.id} value={m.id} disabled={!ready.has(m.provider)}>{m.label} · {ready.has(m.provider) ? price(m) : 'falta la clave'}</option>);
-  const google = [model, ...Object.values(per)].some((id) => s.models.find((m) => m.id === id)?.provider === 'google');
+  const google = [model, ...Object.values(per)].some((id) => s.models.find((m) => m.id === id)?.provider === 'google') && !s.settings.googlePaid;
+  const label = (id: string) => s.models.find((m) => m.id === id)?.label ?? id;
+  const waiting = ai.uses.filter((id) => per[id] && !usable.some((m) => m.id === per[id]));
+  const best = ai.uses.filter((id) => s.models.some((m) => m.id === ai.best[id]));
   const cap = Number(limit.trim().replace(',', '.'));
   const badCap = !limit.trim() || !Number.isFinite(cap) || cap < 0;
   return (
     <Panel title="IA de los agentes" icon={Brain}>
-      <p className="mb-4 max-w-3xl text-sm text-muted">No hace falta contratar una IA por agente: pones una clave y sirve para JARVIS y para todos. Son las mismas claves de Configuración → Cerebro IA. Una suscripción de Claude, ChatGPT o Gemini no vale; hace falta una clave de API, que se paga por uso.</p>
+      <p className="mb-4 max-w-3xl text-sm text-muted">Cada agente puede usar un modelo distinto. Solo necesitas una clave por empresa (Anthropic, OpenAI y Google), no una por agente. Son las mismas claves de Configuración → Cerebro IA. Una suscripción de Claude, ChatGPT o Gemini no vale; hace falta una clave de API, que se paga por uso.</p>
       <h3 className="mb-2 text-xs tracking-wider text-dim uppercase">1. Las claves</h3>
       <div className="grid grid-cols-1 gap-3 lg:grid-cols-3">
         {s.providers.filter((p) => p.id !== 'ollama').map((p) => <ProviderCard key={p.id} p={p} onChange={(m) => { setNote(m); void refresh(); }} />)}
       </div>
+      <div className="mt-3"><GooglePaid s={s} onChange={(m) => { setNote(m); void refresh(); }} /></div>
       {note && <p role="status" className={`mt-2 text-sm ${note.ok ? 'text-ok' : 'text-danger'}`}>{note.text}</p>}
       <form className="mt-5 space-y-4" onSubmit={(e) => { e.preventDefault(); void act('saveAi', { on, model, perAgent: per, monthlyUsd: cap }, on ? 'IA de los agentes encendida.' : 'IA de los agentes apagada: usan reglas y plantillas.'); }}>
         <h3 className="text-xs tracking-wider text-dim uppercase">2. Los agentes</h3>
@@ -129,19 +133,23 @@ function AgentsAi({ ai, nameOf, act }: { ai: PfAi; nameOf: (id: string) => strin
           <span>Dejar que los agentes usen IA<span className="block text-xs text-muted">{usable.length ? 'Para redactar y planificar mejor. Apagada, trabajan con reglas y plantillas, sin gastar.' : 'Primero pon una clave arriba, o una IA local en Configuración.'}</span></span></label>
         {on && <>
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-[2fr_1fr]">
-            <label className="block text-xs text-muted">Modelo para todos<select className={`mt-1 ${inputCls}`} value={model} onChange={(e) => setChosen(e.target.value)}>{options}</select></label>
+            <label className="block text-xs text-muted">Modelo general<select className={`mt-1 ${inputCls}`} value={model} onChange={(e) => setChosen(e.target.value)}>{options}</select></label>
             <label className="block text-xs text-muted">Tope al mes entre todos ($)<input inputMode="decimal" className={`mt-1 ${inputCls}`} value={limit} onChange={(e) => setLimit(e.target.value)} aria-invalid={badCap} /></label>
           </div>
           <p className="text-xs text-dim">Este tope va dentro del límite mensual de JARVIS ({formatUsd(s.settings.monthlyLimitUsd)}). Al llegar a él, los agentes siguen con plantillas.</p>
           {google && <p className="text-xs text-warn">Gemini gratis: Google puede usar lo que reciba, incluidos los datos de tus clientes, para mejorar sus productos.</p>}
-          <details><summary className="cursor-pointer text-sm text-muted hover:text-ink">Elegir un modelo distinto para cada agente</summary>
+          <div>
+            <div className="flex flex-wrap items-center justify-between gap-2"><h3 className="text-xs tracking-wider text-dim uppercase">3. Un modelo para cada agente</h3>
+              <Button type="button" onClick={() => setPer({ ...per, ...Object.fromEntries(best.map((id) => [id, ai.best[id]!])) })}>Usar el reparto recomendado</Button></div>
             <ul className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
               {ai.uses.map((id) => <li key={id}><label className="block text-xs text-muted">{nameOf(id)}{(ai.byAgent[id] ?? 0) > 0 && <span className="text-dim"> · {formatUsd(ai.byAgent[id]!)} este mes</span>}
                 <select className={`mt-1 ${inputCls}`} value={id in per ? per[id] || 'off' : ''} onChange={(e) => { const next = { ...per }; if (e.target.value === '') delete next[id]; else next[id] = e.target.value === 'off' ? '' : e.target.value; setPer(next); }}>
-                  <option value="">El de todos</option><option value="off">Sin IA (plantillas)</option>{options}
+                  <option value="">El general</option><option value="off">Sin IA (plantillas)</option>{options}
                 </select></label></li>)}
             </ul>
-          </details>
+            <p className="mt-2 text-xs text-dim">Los agentes que no salen aquí no usan IA: trabajan con cálculos y plantillas.</p>
+            {waiting.length > 0 && <p className="mt-2 text-xs text-warn">Falta la clave de {[...new Set(waiting.map((id) => label(per[id]!)))].join(', ')}. Hasta que la pongas, {waiting.map(nameOf).join(', ')} {waiting.length > 1 ? 'seguirán' : 'seguirá'} con plantillas.</p>}
+          </div>
         </>}
         {ai.on && <p className="text-xs text-muted">Gastado este mes por los agentes: <span className="font-mono text-ink">{formatUsd(ai.spentUsd)}</span></p>}
         {ai.on && ai.error && <p role="alert" className="text-xs text-danger">{nameOf(ai.error.from)} no pudo usar la IA {timeAgo(ai.error.at)} y siguió con su plantilla: {ai.error.text}</p>}
