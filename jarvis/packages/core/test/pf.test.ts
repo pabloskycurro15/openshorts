@@ -350,9 +350,12 @@ describe('Agentes PF: funcionando con JARVIS', () => {
     expect(mail + drafts).toContain('Una web para Bar de Prueba');
 
     // Ni la clave ni el resto de secretos llegan a los procesos de los agentes.
-    const env = children().map((c) => fs.readFileSync(`/proc/${c}/environ`, 'utf8')).join('\n');
-    expect(env).toContain('MODELS_FILE');
-    expect(env).not.toContain('sk-ant-');
+    // Solo Linux deja leer el entorno de otro proceso; en Mac y Windows se comprueba todo lo demás.
+    if (process.platform === 'linux') {
+      const env = children().map((c) => fs.readFileSync(`/proc/${c}/environ`, 'utf8')).join('\n');
+      expect(env).toContain('MODELS_FILE');
+      expect(env).not.toContain('sk-ant-');
+    }
 
     // Al llegar al tope siguen trabajando con plantilla y se dice por qué.
     await act('saveAi', { on: true, model: 'claude-sonnet-5-5', perAgent: {}, monthlyUsd: 0.001 });
