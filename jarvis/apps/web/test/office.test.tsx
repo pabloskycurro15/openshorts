@@ -66,6 +66,8 @@ describe('Casa 3D', () => {
     expect(screen.getByRole('status').textContent).toContain('Trabaja ahora: DESIGN');
     fireEvent.click(screen.getByRole('button', { name: /PF DESIGN/ }));
     expect(screen.getByText('Panadería')).toBeTruthy();
+    // Al tocar la lista, la pantalla sube hasta la ficha también sin 3D.
+    expect(document.getElementById('casa')).toBeTruthy();
     expect(screen.getByText(/Se lo ha encargado tú mismo|Se lo has encargado tú/)).toBeTruthy();
   }, 15_000);
 

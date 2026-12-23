@@ -22,4 +22,5 @@ export default tseslint.config(
   },
   { files: ['apps/web/public/sw.js'], languageOptions: { globals: { self: 'readonly', caches: 'readonly', fetch: 'readonly', URL: 'readonly' } } },
   { files: ['**/*.mjs'], languageOptions: { globals: { console: 'readonly', process: 'readonly' } }, rules: { 'no-console': 'off' } },
+  { files: ['**/*.cjs'], languageOptions: { globals: { console: 'readonly', process: 'readonly', require: 'readonly', document: 'readonly', URL: 'readonly' } }, rules: { 'no-console': 'off', '@typescript-eslint/no-require-imports': 'off' } },
 );

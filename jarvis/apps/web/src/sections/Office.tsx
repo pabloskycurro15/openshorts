@@ -136,7 +136,7 @@ function Stage({ state, selected, onSelect }: { state: OfficeState; selected: st
   useEffect(() => { scene.current?.focus(selected); }, [selected]);
 
   const byId = useMemo(() => new Map(state.agents.map((a) => [a.id, a])), [state]);
-  if (status === 'failed') return <Empty>Este equipo no puede mostrar la casa en 3D (le falta WebGL). La lista de abajo enseña lo mismo.</Empty>;
+  if (status === 'failed') return <div id="casa"><Empty>Este equipo no puede mostrar la casa en 3D (le falta WebGL). La lista de abajo enseña lo mismo.</Empty></div>;
   const tool = 'flex h-9 w-9 items-center justify-center rounded-lg border border-navy-600 bg-navy-900/85 text-muted hover:border-accent/60 hover:text-accent';
   return (
     <div id="casa" ref={host} className="relative aspect-[16/9.4] max-h-[76vh] min-h-[380px] w-full overflow-hidden rounded-2xl border border-navy-700 bg-linear-to-b from-navy-900/70 to-navy-950/90 max-sm:aspect-auto max-sm:h-[62vh] max-sm:max-h-none">

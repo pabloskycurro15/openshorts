@@ -55,23 +55,6 @@ jobs:
       - run: npm run lint
       - run: npm test
 
-  # En un Mac Intel: los de chip Apple de GitHub se quedan a menudo sin sitio y el trabajo se cancela sin empezar.
-  test-mac:
-    name: Pruebas (Mac)
-    runs-on: macos-15-intel
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-          cache: npm
-          cache-dependency-path: jarvis/package-lock.json
-      - run: npm ci
-      - run: npm run typecheck
-      - run: npm run lint
-      - run: npm test
-
   installer:
     name: Instalador de Windows
     needs: [test, test-windows]
@@ -152,3 +135,39 @@ jobs:
           compression-level: 0
           if-no-files-found: error
           retention-days: 30
+
+  # La app recién fabricada, abierta en un Mac con chip Apple: todas las pantallas, la Casa 3D y un encargo real.
+  mac-humo:
+    name: Usar la app en un Mac
+    needs: mac
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-14, macos-15, macos-26]
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/download-artifact@v4
+        with:
+          name: JARVIS-Mac
+          path: /tmp/app
+      - name: Instalarla como lo haría una persona
+        run: |
+          ditto -xk /tmp/app/JARVIS-*-Mac-arm64.zip /Applications
+          xattr -cr /Applications/JARVIS.app
+          codesign --verify --deep --strict /Applications/JARVIS.app
+      - name: Usarla
+        run: |
+          mkdir /tmp/humo && cp apps/desktop/test/humo.cjs /tmp/humo && cd /tmp/humo
+          npm init -y >/dev/null && npm i --silent playwright-core@1.63.0
+          node humo.cjs /Applications/JARVIS.app/Contents/MacOS/JARVIS /tmp/capturas
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: capturas-${{ matrix.os }}
+          path: /tmp/capturas
+          retention-days: 7

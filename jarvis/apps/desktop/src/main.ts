@@ -196,15 +196,16 @@ if (!app.requestSingleInstanceLock()) {
     session.defaultSession.setPermissionRequestHandler((_wc, permission, cb, details) => cb(permission === 'media' && sameOrigin(details.requestingUrl)));
     session.defaultSession.setPermissionCheckHandler((_wc, permission, origin) => permission === 'media' && sameOrigin(origin + '/'));
 
-    // macOS pide permiso para el micrófono la primera vez (la palabra «Jarvis» y hablarle).
-    if (IS_MAC && systemPreferences.getMediaAccessStatus('microphone') === 'not-determined') {
-      await systemPreferences.askForMediaAccess('microphone').catch(() => false);
-    }
     setKeepAwake(keepAwakeWanted());
     buildTray();
     globalShortcut.register(SHORTCUT, () => (win?.isVisible() && win.isFocused() ? win.hide() : showWindow()));
     const startHidden = process.argv.includes('--hidden') || (IS_MAC && app.getLoginItemSettings().wasOpenedAtLogin);
     if (!startHidden) createWindow();
+    // macOS pide permiso para el micrófono la primera vez (la palabra «Jarvis» y hablarle). Con la ventana ya abierta:
+    // si se esperase a la respuesta, JARVIS parecería colgado hasta contestar.
+    if (IS_MAC && systemPreferences.getMediaAccessStatus('microphone') === 'not-determined') {
+      void systemPreferences.askForMediaAccess('microphone').catch(() => false);
+    }
   });
 
   app.on('window-all-closed', () => { /* sigue en la bandeja / barra de menús */ });
