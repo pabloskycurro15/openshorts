@@ -43,10 +43,10 @@ jobs:
       - run: npm run lint
       - run: npm test
 
-  # Aparte: si GitHub no asigna un Mac, no debe bloquear el instalador de Windows.
+  # En un Mac Intel: los de chip Apple de GitHub se quedan a menudo sin sitio y el trabajo se cancela sin empezar.
   test-mac:
-    name: Pruebas (macos-latest)
-    runs-on: macos-latest
+    name: Pruebas (Mac)
+    runs-on: macos-15-intel
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
@@ -63,6 +63,8 @@ jobs:
   installer:
     name: Instalador de Windows
     needs: test
+    # Solo al publicar una versión o a mano.
+    if: github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/')
     runs-on: windows-latest
     timeout-minutes: 40
     steps:
@@ -87,7 +89,7 @@ jobs:
   mac:
     name: App para Mac (Apple Silicon)
     needs: [test, test-mac]
-    runs-on: macos-latest
+    runs-on: macos-15-intel
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
@@ -97,8 +99,28 @@ jobs:
           cache: npm
           cache-dependency-path: jarvis/package-lock.json
       - run: npm ci
+      # La app es para chip Apple y este Mac es Intel: se añaden las piezas nativas de Apple Silicon.
+      - name: Piezas para chip Apple
+        run: |
+          for p in sharp-darwin-arm64 sharp-libvips-darwin-arm64; do
+            v=$(node -p "require('./package-lock.json').packages['node_modules/@img/$p'].version")
+            mkdir -p "node_modules/@img/$p"
+            tar -xzf "$(npm pack --silent "@img/$p@$v")" -C "node_modules/@img/$p" --strip-components 1
+          done
       # Firma ad-hoc (sin cuenta de desarrollador de Apple): la primera vez hay que abrirla con clic derecho → Abrir.
       - run: npm run dist:mac
+      - name: Comprobar la app
+        working-directory: jarvis/apps/desktop/release/mac-arm64
+        run: |
+          R=JARVIS.app/Contents/Resources
+          lipo -archs JARVIS.app/Contents/MacOS/JARVIS | grep -x arm64
+          codesign --verify --deep --strict JARVIS.app
+          test -f "$R/web/index.html"
+          find "$R/app.asar.unpacked" -name '*.node' -o -name '*.dylib' | tee /tmp/nativos
+          grep -q 'onnxruntime-node/.*darwin/arm64' /tmp/nativos
+          grep -q 'sharp-darwin-arm64' /tmp/nativos
+          grep -q 'sharp-libvips-darwin-arm64' /tmp/nativos
+          while read -r f; do lipo -archs "$f" | grep -q arm64 || { echo "No es de chip Apple: $f"; exit 1; }; done < /tmp/nativos
       - uses: actions/upload-artifact@v4
         with:
           name: JARVIS-Mac
