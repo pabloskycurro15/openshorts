@@ -86,11 +86,15 @@ jobs:
           if-no-files-found: error
           retention-days: 30
 
+  # Se fabrica en Linux: GitHub casi nunca tiene Macs libres. La firma es local (sin cuenta de Apple), como antes.
   mac:
     name: App para Mac (Apple Silicon)
-    needs: [test, test-mac]
-    runs-on: macos-15-intel
-    timeout-minutes: 40
+    needs: test
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      RCODESIGN: apple-codesign-0.29.0-x86_64-unknown-linux-musl
+      RCODESIGN_SHA256: dbe85cedd8ee4217b64e9a0e4c2aef92ab8bcaaa41f20bde99781ff02e600002
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -99,7 +103,6 @@ jobs:
           cache: npm
           cache-dependency-path: jarvis/package-lock.json
       - run: npm ci
-      # La app es para chip Apple y este Mac es Intel: se añaden las piezas nativas de Apple Silicon.
       - name: Piezas para chip Apple
         run: |
           for p in sharp-darwin-arm64 sharp-libvips-darwin-arm64; do
@@ -107,26 +110,31 @@ jobs:
             mkdir -p "node_modules/@img/$p"
             tar -xzf "$(npm pack --silent "@img/$p@$v")" -C "node_modules/@img/$p" --strip-components 1
           done
-      # Firma ad-hoc (sin cuenta de desarrollador de Apple): la primera vez hay que abrirla con clic derecho → Abrir.
-      - run: npm run dist:mac
-      - name: Comprobar la app
-        working-directory: jarvis/apps/desktop/release/mac-arm64
+      - name: Fabricar
         run: |
-          R=JARVIS.app/Contents/Resources
-          lipo -archs JARVIS.app/Contents/MacOS/JARVIS | grep -x arm64
-          codesign --verify --deep --strict JARVIS.app
-          test -f "$R/web/index.html"
-          find "$R/app.asar.unpacked" -name '*.node' -o -name '*.dylib' | tee /tmp/nativos
-          grep -q 'onnxruntime-node/.*darwin/arm64' /tmp/nativos
-          grep -q 'sharp-darwin-arm64' /tmp/nativos
-          grep -q 'sharp-libvips-darwin-arm64' /tmp/nativos
-          while read -r f; do lipo -archs "$f" | grep -q arm64 || { echo "No es de chip Apple: $f"; exit 1; }; done < /tmp/nativos
+          npm run build -w @jarvis/desktop
+          cd apps/desktop && npx electron-builder --mac dir --arm64 --publish never
+      - name: Firmar y comprimir
+        working-directory: jarvis/apps/desktop/release
+        run: |
+          curl -sSfLO "https://github.com/indygreg/apple-platform-rs/releases/download/apple-codesign%2F0.29.0/$RCODESIGN.tar.gz"
+          echo "$RCODESIGN_SHA256  $RCODESIGN.tar.gz" | sha256sum -c
+          tar -xzf "$RCODESIGN.tar.gz"
+          "$RCODESIGN/rcodesign" sign mac-arm64/JARVIS.app
+          v=$(node -p "require('../package.json').version")
+          cd mac-arm64 && zip -qry "../JARVIS-$v-Mac-arm64.zip" JARVIS.app
+      - name: Comprobar la app
+        working-directory: jarvis/apps/desktop/release/mac-arm64/JARVIS.app/Contents
+        run: |
+          file MacOS/JARVIS | grep -q arm64
+          test -f _CodeSignature/CodeResources && test -f Resources/web/index.html
+          find Resources/app.asar.unpacked -name '*.node' -o -name '*.dylib' | tee /tmp/nativos
+          for x in 'onnxruntime-node/.*darwin/arm64' 'sharp-darwin-arm64' 'sharp-libvips-darwin-arm64'; do grep -q "$x" /tmp/nativos; done
+          while read -r f; do file "$f" | grep -q 'Mach-O.*arm64' || { echo "No es de chip Apple: $f"; exit 1; }; done < /tmp/nativos
       - uses: actions/upload-artifact@v4
         with:
           name: JARVIS-Mac
-          path: |
-            jarvis/apps/desktop/release/*.dmg
-            jarvis/apps/desktop/release/*-mac.zip
-            jarvis/apps/desktop/release/*-arm64-mac.zip
+          path: jarvis/apps/desktop/release/JARVIS-*-Mac-arm64.zip
+          compression-level: 0
           if-no-files-found: error
           retention-days: 30

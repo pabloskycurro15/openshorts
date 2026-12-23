@@ -3,19 +3,17 @@
 La versión de Mac es la misma app que la de Windows, con lo propio de macOS: claves en el **Llavero**, icono en
 la **barra de menús**, atajo **⌘⌥J**, control de ventanas con AppleScript y programas con **Homebrew**.
 
-## 1. Conseguir la app (una vez)
-La genera GitHub en un Mac de los suyos (gratis, el repositorio es público):
-1. En github.com/pabloskycurro15/openshorts → pestaña **Actions** → «I understand my workflows, go ahead and
-   enable them» (solo la primera vez).
-2. Abre la última ejecución de **JARVIS** → al final, en **Artifacts**, descarga **JARVIS-Mac** (contiene el
-   `.dmg`).
-3. Abre el `.dmg` y arrastra **JARVIS** a **Aplicaciones**.
+## 1. Conseguir la app
+La fabrica GitHub con cada cambio (gratis, el repositorio es público):
+1. En github.com/pabloskycurro15/openshorts → pestaña **Actions** → última ejecución de **JARVIS** → al final, en
+   **Artifacts**, descarga **JARVIS-Mac** (hay que haber iniciado sesión en GitHub; dura 30 días).
+2. Descomprime hasta ver **JARVIS** y arrástralo a **Aplicaciones**.
 
 ## 2. Abrirla la primera vez
-La app no está firmada por Apple (eso cuesta 99 $/año y no se ha contratado):
-- **Clic derecho sobre JARVIS → Abrir → Abrir.** Solo la primera vez.
-- Si macOS dice que «está dañada» (pasa con apps descargadas sin firma de Apple): abre **Terminal** y escribe
-  `xattr -cr /Applications/JARVIS.app`, y vuelve a abrirla.
+La app no está firmada con una cuenta de Apple (cuesta 99 $/año y no se ha contratado), así que macOS la bloquea:
+- Abre **Terminal**, pega esto, pulsa Intro y abre JARVIS con normalidad:
+  `xattr -cr /Applications/JARVIS.app`
+- Alternativa: intenta abrirla y ve a **Ajustes del Sistema → Privacidad y seguridad → Abrir igualmente**.
 - Permisos que pedirá (acepta los que vayas a usar): **Micrófono** (hablarle), **Accesibilidad** y
   **Automatización** (Ajustes del Sistema → Privacidad y seguridad), solo si quieres que maneje ventanas y apps.
 
@@ -38,8 +36,7 @@ En el **Mac**:
   por defecto en Mac).
 - **Un portátil con la tapa cerrada se duerme** y JARVIS se para. Opciones:
   - Dejarlo enchufado y abierto por la noche (o con monitor externo, en modo «tapa cerrada»).
-  - **Recomendado:** dejar el PC de Windows encendido en casa como «servidor» de JARVIS y usar el Mac y el iPhone
-    como pantallas vinculadas (Seguridad → Dispositivos → Vincular). Así funciona 24 h.
+  - Un servidor pequeño, encendido 24 h (tiene coste): ver [SERVIDOR.md](SERVIDOR.md).
 
 ## 5. Lo que cambia respecto a Windows
 | | Windows | Mac |
@@ -66,5 +63,6 @@ cd jarvis && npm install && npm run ios:sync && npm run open -w @jarvis/mobile
 En Xcode elige tu iPhone y pulsa ▶. Con tu Apple ID gratuito dura 7 días (luego se vuelve a instalar igual).
 
 ## Estado
-Preparado y probado con un macOS **simulado** (AppleScript, Homebrew, rutas de Mac). Las pruebas reales en
-macOS y el `.dmg` los hace GitHub Actions cuando lo actives. Si algo falla en tu Mac, una captura y se arregla.
+Probado con un macOS **simulado** (AppleScript, Homebrew, rutas de Mac). La app se fabrica y firma en Linux porque GitHub
+no suele tener Macs libres; el mismo paquete arranca bien en Linux. **Falta abrirla en un Mac real.** Si algo falla, una
+captura y se arregla.
