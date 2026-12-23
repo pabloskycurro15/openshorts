@@ -66,7 +66,7 @@ import { SecurityMonitor } from './security/monitor';
 import { VideoStudio, createProgramTools } from './video/studio';
 import { nodePlatform } from './control/platform';
 
-export const VERSION = '1.8.0';
+export const VERSION = '1.8.1';
 
 export interface Jarvis {
   version: string;

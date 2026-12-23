@@ -185,6 +185,21 @@ Typecheck OK, lint OK (0 avisos), **433/433 pruebas superadas**.
   1,2 s son idénticas.
 - Sin probar: la fluidez en un Mac real (aquí el 3D se dibuja sin tarjeta gráfica) y con una IA real.
 
+## Revisión completa (2026-12-23, 1.8.1)
+Typecheck OK, lint OK (0 avisos), **433/433 pruebas superadas**; las de los 14 agentes PF, también.
+- **CityPulse real** con una clave temporal de solo lectura, ya revocada: municipios, locales, 20 posibles clientes,
+  comparación, cifras, oportunidades y estado de los datos.
+- **Los agentes PF en marcha a la vez**: un encargo a cada uno de los 13 que los aceptan. Commerce pide a Contact Researcher, y
+  este a CityPulse. El Sender rechaza encargos, como debe.
+- **Correo de principio a fin** pulsando en los paneles: borrador, destinatario, aprobación, permiso legal, clave mala, las dos
+  claves y un único envío simulado.
+- **Permisos**: borrar pregunta siempre, denegar no borra, la emergencia cancela lo pendiente y no se sale de la carpeta.
+- **Copias**: crear, verificar, frase mala, restaurar de verdad y recuperar un recuerdo borrado.
+- **Caídas**: `kill -9` sin agentes sueltos, reconexión sola y datos y auditoría intactos.
+- **18 pantallas** en 390, 820 y 1440 px, modo claro y oscuro: sin errores, sin desbordes y con nombre en cada control.
+- **App empaquetada** (`apps/desktop/test/humo.cjs`) en Linux, con 3D y sin él.
+- Sin probar: la app en un Mac real, una IA real y envíos de correo reales.
+
 ## No probado todavía
 - **La imagen de Docker**: no hay motor de Docker en este entorno, así que no se ha construido.
 - **Telegram, CityPulse y Órbita reales**: probados contra simuladores.

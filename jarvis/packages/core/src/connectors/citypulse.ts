@@ -33,6 +33,19 @@ export function citypulseConnector(): ConnectorDef {
     return data as unknown;
   };
 
+  /**
+   * Un municipio que CityPulse no tiene cargado no es un municipio sin negocios. Su API puede devolver una lista vacía,
+   * así que se comprueba antes. Si la lista no se puede leer (clave sin ese permiso), se pregunta igualmente.
+   */
+  const inCities = async (ctx: ConnectorCtx, wanted: string[] | undefined) => {
+    if (!wanted?.length) return;
+    const r = await call(ctx, 'GET', '/v1/cities').catch(() => null) as { data?: { id?: string }[] } | null;
+    if (!Array.isArray(r?.data) || !r.data.length) return;
+    const ids = r.data.map((c) => c.id);
+    const missing = wanted.filter((c) => !ids.includes(c));
+    if (missing.length) throw new Error(`CityPulse todavía no tiene datos de: ${missing.join(', ')}. Municipios disponibles: ${ids.join(', ')}`);
+  };
+
   const ro = { risk: 'low' as const, sideEffects: false, risks: [] as string[], permissions: ['citypulse.read'] };
   const tools = (ctx: ConnectorCtx): ToolDefinition[] => [
     defineTool({ ...ro, name: 'citypulse.prospects',
@@ -42,13 +55,13 @@ export function citypulseConnector(): ConnectorDef {
         needs: z.array(NEED).max(7).optional(), sector: SECTOR.optional(), perNeed: z.number().int().min(1).max(100).optional().describe('Máximo por tipo de necesidad y municipio (3 si no se indica; súbelo si pides un solo tipo)'),
         includeMarked: z.boolean().optional().describe('Incluir los ya contactados, clientes o descartados'),
       }).strict(), returns: 'Negocios con categoría, dirección, posible necesidad, puntuación y total de candidatos.',
-      execute: ({ cities, limit, offset, needs, sector, perNeed, includeMarked }) => call(ctx, 'GET', '/v1/prospects', { cities: cities?.join(','), limit, offset, need: needs?.join(','), sector, per_need: perNeed, include_marked: includeMarked }) }) as ToolDefinition,
+      execute: async ({ cities, limit, offset, needs, sector, perNeed, includeMarked }) => { await inCities(ctx, cities); return call(ctx, 'GET', '/v1/prospects', { cities: cities?.join(','), limit, offset, need: needs?.join(','), sector, per_need: perNeed, include_marked: includeMarked }); } }) as ToolDefinition,
     defineTool({ ...ro, name: 'citypulse.places', description: 'Busca locales y negocios registrados en un municipio por nombre, sector, calle, código postal, zona o estado de su web (not_listed = no consta web, que no prueba que no la tenga). Sin datos de contacto.',
       parameters: z.object({
         city: CITY, q: z.string().max(80).optional(), sector: SECTOR.optional(), web: z.enum(['listed', 'not_listed', 'not_tracked']).optional(), chains: z.enum(['exclude', 'only']).optional(),
         street: z.string().max(120).optional(), postcode: z.string().regex(/^\d{5}$/).optional(), zone: UUID.optional().describe('id de citypulse.zones'), limit: z.number().int().min(1).max(200).default(50), offset: z.number().int().min(0).optional(),
       }).strict(), returns: 'Locales con categoría, dirección, estado de la web y fuente.',
-      execute: (a) => call(ctx, 'GET', '/v1/places', a) }) as ToolDefinition,
+      execute: async (a) => { await inCities(ctx, [a.city]); return call(ctx, 'GET', '/v1/places', a); } }) as ToolDefinition,
     defineTool({ name: 'citypulse.mark_prospect', description: 'Marca un negocio en CityPulse: contacted, client, discarded, has_website (tiene web) o none (quitar la marca). Solo cuando el usuario lo diga.',
       parameters: z.object({ id: PLACE_ID, status: z.enum(['contacted', 'discarded', 'client', 'has_website', 'none']) }).strict(),
       permissions: ['citypulse.prospects.write'], risk: 'medium', sideEffects: true, risks: ['Cambia el estado de un posible cliente en CityPulse (se puede deshacer)'], returns: 'El estado guardado.',
@@ -56,16 +69,16 @@ export function citypulseConnector(): ConnectorDef {
     defineTool({ ...ro, name: 'citypulse.cities', description: 'Municipios disponibles en CityPulse.', parameters: z.object({}).strict(), returns: 'Municipios con su id.',
       execute: () => call(ctx, 'GET', '/v1/cities') }) as ToolDefinition,
     defineTool({ ...ro, name: 'citypulse.zones', description: 'Zonas (barrios, núcleos, secciones) de un municipio, para filtrar citypulse.places.', parameters: z.object({ city: CITY }).strict(), returns: 'Zonas con su id.',
-      execute: ({ city }) => call(ctx, 'GET', '/v1/zones', { city }) }) as ToolDefinition,
+      execute: async ({ city }) => { await inCities(ctx, [city]); return call(ctx, 'GET', '/v1/zones', { city }); } }) as ToolDefinition,
     defineTool({ ...ro, name: 'citypulse.stats', description: 'Indicadores de un municipio en CityPulse (con fuente, fecha y naturaleza de cada dato) y negocios por sector.',
       parameters: z.object({ city: CITY, topic: z.string().max(60).optional() }).strict(), returns: 'Indicadores con procedencia.',
-      execute: ({ city, topic }) => call(ctx, 'GET', '/v1/stats', { city, topic }) }) as ToolDefinition,
+      execute: async ({ city, topic }) => { await inCities(ctx, [city]); return call(ctx, 'GET', '/v1/stats', { city, topic }); } }) as ToolDefinition,
     defineTool({ ...ro, name: 'citypulse.compare', description: 'Compara de 2 a 6 municipios en CityPulse.',
       parameters: z.object({ cities: z.array(CITY).min(2).max(6), topic: z.string().max(60).optional() }).strict(), returns: 'Comparativa.',
-      execute: ({ cities, topic }) => call(ctx, 'GET', '/v1/compare', { cities: cities.join(','), topic }) }) as ToolDefinition,
+      execute: async ({ cities, topic }) => { await inCities(ctx, cities); return call(ctx, 'GET', '/v1/compare', { cities: cities.join(','), topic }); } }) as ToolDefinition,
     defineTool({ ...ro, name: 'citypulse.opportunities', description: 'Hipótesis de oportunidad de CityPulse (puntuación determinista, no probabilidad).',
       parameters: z.object({ city: CITY.optional(), sector: SECTOR.optional(), category: z.string().max(60).optional() }).strict(), returns: 'Oportunidades con su justificación.',
-      execute: ({ city, sector, category }) => call(ctx, 'GET', '/v1/opportunities', { city, sector, category }) }) as ToolDefinition,
+      execute: async ({ city, sector, category }) => { await inCities(ctx, city ? [city] : undefined); return call(ctx, 'GET', '/v1/opportunities', { city, sector, category }); } }) as ToolDefinition,
     defineTool({ ...ro, name: 'citypulse.opportunity', description: 'Detalle de una oportunidad de CityPulse.', parameters: z.object({ id: UUID }).strict(), returns: 'La oportunidad.',
       execute: ({ id }) => call(ctx, 'GET', `/v1/opportunities/${id}`) }) as ToolDefinition,
     defineTool({ ...ro, name: 'citypulse.data_status', description: 'Estado de las fuentes de datos de CityPulse (actualización, cobertura).', parameters: z.object({}).strict(), returns: 'Estado de los datos.',

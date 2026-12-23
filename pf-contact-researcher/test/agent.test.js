@@ -59,6 +59,10 @@ test('errores de importación y de la API de CITYPULSE', async () => {
   await assert.rejects(fetchCitypulseProspects(config, {}, fakeFetch({ 'https://cp.test/v1/prospects?limit=20': { status: 403, body: { error: {} } } })), /places:read/)
   await assert.rejects(fetchCitypulseProspects(config, {}, fakeFetch({ 'https://cp.test/v1/prospects?limit=20': { status: 429, body: {} } })), /429/)
   await assert.rejects(fetchCitypulseProspects({ ...config, citypulse: { url: '', key: '' } }, {}), /CITYPULSE_API_URL/)
+  // Municipio sin cargar: se dice cuáles hay, no un error técnico.
+  const madrid = { 'https://cp.test/v1/prospects?limit=20&cities=madrid': { status: 500, body: { error: {} } } }
+  await assert.rejects(fetchCitypulseProspects(config, { cities: 'Madrid' }, fakeFetch({ ...madrid, 'https://cp.test/v1/cities': { body: { data: [{ id: 'nerja' }, { id: 'torrox' }] } } })), /no tiene datos de: madrid\. Municipios disponibles: nerja, torrox/)
+  await assert.rejects(fetchCitypulseProspects(config, { cities: 'Madrid' }, fakeFetch({ ...madrid, 'https://cp.test/v1/cities': { status: 403, body: {} } })), /HTTP 500/)
 })
 
 test('identifica el negocio, guarda fuentes y distingue confirmado de pendiente', async () => {

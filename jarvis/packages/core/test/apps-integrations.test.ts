@@ -82,6 +82,7 @@ describe('CityPulse (API v1 real: citypulse/supabase/functions/api-v1)', () => {
     const api = await fakeApi((req) => {
       if (req.headers.authorization !== `Bearer ${key}`) return err(401, 'unauthorized', 'Clave de API no válida');
       if (req.url === '/v1/data-status') return { status: 200, body: { data: { sources: [] } } };
+      if (req.url === '/v1/cities') return { status: 200, body: { data: [{ id: 'nerja', name: 'Nerja' }, { id: 'torrox', name: 'Torrox' }] } };
       if (req.url?.startsWith('/v1/prospects?')) return { status: 200, body: { data: { items: [{ ref: 'est:x', name: 'Bar Ejemplo' }], nextOffset: 20 } } };
       if (req.url?.startsWith('/v1/places?')) return err(400, 'bad_request', 'sector no válido; valores: food_drink, accommodation');
       if (req.method === 'POST') return err(403, 'forbidden', 'La clave no tiene el permiso prospects:write');
@@ -98,6 +99,10 @@ describe('CityPulse (API v1 real: citypulse/supabase/functions/api-v1)', () => {
     expect(await j.tools.invoke(USER, 'citypulse.prospects', { cities: ['nerja', 'torrox'], needs: ['restauracion'], perNeed: 50 })).toMatchObject({ status: 'ok', output: { data: { nextOffset: 20 } } });
     expect(api.seen.at(-1)!.url).toBe('/v1/prospects?cities=nerja%2Ctorrox&limit=20&need=restauracion&per_need=50');
     expect(await j.tools.invoke(USER, 'citypulse.places', { city: 'nerja', sector: 'bares' })).toMatchObject({ status: 'error', error: expect.stringContaining('valores: food_drink') });
+    // Un municipio sin cargar se dice: ni error interno ni lista vacía que parezca «no hay negocios».
+    for (const [tool, input] of [['prospects', { cities: ['nerja', 'madrid'] }], ['places', { city: 'madrid' }], ['zones', { city: 'madrid' }], ['stats', { city: 'madrid' }], ['compare', { cities: ['nerja', 'madrid'] }], ['opportunities', { city: 'madrid' }]] as const) {
+      expect(await j.tools.invoke(USER, `citypulse.${tool}`, input), tool).toMatchObject({ status: 'error', error: expect.stringContaining('no tiene datos de: madrid. Municipios disponibles: nerja, torrox') });
+    }
     expect(await j.tools.invoke(USER, 'citypulse.stats', { city: 'Nerja!' })).toMatchObject({ status: 'error' });
     // Marcar un cliente es un cambio: un agente tiene que pedir permiso.
     const id = '11111111-2222-4333-8444-555555555555';

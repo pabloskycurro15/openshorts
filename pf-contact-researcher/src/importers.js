@@ -166,6 +166,22 @@ async function prospectsPage(config, params, fetchImpl) {
   if (res.status === 401) throw new ImportError('CITYPULSE rechazó la clave (401)')
   if (res.status === 403) throw new ImportError('La clave de CITYPULSE no tiene el permiso places:read (403)')
   if (res.status === 429) throw new ImportError('Límite de llamadas de CITYPULSE alcanzado (429): espera un minuto')
+  if (res.status !== 200 && params.cities) {
+    const missing = await citiesNotLoaded(config, params.cities, fetchImpl)
+    if (missing) throw new ImportError(missing)
+  }
   if (res.status !== 200 || !Array.isArray(body?.items)) throw new ImportError(`CITYPULSE respondió HTTP ${res.status}`)
   return body
+}
+
+// Si CITYPULSE falla con un municipio que no tiene cargado, se dice eso: no es un fallo ni significa que no haya negocios.
+async function citiesNotLoaded(config, cities, fetchImpl) {
+  try {
+    const res = await fetchImpl(`${config.citypulse.url}/v1/cities`, { headers: { authorization: `Bearer ${config.citypulse.key}`, accept: 'application/json' }, signal: AbortSignal.timeout(10000) })
+    const known = (await res.json())?.data
+    if (res.status !== 200 || !Array.isArray(known) || !known.length) return null
+    const ids = known.map((c) => c.id)
+    const missing = cities.split(',').filter((c) => !ids.includes(c))
+    return missing.length ? `CITYPULSE todavía no tiene datos de: ${missing.join(', ')}. Municipios disponibles: ${ids.join(', ')}` : null
+  } catch { return null } // clave sin ese permiso o sin conexión: queda el error original
 }

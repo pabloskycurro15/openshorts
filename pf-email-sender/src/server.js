@@ -108,6 +108,7 @@ export function createServer(agent, config, { fetchImpl = globalThis.fetch } = {
       if (b.source === 'ejemplos') return { results: loadExamples(agent) }
       const drafts = b.source === 'writer' ? await fetchApprovedFromWriter(config, fetchImpl) : b.source === 'json' ? b.drafts : null
       if (!drafts) throw new TaskError(400, 'source debe ser writer, json o ejemplos')
+      if (b.source === 'writer' && !drafts.length) throw new TaskError(400, 'Todavía no hay ningún borrador aprobado en PF EMAIL WRITER: apruébalo allí primero')
       return { results: agent.runTask({ drafts, requestedBy: actor(req, b) }).results }
     }],
     ['GET', r(`/v1/sends/${S}`), (req, m) => agent.getSend(m[1])],

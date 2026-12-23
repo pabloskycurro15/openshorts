@@ -2,6 +2,19 @@
 
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/); versionado semántico.
 
+## [1.8.1] — 2026-12-23
+### Corregido
+- En el Mac, la primera ventana ya no espera a que contestes al permiso del micrófono.
+- PF REPORTS se quedaba sin los datos de PF FINANCE si había un aviso leve (por ejemplo, un ingreso sin número de factura).
+- Al pedir un municipio que CityPulse no tiene, JARVIS y PF CONTACT RESEARCHER dicen cuáles hay, en vez de un error interno
+  o una lista vacía que parecía «no hay negocios».
+- PF EMAIL SENDER explica que aún no hay borradores aprobados, en vez de un mensaje técnico.
+- Casa 3D sin aceleración gráfica: al tocar un agente de la lista se ve su ficha.
+- La papelera de cada copia de seguridad tiene nombre, y las fechas de las conversaciones se leen mejor.
+
+### Seguridad
+- `minimatch` actualizado (aviso leve). `npm audit` sin avisos en lo que lleva la app.
+
 ## [1.8.0] — 2026-12-23
 ### Añadido
 - **Casa 3D**: una sala por cada agente PF, decorada según lo que hace, con su trabajo en directo.

@@ -36,7 +36,7 @@ export function subject(body: unknown): string | null {
 }
 
 /** El motivo de un fallo, sin jerga: los agentes nombran variables que la persona nunca ve. */
-export const plain = (e: string) => (/CITYPULSE_API_/.test(e) ? 'Falta conectar CityPulse: pon su dirección y su clave en Conectores' : e.replace(/ respondió HTTP \d+:/, ':'));
+export const plain = (e: string) => (/CITYPULSE_API_/.test(e) ? 'Falta conectar CityPulse: pon su dirección y su clave en Conectores' : e.replace(/^Error: /, '').replace(/ respondió HTTP \d+:/, ':'));
 
 /**
  * Qué hace cada agente PF en este instante. Solo se apunta lo que pasa de verdad: una petición abierta en su puerta, un

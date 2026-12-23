@@ -100,10 +100,11 @@ test('API: permisos no aceptan «example» desde fuera; bajas; cuenta', async ()
 
 test('API: ejemplos, historial JSON/CSV sin cuerpo e importación desde el Writer', async () => {
   const exported = JSON.parse(fs.readFileSync(new URL('../fixtures/borradores-ficticios.json', import.meta.url)))
+  let empty = false
   const writerFetch = async (url, init) => {
     assert.match(url, /^http:\/\/writer\.test\/v1\/drafts\/export\?status=aprobado$/)
     assert.equal(init.headers.authorization, 'Bearer w-token')
-    return new Response(JSON.stringify(exported), { status: 200 })
+    return new Response(JSON.stringify(empty ? { ...exported, items: [], count: 0 } : exported), { status: 200 })
   }
   const t = await start({ env: { WRITER_URL: 'http://writer.test/', WRITER_TOKEN: 'w-token' }, writerFetch })
   try {
@@ -114,6 +115,11 @@ test('API: ejemplos, historial JSON/CSV sin cuerpo e importación desde el Write
     assert.equal(ex.json.results.filter((r) => r.status === 'bloqueado').length, 1, 'solo la Tienda (sin permiso) queda bloqueada')
     const again = await t.call('/v1/sends/import', { method: 'POST', body: { source: 'writer' } })
     assert.ok(again.json.results.every((r) => r.created === false), 'el Writer devuelve los mismos: no duplica')
+    empty = true
+    const none = await t.call('/v1/sends/import', { method: 'POST', body: { source: 'writer' } })
+    assert.equal(none.status, 400)
+    assert.match(JSON.stringify(none.json), /Todavía no hay ningún borrador aprobado/)
+    empty = false
     // Aprobar y enviar uno para que el historial tenga datos.
     const peluqueria = ex.json.results.find((r) => r.status === 'pendiente_aprobacion' && !/rechazo|incierto/.test(t.agent.getSend(r.sendId).recipient))
     for (const role of ['usuario', 'adulto']) t.agent.approve(peluqueria.sendId, { role, passphrase: PASS[role], sendHash: t.agent.getSend(peluqueria.sendId).sendHash })

@@ -137,8 +137,10 @@ jobs:
           retention-days: 30
 
   # La app recién fabricada, abierta en un Mac con chip Apple: todas las pantallas, la Casa 3D y un encargo real.
+  # Solo a mano (Actions → JARVIS → Run workflow): esta cuenta no recibe Macs de GitHub y la cola dejaba cada envío a medias.
   mac-humo:
     name: Usar la app en un Mac
+    if: github.event_name == 'workflow_dispatch'
     needs: mac
     runs-on: ${{ matrix.os }}
     strategy:

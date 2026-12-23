@@ -103,7 +103,7 @@ export function BackupPanel() {
                   <div className="mt-1 flex gap-1">
                     <Button tone="ghost" disabled={busy} onClick={() => void run(async () => { const r = await core.verifyBackup(b.id); if (!r.verified) throw new Error(r.verifyDetail ?? 'Falló'); return `Verificada: ${r.verifyDetail}`; })}><ShieldCheck size={12} aria-hidden /> Verificar</Button>
                     <Button tone="ghost" disabled={busy} onClick={() => { if (window.confirm('¿Restaurar esta copia? Al reiniciar JARVIS sustituirá los datos actuales (que se guardarán aparte).')) restore(b); }}><Download size={12} aria-hidden /> Restaurar</Button>
-                    {b.location === 'local' && <Button tone="ghost" disabled={busy} onClick={() => { if (window.confirm('¿Borrar esta copia?')) void run(async () => { await core.deleteBackup(b.id); return 'Copia borrada.'; }); }}><Trash2 size={12} aria-hidden /></Button>}
+                    {b.location === 'local' && <Button tone="ghost" title="Borrar esta copia" disabled={busy} onClick={() => { if (window.confirm('¿Borrar esta copia?')) void run(async () => { await core.deleteBackup(b.id); return 'Copia borrada.'; }); }}><Trash2 size={12} aria-hidden /></Button>}
                   </div>
                 </li>
               ))}

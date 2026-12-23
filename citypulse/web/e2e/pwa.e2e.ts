@@ -24,9 +24,15 @@ test('sin conexión la app abre su carcasa y no se guardan datos de Supabase en 
   // Sin page.route: la intercepción de Playwright hace que Chromium salte el service worker.
   await page.goto('/')
   await page.waitForFunction(async () => (await navigator.serviceWorker.getRegistration())?.active?.state === 'activated')
-  await page.reload()
-  await expect.poll(() => page.evaluate(() => Boolean(navigator.serviceWorker.controller))).toBe(true)
+  // Chromium puede tardar una carga más en poner la página bajo el service worker: se recarga hasta que la controle.
+  await expect(async () => {
+    await page.reload()
+    expect(await page.evaluate(() => Boolean(navigator.serviceWorker.controller))).toBe(true)
+  }).toPass({ timeout: 15_000 })
 
+  // La red se corta con la pantalla ya cargada y guardada, no a mitad de carga.
+  await expect(page.getByRole('heading', { level: 1, name: 'Nerja · Torrox' })).toBeVisible()
+  await page.waitForLoadState('networkidle')
   await context.setOffline(true)
   await page.reload()
   await expect(page).toHaveTitle('CITYPULSE')

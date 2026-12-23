@@ -158,6 +158,11 @@
 - [x] Corregido: agentes que figuraban ocupados después de terminar.
 - [ ] Verla en un Mac real y con una IA real.
 
+## 2026-12-23 — Revisión completa (1.8.1)
+- [x] JARVIS y los 14 agentes probados juntos, con CityPulse real. Fallos encontrados, corregidos (ver CHANGELOG).
+- [ ] Publicar en Supabase la nueva función `api-v1` de CityPulse. No es urgente: JARVIS ya lo resuelve por su lado.
+- [ ] Abrir la app en un Mac: hay una prueba lista en GitHub Actions para cuando haya uno disponible.
+
 ## Decisiones tomadas por el usuario
 - En Navidad cambia a un portátil Mac con M5: preparar la versión de Mac sin borrar nada.
 - Añadir Adobe Express, Spotify, YouTube (publicar vídeos que haga JARVIS, con programas instalables) y mensajes

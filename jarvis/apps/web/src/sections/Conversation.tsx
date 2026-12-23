@@ -274,7 +274,7 @@ export function ConversationSection({ navigate }: { navigate: (id: string) => vo
             <button type="button" onClick={() => open(c.id)}
               className={`min-w-0 flex-1 rounded-lg px-3 py-2 text-left ${current === c.id ? 'bg-accent/12 text-ink' : 'text-muted hover:bg-navy-800 hover:text-ink'}`}>
               <div className="truncate text-sm">{c.title}</div>
-              <div className="text-[11px] text-dim">{timeAgo(c.updatedAt)} · {formatUsd(c.costUsd)}</div>
+              <div className="text-[11px] text-muted">{timeAgo(c.updatedAt)} · {formatUsd(c.costUsd)}</div>
             </button>
             <button type="button" aria-label={`Borrar «${c.title}»`} title="Borrar"
               onClick={async () => {
