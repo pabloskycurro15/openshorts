@@ -28,6 +28,8 @@ export const KNOWN_AGENTS = {
 }
 export const agentName = (id) => KNOWN_AGENTS[id]?.name ?? id
 
+// PF FINANCE escribe la gravedad en femenino; aquí se guarda como en el resto de los agentes.
+const FIN_SEVERITY = { alta: 'alto', media: 'medio', baja: 'bajo' }
 const f = (key, label, value, unit, basis, note = null) => ({ key, label, value: value === undefined ? null : value, unit: unit ?? null, basis, note })
 const label = (k) => String(k).replace(/_/g, ' ').replace(/^./, (c) => c.toUpperCase())
 const points = (obj, labels = {}) => Object.entries(obj ?? {}).filter(([, v]) => typeof v === 'number' && v > 0).map(([k, v]) => ({ label: labels[k] ?? label(k), value: v }))
@@ -124,7 +126,7 @@ export function fromFinanceProject(p, alerts, at) {
       f('fin.margen_previsto', 'Margen previsto', t.marginForecastPct ?? null, '%', 'estimacion', 'calculado por PF FINANCE'),
       f('fin.coste_previsto_pct', 'Coste previsto sobre presupuesto', b.costForecastPct ?? null, '%', 'estimacion', 'calculado por PF FINANCE'),
     ],
-    items: mine.map((a) => ({ section: 'problema', text: a.text, severity: a.severity === 'alta' ? 'alto' : a.severity === 'media' ? 'medio' : a.severity ?? null })),
+    items: mine.map((a) => ({ section: 'problema', text: a.text, severity: FIN_SEVERITY[a.severity] ?? null })),
     tables: [],
     series: [{ title: 'Cobrado y pagado (PF FINANCE)', unit: 'EUR_cents', basis: 'hecho', points: [{ label: 'Cobrado', value: inc.cobrado }, { label: 'Pagado', value: exp.pagado }].filter((x) => typeof x.value === 'number') }],
     sources: [{ label: 'PF FINANCE · proyectos', ref: 'GET /v1/projects', at }],
@@ -150,7 +152,7 @@ export function fromFinanceSummary(s, projects, at) {
       f('fin.mes_resultado_caja', `Resultado de caja de ${s.month ?? 'este mes'}`, s.current?.resultCash ?? null, 'EUR_cents', 'hecho', 'calculado por PF FINANCE'),
       f('fin.meses_cerrados', 'Meses cerrados', Array.isArray(s.closedMonths) ? s.closedMonths.length : null, null, 'hecho'),
     ],
-    items: (s.alerts ?? []).filter((a) => !ids.has(a.ref)).map((a) => ({ section: 'problema', text: a.text, severity: a.severity === 'alta' ? 'alto' : a.severity === 'media' ? 'medio' : a.severity ?? null })),
+    items: (s.alerts ?? []).filter((a) => !ids.has(a.ref)).map((a) => ({ section: 'problema', text: a.text, severity: FIN_SEVERITY[a.severity] ?? null })),
     tables: monthly.length ? [{ title: 'Meses (PF FINANCE, importes en €)', columns: ['Mes', 'Cobrado', 'Pagado', 'Resultado de caja'], rows: monthly.map((m) => [m.month, cents(m.cobrado), cents(m.pagado), cents(m.resultCash)]) }] : [],
     series: [ser('Cobrado por mes', 'cobrado'), ser('Pagado por mes', 'pagado')],
     sources: [{ label: 'PF FINANCE · resumen', ref: 'GET /v1/summary', at }],

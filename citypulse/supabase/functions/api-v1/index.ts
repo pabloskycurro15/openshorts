@@ -951,6 +951,14 @@ async function dispatch(route, match, url, deps, client, body) {
 		const v = q.get(name);
 		return v && CITY_RE.test(v) ? v : null;
 	};
+	/** Un municipio sin datos cargados no es un municipio sin negocios: se dice, en vez de devolver una lista vacía. */
+	const notLoaded = async (wanted) => {
+		const known = await deps.rpc("ai_cities", {});
+		if (!Array.isArray(known)) return null;
+		const ids = known.map((k) => k.id);
+		const missing = wanted.filter((c) => !ids.includes(c));
+		return missing.length ? error(404, "city_not_loaded", `Todavía no hay datos de: ${missing.join(", ")}. Municipios disponibles: ${ids.join(", ")}`) : null;
+	};
 	switch (route.name) {
 		case "cities": return {
 			status: 200,
@@ -959,6 +967,8 @@ async function dispatch(route, match, url, deps, client, body) {
 		case "stats": {
 			const c = city();
 			if (!c) return error(400, "bad_request", "Parámetro city obligatorio (p. ej. nerja)");
+			const missing = await notLoaded([c]);
+			if (missing) return missing;
 			const [indicators, sectors] = await Promise.all([deps.rpc("ai_latest_indicators", {
 				p_city: c,
 				p_topic: q.get("topic")
@@ -977,6 +987,8 @@ async function dispatch(route, match, url, deps, client, body) {
 			if (c !== null && !CITY_RE.test(c)) return error(400, "bad_request", "city no válido");
 			const s = q.get("sector");
 			if (s !== null && !Sector.safeParse(s).success) return error(400, "bad_request", `sector no válido; valores: ${Sector.options.join(", ")}`);
+			const missing = c === null ? null : await notLoaded([c]);
+			if (missing) return missing;
 			const category = q.get("category");
 			const res = await deps.rpc("ai_opportunities", {
 				p_city: c,
@@ -1005,6 +1017,8 @@ async function dispatch(route, match, url, deps, client, body) {
 			const list = (q.get("cities") ?? [q.get("a"), q.get("b")].filter(Boolean).join(",")).split(",").map((x) => x.trim()).filter(Boolean);
 			const unique = [...new Set(list)];
 			if (unique.length < 2 || unique.length > 6 || !unique.every((x) => CITY_RE.test(x))) return error(400, "bad_request", "Indica entre 2 y 6 municipios: cities=nerja,torrox (o a=…&b=…)");
+			const missing = await notLoaded(unique);
+			if (missing) return missing;
 			const rows = await Promise.all(unique.map(async (c) => ({
 				city: c,
 				indicators: await deps.rpc("ai_latest_indicators", {
@@ -1026,6 +1040,8 @@ async function dispatch(route, match, url, deps, client, body) {
 			if (!c) return error(400, "bad_request", "Parámetro city obligatorio (p. ej. nerja)");
 			const parsed = parsePlacesQuery(q);
 			if ("error" in parsed) return error(400, "bad_request", parsed.error);
+			const missing = await notLoaded([c]);
+			if (missing) return missing;
 			return {
 				status: 200,
 				body: envelope(await deps.rpc("establishments_search", {
@@ -1037,6 +1053,8 @@ async function dispatch(route, match, url, deps, client, body) {
 		case "zones": {
 			const c = city();
 			if (!c) return error(400, "bad_request", "Parámetro city obligatorio (p. ej. nerja)");
+			const missing = await notLoaded([c]);
+			if (missing) return missing;
 			return {
 				status: 200,
 				body: envelope({
@@ -1066,6 +1084,8 @@ async function dispatch(route, match, url, deps, client, body) {
 			if (sector !== null && !Sector.safeParse(sector).success) return error(400, "bad_request", `sector no válido; valores: ${Sector.options.join(", ")}`);
 			const marked = q.get("include_marked");
 			if (marked !== null && marked !== "true" && marked !== "false") return error(400, "bad_request", "include_marked debe ser true o false");
+			const missing = list && await notLoaded(list);
+			if (missing) return missing;
 			return {
 				status: 200,
 				body: envelope(await deps.rpc("digital_prospects", {

@@ -20,7 +20,7 @@ const FIN_PROJECTS = { items: [
   { id: 'prj_fin1', name: 'Web Rizos (finanzas)', status: 'abierto', statusLabel: 'Abierto', budgetIncomeCents: 120000, budgetCostCents: 80000, source: 'pf-project-manager', externalRef: 'prj_pm1', example: false, updatedAt: '2026-12-22T10:00:00Z', clientName: 'Peluquería', totals: { income: { previsto: 60000, facturado: null, cobrado: 60000 }, expense: { previsto: 20000, estimado: 8000, iaEstimada: null, pagado: 30000 }, resultCash: 30000, resultForecast: 62000, marginForecastPct: 51.7 }, budget: { costForecastPct: 72.5 } },
   { id: 'prj_fin2', name: 'Mantenimiento', status: 'cerrado', statusLabel: 'Cerrado', budgetIncomeCents: null, budgetCostCents: null, source: 'manual', externalRef: null, example: false, updatedAt: '2026-12-20T10:00:00Z', totals: { income: { previsto: null, facturado: null, cobrado: null }, expense: { pagado: null }, resultCash: null }, budget: {} },
 ] }
-const FIN_SUMMARY = { month: '2026-12', total: { income: { cobrado: 60000 }, expense: { pagado: 30000 }, resultCash: 30000, resultForecast: 62000, pendingCollection: null }, current: { resultCash: 30000 }, alerts: [{ severity: 'alta', kind: 'cobro_vencido', text: 'Cobro vencido: Web Rizos', ref: 'prj_fin1' }, { severity: 'media', kind: 'presupuesto_categoria', text: 'Hosting por encima del presupuesto', ref: 'bud_1' }], monthly: [{ month: '2026-11', cobrado: null, pagado: 10000, resultCash: -10000 }, { month: '2026-12', cobrado: 60000, pagado: 20000, resultCash: 40000 }], closedMonths: [], rateConfigured: false }
+const FIN_SUMMARY = { month: '2026-12', total: { income: { cobrado: 60000 }, expense: { pagado: 30000 }, resultCash: 30000, resultForecast: 62000, pendingCollection: null }, current: { resultCash: 30000 }, alerts: [{ severity: 'alta', kind: 'cobro_vencido', text: 'Cobro vencido: Web Rizos', ref: 'prj_fin1' }, { severity: 'media', kind: 'presupuesto_categoria', text: 'Hosting por encima del presupuesto', ref: 'bud_1' }, { severity: 'baja', kind: 'sin_factura', text: 'Ingreso cobrado sin número de factura: Web', ref: 'mov_1' }], monthly: [{ month: '2026-11', cobrado: null, pagado: 10000, resultCash: -10000 }, { month: '2026-12', cobrado: 60000, pagado: 20000, resultCash: 40000 }], closedMonths: [], rateConfigured: false }
 const COM_STATS = { total: 0, byStatus: { nuevo: 0 }, winRate: null, avgScore: null, examples: 0, proposals: 0, actionsPending: 0 }
 const COM_DAILY = { agent: 'pf-commerce', date: '2026-12-22', created: 0, statusChanges: [], topToContact: [], nextStepsDue: [], actionsPendingAuthorization: [], tasks: [] }
 const Q_REVIEWS = { items: [
@@ -75,7 +75,7 @@ test('lee los cuatro agentes (solo GET), unifica el proyecto y copia sus cifras 
   // La serie mensual de PF FINANCE omite el mes sin cobros registrados (sin dato ≠ 0).
   const fs = agent.currentResults({ agent: 'pf-finance', scope: 'global' })[0]
   assert.deepEqual(fs.series.find((s) => s.title === 'Cobrado por mes').points, [{ label: '2026-12', value: 60000 }])
-  assert.deepEqual(fs.items.map((i) => i.text), ['Hosting por encima del presupuesto'])
+  assert.deepEqual(fs.items.map((i) => [i.text, i.severity]), [['Hosting por encima del presupuesto', 'medio'], ['Ingreso cobrado sin número de factura: Web', 'bajo']])
   // PF COMMERCE sin oportunidades: no hay gráfico con barras a cero.
   assert.equal(agent.currentResults({ agent: 'pf-commerce', scope: 'global' }).find((r) => r.kind === 'resumen_comercial').series[0].points.length, 0)
 

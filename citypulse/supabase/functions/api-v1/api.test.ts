@@ -164,6 +164,16 @@ describe('endpoints', () => {
     expect((await call(deps().d, 'GET', '/v1/prospects')).status).toBe(403);
   });
 
+  it('un municipio sin datos se dice con un 404, no con un error interno ni una lista vacía', async () => {
+    const rpc = vi.fn(async (fn: string) => (fn === 'ai_cities' ? [{ id: 'nerja' }, { id: 'torrox' }] : { items: [] }));
+    const { d } = deps({ scopes: ['stats:read', 'places:read', 'compare:read', 'opportunities:read'], rpc });
+    for (const [path, qs] of [['prospects', '?cities=nerja,madrid'], ['places', '?city=madrid'], ['stats', '?city=madrid'], ['zones', '?city=madrid'], ['compare', '?cities=nerja,madrid'], ['opportunities', '?city=madrid']]) {
+      const r = await call(d, 'GET', `/v1/${path}`, undefined, qs);
+      expect(r, path).toMatchObject({ status: 404, body: { error: { code: 'city_not_loaded', message: 'Todavía no hay datos de: madrid. Municipios disponibles: nerja, torrox' } } });
+    }
+    expect((await call(d, 'GET', '/v1/prospects', undefined, '?cities=torrox')).status).toBe(200);
+  });
+
   it('prospects: siguientes páginas, filtro por necesidad/sector e incluir marcados', async () => {
     const { d, rpc } = deps({ scopes: ['places:read'] });
     expect((await call(d, 'GET', '/v1/prospects', undefined, '?cities=nerja&offset=20&need=citas,restauracion&sector=health&include_marked=true')).status).toBe(200);
