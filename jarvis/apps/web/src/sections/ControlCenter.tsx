@@ -4,7 +4,7 @@ import { HouseMap } from '../components/HouseMap';
 import { core, formatEur } from '../lib/api';
 import { DIVISION_LABEL, STATE_TONE } from '../lib/agents';
 import { useCoreData } from '../lib/connection';
-import { actionLabel, isScreenRead, timeAgo } from '../lib/labels';
+import { actionLabel, timeAgo } from '../lib/labels';
 import { openHomeTab } from './Hogar';
 import { day, MEALS } from './hogar/common';
 import { WeatherCard } from './hogar/Tabs2';
@@ -43,7 +43,7 @@ export function ControlCenter({ navigate }: { navigate: Nav }) {
   const { data: tasks } = useCoreData(() => core.board({ open: true }), [], 15_000);
   const { data: audit } = useCoreData(() => core.audit(80), [], 15_000);
   const homeOn = !!house?.zones?.find((z) => z.id === 'home')?.active;
-  const recent = (audit ?? []).filter((a) => !isScreenRead(a.action, a.target));
+  const recent = audit ?? [];
   if (!house?.zones) return null;
   return (
     <div className="space-y-4">

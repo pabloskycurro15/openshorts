@@ -6,6 +6,17 @@
 export const PF_IDS = ['contact-researcher', 'commerce', 'email-writer', 'email-sender', 'project-manager', 'quality', 'research', 'analysis', 'design', 'dev', 'marketing', 'client-support', 'finance', 'reports'] as const;
 export type PfId = (typeof PF_IDS)[number];
 
+/**
+ * Agentes que pueden apoyarse en IA y para qué tipos de trabajo (los nombres son los suyos, de su `modelos.json`).
+ * Los que tienen la lista vacía usan un punto de acceso genérico. PF FINANCE, REPORTS y EMAIL SENDER no usan IA.
+ * PF QUALITY pediría una «segunda opinión» a otro modelo: aquí sería el mismo, pagado dos veces, y no se le ofrece.
+ */
+export const PF_AI: Partial<Record<PfId, string[]>> = {
+  'contact-researcher': [], 'email-writer': [], commerce: ['planificacion', 'analisis', 'propuestas', 'clasificacion', 'complementario', 'economico'],
+  'project-manager': ['planificacion_compleja', 'planificacion_general', 'economica'], quality: ['revision_compleja', 'revision_general', 'comprobacion_sencilla', 'economica'],
+  research: ['resumen'], analysis: ['resumen'], design: ['resumen'], dev: ['resumen'], marketing: ['estrategia', 'redaccion', 'economica'], 'client-support': ['respuesta'],
+};
+
 export interface PfSpec {
   name: string;
   /** Qué hace, para la IA y para la interfaz. */

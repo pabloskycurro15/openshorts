@@ -774,7 +774,12 @@ export interface AutomationView extends AutomationInput {
   nextRunAt: string | null;
   runsToday: number;
   lastRun: AutomationRunView | null;
+  /** Lo que falta para que funcione de verdad (conectores apagados, clave de IA…). Vacío = lista. */
+  missing: string[];
 }
+
+/** Consultas que la interfaz repite sola para refrescarse: quedan en la auditoría, pero no son actividad que enseñar. */
+export const SCREEN_READS: readonly string[] = ['system.info', 'smarthome.devices', 'weather.forecast', 'calendar.events', 'menu.suggest'];
 
 /** Resultado de entender una frase como «cada lunes a las 9 hazme un resumen». */
 export interface ParsedSchedule {

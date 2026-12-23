@@ -265,7 +265,7 @@ Electron. En Node 22 muestra un aviso «experimental» (silenciado); en Node 24 
   plan gratuito lleno (2 proyectos activos) no se crea nada automáticamente.
 - Vigilancia con reglas fijas y explicables (no «IA»): predecibles, sin falsos positivos opacos y sin coste.
 
-## ADR-027 · Azul eléctrico, azul oscuro y modo claro ✅ (petición del usuario, Jarvis Home)
+## ADR-027 · Azul eléctrico, azul oscuro y modo claro ✅ (petición del usuario, Jarvis Home; el acento lo cambia la ADR-039)
 - Sustituye al naranja de la ADR-010. Acento por defecto `#2F7BFF` en oscuro y `#1F5FE0` en claro; el naranja y los
   demás acentos siguen disponibles en Configuración. Quien tenía naranja pasa a azul una sola vez.
 - Tema Oscuro (por defecto), Claro o Automático. Todos los colores son variables CSS; no se escriben a mano.
@@ -331,3 +331,20 @@ Electron. En Node 22 muestra un aviso «experimental» (silenciado); en Node 24 
 - La IA usa una lista cerrada de operaciones por agente. Aprobar, autorizar, registrar permisos o cerrar meses es solo
   de personas; una operación nueva que no esté en la lista se trata igual. Enviar y borrar se confirma siempre.
 - Viene activado porque el usuario pidió conectarlos. Si lo apaga en Conectores, se queda apagado.
+
+## ADR-039 · Vuelve el naranja ✅ (petición del usuario)
+- Acento por defecto `#FF7A1A` sobre azul oscuro, como en la ADR-010. Se quedan los temas Claro y Automático de la
+  ADR-027. Quien tenía el azul pasa a naranja una sola vez; después se respeta lo que elija en Configuración.
+
+## ADR-040 · Los agentes PF usan la IA de JARVIS ✅
+- Una sola clave sirve para JARVIS y para todos los agentes. No se contrata un modelo por agente ni se cambia su código:
+  cada uno habla con una dirección local de JARVIS que imita la API que ya sabía usar.
+- La clave del proveedor nunca sale de JARVIS. El agente solo tiene un token propio que no vale para nada más.
+- Apagado por defecto porque cuesta dinero. Tiene su propio tope mensual, dentro del límite general, y se puede elegir
+  un modelo distinto por agente o dejarlo con plantillas. Si la IA falla o se llega al tope, sigue con su plantilla.
+- PF FINANCE, PF REPORTS y PF EMAIL SENDER no usan IA: sus cifras y sus envíos no deben depender de un modelo.
+
+## ADR-041 · Lo que consulta la pantalla se audita, pero no se enseña como actividad ✅
+- La interfaz pide el estado del equipo cada pocos segundos. Eso enterraba lo importante en Actividad e Historial.
+- La auditoría sigue guardándolo todo. El historial lo oculta y tiene una casilla para verlo.
+- Saber la hora ya no pide permiso: es inofensivo. Consultar el equipo sí lo pide la primera vez.

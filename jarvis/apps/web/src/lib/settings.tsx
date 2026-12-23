@@ -21,15 +21,15 @@ export interface Appearance {
   particles: boolean;
 }
 
-const DEFAULTS: Appearance = { theme: 'dark', accent: 'azul', grid: true, motion: 1, particles: true };
+const DEFAULTS: Appearance = { theme: 'dark', accent: 'naranja', grid: true, motion: 1, particles: true };
 const KEY = 'jarvis.appearance';
-const BLUE_KEY = 'jarvis.appearance.azul';
+const ORANGE_KEY = 'jarvis.appearance.naranja';
 
-/** El naranja era el color de serie, no una elección: al pasar al azul eléctrico (ADR-027) se cambia una sola vez. */
+/** El azul fue el color de serie de la 1.5 y la 1.6, no una elección: al volver al naranja (ADR-039) se cambia una sola vez. */
 function load(): Appearance {
   const saved = readStore<Partial<Appearance>>(KEY, {});
-  if (saved.accent === 'naranja' && !readStore(BLUE_KEY, false)) saved.accent = 'azul';
-  writeStore(BLUE_KEY, true);
+  if (saved.accent === 'azul' && !readStore(ORANGE_KEY, false)) saved.accent = 'naranja';
+  writeStore(ORANGE_KEY, true);
   return { ...DEFAULTS, ...saved };
 }
 
@@ -56,7 +56,7 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
   }, []);
 
   useEffect(() => {
-    const a = ACCENTS[appearance.accent] ?? ACCENTS.azul;
+    const a = ACCENTS[appearance.accent] ?? ACCENTS.naranja;
     const root = document.documentElement;
     root.style.setProperty('--accent', light ? a.light : a.hex);
     root.style.setProperty('--accent-soft', light ? a.light : a.soft);

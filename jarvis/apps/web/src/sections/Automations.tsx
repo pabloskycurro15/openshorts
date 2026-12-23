@@ -99,6 +99,7 @@ export function AutomationsSection() {
       if (!window.confirm(`Activar «${a.name}» concede a esta automatización estos permisos:\n\n${scopes.map((s) => `• ${s}`).join('\n') || '• (ninguno)'}\n\nLo de riesgo alto o crítico seguirá pidiéndote confirmación. ¿Activar?`)) return 'Sin cambios.';
     }
     await core.setAutomationEnabled(a.id, on);
+    if (on && a.missing.length) return `«${a.name}» activada, pero aún no puede funcionar: ${a.missing.join('; ')}.`;
     return on ? `«${a.name}» activada.` : `«${a.name}» desactivada.`;
   });
 
@@ -171,6 +172,7 @@ function AutomationCard({ a, onToggle, onEdit, onRun, onDelete }: { a: Automatio
           ? <><span className="text-muted">{a.action.instructions.slice(0, 160)}{a.action.instructions.length > 160 ? '…' : ''}</span><div className="mt-1">{a.action.tools.join(' · ') || 'sin herramientas extra'}</div></>
           : a.action.steps.map((s, i) => <div key={i}>{i + 1}. {s.tool}</div>)}
       </div>
+      {a.missing.length > 0 && <p className="mt-2 rounded-lg border border-warn/40 bg-warn/8 px-2.5 py-1.5 text-xs text-warn">Para que funcione: {a.missing.join(' · ')}</p>}
       <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-[11px] text-dim">
         {a.enabled && a.nextRunAt && <span>Próxima: {new Date(a.nextRunAt).toLocaleString('es-ES', { weekday: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })}</span>}
         <span>Hoy: {a.runsToday}/{a.maxRunsPerDay}</span>

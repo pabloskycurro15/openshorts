@@ -18,7 +18,7 @@ const PROVIDER_NOTE: Record<string, string> = {
   google: 'Gemini Flash-Lite y Flash gratis con límite diario. Sin tarjeta. Google puede usar estos datos.',
 };
 
-function ProviderCard({ p, onChange }: { p: AiProviderStatus; onChange: (msg: { ok: boolean; text: string }) => void }) {
+export function ProviderCard({ p, onChange }: { p: AiProviderStatus; onChange: (msg: { ok: boolean; text: string }) => void }) {
   const [key, setKey] = useState('');
   const [busy, setBusy] = useState(false);
   const save = async (e: FormEvent) => {

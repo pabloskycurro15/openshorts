@@ -165,6 +165,16 @@ Typecheck OK, lint OK (0 avisos), **409/409 pruebas superadas**.
 - Cierre forzado de JARVIS (`kill -9`) con cuatro agentes encendidos: no queda ninguno.
 - Sin probar: envío real con Resend, CityPulse real, un modelo de IA real dirigiéndolos y un Mac real.
 
+## Recorrido como usuario (2026-12-23, 1.7.0)
+JARVIS completo arrancado con los 14 agentes y un navegador real (Chromium), pulsando cada botón. La IA era un servidor
+simulado que imita la API de Anthropic: comprueba el circuito, no la calidad de las respuestas.
+- Las 17 pantallas a 1400 y 390 px, en oscuro y claro: sin errores, sin desbordes y texto legible.
+- Clave: formato malo, rechazada y buena. Chat: hora, equipo, memoria, tareas, tiempo real de Open-Meteo, automatización,
+  permisos (aprobar, denegar, siempre), parar una respuesta, IA saturada, recargar y límite de gasto agotado.
+- Objetivo al equipo, pendientes, cinco frases y seis plantillas de automatización, piloto, memoria, Hogar con PIN,
+  carpetas y archivos, comandos, 15 conectores sin configurar, modo emergencia, y cerrar y volver a abrir JARVIS.
+- Agentes PF: clave, agencia, precios, IA, los 14 paneles, un proyecto y un correo redactado con IA simulada.
+
 ## No probado todavía
 - **La imagen de Docker**: no hay motor de Docker en este entorno, así que no se ha construido.
 - **Telegram, CityPulse y Órbita reales**: probados contra simuladores.

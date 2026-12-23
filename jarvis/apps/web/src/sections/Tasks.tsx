@@ -125,7 +125,7 @@ export function TasksSection() {
               className="w-full rounded-lg border border-navy-600 bg-navy-900 px-3 py-2 text-sm outline-none focus:border-accent" />
             <div className="grid grid-cols-2 gap-2">
               <label className="text-xs text-muted">Para<select value={division} onChange={(e) => setDivision(e.target.value as typeof division)} className={`mt-1 ${inputCls}`}>
-                <option value="">Que decida JARVIS</option><option value="pf">JARVIS PF</option>{homeOn && <><option value="home">JARVIS HOME</option><option value="both">Los dos</option></>}
+                <option value="">Automático</option><option value="pf">JARVIS PF</option>{homeOn && <><option value="home">JARVIS HOME</option><option value="both">Los dos</option></>}
               </select></label>
               <label className="text-xs text-muted">Prioridad<select value={priority} onChange={(e) => setPriority(e.target.value as TaskPriority)} className={`mt-1 ${inputCls}`}>{(['high', 'normal', 'low'] as const).map((p) => <option key={p} value={p}>{PRIORITY_LABEL[p]}</option>)}</select></label>
             </div>

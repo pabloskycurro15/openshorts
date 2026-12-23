@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import type { AuditEntry, Principal } from '@jarvis/shared';
+import { SCREEN_READS, type AuditEntry, type Principal } from '@jarvis/shared';
 import type { Database } from '../storage/db';
 import type { EventBus } from '../kernel/events';
 
@@ -78,11 +78,11 @@ export class AuditLog {
     })();
   }
 
-  list(opts: { limit?: number; beforeSeq?: number } = {}): AuditEntry[] {
+  list(opts: { limit?: number; beforeSeq?: number; hideScreenReads?: boolean } = {}): AuditEntry[] {
     const limit = Math.min(Math.max(opts.limit ?? 50, 1), 500);
     const rows = this.db
-      .prepare('SELECT * FROM audit_log WHERE seq < ? ORDER BY seq DESC LIMIT ?')
-      .all(opts.beforeSeq ?? Number.MAX_SAFE_INTEGER, limit) as Row[];
+      .prepare(`SELECT * FROM audit_log WHERE seq < ? ${opts.hideScreenReads ? `AND NOT (action = 'tool.invoke' AND outcome = 'success' AND principal_kind = 'user' AND target IN (${SCREEN_READS.map(() => '?').join(',')}))` : ''} ORDER BY seq DESC LIMIT ?`)
+      .all(opts.beforeSeq ?? Number.MAX_SAFE_INTEGER, ...(opts.hideScreenReads ? SCREEN_READS : []), limit) as Row[];
     return rows.map(toEntry);
   }
 

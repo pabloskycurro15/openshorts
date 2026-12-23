@@ -56,6 +56,9 @@ function splitScope(s: string): [string, string | undefined] {
   return i === -1 ? [s, undefined] : [s.slice(0, i), s.slice(i + 1)];
 }
 
+/** Inofensivo y sin datos de nadie: saber la hora no necesita permiso (sin ella no se entiende ni «mañana»). */
+const ALWAYS = new Set<string>(['system.time.read']);
+
 const LOCKDOWN_KEY = 'security.lockdown';
 
 /**
@@ -86,6 +89,7 @@ export class PermissionEngine {
     let needsAsk = highRisk;
     const missing: string[] = [];
     for (const scope of req.scopes) {
+      if (ALWAYS.has(scope) && req.risk === 'low' && !req.sideEffects) continue;
       const g = grants.find((gr) => scopeMatches(gr.scope, scope));
       if (!g) {
         if (req.interactive) {

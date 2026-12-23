@@ -1,17 +1,21 @@
 import { useState, type FormEvent } from 'react';
-import { Building, Check, Circle, ExternalLink, KeyRound, Tags, Trash2, Users } from 'lucide-react';
-import { core } from '../lib/api';
+import type { AiStatus } from '@jarvis/shared';
+import { Brain, Building, Check, Circle, ExternalLink, KeyRound, Tags, Trash2, Users } from 'lucide-react';
+import { core, formatUsd } from '../lib/api';
 import { useCoreData } from '../lib/connection';
 import { timeAgo } from '../lib/labels';
 import { inputCls } from '../sections/hogar/common';
+import { ProviderCard } from '../sections/AiSettings';
 import { Badge, Button, Empty, ErrorNote, Panel } from './ui';
 
 interface PfAgent { id: string; name: string; role: string; missing: string[]; installed: boolean; running: boolean; starting: boolean; busy: boolean; lastError: string | null }
 interface Service { id: string; name: string | { es?: string }; description: string | { es?: string }; price: string | null }
 interface Agency { name?: string; senderName?: string; senderRole?: string; email?: string; phone?: string; website?: string; services?: Service[] }
+interface PfAi { on: boolean; model: string; perAgent: Record<string, string>; monthlyUsd: number; uses: string[]; spentUsd: number; byAgent: Record<string, number>; error: { at: string; from: string; text: string } | null }
 interface Status {
   on: boolean; agents: PfAgent[]; keys: Record<string, string>; notices: { at: string; from: string; title: string; needsYou: boolean }[];
   agency: Agency | null; prices: Record<string, { min?: number; max?: number }> | null; units: Record<string, string>; citypulse: boolean; realSending: boolean; pdf: boolean;
+  ai: PfAi;
 }
 const SERVICE_NAME: Record<string, string> = { web: 'Página web', reservas: 'Sistema de reservas', app: 'Aplicación', automatizacion: 'Automatización', asistente: 'Asistente con IA', digitalizacion: 'Digitalización' };
 type Act = (name: string, body: Record<string, unknown>, ok: string) => Promise<boolean>;
@@ -47,6 +51,7 @@ export function PfAgents({ navigate }: { navigate: (id: string) => void }) {
     ['Tus precios', !!data.prices, data.prices ? `${Object.keys(data.prices).length} servicios` : 'Sin ellos, las propuestas van sin presupuesto'],
     ['CityPulse', data.citypulse, data.citypulse ? 'Conectado' : 'Para buscar negocios. Se activa en Conectores'],
     ['Envío real de correos', data.realSending, data.realSending ? 'Con Resend' : 'Ahora los envíos son simulados. Se activa en Conectores → Agentes PF'],
+    ['IA para los agentes', data.ai.on, data.ai.on ? 'Encendida' : 'Opcional: sin ella trabajan con reglas y plantillas'],
     ['Informes en PDF', data.pdf, data.pdf ? 'Con tu navegador' : 'Instala Google Chrome para tenerlos'],
   ];
   return (
@@ -83,10 +88,66 @@ export function PfAgents({ navigate }: { navigate: (id: string) => void }) {
           {data.notices.length ? <ul className="space-y-2">{data.notices.map((n, i) => <li key={`${n.at}-${i}`} className="text-sm"><div className="flex flex-wrap items-center gap-2"><span className="min-w-0 flex-1 break-words text-ink">{n.title}</span>{n.needsYou && <Badge tone="warn">Revísalo</Badge>}</div><div className="text-xs text-dim">{nameOf(n.from)} · {timeAgo(n.at)}</div></li>)}</ul> : <Empty>Cuando un agente termine algo, lo verás aquí.</Empty>}
         </Panel>
       </div>
+      <AgentsAi key={`ia-${JSON.stringify([data.ai.on, data.ai.model, data.ai.perAgent, data.ai.monthlyUsd])}`} ai={data.ai} nameOf={nameOf} act={act} />
       <Keys act={act} mine={mine} adult={data.keys['email-sender:adulto']} />
-      <AgencyForm key={JSON.stringify(data.agency)} agency={data.agency} act={act} />
-      <Prices key={JSON.stringify(data.prices)} prices={data.prices} units={data.units} act={act} />
+      <AgencyForm key={`agencia-${JSON.stringify(data.agency)}`} agency={data.agency} act={act} />
+      <Prices key={`precios-${JSON.stringify(data.prices)}`} prices={data.prices} units={data.units} act={act} />
     </div>
+  );
+}
+
+/** Orden en que se propone un modelo al encenderla: buen texto a precio medio primero; el gratuito de Google, el último. */
+const PREFER = ['claude-sonnet-5-5', 'gpt-6.1-terra', 'claude-opus-5-5', 'claude-haiku-5-5', 'local'];
+/** Claves de los modelos (las mismas que usa JARVIS), qué modelo usa cada agente y su tope de gasto. */
+function AgentsAi({ ai, nameOf, act }: { ai: PfAi; nameOf: (id: string) => string; act: Act }) {
+  const { data: s, refresh } = useCoreData(() => core.aiStatus(), []);
+  const [on, setOn] = useState(ai.on);
+  const [chosen, setChosen] = useState(ai.model);
+  const [per, setPer] = useState(ai.perAgent);
+  const [limit, setLimit] = useState(String(ai.monthlyUsd));
+  const [note, setNote] = useState<{ ok: boolean; text: string } | null>(null);
+  if (!s) return <Panel title="IA de los agentes" icon={Brain}><p className="text-sm text-muted">Cargando…</p></Panel>;
+  const ready = new Set<string>(s.providers.filter((p) => p.configured).map((p) => p.id));
+  const usable = s.models.filter((m) => ready.has(m.provider));
+  const model = chosen || [...PREFER, ...usable.map((m) => m.id)].find((id) => usable.some((m) => m.id === id)) || '';
+  const price = (m: AiStatus['models'][number]) => (m.provider === 'ollama' ? 'en tu equipo' : m.price.output === 0 ? 'gratis' : `${m.price.input} $ / ${m.price.output} $ por millón de tokens`);
+  const options = s.models.map((m) => <option key={m.id} value={m.id} disabled={!ready.has(m.provider)}>{m.label} · {ready.has(m.provider) ? price(m) : 'falta la clave'}</option>);
+  const google = [model, ...Object.values(per)].some((id) => s.models.find((m) => m.id === id)?.provider === 'google');
+  const cap = Number(limit.trim().replace(',', '.'));
+  const badCap = !limit.trim() || !Number.isFinite(cap) || cap < 0;
+  return (
+    <Panel title="IA de los agentes" icon={Brain}>
+      <p className="mb-4 max-w-3xl text-sm text-muted">No hace falta contratar una IA por agente: pones una clave y sirve para JARVIS y para todos. Son las mismas claves de Configuración → Cerebro IA. Una suscripción de Claude, ChatGPT o Gemini no vale; hace falta una clave de API, que se paga por uso.</p>
+      <h3 className="mb-2 text-xs tracking-wider text-dim uppercase">1. Las claves</h3>
+      <div className="grid grid-cols-1 gap-3 lg:grid-cols-3">
+        {s.providers.filter((p) => p.id !== 'ollama').map((p) => <ProviderCard key={p.id} p={p} onChange={(m) => { setNote(m); void refresh(); }} />)}
+      </div>
+      {note && <p role="status" className={`mt-2 text-sm ${note.ok ? 'text-ok' : 'text-danger'}`}>{note.text}</p>}
+      <form className="mt-5 space-y-4" onSubmit={(e) => { e.preventDefault(); void act('saveAi', { on, model, perAgent: per, monthlyUsd: cap }, on ? 'IA de los agentes encendida.' : 'IA de los agentes apagada: usan reglas y plantillas.'); }}>
+        <h3 className="text-xs tracking-wider text-dim uppercase">2. Los agentes</h3>
+        <label className="flex cursor-pointer items-start gap-3 text-sm"><input type="checkbox" className="mt-1 accent-[var(--accent)]" checked={on} disabled={!usable.length && !on} onChange={(e) => setOn(e.target.checked)} />
+          <span>Dejar que los agentes usen IA<span className="block text-xs text-muted">{usable.length ? 'Para redactar y planificar mejor. Apagada, trabajan con reglas y plantillas, sin gastar.' : 'Primero pon una clave arriba, o una IA local en Configuración.'}</span></span></label>
+        {on && <>
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-[2fr_1fr]">
+            <label className="block text-xs text-muted">Modelo para todos<select className={`mt-1 ${inputCls}`} value={model} onChange={(e) => setChosen(e.target.value)}>{options}</select></label>
+            <label className="block text-xs text-muted">Tope al mes entre todos ($)<input inputMode="decimal" className={`mt-1 ${inputCls}`} value={limit} onChange={(e) => setLimit(e.target.value)} aria-invalid={badCap} /></label>
+          </div>
+          <p className="text-xs text-dim">Este tope va dentro del límite mensual de JARVIS ({formatUsd(s.settings.monthlyLimitUsd)}). Al llegar a él, los agentes siguen con plantillas.</p>
+          {google && <p className="text-xs text-warn">Gemini gratis: Google puede usar lo que reciba, incluidos los datos de tus clientes, para mejorar sus productos.</p>}
+          <details><summary className="cursor-pointer text-sm text-muted hover:text-ink">Elegir un modelo distinto para cada agente</summary>
+            <ul className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+              {ai.uses.map((id) => <li key={id}><label className="block text-xs text-muted">{nameOf(id)}{(ai.byAgent[id] ?? 0) > 0 && <span className="text-dim"> · {formatUsd(ai.byAgent[id]!)} este mes</span>}
+                <select className={`mt-1 ${inputCls}`} value={id in per ? per[id] || 'off' : ''} onChange={(e) => { const next = { ...per }; if (e.target.value === '') delete next[id]; else next[id] = e.target.value === 'off' ? '' : e.target.value; setPer(next); }}>
+                  <option value="">El de todos</option><option value="off">Sin IA (plantillas)</option>{options}
+                </select></label></li>)}
+            </ul>
+          </details>
+        </>}
+        {ai.on && <p className="text-xs text-muted">Gastado este mes por los agentes: <span className="font-mono text-ink">{formatUsd(ai.spentUsd)}</span></p>}
+        {ai.on && ai.error && <p role="alert" className="text-xs text-danger">{nameOf(ai.error.from)} no pudo usar la IA {timeAgo(ai.error.at)} y siguió con su plantilla: {ai.error.text}</p>}
+        <Button type="submit" tone="accent" disabled={on && (!model || badCap)}>Guardar</Button>
+      </form>
+    </Panel>
   );
 }
 

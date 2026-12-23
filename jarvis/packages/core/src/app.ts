@@ -65,7 +65,7 @@ import { SecurityMonitor } from './security/monitor';
 import { VideoStudio, createProgramTools } from './video/studio';
 import { nodePlatform } from './control/platform';
 
-export const VERSION = '1.6.0';
+export const VERSION = '1.7.0';
 
 export interface Jarvis {
   version: string;
@@ -215,6 +215,7 @@ export function createJarvis(config: JarvisConfig, opts: { dbFile?: string; extr
   if (opts.fetch) capabilities.fetchImpl = opts.fetch;
   for (const t of capabilities.toolsAll()) tools.register(t);
   const automations = new AutomationManager(db, tools, permissions, audit, bus, ai, loopDeps, logger, lease);
+  automations.connectorOff = (ref) => connectors.offName(ref);
   for (const t of createAutomationTools(automations, bus)) tools.register(t);
   const proactive = {
     paused: () => getSetting(db, 'proactive.paused') === 'true',
@@ -255,7 +256,7 @@ export function createJarvis(config: JarvisConfig, opts: { dbFile?: string; extr
     const key = vault.get('connector.citypulse.apiKey');
     return c.__enabled === 'true' && c.baseUrl && key ? { url: c.baseUrl.replace(/\/+$/, '').replace(/\/v1$/, ''), key } : null;
   };
-  for (const c of opts.connectors ?? [googleConnector(), spotifyConnector(), phone.def(), whatsappConnector(), telegramConnector(), githubConnector(), netlifyConnector(), openshortsConnector(), vintedConnector(), adobe.def(), orbita.def(), bovedaConnector(), citypulseConnector(), pfConnector({ dir: config.pfDir, citypulse }), homeAssistantConnector(() => home.active())]) connectors.register(c);
+  for (const c of opts.connectors ?? [googleConnector(), spotifyConnector(), phone.def(), whatsappConnector(), telegramConnector(), githubConnector(), netlifyConnector(), openshortsConnector(), vintedConnector(), adobe.def(), orbita.def(), bovedaConnector(), citypulseConnector(), pfConnector({ dir: config.pfDir, citypulse, ai }), homeAssistantConnector(() => home.active())]) connectors.register(c);
 
   const core = { kind: 'core', id: 'kernel' } as const;
   const self: Jarvis = {

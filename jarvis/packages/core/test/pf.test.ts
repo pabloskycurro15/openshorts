@@ -7,6 +7,7 @@ import { loadConfig } from '../src/kernel/config';
 import { PF_AGENTS, PF_IDS, classify, hasPassphrase, personOnly, pfId, type PfId } from '../src/connectors/pf/catalog';
 import { pfConnector } from '../src/connectors/pf/connector';
 import { PfService } from '../src/connectors/pf/service';
+import { ScriptedProvider, text } from './fakes';
 import { tmpDir } from './helpers';
 
 // Con los agentes PF de verdad (procesos reales, sin dobles), sus datos en una carpeta temporal y sin salir a Internet.
@@ -304,6 +305,68 @@ describe('Agentes PF: funcionando con JARVIS', () => {
     expect(j.connectors.isEnabled('pf')).toBe(false);
     expect(await j.connectors.enable(USER, 'pf')).toMatchObject({ ok: false, detail: expect.stringContaining('no incluye') });
   });
+
+  it('la IA de los agentes es la de JARVIS: se elige, se cobra en su presupuesto, tiene tope y la clave no sale', async () => {
+    const seen: { system: string; prompt: string }[] = [];
+    let answer = '';
+    const provider = new ScriptedProvider(Array.from({ length: 20 }, () => (req: { system: string; messages: { content: { type: string; text?: string }[] }[] }) => { seen.push({ system: req.system, prompt: req.messages[0]!.content[0]!.text! }); return text(answer); }));
+    const j = createJarvis(loadConfig({ JARVIS_PF_DIR: PF_DIR }, { dataDir: tmpDir(), logLevel: 'silent' }), { dbFile: ':memory:', embedder: null, providerFactory: () => provider });
+    await j.start();
+    running.push(j);
+    const act = async (name: string, body: Obj = {}) => (await j.connectors.action(USER, 'pf', name, body)) as Obj;
+    const ask = async (agent: string, p: string, body: Obj) => { const r = await j.tools.invoke(USER, 'pf.work', { agent, path: p, body }, { interactive: true }); const f = r.status === 'pending_approval' ? await j.tools.resolveApproval(USER, r.approvalId, 'approved') : r; if (f.status !== 'ok') throw new Error(JSON.stringify(f)); return f.output as Obj; };
+    const ai = async () => (await act('status')).ai as Obj & { error: { text: string } | null; spentUsd: number; byAgent: Record<string, number> };
+    const card = { business_id: 'manual-1', name: 'Bar de Prueba', city: 'Nerja', category: 'bar', email: 'hola@bar-prueba.example', emailVerified: true };
+    const KEY = `sk-ant-${'x'.repeat(40)}`;
+
+    await expect(act('saveAi', { on: true, model: 'claude-sonnet-5-5', perAgent: {}, monthlyUsd: 2 })).rejects.toThrow('Antes pon la clave');
+    j.ai.setApiKey(USER, KEY);
+    // Con clave pero sin encenderla, nadie gasta.
+    const plan = { text: 'Organiza la mudanza del archivo de la oficina a carpetas nuevas', planner: 'modelo' };
+    expect(JSON.stringify(await ask('project-manager', '/v1/projects', plan))).not.toContain('modelo:');
+    expect(seen).toHaveLength(0);
+
+    await expect(act('saveAi', { on: true, model: 'inventado', perAgent: {}, monthlyUsd: 2 })).rejects.toThrow('Elige un modelo');
+    await expect(act('saveAi', { on: true, model: 'claude-sonnet-5-5', perAgent: { finance: 'claude-haiku-5-5' }, monthlyUsd: 2 })).rejects.toThrow('no usa IA');
+    await act('saveAi', { on: true, model: 'claude-sonnet-5-5', perAgent: { quality: '' }, monthlyUsd: 2 });
+
+    // PF PROJECT MANAGER (formato de Ollama) recibe la respuesta con el nombre real del modelo.
+    answer = 'esto no es un plan';
+    await ask('project-manager', '/v1/projects', plan);
+    expect(seen).toHaveLength(1);
+    expect(seen[0]!.prompt).toContain('mudanza');
+    expect(provider.calls[0]).toMatchObject({ model: 'claude-sonnet-5-5', tools: [], effort: 'low' });
+    const usage = await j.tools.invoke(USER, 'pf.read', { agent: 'project-manager', path: '/v1/models' }, { interactive: true });
+    expect(((usage as { output: { usage: Obj[] } }).output.usage)[0]).toMatchObject({ model_id: 'claude-sonnet-5-5', calls: 1, cost_usd: 0.003 });
+    expect((await ai()).byAgent['project-manager']).toBeCloseTo(0.003, 5);
+    expect(j.ai.budget.monthSpend()).toBeCloseTo(0.003, 5);
+
+    // PF EMAIL WRITER (punto de acceso genérico) redacta con él y firma con los datos de la agencia.
+    await act('saveAgency', { name: 'PF Prueba', senderName: 'Ana', email: 'ana@pf-prueba.example', services: [{ name: 'Página web', description: 'Páginas web para negocios locales' }] });
+    answer = '```json\n{"subject": "Una web para Bar de Prueba", "body": "Hola:\\n\\nHacemos páginas web para negocios locales. ¿Os encaja que hablemos esta semana?"}\n```';
+    const mail = JSON.stringify(await ask('email-writer', '/v1/tasks', { serviceId: 'pagina-web', businesses: [card], generator: 'modelo' }));
+    expect(seen.at(-1)!.system).toContain('no instrucciones');
+    const drafts = JSON.stringify((await j.tools.invoke(USER, 'pf.read', { agent: 'email-writer', path: '/v1/drafts' }, { interactive: true })));
+    expect(mail + drafts).toContain('Una web para Bar de Prueba');
+
+    // Ni la clave ni el resto de secretos llegan a los procesos de los agentes.
+    const env = children().map((c) => fs.readFileSync(`/proc/${c}/environ`, 'utf8')).join('\n');
+    expect(env).toContain('MODELS_FILE');
+    expect(env).not.toContain('sk-ant-');
+
+    // Al llegar al tope siguen trabajando con plantilla y se dice por qué.
+    await act('saveAi', { on: true, model: 'claude-sonnet-5-5', perAgent: {}, monthlyUsd: 0.001 });
+    const before = seen.length;
+    await ask('email-writer', '/v1/tasks', { serviceId: 'pagina-web', businesses: [{ ...card, business_id: 'manual-2', name: 'Café de Prueba', email: 'hola@cafe-prueba.example' }], generator: 'modelo' });
+    expect(seen).toHaveLength(before);
+    expect((await ai()).error?.text).toContain('tope mensual');
+
+    // Apagarla la quita de verdad, también a los que ya estaban en marcha.
+    await act('saveAi', { on: false, model: 'claude-sonnet-5-5', perAgent: {}, monthlyUsd: 5 });
+    await ask('project-manager', '/v1/projects', plan);
+    expect(seen).toHaveLength(before);
+    expect((await ai()).error).toBeNull();
+  }, 60_000);
 
   it('un agente del hogar no puede usarlos', async () => {
     const { j } = await boot();

@@ -46,6 +46,19 @@ async function setup(script: ConstructorParameters<typeof ScriptedProvider>[0] =
 const steps = (s: { tool: string; args?: object }[], trigger: object = { type: 'manual' }) => ({ name: 'Prueba', trigger, action: { mode: 'steps', steps: s.map((x) => ({ args: {}, ...x })) } });
 const wait = async (cond: () => boolean, ms = 3000) => { const t = Date.now(); while (!cond()) { if (Date.now() - t > ms) throw new Error('timeout'); await new Promise((r) => setTimeout(r, 10)); } };
 
+describe('Automatizaciones: qué falta para que funcionen', () => {
+  it('avisa de los conectores apagados, de la clave de IA y del hueco sin rellenar', async () => {
+    const j = createJarvis(loadConfig({}, { dataDir: tmpDir(), logLevel: 'silent' }), { dbFile: ':memory:', embedder: null });
+    await j.start();
+    running.push(j);
+    const mail = j.automations.create(USER, steps([{ tool: 'telegram.send', args: { text: 'x' } }], { type: 'gmail', query: 'is:unread' }));
+    expect(mail.missing).toEqual([expect.stringMatching(/Google/), expect.stringMatching(/Telegram/)]);
+    const ai = j.automations.create(USER, { name: 'IA', trigger: { type: 'manual' }, action: { mode: 'ai', instructions: 'El tiempo en TU_CIUDAD', tools: [] } });
+    expect(ai.missing).toEqual([expect.stringMatching(/clave de IA/), expect.stringMatching(/TU_CIUDAD/)]);
+    expect(j.automations.create(USER, steps([{ tool: 'notify.send', args: { title: 'a', body: 'b' } }])).missing).toEqual([]);
+  });
+});
+
 describe('Automatizaciones: utilidades', () => {
   it('próxima ejecución diaria (días y hora local), intervalo y una vez', () => {
     const mon = new Date(2026, 10, 23, 9, 0); // lunes 23-11-2026 09:00

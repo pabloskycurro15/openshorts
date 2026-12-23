@@ -2,8 +2,11 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { z } from 'zod';
 import { defineTool, type ToolDefinition } from '../../tools/registry';
+import type { AIService } from '../../ai/service';
+import { monthStart } from '../../ai/budget';
+import { costUsd } from '../../ai/pricing';
 import type { ConnectorCtx, ConnectorDef } from '../framework';
-import { PF_AGENTS, PF_IDS, classify, hasPassphrase, pfId, type PfId } from './catalog';
+import { PF_AGENTS, PF_AI, PF_IDS, classify, hasPassphrase, pfId, type PfId } from './catalog';
 import { PfError, PfService } from './service';
 
 const MAX_TEXT = 40_000;
@@ -11,6 +14,10 @@ const WAIT_MS = 45_000;
 const OPEN_LIST = 60;
 /** Servicios que PF COMMERCE sabe presupuestar y en qué se cobran. */
 export const PF_PRICES = { web: 'proyecto', reservas: 'mes', app: 'proyecto', automatizacion: 'proyecto', asistente: 'mes', digitalizacion: 'proyecto' } as const;
+
+/** IA de los agentes: apagada hasta que el usuario la enciende, con un modelo común, excepciones por agente y su tope. */
+interface PfAi { on: boolean; model: string; perAgent: Partial<Record<PfId, string>>; monthlyUsd: number }
+const NO_AI: PfAi = { on: false, model: '', perAgent: {}, monthlyUsd: 2 };
 
 interface Notice { at: string; from: PfId; kind: 'result' | 'assignment'; title: string; needsYou: boolean; data: Record<string, unknown> }
 
@@ -72,7 +79,7 @@ function guide(id: PfId, api: Schema) {
 }
 
 /** Los agentes PF como un conector más: activado, JARVIS los arranca cuando hacen falta y les encarga trabajo. */
-export function pfConnector(o: { dir?: string; citypulse?: () => { url: string; key: string } | null; idleMs?: number } = {}): ConnectorDef {
+export function pfConnector(o: { dir?: string; citypulse?: () => { url: string; key: string } | null; idleMs?: number; ai?: AIService } = {}): ConnectorDef {
   let svc: PfService | null = null;
   let ctx: ConnectorCtx;
   let off: (() => void) | null = null;
@@ -82,8 +89,48 @@ export function pfConnector(o: { dir?: string; citypulse?: () => { url: string; 
   const list = <T>(c: ConnectorCtx, key: string): T[] => { try { return JSON.parse(c.get(key) ?? '[]') as T[]; } catch { return []; } };
   const keys = (c: ConnectorCtx) => { try { return JSON.parse(c.get('keys') ?? '{}') as Record<string, string>; } catch { return {}; } };
 
+  // ── IA de los agentes: el cerebro de JARVIS, con su clave y su presupuesto ──
+  const aiCfg = (c: ConnectorCtx): PfAi => { try { return { ...NO_AI, ...(JSON.parse(c.get('ai') ?? '{}') as Partial<PfAi>) }; } catch { return NO_AI; } };
+  const aiModel = (c: ConnectorCtx, id: PfId): string => { const cfg = aiCfg(c); return cfg.on && PF_AI[id] ? (cfg.perAgent[id] ?? cfg.model) : ''; };
+  const spentBy = (id: PfId) => o.ai?.budget.spentBy(`pf:${id}`, monthStart()) ?? 0;
+  const spent = () => PF_IDS.reduce((t, id) => t + spentBy(id), 0);
+  const aiEnv = (id: PfId): Record<string, string> => {
+    const model = aiModel(ctx, id);
+    const m = model ? o.ai?.catalogue().find((x) => x.id === model) : null;
+    if (!m) return {};
+    const roles = PF_AI[id]!;
+    if (!roles.length) return { PF_AI: '1' };
+    const key = m.id.replace(/[^\w.-]/g, '_');
+    const file = path.join(root(ctx), id, `modelos-${key}.json`);
+    const wanted = { models: [{ id: key, provider: 'ollama', model: m.id, label: `${m.label} (a través de JARVIS)`, inputPerM: m.price.input, outputPerM: m.price.output }], roles: Object.fromEntries(roles.map((r) => [r, [key]])) };
+    if (JSON.stringify(readJson(file)) !== JSON.stringify(wanted)) writeJson(file, wanted);
+    const limit = String(aiCfg(ctx).monthlyUsd);
+    return { MODELS_FILE: file, USE_MODELS: '1', MODELS_FOR_PROPOSALS: '1', MODEL_TIMEOUT_S: '120', MODEL_BUDGET_DAILY_USD: limit, MODEL_BUDGET_MONTHLY_USD: limit, MODEL_BUDGET_TASK_USD: '0.25', MODEL_BUDGET_PROJECT_USD: '0.25' };
+  };
+  const think = async (id: PfId, system: string, prompt: string, signal: AbortSignal) => {
+    try {
+      const model = aiModel(ctx, id);
+      if (!o.ai || !model) throw new Error('La IA de este agente está desactivada');
+      const found = o.ai.pick(model);
+      if (!found) throw new Error('Falta la clave del modelo elegido para los agentes');
+      const paid = found.model.price.output > 0;
+      if (paid && o.ai.budget.state().blocked) throw new Error('Se ha llegado al límite de gasto mensual de JARVIS');
+      if (paid && spent() >= aiCfg(ctx).monthlyUsd) throw new Error('Se ha llegado al tope mensual de IA de los agentes');
+      const r = await found.provider.runTurn({ model, system, messages: [{ role: 'user', content: [{ type: 'text', text: prompt }] }], tools: [], effort: 'low', signal });
+      const served = found.provider.models.find((m) => m.id === r.servedModel) ?? found.model;
+      o.ai.budget.record({ conversationId: `pf:${id}`, provider: found.provider.id, model: r.servedModel, usage: r.usage, costUsd: costUsd(served, r.usage) });
+      if (r.stopReason === 'refusal') throw new Error('El modelo no ha querido responder');
+      if (ctx.get('aiError')) ctx.set('aiError', '');
+      return { text: r.message.content.map((b) => (b.type === 'text' ? b.text : '')).join(''), inputTokens: r.usage.inputTokens + r.usage.cacheReadTokens + r.usage.cacheWriteTokens, outputTokens: r.usage.outputTokens };
+    } catch (e) {
+      // El agente sigue con sus plantillas; aquí queda dicho por qué, para que no parezca que ha usado IA.
+      if (!signal.aborted) ctx.set('aiError', JSON.stringify({ at: new Date().toISOString(), from: id, text: (e as Error).message.slice(0, 300) }));
+      throw e;
+    }
+  };
+
   const env = (id: PfId): Record<string, string> => {
-    const out: Record<string, string> = {};
+    const out: Record<string, string> = aiEnv(id);
     const cp = id === 'contact-researcher' || id === 'research' ? o.citypulse?.() : null;
     if (cp) Object.assign(out, { CITYPULSE_API_URL: cp.url, [id === 'research' ? 'CITYPULSE_API_TOKEN' : 'CITYPULSE_API_KEY']: cp.key });
     if (id === 'commerce' || id === 'reports') { const b = browser(); if (b) out.PDF_BROWSER = b; }
@@ -198,6 +245,7 @@ export function pfConnector(o: { dir?: string; citypulse?: () => { url: string; 
     email: z.string().trim().email('El correo de contacto no es válido').max(200), phone: z.string().trim().max(40).default(''), website: z.string().trim().max(200).default(''),
     services: z.array(z.object({ id: z.string().trim().max(40).default(''), name: z.string().trim().min(1, 'Cada servicio necesita un nombre').max(120), description: z.string().trim().min(1, 'Cada servicio necesita una descripción').max(600), price: z.string().trim().max(120).default('') })).min(1, 'Añade al menos un servicio').max(20),
   });
+  const Ai = z.object({ on: z.boolean(), model: z.string().max(120).default(''), perAgent: z.record(z.string().max(40), z.string().max(120)).default({}), monthlyUsd: z.number('Escribe el tope mensual').min(0).max(1000) });
   const Price = z.object({ min: z.number().min(0).max(1_000_000), max: z.number().min(0).max(1_000_000) }).refine((p) => p.max >= p.min, 'El precio máximo no puede ser menor que el mínimo');
   const parse = <S extends z.ZodType>(s: S, v: unknown): z.infer<S> => { const r = s.safeParse(v); if (!r.success) throw new Error(r.error.issues[0]?.message ?? 'Datos no válidos'); return r.data; };
   const slug = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40);
@@ -222,7 +270,7 @@ export function pfConnector(o: { dir?: string; citypulse?: () => { url: string; 
     async start(c) {
       ctx = c;
       if (!o.dir) throw new Error('Esta instalación de JARVIS no incluye los agentes PF');
-      const s = new PfService({ dir: o.dir, dataDir: root(c), logger: c.logger, env, onNotice: notice, blocked: c.lockdown, idleMs: o.idleMs, onBusy: (ids) => c.set('busy', JSON.stringify(ids)) });
+      const s = new PfService({ dir: o.dir, dataDir: root(c), logger: c.logger, env, onNotice: notice, think, blocked: c.lockdown, idleMs: o.idleMs, onBusy: (ids) => c.set('busy', JSON.stringify(ids)) });
       await s.open();
       svc = s;
       off = c.bus.on('emergency.changed', ({ lockdown }) => { if (lockdown) void s.stopAll(); });
@@ -245,6 +293,7 @@ export function pfConnector(o: { dir?: string; citypulse?: () => { url: string; 
       status: async (c) => ({
         on: !!svc, agents: overview(c), keys: keys(c), notices: list<Notice>(c, 'inbox').slice(0, 20),
         agency: readJson(agencyFile(c)), prices: (readJson(servicesFile(c))?.services as Schema | undefined) ?? null, units: PF_PRICES,
+        ai: { ...aiCfg(c), uses: PF_IDS.filter((id) => PF_AI[id]), spentUsd: spent(), byAgent: Object.fromEntries(PF_IDS.filter((id) => PF_AI[id]).map((id) => [id, spentBy(id)])), error: ((): unknown => { try { return JSON.parse(c.get('aiError') || 'null'); } catch { return null; } })() },
         citypulse: !!o.citypulse?.(), realSending: !!(c.get('resendKey') && c.get('senderFrom')), pdf: !!browser(),
       }),
       start: async (_c, b) => { await live().ensure(one(b)); return { ok: true }; },
@@ -273,6 +322,24 @@ export function pfConnector(o: { dir?: string; citypulse?: () => { url: string; 
           }
         }
         return { done, failed };
+      },
+      /** Qué modelo usa cada agente y cuánto pueden gastar entre todos. Se aplica a cada uno la próxima vez que se usa. */
+      saveAi: async (c, b) => {
+        const v = parse(Ai, b);
+        const known = new Set(o.ai?.catalogue().map((m) => m.id));
+        const perAgent: PfAi['perAgent'] = {};
+        for (const [id, m] of Object.entries(v.perAgent)) {
+          if (!(id in PF_AI)) throw new Error('Ese agente no usa IA');
+          if (m && !known.has(m)) throw new Error('Modelo desconocido');
+          perAgent[id as PfId] = m;
+        }
+        if (v.on && !known.has(v.model)) throw new Error('Elige un modelo');
+        if (v.on && !o.ai?.pick(v.model)) throw new Error('Antes pon la clave de ese modelo');
+        const free = new Set(o.ai?.catalogue().filter((m) => m.provider === 'google').map((m) => m.id));
+        if (v.on && !o.ai?.budget.getSettings().allowFreeGoogle && [v.model, ...Object.values(perAgent)].some((m) => free.has(m!))) throw new Error('Tienes desactivado el Gemini gratis en Configuración → Cerebro IA');
+        c.set('ai', JSON.stringify({ ...v, perAgent }));
+        c.set('aiError', '');
+        return { ok: true };
       },
       saveAgency: async (c, b) => {
         const a = parse(Agency, b);

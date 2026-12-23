@@ -159,6 +159,9 @@ Todas las rutas salvo `/api/ping` requieren `Authorization: Bearer <token>`.
 | `service.ts` | Procesos, puerta de cada agente, avisos hacia JARVIS y claves |
 | `connector.ts` | Herramientas `pf.agents`, `pf.guide`, `pf.read`, `pf.work`, `pf.confirm`, `pf.save` y acciones de la interfaz |
 
+La IA de los agentes entra por `/ia/<token>` del concentrador local (`service.ts`): traduce lo que pide cada agente al
+servicio de IA de JARVIS, que aplica el modelo elegido, los topes y el registro de gasto (`pf:<agente>` en `ai_usage`).
+
 `JARVIS_PF_DIR` indica la carpeta que contiene los `pf-*`. Los datos quedan en `<datos>/pf/<agente>`.
 
 ## Modelo de datos (migración 1)

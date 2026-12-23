@@ -1,3 +1,13 @@
+/** «fetch failed» no dice nada: el motivo de verdad viene en la causa. */
+function networkReason(err: unknown): string {
+  const code = String(((err as Error).cause as { code?: unknown } | undefined)?.code ?? '');
+  if (code === 'ECONNREFUSED') return 'no hay nada abierto en esa dirección';
+  if (code === 'ENOTFOUND' || code === 'EAI_AGAIN') return 'no se encuentra esa dirección, o no hay Internet';
+  if (/TIMEDOUT|TIMEOUT/.test(code)) return 'no respondió a tiempo';
+  if (/CERT|SSL|TLS/.test(code)) return 'su certificado de seguridad no es válido';
+  return code || ((err as Error).cause as Error | undefined)?.message || (err as Error).message;
+}
+
 /** Petición JSON a una API externa con errores legibles (sin filtrar credenciales). */
 export async function jsonFetch<T = unknown>(f: typeof fetch, url: string, init: RequestInit & { timeoutMs?: number } = {}): Promise<T> {
   const ctrl = new AbortController();
@@ -7,7 +17,7 @@ export async function jsonFetch<T = unknown>(f: typeof fetch, url: string, init:
   try {
     res = await f(url, { ...init, signal });
   } catch (err) {
-    throw new Error(ctrl.signal.aborted ? 'El servicio no respondió a tiempo' : `No se pudo conectar: ${(err as Error).message}`, { cause: err });
+    throw new Error(ctrl.signal.aborted ? 'El servicio no respondió a tiempo' : `No se pudo conectar: ${networkReason(err)}`, { cause: err });
   } finally {
     clearTimeout(timer);
   }

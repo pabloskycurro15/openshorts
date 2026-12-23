@@ -15,16 +15,17 @@ export function HistorySection() {
   const [error, setError] = useState<string | null>(null);
   const [more, setMore] = useState(true);
   const [filter, setFilter] = useState('');
+  const [all, setAll] = useState(false);
 
   useEffect(() => {
     if (status !== 'online') return;
-    core.audit(PAGE).then((r) => { setRows(r); setMore(r.length === PAGE); setError(null); }).catch((e: Error) => setError(e.message));
-  }, [status, revision]);
+    core.audit(PAGE, undefined, all).then((r) => { setRows(r); setMore(r.length === PAGE); setError(null); }).catch((e: Error) => setError(e.message));
+  }, [status, revision, all]);
 
   const loadMore = async () => {
     const last = rows.at(-1);
     if (!last) return;
-    const r = await core.audit(PAGE, last.seq);
+    const r = await core.audit(PAGE, last.seq, all);
     setRows((x) => [...x, ...r]);
     setMore(r.length === PAGE);
   };
@@ -35,6 +36,7 @@ export function HistorySection() {
     <Panel title="Registro de auditoría" icon={History} className="mx-auto max-w-6xl"
       actions={<input aria-label="Filtrar" placeholder="Filtrar…" value={filter} onChange={(e) => setFilter(e.target.value)}
         className="w-36 rounded-lg border border-navy-600 bg-navy-900 px-2.5 py-1 text-sm outline-none focus:border-accent sm:w-56" />}>
+      <label className="mb-3 flex items-center gap-2 text-xs text-muted"><input type="checkbox" checked={all} onChange={(e) => setAll(e.target.checked)} className="accent-[var(--accent)]" /> Ver también las consultas que hace la propia pantalla</label>
       {error && <ErrorNote>{error}</ErrorNote>}
       {shown.length ? (
         <div className="-mx-4 overflow-x-auto sm:mx-0">

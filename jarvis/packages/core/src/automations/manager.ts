@@ -129,6 +129,8 @@ export class AutomationManager {
   retryDelayMs = 60_000;
   /** Pausa general de lo que JARVIS hace por su cuenta (la inyecta la app). */
   paused: () => boolean = () => false;
+  /** Conector apagado del que depende un disparador o una herramienta (lo inyecta la app). */
+  connectorOff: (ref: { id?: string; tool?: string }) => string | null = () => null;
   private lease: Lease;
 
   constructor(
@@ -276,6 +278,21 @@ export class AutomationManager {
     else for (const t of [...a.action.tools, ...ALWAYS_ALLOWED]) add(t);
     if (a.trigger.type === 'gmail') set.add('connector.google.gmail.read');
     return [...set];
+  }
+
+  /** Lo que falta para que funcione: se dice al verla, no el día que tocaba y falló. */
+  private missing(a: AutomationInput): string[] {
+    const off = new Set<string>();
+    const need = (ref: { id?: string; tool?: string }) => { const n = this.connectorOff(ref); if (n) off.add(n); };
+    if (a.trigger.type === 'gmail') need({ id: 'google' });
+    if (a.trigger.type === 'whatsapp') need({ id: 'whatsapp' });
+    for (const t of a.action.mode === 'steps' ? a.action.steps.map((s) => s.tool) : a.action.tools) need({ tool: t });
+    const out = [...off].map((n) => `Activa «${n}» en Conectores`);
+    if (a.action.mode === 'ai') {
+      if (!this.ai.status().configured) out.push('Añade una clave de IA en Configuración');
+      if (a.action.instructions.includes('TU_CIUDAD')) out.push('Pulsa Editar y cambia TU_CIUDAD por tu ciudad');
+    }
+    return out;
   }
 
   // ───────────── disparadores ─────────────
@@ -577,7 +594,7 @@ export class AutomationManager {
     const last = this.db.prepare('SELECT * FROM automation_runs WHERE automation_id = ? ORDER BY started_at DESC, rowid DESC LIMIT 1').get(r.id) as RunRow | undefined;
     return {
       ...this.parse(r), id: r.id, enabled: !!r.enabled, proposed: !!r.proposed, createdBy: r.created_by, createdAt: r.created_at, updatedAt: r.updated_at,
-      grants: JSON.parse(r.grants) as string[], nextRunAt: r.next_run_at, runsToday: this.runsToday(r.id), lastRun: last ? toRun(last) : null,
+      grants: JSON.parse(r.grants) as string[], nextRunAt: r.next_run_at, runsToday: this.runsToday(r.id), lastRun: last ? toRun(last) : null, missing: this.missing(this.parse(r)),
     };
   }
 }

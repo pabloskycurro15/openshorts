@@ -146,6 +146,12 @@
 - [ ] Probar con un modelo de IA real y en el Mac del usuario.
 - [ ] El contenedor del servidor todavía no incluye los agentes PF: habría que añadirlos y dar `JARVIS_PF_DIR`.
 
+## 2026-12-23 — Repaso como usuario, naranja e IA de los agentes (1.7.0)
+- [x] Color naranja de vuelta, en oscuro y claro.
+- [x] IA de los agentes PF con la clave de JARVIS, modelo por agente y tope al mes.
+- [x] Recorrido por todas las pantallas como lo haría el usuario; fallos corregidos en el registro de cambios.
+- [ ] Repetirlo con una clave de IA real, las cuentas del usuario y su Mac.
+
 ## Decisiones tomadas por el usuario
 - En Navidad cambia a un portátil Mac con M5: preparar la versión de Mac sin borrar nada.
 - Añadir Adobe Express, Spotify, YouTube (publicar vídeos que haga JARVIS, con programas instalables) y mensajes

@@ -186,8 +186,9 @@ export class CoreClient {
   revoke = (principal: Principal, scope?: string) =>
     this.req<{ removed: number }>('/api/permissions/revoke', { method: 'POST', body: JSON.stringify({ principal, scope }) });
   revokeAll = () => this.req<{ removed: number }>('/api/permissions/revoke-all', { method: 'POST', body: '{}' });
-  audit = (limit = 50, before?: number) =>
-    this.req<AuditEntry[]>(`/api/audit?limit=${limit}${before ? `&before=${before}` : ''}`);
+  /** `all`: incluye también las consultas que hace la propia pantalla al refrescarse. */
+  audit = (limit = 50, before?: number, all = false) =>
+    this.req<AuditEntry[]>(`/api/audit?limit=${limit}${before ? `&before=${before}` : ''}${all ? '' : '&screen=0'}`);
   verifyAudit = () => this.req<{ ok: true; count: number } | { ok: false; brokenAt: number }>('/api/audit/verify');
   emergency = (lockdown: boolean) =>
     this.req<{ lockdown: boolean; cancelledApprovals: number }>('/api/emergency', {

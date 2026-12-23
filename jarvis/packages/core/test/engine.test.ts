@@ -50,22 +50,29 @@ describe('ChatEngine', () => {
     expect(j.audit.list().some((e) => e.action === 'ai.turn')).toBe(true);
   });
 
+  it('preguntar la hora no pide permiso', async () => {
+    const { events, run } = await setup([toolCall('t1', 'system.datetime'), text('Son las doce.')]);
+    await run('¿Qué hora es?');
+    expect(of(events, 'approval_required')).toHaveLength(0);
+    expect(of(events, 'tool_result')[0]).toMatchObject({ tool: 'system.datetime', status: 'ok' });
+  });
+
   it('herramienta sin permiso → pide confirmación; "aprobar siempre" la concede para la próxima vez', async () => {
     const { j, events, run, provider } = await setup([
-      toolCall('t1', 'system.datetime', {}, 'Consulto la hora.'),
+      toolCall('t1', 'system.info', {}, 'Miro el equipo.'),
       text('Son las doce.'),
-      toolCall('t2', 'system.datetime'),
+      toolCall('t2', 'system.info'),
       text('Sigue siendo pronto.'),
     ]);
     j.bus.on('approval.requested', (a) => void j.tools.resolveApproval(USER, a.id, 'approved_always'));
-    await run('¿Qué hora es?');
+    await run('¿Cómo está mi equipo?');
     expect(of(events, 'approval_required')).toHaveLength(1);
-    expect(of(events, 'approval_required')[0]!.reason).toBe('Devuelve la fecha y hora actuales del equipo y su zona horaria. (permiso: system.time.read)');
-    expect(of(events, 'tool_result')[0]).toMatchObject({ tool: 'system.datetime', status: 'ok' });
+    expect(of(events, 'approval_required')[0]!.reason).toMatch(/\(permiso: system\.info\.read\)$/);
+    expect(of(events, 'tool_result')[0]).toMatchObject({ tool: 'system.info', status: 'ok' });
     // El modelo recibe el resultado real de la herramienta.
     const second = provider.calls[1]!.messages.at(-1)!;
     expect(second.content[0]).toMatchObject({ type: 'tool_result', toolUseId: 't1' });
-    expect(j.permissions.listGrants(JARVIS_PRINCIPAL).map((g) => g.scope)).toEqual(['system.time.read']);
+    expect(j.permissions.listGrants(JARVIS_PRINCIPAL).map((g) => g.scope)).toEqual(['system.info.read']);
 
     const conv = of(events, 'start')[0]!.conversationId;
     events.length = 0;

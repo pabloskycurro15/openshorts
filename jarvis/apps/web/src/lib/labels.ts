@@ -1,4 +1,4 @@
-import { levelOf, type AssistantState, type RiskLevel } from '@jarvis/shared';
+import { levelOf, SCREEN_READS, type AssistantState, type RiskLevel } from '@jarvis/shared';
 
 export const STATE_LABEL: Record<AssistantState, string> = {
   idle: 'En espera',
@@ -21,7 +21,7 @@ export const EVENT_LABEL: Record<string, string> = {
   'module.status': 'Estado de módulo',
   'approval.requested': 'Confirmación solicitada',
   'approval.resolved': 'Confirmación resuelta',
-  'tool.invoked': 'Herramienta ejecutada',
+  'tool.invoked': 'Herramienta',
   'audit.appended': 'Registro de auditoría',
   'emergency.changed': 'Modo emergencia',
   'agent.state': 'Estado de un agente',
@@ -40,8 +40,13 @@ const ACTION_LABEL: Record<string, string> = {
 };
 /** Nombre legible de una acción del registro; si no tiene, el suyo propio. */
 export const actionLabel = (a: string) => ACTION_LABEL[a] ?? a;
-/** Consultas que hace la propia pantalla al refrescarse: no son actividad de nadie. */
-export const isScreenRead = (action: string, target: string | null) => action === 'tool.invoke' && ['system.info', 'smarthome.devices', 'weather.forecast', 'calendar.events', 'menu.suggest'].includes(target ?? '');
+/** ¿Es el eco de una consulta que hace la propia pantalla al refrescarse? No es actividad de nadie. */
+export function isScreenEvent(type: string, payload: unknown): boolean {
+  const p = (payload ?? {}) as { tool?: string; action?: string; target?: string; outcome?: string; principal?: { kind?: string } };
+  if (p.principal?.kind !== 'user') return false;
+  if (type === 'tool.invoked') return p.outcome === 'ok' && SCREEN_READS.includes(p.tool ?? '');
+  return type === 'audit.appended' && p.action === 'tool.invoke' && p.outcome === 'success' && SCREEN_READS.includes(p.target ?? '');
+}
 
 export const PRINCIPAL_LABEL: Record<string, string> = {
   user: 'Usuario',

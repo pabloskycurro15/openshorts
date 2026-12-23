@@ -101,6 +101,15 @@ export class AIService {
     return provider && model ? { provider, model } : null;
   };
 
+  /** Modelos que se pueden elegir ahora (con los del usuario y sin los que haya desactivado). */
+  catalogue() { return this.catalog(); }
+
+  /** Un modelo concreto, sin repartidor ni respaldos: null si falta su clave. */
+  pick(modelId: string): PlannedCandidate | null {
+    const c = this.lookup(modelId);
+    return c && this.configured().has(c.provider) ? this.toPlanned(c) : null;
+  }
+
   /** Busca un modelo del catálogo por id (para los papeles). */
   private lookup = (id: string): RouteCandidate | null => {
     const m = this.catalog().find((x) => x.id === id);

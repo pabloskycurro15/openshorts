@@ -329,7 +329,7 @@ export function ConversationSection({ navigate }: { navigate: (id: string) => vo
           {!items.length && (
             <div className="mx-auto mt-16 max-w-sm text-center">
               <p className="font-display text-sm tracking-[0.3em] text-dim uppercase">A su servicio</p>
-              <p className="mt-2 text-sm text-muted">Pregúntame lo que necesites. Puedes escribirme o pulsar el micrófono y hablarme. Ahora mismo puedo conversar, razonar y consultar la hora y el estado de tu equipo.</p>
+              <p className="mt-2 text-sm text-muted">Pregúntame lo que necesites. Puedes escribirme o pulsar el micrófono y hablarme. Puedo resolver dudas, apuntar tareas y recordatorios, buscar en tu memoria y encargar trabajo a los agentes.</p>
             </div>
           )}
           {items.map((it, i) => {

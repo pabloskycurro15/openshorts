@@ -67,7 +67,7 @@ describe('Agentes: ejecución', () => {
     const { j } = await setup([
       plan([{ agent: 'productividad', title: 'Hora', instructions: 'Di la hora' }]),
       toolCall('t1', 'command.run', { commandId: 'x' }), // no está entre sus herramientas
-      toolCall('t2', 'system.datetime'),
+      toolCall('t2', 'memory.search', { query: 'hora' }),
       text('Son las doce.'),
       text('Hecho: son las doce.'),
     ]);
@@ -84,7 +84,7 @@ describe('Agentes: ejecución', () => {
     expect(done.status).toBe('done');
     const log = done.subtasks[0]!.log.map((l) => l.text).join(' | ');
     expect(log).toMatch(/command\.run: Denegado: Esta herramienta no está permitida/);
-    expect(log).toMatch(/system\.datetime: Completado/);
+    expect(log).toMatch(/memory\.search: Completado/);
   });
 
   it('plan ilegible → una sola subtarea con el agente de análisis', async () => {

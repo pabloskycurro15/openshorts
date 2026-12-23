@@ -82,6 +82,9 @@ export class ConnectorManager {
   private running = new Set<string>();
   private url: string;
 
+  /** Qué conector aporta cada herramienta. */
+  private owner = new Map<string, string>();
+
   constructor(
     private db: Database,
     private vault: SecretVault,
@@ -103,6 +106,7 @@ export class ConnectorManager {
     this.defs.set(def.id, def);
     const ctx = this.ctx(def);
     for (const t of def.tools(ctx)) {
+      this.owner.set(t.name, def.id);
       const op = opName(def.id, t.name);
       this.tools.register({
         ...t,
@@ -149,6 +153,12 @@ export class ConnectorManager {
     setSetting(this.db, `connector.${id}`, JSON.stringify({ ...this.config(id), ...patch }));
   }
 
+  /** Nombre del conector (por su id o por una de sus herramientas) si está apagado; null si está listo o no es de ningún conector. */
+  offName(ref: { id?: string; tool?: string }): string | null {
+    const def = this.defs.get(ref.id ?? this.owner.get(ref.tool ?? '') ?? '');
+    return def && !this.isEnabled(def.id) ? def.name : null;
+  }
+
   has(id: string): boolean {
     return this.defs.has(id);
   }
@@ -177,8 +187,8 @@ export class ConnectorManager {
     if (by.kind !== 'user') throw new Error('Solo el usuario activa conectores');
     const def = this.get(id);
     const ctx = this.ctx(def);
-    const missing = def.fields.filter((f) => f.required && !ctx.get(f.key));
-    if (missing.length) return { ok: false, detail: `Faltan datos: ${missing.map((f) => f.label).join(', ')}` };
+    const missing = this.missingFields(def, ctx);
+    if (missing) return { ok: false, detail: missing };
     const t = await def.test(ctx).catch((err: Error) => ({ ok: false, detail: err.message }));
     if (!t.ok) {
       this.log(id, 'activar', 'error', t.detail);
@@ -243,6 +253,10 @@ export class ConnectorManager {
     }
   }
 
+  isReadAction(id: string, name: string): boolean {
+    return !!this.defs.get(id)?.readActions?.includes(name);
+  }
+
   /** Acción solicitada por el usuario desde la interfaz. */
   async action(by: Principal, id: string, name: string, body: Record<string, unknown>): Promise<unknown> {
     if (by.kind !== 'user') throw new Error('Solo el usuario ejecuta acciones de conectores');
@@ -275,9 +289,18 @@ export class ConnectorManager {
     }
   }
 
+  private missingFields(def: ConnectorDef, ctx: ConnectorCtx): string | null {
+    const missing = def.fields.filter((f) => f.required && !ctx.get(f.key));
+    return missing.length ? `Faltan datos: ${missing.map((f) => f.label).join(', ')}` : null;
+  }
+
   async test(id: string) {
     const def = this.get(id);
-    return def.test(this.ctx(def)).catch((err: Error) => ({ ok: false, detail: err.message }));
+    const ctx = this.ctx(def);
+    // Sin sus datos, probar solo daría un error del servicio que no se entiende.
+    const missing = this.missingFields(def, ctx);
+    if (missing) return { ok: false, detail: missing };
+    return def.test(ctx).catch((err: Error) => ({ ok: false, detail: err.message }));
   }
 
   log(id: string, operation: string, outcome: 'ok' | 'error' | 'info', detail: string) {

@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { AssistantState, EventEnvelope } from '@jarvis/shared';
 import { ApiError, core } from './api';
+import { isScreenEvent } from './labels';
 
 export type LinkStatus = 'connecting' | 'online' | 'offline' | 'unauthorized' | 'no-token';
 
@@ -91,7 +92,7 @@ export function ConnectionProvider({ children }: { children: ReactNode }) {
         }
         if (env.type === 'assistant.state') setAssistant((env.payload as { state: AssistantState }).state);
         if (env.type === 'emergency.changed') setLockdown((env.payload as { lockdown: boolean }).lockdown);
-        if ((env.type as string) !== 'hello') {
+        if ((env.type as string) !== 'hello' && !isScreenEvent(env.type, env.payload)) {
           setFeed((f) => [{ id: ++seq.current, type: env.type, ts: env.ts, payload: env.payload }, ...f].slice(0, FEED_MAX));
           setRevision((r) => r + 1);
         }

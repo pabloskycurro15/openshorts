@@ -151,7 +151,7 @@ function ConnectorCard({ c, refresh }: { c: ConnectorInfo; refresh: () => Promis
 
       <div className="mt-3 flex flex-wrap gap-1 border-t border-navy-700 pt-2">
         {c.operations.map((o) => (
-          <span key={o.name} title={o.description} className="flex items-center gap-1 rounded bg-navy-800 px-1.5 py-0.5 font-mono text-[10px] text-dim">
+          <span key={o.name} title={o.description} className="flex items-center gap-1 rounded bg-navy-800 px-1.5 py-0.5 font-mono text-[10px] text-muted">
             {o.name}<span className={`h-1.5 w-1.5 rounded-full ${o.risk === 'low' ? 'bg-ok' : o.risk === 'medium' ? 'bg-sky-400' : o.risk === 'high' ? 'bg-amber-400' : 'bg-danger'}`} aria-label={RISK[o.risk]?.label} />
           </span>
         ))}

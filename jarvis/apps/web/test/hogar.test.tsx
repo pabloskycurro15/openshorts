@@ -52,15 +52,15 @@ describe('PIN de adulto', () => {
 });
 
 describe('apariencia', () => {
-  function Probe() { const { appearance, update } = useSettings(); return <button type="button" onClick={() => update({ theme: 'light', accent: 'naranja' })}>{appearance.accent}</button>; }
-  it('pasa al azul una sola vez y después respeta lo que elija la persona', () => {
-    localStorage.setItem('jarvis.appearance', JSON.stringify({ accent: 'naranja', grid: false }));
+  function Probe() { const { appearance, update } = useSettings(); return <button type="button" onClick={() => update({ theme: 'light', accent: 'azul' })}>{appearance.accent}</button>; }
+  it('vuelve al naranja una sola vez y después respeta lo que elija la persona', () => {
+    localStorage.setItem('jarvis.appearance', JSON.stringify({ accent: 'azul', grid: false }));
     const a = render(<SettingsProvider><Probe /></SettingsProvider>);
-    fireEvent.click(screen.getByText('azul'));
+    fireEvent.click(screen.getByText('naranja'));
     expect(document.documentElement.dataset.theme).toBe('light');
     a.unmount();
     render(<SettingsProvider><Probe /></SettingsProvider>);
-    expect(screen.getByText('naranja')).toBeTruthy();
+    expect(screen.getByText('azul')).toBeTruthy();
   });
 });
 

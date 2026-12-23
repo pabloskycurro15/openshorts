@@ -2,6 +2,7 @@ import { describe, expect, it, vi, beforeEach } from 'vitest';
 import { render, screen, waitFor, act, fireEvent } from '@testing-library/react';
 import { CURRENT_PHASE, SECTIONS } from '../src/sections/registry';
 import { Markdown } from '../src/components/Markdown';
+import { isScreenEvent } from '../src/lib/labels';
 import { STATE_PARAMS } from '../src/components/AICore';
 import { STATE_LABEL } from '../src/lib/labels';
 import { formatBytes, formatDuration } from '../src/lib/api';
@@ -20,7 +21,22 @@ describe('secciones', () => {
   });
 });
 
+describe('Actividad', () => {
+  it('no cuenta como actividad lo que consulta la propia pantalla, sí lo que hace un agente o lo que falla', () => {
+    const user = { kind: 'user', id: 'owner' };
+    expect(isScreenEvent('tool.invoked', { tool: 'system.info', principal: user, outcome: 'ok' })).toBe(true);
+    expect(isScreenEvent('audit.appended', { action: 'tool.invoke', target: 'system.info', principal: user, outcome: 'success' })).toBe(true);
+    expect(isScreenEvent('tool.invoked', { tool: 'system.info', principal: { kind: 'agent', id: 'x' }, outcome: 'ok' })).toBe(false);
+    expect(isScreenEvent('tool.invoked', { tool: 'system.info', principal: user, outcome: 'error' })).toBe(false);
+    expect(isScreenEvent('tool.invoked', { tool: 'fs.delete', principal: user, outcome: 'ok' })).toBe(false);
+  });
+});
+
 describe('Markdown', () => {
+  it('una lista numerada con texto en medio sigue contando', () => {
+    const { container } = render(<Markdown text={'1. Investigar\ntexto\n\n2. Redactar'} />);
+    expect([...container.querySelectorAll('ol')].map((o) => o.start)).toEqual([1, 2]);
+  });
   it('renderiza formato básico y nunca inyecta HTML', () => {
     const { container } = render(<Markdown text={'Hola **mundo** y `código`\n\n- uno\n- dos\n\n<img src=x onerror=alert(1)>'} />);
     expect(container.querySelector('strong')?.textContent).toBe('mundo');

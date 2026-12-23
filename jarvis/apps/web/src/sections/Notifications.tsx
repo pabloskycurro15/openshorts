@@ -5,11 +5,15 @@ import { useConnection } from '../lib/connection';
 import { NotifyPanel } from '../components/NotifyPanel';
 import { EVENT_LABEL, timeAgo } from '../lib/labels';
 
-function describe(type: string, p: Record<string, unknown>): string {
+const OUTCOME: Record<string, string> = { ok: 'hecho', error: 'falló', denied: 'denegado', pending_approval: 'espera tu permiso' };
+const DECISION: Record<string, string> = { approved: 'aprobado', denied: 'denegado', expired: 'caducado' };
+
+/** Un evento en una frase. */
+export function describe(type: string, p: Record<string, unknown>): string {
   switch (type) {
     case 'approval.requested': return `«${String(p.tool)}» necesita tu confirmación (${String(p.reason)})`;
-    case 'approval.resolved': return `«${String(p.tool)}»: ${String(p.status)}`;
-    case 'tool.invoked': return `${String(p.tool)} → ${String(p.outcome)}`;
+    case 'approval.resolved': return `«${String(p.tool)}»: ${DECISION[String(p.status)] ?? String(p.status)}`;
+    case 'tool.invoked': return `${String(p.tool)}: ${OUTCOME[String(p.outcome)] ?? String(p.outcome)}`;
     case 'module.status': return `Módulo ${String(p.id)}: ${String(p.status)}${p.error ? ` (${String(p.error)})` : ''}`;
     case 'emergency.changed': return p.lockdown ? 'Modo emergencia ACTIVADO' : 'Modo emergencia desactivado';
     case 'assistant.state': return `Estado: ${String(p.state)}`;

@@ -9,7 +9,8 @@ import { ControlCenter } from './ControlCenter';
 import { useSettings, ACCENTS } from '../lib/settings';
 import { useSystemInfo } from '../lib/useSystem';
 import { useDisplayState } from '../voice/VoiceProvider';
-import { EVENT_LABEL, STATE_LABEL, timeAgo } from '../lib/labels';
+import { STATE_LABEL, timeAgo } from '../lib/labels';
+import { describe } from './Notifications';
 
 type CalEvent = { id: string; title: string; start: string; allDay: boolean };
 
@@ -90,6 +91,7 @@ export function HomeSection({ navigate }: { navigate: (id: string) => void }) {
     </div>
   );
 
+  const activity = feed.filter((f) => f.type !== 'audit.appended' && f.type !== 'assistant.state');
   const right = (
     <div className="space-y-4">
       <Panel title="Rendimiento" icon={Activity} actions={<Button tone="ghost" onClick={() => navigate('monitor')}>Detalle</Button>}>
@@ -113,11 +115,11 @@ export function HomeSection({ navigate }: { navigate: (id: string) => void }) {
           : <p className="text-sm text-muted">Nada pendiente.</p>}
       </Panel>
       <Panel title="Actividad" icon={Bell} actions={<Button tone="ghost" onClick={() => navigate('notificaciones')}>Todo</Button>}>
-        {feed.length ? (
+        {activity.length ? (
           <ul className="space-y-2">
-            {feed.filter((f) => f.type !== 'audit.appended' && f.type !== 'assistant.state').slice(0, 4).map((f) => (
+            {activity.slice(0, 4).map((f) => (
               <li key={f.id} className="flex items-center justify-between gap-2 text-sm">
-                <span className="truncate">{EVENT_LABEL[f.type] ?? f.type}</span>
+                <span className="min-w-0 truncate">{describe(f.type, (f.payload ?? {}) as Record<string, unknown>)}</span>
                 <span className="shrink-0 text-[11px] text-dim">{timeAgo(f.ts)}</span>
               </li>
             ))}

@@ -36,6 +36,15 @@ describe('ToolRegistry', () => {
     expect(out.memory.totalBytes).toBeGreaterThan(0);
   });
 
+  it('las consultas de refresco de la pantalla se auditan, pero el historial puede ocultarlas', async () => {
+    const j = await makeJarvis();
+    await j.tools.invoke(USER, 'system.info', {});
+    await j.tools.invoke(AGENT, 'system.info', {});
+    const kinds = (hideScreenReads: boolean) => j.audit.list({ hideScreenReads }).filter((e) => e.target === 'system.info').map((e) => e.principal.kind);
+    expect(kinds(false)).toEqual(['agent', 'user']);
+    expect(kinds(true)).toEqual(['agent']);
+  });
+
   it('valida argumentos y rechaza herramientas desconocidas', async () => {
     const j = await makeJarvis();
     expect((await j.tools.invoke(USER, 'system.info', { evil: 1 })).status).toBe('error');

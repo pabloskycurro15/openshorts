@@ -33,7 +33,7 @@ export function Markdown({ text }: { text: string }) {
       return;
     }
     const lines = part.split('\n');
-    let list: { ordered: boolean; items: string[] } | null = null;
+    let list: { ordered: boolean; start: number; items: string[] } | null = null;
     let para: string[] = [];
     const flushPara = (k: string) => {
       if (para.length) blocks.push(<p key={k} className="my-1.5">{para.map((l, i) => <Fragment key={i}>{i > 0 && <br />}{inline(l, `${k}-${i}`)}</Fragment>)}</p>);
@@ -43,21 +43,21 @@ export function Markdown({ text }: { text: string }) {
       if (!list) return;
       const items = list.items.map((it, i) => <li key={i}>{inline(it, `${k}-${i}`)}</li>);
       blocks.push(list.ordered
-        ? <ol key={k} className="my-1.5 list-decimal space-y-0.5 pl-5">{items}</ol>
+        ? <ol key={k} start={list.start} className="my-1.5 list-decimal space-y-0.5 pl-5">{items}</ol>
         : <ul key={k} className="my-1.5 list-disc space-y-0.5 pl-5 marker:text-accent">{items}</ul>);
       list = null;
     };
     lines.forEach((line, li) => {
       const k = `p${pi}-${li}`;
       const ul = /^\s*[-*•]\s+(.*)$/.exec(line);
-      const ol = /^\s*\d+[.)]\s+(.*)$/.exec(line);
+      const ol = /^\s*(\d+)[.)]\s+(.*)$/.exec(line);
       const h = /^#{1,4}\s+(.*)$/.exec(line);
       if (ul || ol) {
         flushPara(k + 'p');
         const ordered = !!ol;
         if (list && list.ordered !== ordered) flushList(k + 'l');
-        list ??= { ordered, items: [] };
-        list.items.push((ul ?? ol)![1]!);
+        list ??= { ordered, start: ol ? Number(ol[1]) : 1, items: [] };
+        list.items.push(ul ? ul[1]! : ol![2]!);
       } else if (h) {
         flushPara(k + 'p');
         flushList(k + 'l');

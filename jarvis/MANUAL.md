@@ -4,6 +4,8 @@
 - **Windows:** ejecuta `JARVIS-Setup-x.y.z.exe` (o descomprime la versión portátil y abre `JARVIS.exe`). Al no
   estar firmado, Windows puede avisar: «Más información» → «Ejecutar de todas formas». JARVIS queda en la bandeja
   del sistema; **Ctrl+Alt+J** lo muestra.
+- **Mac:** descomprime `JARVIS-x.y.z-Mac-arm64.zip` y arrastra JARVIS a Aplicaciones. Como no está firmado, la primera
+  vez abre Terminal y escribe `xattr -cr /Applications/JARVIS.app`. Se muestra con **⌘⌥J**.
 - **iPhone:** ver [IPHONE.md](IPHONE.md).
 
 ## 2. Primeros pasos
@@ -40,6 +42,13 @@ La primera vez, en esa misma pantalla:
 2. Rellena los datos de tu agencia y tus precios.
 3. Si quieres negocios de CityPulse, actívalo en Conectores. Para enviar correos de verdad, pon ahí tu clave de Resend;
    mientras tanto los envíos son simulados.
+
+**¿Hay que contratar una IA para cada agente?** No. Una sola clave sirve para JARVIS y para todos.
+1. Crea la clave en platform.claude.com, platform.openai.com o aistudio.google.com. Una suscripción de Claude, ChatGPT o
+   Gemini no vale: la clave de API va aparte y se paga por uso (la de Google tiene un nivel gratis).
+2. Pégala en **Agentes → Agentes PF → IA de los agentes**, o en Configuración → Cerebro IA: es el mismo sitio.
+3. Marca «Dejar que los agentes usen IA», elige el modelo y el tope al mes, y guarda.
+Sin IA también trabajan, con reglas y plantillas. Con Gemini gratis, Google puede usar los datos que reciba.
 
 ### Piloto automático
 1. Abre **Piloto automático**, escribe un objetivo («Conseguir dos clientes nuevos al mes») y pulsa «Encender».

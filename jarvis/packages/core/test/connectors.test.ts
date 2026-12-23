@@ -1,4 +1,7 @@
 import fs from 'node:fs';
+import { once } from 'node:events';
+import { createServer } from 'node:http';
+import type { AddressInfo } from 'node:net';
 import path from 'node:path';
 import { inflateRawSync } from 'node:zlib';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -11,6 +14,7 @@ import { netlifyConnector } from '../src/connectors/netlify';
 import { openshortsConnector } from '../src/connectors/openshorts';
 import { telegramConnector } from '../src/connectors/telegram';
 import { normalizePhone, whatsappConnector, WA_PREFIX, type WaRuntime, type WaSocket } from '../src/connectors/whatsapp';
+import { jsonFetch } from '../src/connectors/http';
 import { crc32, zipDirectory } from '../src/connectors/zip';
 import type { ConnectorDef } from '../src/connectors/framework';
 import { ScriptedProvider, text, toolCall } from './fakes';
@@ -458,6 +462,16 @@ describe('Conectores: WhatsApp', () => {
 });
 
 describe('Conectores: API HTTP', () => {
+  it('probar sin datos dice qué falta, y un servicio cerrado se explica', async () => {
+    const { j } = await setup({ connectors: [githubConnector()] });
+    expect(await j.connectors.test('github')).toMatchObject({ ok: false, detail: expect.stringMatching(/^Faltan datos: /) });
+    const srv = createServer().listen(0, '127.0.0.1');
+    await once(srv, 'listening');
+    const { port } = srv.address() as AddressInfo;
+    await new Promise((r) => srv.close(r));
+    await expect(jsonFetch(fetch, `http://127.0.0.1:${port}/`)).rejects.toThrow('no hay nada abierto en esa dirección');
+  });
+
   it('listar, configurar, activar, acciones y bloqueo en emergencia', async () => {
     const wa = fakeWa();
     const { j } = await setup({ connectors: [whatsappConnector(wa.runtime), githubConnector({ baseUrl: 'https://gh.test' })], fetch: fakeFetch(() => ({ json: { login: 'p' } })).f });
@@ -471,6 +485,9 @@ describe('Conectores: API HTTP', () => {
     expect((await app.inject({ method: 'POST', url: '/api/connectors/github/enable', headers: auth })).json()).toMatchObject({ ok: true });
     expect((await app.inject({ method: 'POST', url: '/api/connectors/whatsapp/actions/nada', headers: auth, payload: {} })).statusCode).toBe(400);
     j.permissions.setLockdown(USER, true);
+    expect((await app.inject({ method: 'POST', url: '/api/connectors/whatsapp/actions/nada', headers: auth, payload: {} })).statusCode).toBe(423);
+    j.connectors.isReadAction = () => true; // mirar el estado sí se puede en emergencia
+    expect((await app.inject({ method: 'POST', url: '/api/connectors/whatsapp/actions/nada', headers: auth, payload: {} })).statusCode).toBe(400);
     expect((await app.inject({ method: 'POST', url: '/api/connectors/whatsapp/enable', headers: auth })).statusCode).toBe(423);
     expect((await app.inject({ method: 'POST', url: '/api/connectors/github/disable', headers: auth })).json()).toEqual({ ok: true });
     await app.close();

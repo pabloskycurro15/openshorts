@@ -134,8 +134,8 @@ export async function buildServer(j: Jarvis, token: string): Promise<FastifyInst
   app.post('/api/permissions/revoke-all', async () => ({ removed: j.permissions.revokeAll(USER) }));
 
   app.get('/api/audit', async (req) => {
-    const q = req.query as { limit?: string; before?: string };
-    return j.audit.list({ limit: q.limit ? Number(q.limit) : undefined, beforeSeq: q.before ? Number(q.before) : undefined });
+    const q = req.query as { limit?: string; before?: string; screen?: string };
+    return j.audit.list({ hideScreenReads: q.screen === '0', limit: q.limit ? Number(q.limit) : undefined, beforeSeq: q.before ? Number(q.before) : undefined });
   });
   app.get('/api/audit/verify', async () => j.audit.verify());
 

@@ -198,6 +198,8 @@ El logger censura campos `token`, `apiKey`, `password`, `secret` y la cabecera `
 - PF EMAIL WRITER no pide clave para aprobar un borrador: por eso esa operación está cerrada a la IA y a los agentes.
 - El modo emergencia los para y no arrancan hasta quitarlo. Si JARVIS se cierra de golpe, se cierran con él.
 - Límite: un programa malicioso con tu misma sesión del equipo podría leer sus archivos, como los de JARVIS.
+- IA de los agentes (1.7.0): la clave del proveedor se queda en JARVIS y no llega a sus procesos. Lo que redactan viaja al
+  proveedor elegido; con Gemini gratis, Google puede usarlo, y la pantalla lo avisa. El gasto queda registrado por agente.
 
 ## Pendiente (con fase prevista)
 | Medida | Fase |

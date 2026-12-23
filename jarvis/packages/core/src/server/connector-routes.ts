@@ -64,7 +64,8 @@ export function registerConnectorRoutes(app: FastifyInstance, j: Jarvis) {
     try { await c.deleteCredentials(USER, id(req)); return { ok: true }; } catch (err) { return fail(reply, err); }
   });
   app.post('/api/connectors/:id/actions/:action', async (req, reply) => {
-    if (j.permissions.isLockdown()) return reply.code(423).send({ error: 'Modo emergencia activo' });
+    // En emergencia se sigue pudiendo mirar: solo se bloquea lo que hace algo.
+    if (j.permissions.isLockdown() && !c.isReadAction(id(req), (req.params as { action: string }).action)) return reply.code(423).send({ error: 'Modo emergencia activo' });
     try {
       return (await c.action(USER, id(req), (req.params as { action: string }).action, z.record(z.string(), z.unknown()).parse(req.body ?? {}))) ?? { ok: true };
     } catch (err) { return fail(reply, err); }

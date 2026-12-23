@@ -2,6 +2,23 @@
 
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/); versionado semántico.
 
+## [1.7.0] — 2026-12-23
+### Añadido
+- **IA para los agentes PF**: en Agentes → Agentes PF pones la clave, eliges el modelo (para todos o por agente) y un tope
+  al mes. Es la misma clave de JARVIS. Apagada, trabajan con reglas y plantillas.
+- Cada automatización dice qué le falta para funcionar: un conector apagado, la clave de IA o un dato por rellenar.
+
+### Cambiado
+- Vuelve el **naranja** como color principal. Los demás colores siguen en Configuración.
+- Preguntar la hora ya no pide permiso.
+- Actividad e Historial no muestran las consultas que hace la propia pantalla (se pueden ver con una casilla).
+- En modo emergencia se sigue viendo el estado de los agentes PF.
+
+### Corregido
+- Los formularios de la pantalla de agentes PF se repetían al guardar.
+- Las listas numeradas de las respuestas volvían a empezar en 1.
+- «Probar» un conector sin sus datos daba un error del servicio en lugar de decir qué falta.
+
 ## [1.6.0] — 2026-12-23
 ### Añadido
 - **Agentes PF**: los 14 agentes de PF Digital funcionan dentro de JARVIS, en el mismo equipo y sin servidor. Arrancan

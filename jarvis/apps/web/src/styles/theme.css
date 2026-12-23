@@ -1,14 +1,14 @@
 @import 'tailwindcss';
 
 /*
- * Identidad visual JARVIS — azul eléctrico y azul oscuro (ADR-027), con modo claro opcional.
+ * Identidad visual JARVIS — naranja y azul oscuro (ADR-039), con modo claro opcional.
  * El acento es una variable en tiempo de ejecución (--accent) para permitir
  * personalización; el resto de tokens se exponen a Tailwind vía @theme.
  */
 :root {
-  --accent: #2f7bff;
-  --accent-soft: #7fb0ff;
-  --accent-rgb: 47 123 255;
+  --accent: #ff7a1a;
+  --accent-soft: #ffa552;
+  --accent-rgb: 255 122 26;
   color-scheme: dark;
 }
 
