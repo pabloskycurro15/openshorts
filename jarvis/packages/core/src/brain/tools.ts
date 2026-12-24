@@ -27,7 +27,7 @@ export function createBrainTools(b: BrainStore): ToolDefinition[] {
       name: 'brain.propose',
       description: 'Propone un dato nuevo para Mi cerebro. Queda PENDIENTE hasta que el usuario lo confirme; nunca sustituye a lo que ya hay.',
       parameters: BrainInput.pick({ module: true, title: true, content: true, entity: true, subcategory: true }).extend({ question: z.string().max(300).optional() }).strict(),
-      permissions: ['brain.propose'], risk: 'low', sideEffects: false, risks: [], returns: 'El dato propuesto.',
+      permissions: ['brain.propose'], risk: 'low', sideEffects: true, risks: [], returns: 'El dato propuesto.',
       execute: (a, ctx) => { const r = b.save(ctx.principal, { ...a, confidence: 0.6 }, { source: `${ctx.principal.kind}:${ctx.principal.id}` }); return { result: r.result === 'duplicate' ? 'Ya estaba guardado' : 'Pendiente de confirmar por el usuario en Mi cerebro', item: brief(r.item) }; },
     }),
     defineTool({

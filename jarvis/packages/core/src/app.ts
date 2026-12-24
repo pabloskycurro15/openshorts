@@ -80,7 +80,7 @@ import { VisionService } from './vision/service';
 import { createBuilderTools } from './builder/workspace';
 import { NoticeDigest } from './notify/digest';
 
-export const VERSION = '2.0.0';
+export const VERSION = '2.0.1';
 
 export interface Jarvis {
   version: string;

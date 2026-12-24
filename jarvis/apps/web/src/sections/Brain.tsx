@@ -3,11 +3,12 @@ import { createPortal } from 'react-dom';
 import { BrainCircuit, Briefcase, CalendarClock, CircleHelp, Coins, Download, Eraser, FolderKanban, Heart, Lock, Network, Pencil, Plus, Search, ShieldCheck, Sparkles, Target, Trash2, Upload, User, Users, X, type LucideIcon } from 'lucide-react';
 import {
   BRAIN_LIFECYCLE_LABEL, BRAIN_MODULE_LABEL, BRAIN_MODULES, ROUTINE_LABEL,
-  type BrainDetail, type BrainInput, type BrainItem, type BrainLifecycle, type BrainMap, type BrainModule, type BrainOverview, type PlanView, type RoutineId,
+  type BrainDetail, type BrainInput, type BrainItem, type BrainLifecycle, type BrainModule, type BrainOverview, type PlanView, type RoutineId,
 } from '@jarvis/shared';
 import { Badge, Button, Empty, ErrorNote, Meter, Panel, Stat } from '../components/ui';
 import { core } from '../lib/api';
 import { useCoreData } from '../lib/connection';
+import { cut, isLeaf, labels, layout, radius, type Label, type Spot } from '../lib/brain-map';
 import { timeAgo } from '../lib/labels';
 import { inputCls } from './hogar/common';
 
@@ -319,25 +320,11 @@ function Plans() {
   return <Panel title="Planes" icon={Target}><div className="space-y-2">{data.map(one)}</div>{err && <div className="mt-2"><ErrorNote>{err}</ErrorNote></div>}</Panel>;
 }
 
-/** Tú en el centro, las categorías alrededor y cada recuerdo en su rama. Las líneas claras unen lo relacionado. */
-function layout(m: BrainMap) {
-  const at = new Map<string, { x: number; y: number; a: number }>([['me', { x: 0, y: 0, a: 0 }]]);
-  const mods = m.nodes.filter((n) => n.kind === 'module');
-  const kids = new Map(mods.map((n) => [n.id, m.nodes.filter((x) => x.kind !== 'module' && x.kind !== 'me' && x.module === n.module)]));
-  const total = [...kids.values()].reduce((a, k) => a + k.length + 4, 0);
-  let turn = -Math.PI / 2;
-  for (const n of mods) {
-    const k = kids.get(n.id)!; const span = ((k.length + 4) / total) * Math.PI * 2; const mid = turn + span / 2;
-    at.set(n.id, { x: Math.cos(mid) * 170, y: Math.sin(mid) * 170, a: mid });
-    k.forEach((c, i) => { const a = turn + (span * (i + 2.5)) / (k.length + 4); const r = 300 + (i % 3) * 62; at.set(c.id, { x: Math.cos(a) * r, y: Math.sin(a) * r, a }); });
-    turn += span;
-  }
-  return at;
-}
 function KnowledgeMap({ onOpen }: { onOpen: (id: string) => void }) {
   const { data } = useCoreData(() => core.brainMap());
   const [hover, setHover] = useState<string | null>(null);
-  const at = useMemo(() => (data ? layout(data) : new Map<string, { x: number; y: number; a: number }>()), [data]);
+  const at = useMemo(() => (data ? layout(data) : new Map<string, Spot>()), [data]);
+  const names = useMemo(() => (data ? labels(data, at) : new Map<string, Label>()), [data, at]);
   if (!data) return <Empty>Cargando…</Empty>;
   if (data.nodes.length < 2) return <Empty>El mapa aparecerá cuando haya recuerdos guardados.</Empty>;
   const near = new Set(hover ? data.edges.flatMap((e) => (e.from === hover ? [e.to] : e.to === hover ? [e.from] : [])) : []);
@@ -351,9 +338,10 @@ function KnowledgeMap({ onOpen }: { onOpen: (id: string) => void }) {
         {data.edges.map((e, i) => { const a = at.get(e.from); const b = at.get(e.to); if (!a || !b) return null; const on = hover && (e.from === hover || e.to === hover); return <line key={i} x1={a.x} y1={a.y} x2={b.x} y2={b.y} stroke={on ? 'var(--accent)' : e.relation ? 'var(--brain-blue)' : 'var(--color-navy-600)'} strokeWidth={on ? 2.5 : e.relation ? 1.6 : 1} opacity={hover && !on ? 0.25 : 0.8} />; })}
         {data.nodes.map((n) => {
           const p = at.get(n.id); if (!p) return null;
-          const item = n.kind === 'entity' || n.kind === 'item'; const r = n.kind === 'me' ? 34 : n.kind === 'module' ? 21 : 6 + n.weight * 1.6;
+          const item = isLeaf(n.kind); const r = radius(n);
           const label = n.kind === 'module' ? BRAIN_MODULE_LABEL[n.module!] : n.label;
           const lit = !hover || hover === n.id || near.has(n.id); const right = Math.cos(p.a) >= 0;
+          const name = names.get(n.id) ?? (hover === n.id && item ? { text: cut(label), x: right ? r + 6 : -r - 6, y: 4, anchor: right ? 'start' as const : 'end' as const } : null);
           return (
             <g key={n.id} transform={`translate(${p.x} ${p.y})`} opacity={lit ? 1 : 0.3} className={item ? 'cursor-pointer outline-none' : ''} role={item ? 'button' : undefined} tabIndex={item ? 0 : undefined} aria-label={item ? label : undefined}
               onMouseEnter={() => setHover(n.id)} onMouseLeave={() => setHover(null)} onFocus={() => setHover(n.id)} onBlur={() => setHover(null)} onClick={() => item && onOpen(n.id)} onKeyDown={(e) => { if (item && e.key === 'Enter') onOpen(n.id); }}>
@@ -361,7 +349,7 @@ function KnowledgeMap({ onOpen }: { onOpen: (id: string) => void }) {
               <circle r={r} fill={n.kind === 'me' ? 'var(--accent)' : n.kind === 'module' ? 'var(--color-navy-900)' : n.kind === 'entity' ? 'var(--accent)' : 'var(--brain-blue)'} stroke={n.kind === 'module' ? 'var(--brain-blue)' : 'none'} strokeWidth="2.5" />
               {n.kind === 'me' && <text textAnchor="middle" dy="5" fontSize="16" fontWeight="700" fill="var(--color-on-accent)">Tú</text>}
               {n.kind === 'module' && <text textAnchor="middle" dy="-29" fontSize="14" fontWeight="600" className="map-label">{label}</text>}
-              {(n.kind === 'entity' || hover === n.id) && item && <text textAnchor={right ? 'start' : 'end'} x={right ? r + 6 : -r - 6} dy="4" fontSize="13" className="map-label">{label.length > 26 ? `${label.slice(0, 25)}…` : label}</text>}
+              {name && <text textAnchor={name.anchor} x={name.x} y={name.y} fontSize="13" className="map-label">{name.text}</text>}
             </g>);
         })}
       </svg></div>

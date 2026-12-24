@@ -72,7 +72,7 @@ export class ConversationStore {
     if (!words.length) return [];
     return (this.db.prepare("SELECT content, created_at FROM messages WHERE role = 'user' AND created_at >= ? AND created_at <= ? ORDER BY seq DESC LIMIT 3000").all(from ?? '', to ?? '9') as { content: string; created_at: string }[])
       .map((r) => ({ text: (JSON.parse(r.content) as ContentBlock[]).flatMap((b) => (b.type === 'text' ? [b.text] : [])).join(' ').trim(), at: r.created_at }))
-      .filter((m) => m.text && !/\?\s*$|^¿|^qu[eé]\s/i.test(m.text) && words.every((w) => fold(m.text).includes(w))).slice(0, limit);
+      .filter((m) => m.text && !/\?\s*$|^¿|^qu[eé]\s|^(?:olvida|borra)\b/i.test(m.text) && words.every((w) => fold(m.text).includes(w))).slice(0, limit);
   }
 
   delete(id: string): boolean {

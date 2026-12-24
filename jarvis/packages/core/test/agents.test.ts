@@ -1,3 +1,5 @@
+import { readdirSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import type { Principal } from '@jarvis/shared';
 import { createJarvis } from '../src/app';
@@ -29,6 +31,15 @@ describe('Agentes: definiciones', () => {
     expect(allowsTool(prog, 'app.close')).toBe(false);
     expect(allowsTool(AGENTS.find((a) => a.id === 'investigador')!, 'fs.delete')).toBe(false);
   });
+  it('toda herramienta que se asigna a un agente existe de verdad', () => {
+    const src = join(import.meta.dirname, '../src');
+    const code = readdirSync(src, { recursive: true, encoding: 'utf8' }).filter((f) => f.endsWith('.ts')).map((f) => readFileSync(join(src, f), 'utf8')).join('\n');
+    const names = new Set([...code.matchAll(/name: ['`]([a-z_]+\.[a-z_]+)['`]/g)].map((m) => m[1]!));
+    // PF Business todavía no tiene conector: el agente sale como no disponible y lo dice.
+    const wrong = AGENTS.filter((a) => a.id !== 'pf_business').flatMap((a) => a.tools.filter((t) => (t.endsWith('.*') ? ![...names].some((n) => n.startsWith(t.slice(0, -1))) : !names.has(t))).map((t) => `${a.id}: ${t}`));
+    expect(wrong).toEqual([]);
+  });
+
   it('extrae el JSON del plan aunque venga con texto o bloques', () => {
     expect(extractJson('Vale. {"a":1} listo')).toEqual({ a: 1 });
     expect(extractJson('```json\n{"b":2}\n```')).toEqual({ b: 2 });

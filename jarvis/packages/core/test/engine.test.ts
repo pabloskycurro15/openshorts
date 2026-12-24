@@ -50,6 +50,24 @@ describe('ChatEngine', () => {
     expect(j.audit.list().some((e) => e.action === 'ai.turn')).toBe(true);
   });
 
+  it('un corte pasajero sin otro modelo se repite una vez, también en la conversación', async () => {
+    const cut = () => { throw new ProviderError('Saturado.', 'overloaded'); };
+    const ok = await setup([cut, text('Aquí estoy.')]);
+    ok.j.tasks.retryMs = 1;
+    await ok.run('hola');
+    expect(of(ok.events, 'text').map((e) => e.delta).join('')).toBe('Aquí estoy.');
+    expect(of(ok.events, 'error')).toHaveLength(0);
+    const ko = await setup([cut, cut, text('tarde')]);
+    ko.j.tasks.retryMs = 1;
+    await ko.run('hola');
+    expect(of(ko.events, 'error')[0]!.message).toMatch(/Saturado/);
+    expect(ko.provider.calls).toHaveLength(2);
+    // Una clave mala no se arregla repitiendo.
+    const auth = await setup([() => { throw new ProviderError('Clave mala', 'auth'); }, text('x')]);
+    await auth.run('hola');
+    expect(auth.provider.calls).toHaveLength(1);
+  });
+
   it('preguntar la hora no pide permiso', async () => {
     const { events, run } = await setup([toolCall('t1', 'system.datetime'), text('Son las doce.')]);
     await run('¿Qué hora es?');
@@ -134,7 +152,8 @@ describe('ChatEngine', () => {
   });
 
   it('error del proveedor → mensaje claro y estado de error', async () => {
-    const { j, events, run } = await setup([() => { throw new ProviderError('No hay conexión con Anthropic. Revisa Internet.', 'network'); }]);
+    const { j, events, run } = await setup(Array(2).fill(() => { throw new ProviderError('No hay conexión con Anthropic. Revisa Internet.', 'network'); }));
+    j.tasks.retryMs = 1;
     const states: string[] = [];
     j.bus.on('assistant.state', ({ state }) => states.push(state));
     await run('hola');

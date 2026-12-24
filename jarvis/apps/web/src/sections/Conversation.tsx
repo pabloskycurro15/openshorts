@@ -367,8 +367,8 @@ export function ConversationSection({ navigate }: { navigate: (id: string) => vo
         <form onSubmit={send} className="flex items-end gap-2 border-t border-navy-700 p-3">
           <label htmlFor="chat-input" className="sr-only">Mensaje para JARVIS</label>
           <textarea id="chat-input" rows={1} value={input} onChange={(e) => setInput(e.target.value)} onKeyDown={onKey}
-            placeholder="Escribe a JARVIS…  (Intro para enviar, Mayús+Intro para salto de línea)" maxLength={20000}
-            className="max-h-40 min-h-[42px] flex-1 resize-y rounded-xl border border-navy-600 bg-navy-900 px-3 py-2.5 text-sm text-ink outline-none placeholder:text-dim focus:border-accent" />
+            placeholder={window.innerWidth < 640 ? 'Escribe a JARVIS…' : 'Escribe a JARVIS…  (Intro para enviar, Mayús+Intro para salto de línea)'} maxLength={20000}
+            className="max-h-40 min-h-[42px] min-w-0 flex-1 resize-y rounded-xl border border-navy-600 bg-navy-900 px-3 py-2.5 text-sm text-ink outline-none placeholder:text-dim focus:border-accent" />
           {!busy && <ImageAsk onUse={setInput} />}
           {voice.recognitionSupported && !busy && (
             <button type="button" onClick={() => void talk()} disabled={status?.blocked}
@@ -380,7 +380,7 @@ export function ConversationSection({ navigate }: { navigate: (id: string) => vo
           )}
           {busy
             ? <Button tone="danger" onClick={stop} title="Detener la respuesta"><CircleStop size={16} aria-hidden /> Detener</Button>
-            : <Button type="submit" tone="accent" disabled={!input.trim() || status?.blocked} title="Enviar"><Send size={16} aria-hidden /> Enviar</Button>}
+            : <Button type="submit" tone="accent" disabled={!input.trim() || status?.blocked} title="Enviar" aria-label="Enviar"><Send size={16} aria-hidden /> <span className="hidden sm:inline">Enviar</span></Button>}
         </form>
       </section>
     </div>

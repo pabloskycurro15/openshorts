@@ -136,6 +136,8 @@ describe('Mi cerebro: guardar, cambiar y consultar por conversación', () => {
     expect(j.brain.overview().total).toBe(1);
     await say('sí');
     expect(j.brain.overview().total).toBe(0);
+    // La propia orden de olvidar no cuenta como algo que «te dije» sobre el tema.
+    expect(await say('¿Qué te dije sobre té verde?')).not.toMatch(/Olvida lo de/);
   });
 });
 

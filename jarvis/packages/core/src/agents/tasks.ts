@@ -7,7 +7,7 @@ import type { Logger } from '../kernel/logger';
 import type { PermissionEngine } from '../security/permissions';
 import type { AIService } from '../ai/service';
 import { runAgentLoop, type LoopDeps } from '../ai/loop';
-import { ProviderError, type ChatMessage } from '../ai/provider';
+import type { ChatMessage } from '../ai/provider';
 import { AGENTS, COORDINATOR_ID, agentDef, allowsTool, isMain, type AgentDef } from './definitions';
 import { classifyDivision } from './division';
 import { recordState } from './board';
@@ -499,25 +499,14 @@ Responde SOLO con JSON: {"verdict":"approved"|"needs_changes","issues":["…"],"
       else if (e.type === 'error') push('error', e.message);
       if (e.type === 'tool_result') setStatus('running');
     };
-    let usedTools = false;
-    const turn = () => runAgentLoop(this.loopDeps, {
-      plan, principal: { kind: 'agent', id: def.id }, system: def.prompt, signal, maxSteps: SUBTASK_STEPS,
-      allowTool: (name) => allowsTool(def, name) && !this.loopDeps.tools.get(name)?.userOnly,
-      webSearch: def.web && ai.webSearch ? { maxUses: ai.webSearchMaxUses } : null,
-      history: { get: () => history, append: (m) => { history.push(m); } }, usageTag: `tarea:${taskId}`,
-      emit: (e) => { if (e.type === 'tool_call') usedTools = true; emit(e); }, context: { lastUserText: instructions }, overLimit: () => this.overLimit(taskId),
-    });
     try {
-      let r;
-      try {
-        r = await turn();
-      } catch (err) {
-        // Un corte pasajero del proveedor se reintenta una vez, solo si el agente aún no había hecho nada.
-        if (!(err instanceof ProviderError) || !['network', 'overloaded', 'rate_limit'].includes(err.kind) || usedTools || signal.aborted) throw err;
-        push('warning', `${err.message} Reintento una vez.`);
-        await new Promise((ok) => setTimeout(ok, this.retryMs));
-        r = await turn();
-      }
+      const r = await runAgentLoop(this.loopDeps, {
+        plan, principal: { kind: 'agent', id: def.id }, system: def.prompt, signal, maxSteps: SUBTASK_STEPS,
+        allowTool: (name) => allowsTool(def, name) && !this.loopDeps.tools.get(name)?.userOnly,
+        webSearch: def.web && ai.webSearch ? { maxUses: ai.webSearchMaxUses } : null,
+        history: { get: () => history, append: (m) => { history.push(m); } }, usageTag: `tarea:${taskId}`,
+        emit, context: { lastUserText: instructions }, overLimit: () => this.overLimit(taskId),
+      });
       this.addCost(taskId, r.costUsd, subId);
       const good = r.stopReason !== 'budget' && r.stopReason !== 'task_limit' && r.stopReason !== 'refusal' && r.stopReason !== 'cancelled';
       this.db.prepare('UPDATE subtasks SET status = ?, result = ?, error = ?, finished_at = ? WHERE id = ?')
@@ -529,8 +518,8 @@ Responde SOLO con JSON: {"verdict":"approved"|"needs_changes","issues":["…"],"
       push('error', msg);
     }
   }
-  /** Espera antes de reintentar (las pruebas la acortan). */
-  retryMs = 1500;
+  /** Espera antes de repetir una llamada a la IA (las pruebas la acortan). */
+  set retryMs(ms: number) { this.loopDeps.retryMs = ms; }
 
   private addCost(taskId: string, usd: number, subId?: string) {
     this.db.prepare('UPDATE tasks SET cost_usd = cost_usd + ?, updated_at = ? WHERE id = ?').run(usd, new Date().toISOString(), taskId);

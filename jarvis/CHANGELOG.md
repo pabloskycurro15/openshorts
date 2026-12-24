@@ -2,6 +2,16 @@
 
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/); versionado semántico.
 
+## [2.0.1] — 2026-12-24
+### Corregido
+- Si solo hay un proveedor de IA y falla un momento, la llamada se repite una vez también en la conversación, al planificar
+  y a mitad de una tarea. Antes, un corte al planificar tumbaba la tarea entera.
+- En modo emergencia tampoco se crean planes ni recuerdos propuestos por agentes.
+- Monitor, Conocimiento y Órbita tenían asignada una herramienta que no existía. Una prueba lo comprueba ahora para todos.
+- El mapa de Mi cerebro ya no pisa unos nombres con otros.
+- «¿Qué te dije sobre…?» ya no enseña la propia orden de olvidar.
+- En el móvil, la caja para escribir en Conversación tiene sitio de sobra.
+
 ## [2.0.0] — 2026-12-24
 ### Añadido
 - **Mi cerebro**: segundo cerebro personal y de empresa con once apartados, búsqueda, filtros, historial, mapa, informes,

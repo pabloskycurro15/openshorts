@@ -235,3 +235,15 @@ Typecheck OK, lint OK (0 avisos), **433/433 pruebas superadas**; las de los 14 a
   hace una consulta gratuita y el primer mensaje confirmará el flujo completo.
 - Ejecución en Windows 11 (se validará en la Fase 5 en un equipo Windows; este entorno es Linux).
 - Safari/iOS (Fase 10).
+
+## Prueba completa (2026-12-24, 2.0.1)
+Typecheck OK, lint OK (0 avisos), **509/509 pruebas superadas**.
+JARVIS real con Claude, GPT, Gemini, Telegram y CityPulse **simulados** en el propio equipo; datos inventados.
+- Los tres proveedores: conexión, conversación, herramientas y agente. Gemini gratuito se niega a ver imágenes, como debe.
+- Agentes de JARVIS con sus herramientas, incluido Constructor (copia, edición, pruebas, diferencias, aplicar y rechazar) y
+  Visión (archivo y botón). Siete agentes de la casa. Bóveda, Órbita, PF Business y Casa inteligente no están conectados.
+- Trece agentes PF y CityPulse reciben un encargo y lo terminan. PF EMAIL SENDER no admite encargos: solo envía lo aprobado.
+- Telegram: 19 mensajes. Automatizaciones, cinco informes, vigilancia de apps con caída y vuelta, copia y restauración con
+  reinicio, emergencia, PIN, huella virtual, palmada y diagnóstico.
+- Las 19 pantallas a 1440, 820 y 390 px, en oscuro y claro: sin desbordes, errores de código ni botones sin nombre.
+- Las pruebas propias de los 14 agentes PF y PF CORE: 344/344.

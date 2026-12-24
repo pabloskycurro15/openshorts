@@ -1,6 +1,6 @@
 {
   "name": "@jarvis/mobile",
-  "version": "2.0.0",
+  "version": "2.0.1",
   "private": true,
   "description": "App nativa de iPhone (Capacitor) que envuelve la interfaz web de JARVIS.",
   "scripts": {

@@ -89,7 +89,7 @@ Límites: las aprobaciones y autorizaciones las hace una persona con su clave en
     prompt: `${COMMON}\nTu especialidad: el catálogo de aplicaciones del usuario (Bóveda). Responde con el nombre, para qué sirve y el enlace de cada app relevante.` },
   { id: 'orbita', name: 'Órbita', tier: 'simple', requires: 'orbita',
     description: 'Recordatorios y calendario de tareas en la app Órbita: consultar, crear, mover y completar.',
-    tools: ['orbita.*', 'system.datetime', 'calendar.list_events'],
+    tools: ['orbita.*', 'system.datetime', 'calendar.events'],
     prompt: `${COMMON}\nTu especialidad: recordatorios con Órbita. Usa fechas AAAA-MM-DD y horas HH:MM en hora de Madrid. Las órdenes llegan a la app cuando el móvil la abre; dilo si una orden queda pendiente.` },
 ];
 

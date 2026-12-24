@@ -10,6 +10,9 @@ import { NO_PRIVATE_MODEL } from '../home/access';
 
 /** Fallos por los que tiene sentido pasar al siguiente modelo. */
 const RETRYABLE = new Set(['rate_limit', 'credit', 'auth', 'overloaded', 'network']);
+/** De estos, los que suelen pasarse solos en un momento. */
+const TRANSIENT = new Set(['rate_limit', 'overloaded', 'network']);
+const RETRY_MS = 1500;
 const MAX_RESULT_CHARS = 50_000;
 
 export function summarize(r: ToolResult): string {
@@ -48,6 +51,8 @@ export interface LoopDeps {
   audit: AuditLog;
   bus: EventBus;
   markUnavailable: (c: { provider: string; model: string }) => void;
+  /** Espera antes de repetir una llamada fallida (las pruebas la acortan). */
+  retryMs?: number;
 }
 
 export interface LoopOptions {
@@ -133,6 +138,7 @@ export async function runAgentLoop(d: LoopDeps, o: LoopOptions): Promise<LoopRes
     const settings = budget.getSettings();
     state('thinking');
     let result: TurnResult | null = null;
+    let retried = false;
     for (;;) {
       const cand = candidates[ci]!;
       let wrote = false;
@@ -152,6 +158,14 @@ export async function runAgentLoop(d: LoopDeps, o: LoopOptions): Promise<LoopRes
         });
         break;
       } catch (err) {
+        // Sin otro modelo al que pasar, un corte pasajero se repite una vez. Si ya había escrito algo, no: saldría doble.
+        if (err instanceof ProviderError && TRANSIENT.has(err.kind) && !retried && !wrote && !o.signal.aborted && ci + 1 >= candidates.length) {
+          retried = true;
+          o.emit({ type: 'warning', message: `${err.message} Reintento una vez.` });
+          await new Promise((ok) => setTimeout(ok, d.retryMs ?? RETRY_MS));
+          if (o.signal.aborted) throw err;
+          continue;
+        }
         const canRetry = err instanceof ProviderError && RETRYABLE.has(err.kind) && !wrote && !o.signal.aborted && ci + 1 < candidates.length;
         if (!canRetry) throw err;
         d.markUnavailable({ provider: cand.provider.id, model: cand.model.id });

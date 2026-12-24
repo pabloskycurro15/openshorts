@@ -191,3 +191,9 @@
 
 ## Decisiones pendientes del usuario
 - Servidor 24/7: contratar un VPS pequeño (unos 4–6 €/mes, precio orientativo) o seguir con el PC encendido.
+
+## 2026-12-24 — Arreglos y prueba completa (2.0.1)
+- [x] Reintento de cortes de la IA en el bucle común; emergencia sin escrituras; herramientas inexistentes retiradas.
+- [x] Mapa sin nombres pisados, olvidar sin eco y caja de escribir en el móvil.
+- [x] Recorrido completo de JARVIS con IA simulada (detalle en TESTING.md).
+- [ ] Sin probar: Mac real, Touch ID, micrófono real y clave de IA real.

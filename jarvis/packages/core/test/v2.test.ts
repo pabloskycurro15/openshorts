@@ -86,9 +86,10 @@ describe('Autoevaluación y recuperación', () => {
 
   it('un corte pasajero se reintenta si se ha activado; por defecto solo avisa', async () => {
     const down = () => { throw new ProviderError('Sin conexión con el proveedor', 'network'); };
-    const { j, notices } = await setup([down, plan([{ agent: 'analista', title: 'Mirar', instructions: 'Mira' }]), text('Visto.'), text('Final.')]);
+    const { j, notices } = await setup([down, down, plan([{ agent: 'analista', title: 'Mirar', instructions: 'Mira' }]), text('Visto.'), text('Final.')]);
     j.ai.budget.updateSettings({ model: 'claude-opus-5-5' });
     j.recovery.delayMs = 5;
+    j.tasks.retryMs = 1; // la llamada se repite una vez antes de dar la tarea por fallida
     const t = await j.tasks.waitFor(j.tasks.start('Analiza algo').id);
     expect(t.status).toBe('failed');
     await vi.waitFor(() => expect(notices.at(-1)).toMatchObject({ source: 'recovery' }));
@@ -101,6 +102,14 @@ describe('Autoevaluación y recuperación', () => {
 });
 
 describe('Planes y cuentas', () => {
+  it('en emergencia tampoco se crean planes ni recuerdos', async () => {
+    const { j } = await setup();
+    await j.emergency(USER, true);
+    for (const [t, a] of [['plans.create', { title: 'No', steps: [{ title: 'a' }] }], ['brain.propose', { module: 'goal', title: 'No', content: 'x' }], ['finance.record', { kind: 'expense', amount: 1, concept: 'No' }]] as const) {
+      expect(await j.tools.invoke(USER, t, a)).toMatchObject({ status: 'denied' });
+    }
+    expect(await j.tools.invoke(USER, 'plans.list', {})).toMatchObject({ status: 'ok' });
+  });
   it('las dependencias se respetan y el progreso sale de lo hecho', async () => {
     const { j } = await setup();
     const p = j.plans.create(USER, { title: 'Lanzar', steps: [{ title: 'A' }, { title: 'B', dependsOn: [1] }] });
