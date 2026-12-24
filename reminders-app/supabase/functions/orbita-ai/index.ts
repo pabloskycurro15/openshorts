@@ -1,7 +1,7 @@
 /**
  * IA de Órbita en Supabase (Edge Function). Sustituye a las funciones de Netlify
  * con el mismo protocolo:
- *   POST /functions/v1/orbita-ai/generate  { system, prompt }            -> { text }
+ *   POST /functions/v1/orbita-ai/generate  { system, prompt, history?, smart? } -> { text }
  *   POST /functions/v1/orbita-ai/extract   { mime, data, today, timeZone } -> { items }
  *
  * - La clave de Gemini vive SOLO en los secretos de Supabase (GEMINI_API_KEY).
@@ -15,7 +15,17 @@ const SUPABASE_KEY = Deno.env.get('SUPABASE_ANON_KEY') ?? 'sb_publishable_ndWxwg
 const HOURLY_LIMIT = Number(Deno.env.get('AI_HOURLY_LIMIT') ?? 120);
 const MODEL = Deno.env.get('GEMINI_MODEL') ?? 'gemini-3.5-flash-lite';
 
-const MAX_FIELD = 20_000;
+/** Modelos del asistente, del mejor al más ligero: si uno falla o agota su cuota, responde el siguiente. */
+const SMART_MODELS = (Deno.env.get('GEMINI_SMART_MODELS') ?? 'gemini-3.8-flash,gemini-3.6-flash').split(',').map((m) => m.trim()).filter(Boolean);
+
+/** Modelos ligeros de reserva. */
+const LIGHT_MODELS = [...new Set([MODEL, 'gemini-3.1-flash-lite'])];
+/** Tiempo sin respuesta tras el que se pregunta también al siguiente modelo. */
+const HEDGE_MS = 9000;
+
+const MAX_FIELD = 120_000;
+const MAX_HISTORY_TURNS = 60;
+const MAX_HISTORY_CHARS = 120_000;
 const MAX_FILE = 4 * 1024 * 1024;
 const MAX_BODY = Math.ceil((MAX_FILE * 4) / 3) + 4096;
 const MIMES = ['image/jpeg', 'image/png', 'application/pdf'];
@@ -56,12 +66,12 @@ async function checkQuota(token: string): Promise<Response | null> {
   return ok === true ? null : json({ error: 'rate_limited' }, 429);
 }
 
-async function gemini(apiKey: string, payload: unknown, timeoutMs: number): Promise<Response | null> {
-  return await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(MODEL)}:generateContent`, {
+async function gemini(apiKey: string, payload: unknown, timeoutMs: number, model = MODEL, cancel?: AbortSignal): Promise<Response | null> {
+  return await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', 'x-goog-api-key': apiKey },
     body: JSON.stringify(payload),
-    signal: AbortSignal.timeout(timeoutMs),
+    signal: cancel ? AbortSignal.any([cancel, AbortSignal.timeout(timeoutMs)]) : AbortSignal.timeout(timeoutMs),
   }).catch(() => null);
 }
 
@@ -80,32 +90,97 @@ async function upstreamError(upstream: Response): Promise<Response> {
   return json({ error: 'upstream_error', status: upstream.status }, upstream.status === 429 ? 429 : 502);
 }
 
+type Turn = { role: 'user' | 'model'; parts: { text: string }[] };
+
+/** Conversación previa validada: solo texto, los turnos más recientes y empezando por el usuario. */
+function parseHistory(raw: unknown): Turn[] {
+  if (!Array.isArray(raw)) return [];
+  const out: Turn[] = [];
+  let size = 0;
+  for (const t of raw.slice(-MAX_HISTORY_TURNS).reverse()) {
+    if (!t || typeof t.text !== 'string' || !t.text.trim() || (t.role !== 'user' && t.role !== 'model')) continue;
+    size += t.text.length;
+    if (size > MAX_HISTORY_CHARS) break;
+    out.unshift({ role: t.role, parts: [{ text: t.text }] });
+  }
+  while (out.length && out[0].role !== 'user') out.shift();
+  return out;
+}
+
 async function generate(apiKey: string, raw: string): Promise<Response> {
-  let body: { system?: unknown; prompt?: unknown };
+  let body: { system?: unknown; prompt?: unknown; history?: unknown; smart?: unknown };
   try {
     body = JSON.parse(raw);
   } catch {
     return json({ error: 'bad_request' }, 400);
   }
-  const { system, prompt } = body;
-  if (typeof system !== 'string' || typeof prompt !== 'string' || !prompt.trim() || system.length > MAX_FIELD || prompt.length > MAX_FIELD) {
-    return json({ error: 'bad_request' }, 400);
-  }
-  const payload = {
+  const { system, prompt } = body ?? {};
+  if (typeof system !== 'string' || typeof prompt !== 'string' || !prompt.trim()) return json({ error: 'bad_request' }, 400);
+  if (system.length > MAX_FIELD || prompt.length > MAX_FIELD) return json({ error: 'too_large' }, 413);
+  const payload = (thinking: boolean) => ({
     systemInstruction: { parts: [{ text: system }] },
-    contents: [{ role: 'user', parts: [{ text: prompt }] }],
-    generationConfig: { temperature: 0.2, responseMimeType: 'application/json' },
-  };
-  let upstream = await gemini(apiKey, payload, 15_000);
-  // Gemini a veces responde "mucha demanda" un instante: un reintento.
-  if (upstream && (upstream.status === 503 || upstream.status === 500)) {
-    await new Promise((r) => setTimeout(r, 700));
-    upstream = await gemini(apiKey, payload, 15_000);
-  }
-  if (!upstream) return json({ error: 'upstream_unreachable' }, 502);
-  if (!upstream.ok) return upstreamError(upstream);
-  const text = await textOf(upstream);
-  return text ? json({ text }) : json({ error: 'empty_response' }, 502);
+    contents: [...parseHistory(body.history), { role: 'user', parts: [{ text: prompt }] }],
+    generationConfig: {
+      temperature: body.smart === true ? 0.4 : 0.2,
+      responseMimeType: 'application/json',
+      maxOutputTokens: 16_384,
+      ...(thinking ? { thinkingConfig: { thinkingLevel: 'low' } } : {}),
+    },
+  });
+  // El asistente empieza por los modelos buenos; lo demás, directamente por el ligero.
+  const ladder = [...(body.smart === true ? SMART_MODELS.map((model) => ({ model, thinking: true })) : []), ...LIGHT_MODELS.map((model) => ({ model, thinking: false }))];
+  return await firstAnswer(apiKey, [...ladder, ...ladder.slice(-LIGHT_MODELS.length)], payload);
+}
+
+/**
+ * Google responde a menudo "mucha demanda" (503) o tarda. Se empieza por el primer
+ * modelo y se lanza el siguiente en cuanto falla uno o pasan HEDGE_MS sin
+ * respuesta; gana el primero que conteste y los demás se cancelan.
+ */
+function firstAnswer(apiKey: string, attempts: { model: string; thinking: boolean }[], payload: (thinking: boolean) => unknown): Promise<Response> {
+  return new Promise((resolve) => {
+    const cancel = new AbortController();
+    let next = 0;
+    let running = 0;
+    let finished = false;
+    let last: Response | null = null;
+    let hedge: ReturnType<typeof setTimeout> | undefined;
+    const finish = (r: Response | Promise<Response>) => {
+      if (finished) return;
+      finished = true;
+      clearTimeout(hedge);
+      clearTimeout(limit);
+      resolve(r);
+      cancel.abort();
+    };
+    const fail = () => finish(last ? upstreamError(last) : json({ error: 'upstream_unreachable' }, 502));
+    const limit = setTimeout(fail, 48_000);
+    const launch = async () => {
+      clearTimeout(hedge);
+      if (finished) return;
+      const a = attempts[next++];
+      if (!a) {
+        if (running === 0) fail();
+        return;
+      }
+      running++;
+      if (next < attempts.length) hedge = setTimeout(launch, HEDGE_MS);
+      const res = await gemini(apiKey, payload(a.thinking), 45_000, a.model, cancel.signal);
+      const text = res?.ok ? await textOf(res) : '';
+      running--;
+      if (finished) return;
+      if (text) return finish(json({ text, model: a.model }));
+      if (res && !res.ok) {
+        last = res;
+        console.warn('gemini retry', a.model, res.status);
+        if (res.status === 401) return fail(); // la clave no vale: ningún modelo irá
+      }
+      // En la segunda vuelta, una pausa corta por si era un pico de demanda.
+      if (next >= attempts.length - LIGHT_MODELS.length) await new Promise((r) => setTimeout(r, 800));
+      launch();
+    };
+    launch();
+  });
 }
 
 function sniff(b: Uint8Array): string | null {
@@ -172,7 +247,7 @@ Deno.serve(async (req: Request) => {
   const token = m?.[1].trim() ?? '';
   if (!token || token.length > 4096) return json({ error: 'unauthorized' }, 401);
 
-  const max = route === 'extract' ? MAX_BODY : 64 * 1024;
+  const max = route === 'extract' ? MAX_BODY : 1024 * 1024;
   if (Number(req.headers.get('content-length') || 0) > max) return json({ error: 'too_large' }, 413);
   const denied = await checkQuota(token);
   if (denied) return denied;

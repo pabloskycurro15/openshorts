@@ -10,6 +10,7 @@
  */
 import { ExpoSpeechRecognitionModule } from 'expo-speech-recognition';
 import { AppError } from '../utils/errors';
+import { mergeTranscript } from './transcript';
 
 export interface ListenHandlers {
   onPartial?: (text: string) => void;
@@ -55,11 +56,19 @@ export const speechToText: SpeechToText = {
   },
 
   start(lang, handlers) {
+    let heard = ''; // frases ya cerradas
+    let partial = ''; // la que se está diciendo
     const subs = [
       ExpoSpeechRecognitionModule.addListener('result', (e) => {
         const text = e.results[0]?.transcript ?? '';
-        if (e.isFinal) handlers.onFinal(text);
-        else handlers.onPartial?.(text);
+        if (e.isFinal) {
+          heard = mergeTranscript(heard, text);
+          partial = '';
+          handlers.onFinal(heard);
+        } else {
+          partial = text;
+          handlers.onPartial?.(mergeTranscript(heard, text));
+        }
       }),
       ExpoSpeechRecognitionModule.addListener('error', (e) => {
         const code = e.error === 'not-allowed' ? 'voice_permission' : 'voice_unavailable';
@@ -68,13 +77,16 @@ export const speechToText: SpeechToText = {
       ExpoSpeechRecognitionModule.addListener('volumechange', (e) => handlers.onVolume?.(e.value)),
       ExpoSpeechRecognitionModule.addListener('end', () => {
         subs.forEach((s) => s.remove());
+        // Si se corta a mitad de frase, lo dicho hasta ahí no se pierde.
+        if (partial.trim()) handlers.onFinal(mergeTranscript(heard, partial));
         handlers.onEnd();
       }),
     ];
     ExpoSpeechRecognitionModule.start({
       lang,
       interimResults: true,
-      continuous: false,
+      // Deja hablar con pausas: la pantalla decide cuándo has terminado.
+      continuous: true,
       addsPunctuation: true,
       volumeChangeEventOptions: { enabled: true, intervalMillis: 120 },
     });

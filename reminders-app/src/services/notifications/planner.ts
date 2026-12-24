@@ -19,8 +19,18 @@ import { firstOccurrenceOnOrAfter, nextOccurrenceAfter } from '../../domain/recu
 import type { Priority, Reminder } from '../../domain/types';
 
 export const REMINDER_PREFIX = 'rem:';
-/** Los recordatorios urgentes suenan dos veces: a su hora y este número de minutos después (si sigue pendiente). */
-export const URGENT_REPEAT_MINUTES = 2;
+/**
+ * Los recordatorios urgentes son una alarma: insisten en estos minutos hasta que
+ * se paran, se posponen o se completan. Solo las próximas apariciones insisten
+ * tanto (el sistema limita cuántos avisos se pueden programar); las lejanas
+ * llevan dos avisos y pasan a cinco cuando se acercan.
+ */
+export const ALARM_RINGS = [0, 1, 2, 3, 5];
+export const ALARM_RINGS_FAR = [0, 2];
+export const ALARM_FULL_OCCURRENCES = 3;
+
+/** Identifica una aparición concreta (para recordar que su alarma ya se paró). */
+export const alarmKey = (id: string, date: string, time: string) => `${id}:${date}T${time}`;
 export const SNOOZE_PREFIX = 'snooze:';
 
 export interface NotificationPrefs {
@@ -45,6 +55,8 @@ export interface PlanOptions {
   horizonDays: number;
   /** Máximo por recordatorio, para que uno diario no acapare la cuota. */
   maxPerReminder: number;
+  /** Alarmas ya paradas por el usuario (`alarmKey`): no vuelven a insistir. */
+  stopped?: ReadonlySet<string>;
 }
 
 export const CHANNELS = {
@@ -88,7 +100,7 @@ export function planNotifications(
 
   for (const r of reminders) {
     if (r.status !== 'pending') continue;
-    const title = r.priority === 'urgent' ? `⚠️ ${r.title}` : r.title;
+    const title = r.priority === 'urgent' ? `🚨 ${r.title}` : r.title;
     const body = notificationBody(r);
     const hash = contentHash(`${title}|${body}|${channelId}|${r.priority}`);
     // Empieza en la aparición pendiente actual (puede estar vencida: se omite si ya pasó).
@@ -96,7 +108,28 @@ export function planNotifications(
     let count = 0;
     while (d && d <= horizon && count < opts.maxPerReminder) {
       const fireAt = toInstant(d, r.time);
-      if (fireAt.getTime() > now.getTime()) {
+      if (r.priority === 'urgent') {
+        const rings = opts.stopped?.has(alarmKey(r.id, d, r.time)) ? [] : count < ALARM_FULL_OCCURRENCES ? ALARM_RINGS : ALARM_RINGS_FAR;
+        let planned = 0;
+        for (const min of rings) {
+          const at = new Date(fireAt.getTime() + min * 60_000);
+          // Al abrir la app a mitad de la alarma, los avisos que faltan se conservan.
+          if (at.getTime() <= now.getTime()) continue;
+          all.push({
+            identifier: `${REMINDER_PREFIX}${r.id}:${d}T${r.time}:${hash}${min ? `:${min}` : ''}`,
+            reminderId: r.id,
+            date: d,
+            time: r.time,
+            fireAt: at,
+            title,
+            body: min ? `Sigue pendiente · ${body}` : `Alarma de Órbita · ${body}`,
+            channelId,
+            priority: r.priority,
+          });
+          planned++;
+        }
+        if (planned) count++;
+      } else if (fireAt.getTime() > now.getTime()) {
         all.push({
           identifier: `${REMINDER_PREFIX}${r.id}:${d}T${r.time}:${hash}`,
           reminderId: r.id,
@@ -108,20 +141,6 @@ export function planNotifications(
           channelId,
           priority: r.priority,
         });
-        if (r.priority === 'urgent') {
-          // Segundo aviso: si completas la tarea con el primero, la sincronización lo cancela.
-          all.push({
-            identifier: `${REMINDER_PREFIX}${r.id}:${d}T${r.time}:${hash}:2`,
-            reminderId: r.id,
-            date: d,
-            time: r.time,
-            fireAt: new Date(fireAt.getTime() + URGENT_REPEAT_MINUTES * 60_000),
-            title: `🔁 ${title}`,
-            body: `Segundo aviso · ${body}`,
-            channelId,
-            priority: r.priority,
-          });
-        }
         count++;
       }
       d = r.recurrence.freq === 'none' ? null : nextOccurrenceAfter(r, d);

@@ -13,6 +13,8 @@ export interface PushItem {
   fireAt: string;
   title: string;
   body: string;
+  /** Pantalla que se abre al tocar el aviso. */
+  url?: string;
 }
 import type { SupabaseClient } from '@supabase/supabase-js';
 export interface PushApi {
@@ -124,7 +126,7 @@ function flush(delay = 1500) {
     let retryable = true;
     try {
       const res = await rpc('replace_push_schedule', {
-        p_items: items.slice(0, 200).map((i) => ({ id: i.id, at: i.fireAt, title: i.title, body: i.body, url: '/' })),
+        p_items: items.slice(0, 200).map((i) => ({ id: i.id, at: i.fireAt, title: i.title, body: i.body, url: i.url ?? '/' })),
       });
       ok = res.ok;
       retryable = res.retryable;

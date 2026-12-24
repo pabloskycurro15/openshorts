@@ -22,7 +22,7 @@ export interface ReminderDraft {
 export type MissingField = 'title' | 'date' | 'time';
 
 /** Pantallas a las que el asistente puede llevar al usuario. */
-export const APP_SCREENS = ['home', 'calendar', 'assistant', 'settings', 'notifications', 'ai', 'voice', 'categories', 'jarvis', 'sync', 'about', 'new'] as const;
+export const APP_SCREENS = ['home', 'calendar', 'assistant', 'settings', 'notifications', 'ai', 'voice', 'categories', 'jarvis', 'sync', 'about', 'new', 'memory', 'plan', 'tools', 'trips', 'scan', 'automations', 'profiles', 'backups'] as const;
 export type AppScreen = (typeof APP_SCREENS)[number];
 
 /** Colores de acento con nombre (los mismos que en Ajustes). */
@@ -59,7 +59,13 @@ export type AssistantCommand =
   | { type: 'list_overdue' }
   | { type: 'search'; target: string }
   | { type: 'sync_now' }
+  | { type: 'need_agenda' }
   | { type: 'unknown'; question: string | null };
+
+/** Las respuestas del asistente pueden ser largas (explicaciones, planes de estudio…). */
+export const REPLY_MAX = 8000;
+/** Órdenes que se atienden de una sola vez. */
+export const MAX_ACTIONS = 25;
 
 const INTENTS = [
   'create_reminder',
@@ -77,6 +83,7 @@ const INTENTS = [
   'list_overdue',
   'search',
   'sync_now',
+  'need_agenda',
   'smalltalk',
   'unknown',
 ] as const;
@@ -183,11 +190,32 @@ export function interpretCommand(raw: unknown, now: Date): AssistantCommand {
       return target ? { type: 'search', target } : { type: 'unknown', question: question ?? '¿Qué quieres que busque?' };
     case 'sync_now':
       return { type: 'sync_now' };
+    case 'need_agenda':
+      return { type: 'need_agenda' };
     case 'smalltalk':
-      return { type: 'reply', text: str(o.reply, 600) ?? '¡Aquí estoy! ¿En qué te ayudo con tus recordatorios?' };
+      return { type: 'reply', text: str(o.reply, REPLY_MAX) ?? '¡Aquí estoy! ¿En qué te ayudo con tus recordatorios?' };
     default:
       return { type: 'unknown', question };
   }
+}
+
+export interface AssistantReply {
+  /** Texto de la IA para el usuario (vacío si solo hay órdenes). */
+  reply: string;
+  commands: AssistantCommand[];
+  /** Datos que la IA propone recordar (sin validar; ver `newMemories`). */
+  remember: unknown;
+}
+
+/** Respuesta completa del asistente: texto, varias órdenes y recuerdos. Admite también una orden suelta. */
+export function interpretReply(raw: unknown, now: Date): AssistantReply {
+  const o = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>;
+  if (!Array.isArray(o.actions)) return { reply: '', commands: [interpretCommand(raw, now)], remember: o.remember };
+  return {
+    reply: str(o.reply, REPLY_MAX) ?? '',
+    commands: o.actions.slice(0, MAX_ACTIONS).map((a) => interpretCommand(a, now)),
+    remember: o.remember,
+  };
 }
 
 /**

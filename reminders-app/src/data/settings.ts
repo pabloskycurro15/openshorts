@@ -27,6 +27,8 @@ export interface AppSettings {
     proxyUrl: string;
     /** El usuario ha leído y aceptado el aviso de privacidad de la IA. */
     privacyAccepted: boolean;
+    /** Permiso para que el asistente lea los próximos recordatorios (sin notas) al conversar. */
+    shareAgenda: boolean;
   };
   jarvis: {
     enabled: boolean;
@@ -95,6 +97,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
     model: process.env.EXPO_PUBLIC_GEMINI_MODEL || 'gemini-3.5-flash-lite',
     proxyUrl: process.env.EXPO_PUBLIC_GEMINI_PROXY_URL || '',
     privacyAccepted: false,
+    shareAgenda: false,
   },
   jarvis: {
     enabled: false,

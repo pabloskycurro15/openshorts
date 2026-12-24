@@ -1,7 +1,7 @@
 /**
  * Memoria: preferencias que Órbita tiene en cuenta al usar la IA. El usuario
- * las ve, edita, desactiva y borra. Las sugerencias se calculan en el
- * dispositivo a partir de sus datos y solo se guardan si las acepta.
+ * las ve, edita, desactiva y borra. El asistente añade lo que le cuentan; las
+ * sugerencias de esta pantalla se calculan en el dispositivo y se aceptan a mano.
  */
 import { Ionicons } from '@expo/vector-icons';
 import React, { useState } from 'react';
@@ -46,7 +46,7 @@ export default function MemoryScreen() {
           <View style={{ flex: 1 }}>
             <AppText style={{ fontFamily: families.semibold }}>Usar la memoria con la IA</AppText>
             <AppText variant="small" color="muted">
-              Las memorias activas se añaden como contexto cuando TÚ pides algo a la IA (organizar, dividir tareas, planes de viaje).
+              El asistente guarda aquí lo importante que le cuentas (te avisa y puedes deshacerlo) y lo tiene en cuenta en sus respuestas, al organizar, dividir tareas o planear viajes.
             </AppText>
           </View>
           <Switch value={settings.memoryEnabled} onValueChange={(memoryEnabled) => updateSettings({ memoryEnabled })} trackColor={{ true: p.primary, false: p.border }} accessibilityLabel="Usar la memoria con la IA" />
@@ -106,7 +106,7 @@ export default function MemoryScreen() {
                 </AppText>
               </View>
               <AppText variant="small" color="faint">
-                {m.source === 'learned' ? 'Aprendida y aceptada por ti' : 'Añadida por ti'}
+                {m.source === 'learned' ? 'Aprendida de lo que cuentas' : 'Añadida por ti'}
                 {m.enabled ? '' : ' · desactivada'}
               </AppText>
             </View>

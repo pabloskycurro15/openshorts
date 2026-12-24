@@ -24,6 +24,7 @@ import { NotificationResponder } from '../ui/components/NotificationResponder';
 import { NotificationPrompt } from '../ui/components/NotificationPrompt';
 import { DialogHost } from '../ui/components/Dialog';
 import { CommandPalette } from '../ui/components/CommandPalette';
+import { AlarmHost } from '../ui/components/AlarmHost';
 import { Welcome } from '../ui/components/Welcome';
 import { getContainer, type Container } from '../state/container';
 import { reportError, toUserMessage } from '../utils/errors';
@@ -112,6 +113,7 @@ function ThemedStack() {
       >
         <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
         <Stack.Screen name="reminder/[id]" options={{ presentation: 'modal', title: 'Recordatorio', animation: 'fade_from_bottom' }} />
+        <Stack.Screen name="alarm/[id]" options={{ headerShown: false, presentation: 'fullScreenModal', animation: 'fade', gestureEnabled: false }} />
         <Stack.Screen name="settings/ai" options={{ title: 'Inteligencia artificial' }} />
         <Stack.Screen name="settings/voice" options={{ title: 'Asistente de voz' }} />
         <Stack.Screen name="settings/notifications" options={{ title: 'Notificaciones' }} />
@@ -134,6 +136,7 @@ function ThemedStack() {
       </Stack>
       <NotificationPrompt />
       <CommandPalette />
+      <AlarmHost />
       <DialogHost />
     </>
   );

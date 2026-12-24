@@ -108,6 +108,13 @@ async function rpc(fn, args) {
   return { ok: r.ok, status: r.status, data: await r.json().catch(() => null) };
 }
 
+/**
+ * Un urgente (abre /alarm/…) se envía varias veces seguidas con la misma etiqueta:
+ * es la forma de que insista, porque una web no puede elegir el sonido del aviso.
+ */
+const ALARM_BURST = 3;
+const ALARM_BURST_GAP_MS = 6000;
+
 let sending = false;
 let lastTick = 0;
 async function pushSend() {
@@ -134,6 +141,14 @@ async function pushSend() {
             { TTL: 600, urgency: 'high', timeout: 10_000 },
           );
           sent++;
+          for (let i = 1; i < ALARM_BURST && url.startsWith('/alarm/'); i++) {
+            await new Promise((r) => setTimeout(r, ALARM_BURST_GAP_MS));
+            await sendNotification(
+              { endpoint: job.endpoint, keys: { p256dh: job.p256dh, auth: job.auth } },
+              JSON.stringify({ title: job.title, body: job.body, tag: job.tag, url }),
+              { TTL: 60, urgency: 'high', timeout: 10_000 },
+            ).catch((e) => console.error('alarm repeat failed', e?.statusCode ?? 'network'));
+          }
           await rpc('push_result', { p_secret: secret, p_endpoint: job.endpoint, p_gone: false });
         } catch (e) {
           const status = e?.statusCode;

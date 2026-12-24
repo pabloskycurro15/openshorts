@@ -17,14 +17,24 @@ import type { BuiltinCategoryId, LocalDate, LocalTime, Reminder } from '../domai
 import type { ReminderService } from '../services/ReminderService';
 import { AppError, toAppError, toUserMessage } from '../utils/errors';
 import { formatRelativeDate } from '../utils/format';
-import { interpretAppCommandLocally, interpretCommand, interpretLocally, type AppScreen, type AssistantCommand, type MissingField, type ReminderDraft, type SettingChange } from './commands';
+import { interpretAppCommandLocally, interpretLocally, interpretReply, type AppScreen, type AssistantCommand, type MissingField, type ReminderDraft, type SettingChange } from './commands';
 import { ambiguousTimeOptions } from './dateResolver';
 import { parseLocalCreate, parseWhenLocally } from './localParser';
-import { parseModelJson, type AiTransport } from './GeminiClient';
+import { parseModelJson, type AiTransport, type ChatTurn } from './GeminiClient';
 import { organize, type OrganizerResult, type SuggestedChange } from './organizer';
+import type { MemoryItem } from '../domain/memory';
 import { COMMAND_SYSTEM_PROMPT, nowContext } from './prompts';
 
+/** Un cambio dentro de una propuesta con varios (se confirman todos juntos). */
+export type BatchStep =
+  | { op: 'create'; draft: ReminderDraft & { date: LocalDate; time: LocalTime } }
+  | { op: 'complete'; reminder: Reminder }
+  | { op: 'delete'; reminder: Reminder }
+  | { op: 'reschedule'; reminder: Reminder; date: LocalDate | null; time: LocalTime | null };
+
 export type PendingAction =
+  | { kind: 'confirm_batch'; steps: BatchStep[] }
+  | { kind: 'agenda_consent'; text: string }
   | { kind: 'confirm_create'; draft: ReminderDraft & { date: LocalDate; time: LocalTime } }
   | { kind: 'choose_time'; draft: ReminderDraft; options: LocalTime[] }
   | { kind: 'confirm_complete'; reminder: Reminder }
@@ -44,6 +54,8 @@ export interface AssistantResponse {
   /** Efectos sobre la interfaz que la pantalla aplica (navegar, cambiar un ajuste). */
   effects?: { navigate?: { screen: AppScreen; date: LocalDate | null }; settings?: SettingChange };
   error?: boolean;
+  /** Recuerdos que se acaban de guardar (la pantalla permite deshacerlo). */
+  remembered?: MemoryItem[];
 }
 
 export interface AssistantDeps {
@@ -59,7 +71,35 @@ export interface AssistantDeps {
   syncNow?: () => Promise<string>;
   /** Preferencias guardadas por el usuario (memoria), si la tiene activada. */
   memoryContext?: () => Promise<string>;
+  /** Guarda los datos duraderos que propone la IA; devuelve los que eran nuevos. */
+  remember?: (raw: unknown) => Promise<MemoryItem[]>;
+  /** Permiso para enviar los próximos recordatorios (sin notas) al conversar. */
+  agendaConsent?: () => boolean;
+  grantAgendaConsent?: () => void;
+  /** Conversación guardada en este dispositivo. */
+  loadHistory?: () => Promise<ChatTurn[]>;
+  saveHistory?: (turns: ChatTurn[]) => Promise<void>;
 }
+
+/** Turnos que se conservan y tamaño total: de sobra para una conversación larga. */
+export const HISTORY_TURNS = 60;
+export const HISTORY_CHARS = 80_000;
+
+/** Recorta por el principio (lo más antiguo) y empieza siempre por el usuario. */
+export function trimHistory(turns: ChatTurn[]): ChatTurn[] {
+  const out: ChatTurn[] = [];
+  let size = 0;
+  for (let i = turns.length - 1; i >= 0 && out.length < HISTORY_TURNS; i--) {
+    size += turns[i].text.length;
+    if (size > HISTORY_CHARS) break;
+    out.unshift(turns[i]);
+  }
+  while (out.length && out[0].role !== 'user') out.shift();
+  return out;
+}
+
+const AGENDA_DAYS = 14;
+const AGENDA_MAX = 60;
 
 const SCREEN_NAMES: Record<AppScreen, string> = {
   home: 'el inicio',
@@ -74,6 +114,14 @@ const SCREEN_NAMES: Record<AppScreen, string> = {
   sync: 'la sincronización',
   about: 'la información de la app',
   new: 'un recordatorio nuevo',
+  memory: 'tu memoria',
+  plan: 'el planificador',
+  tools: 'el centro de control',
+  trips: 'el modo viaje',
+  scan: 'el escáner',
+  automations: 'las automatizaciones',
+  profiles: 'los perfiles',
+  backups: 'las copias de seguridad',
 };
 
 function describeSetting(c: SettingChange): string {
@@ -108,7 +156,34 @@ export class AssistantEngine {
   /** Orden original pendiente de aclaración (para combinar con la respuesta). */
   private clarifying: { text: string; draft: ReminderDraft } | null = null;
 
+  private history: ChatTurn[] = [];
+  private historyReady: Promise<void> | null = null;
+
   constructor(private readonly deps: AssistantDeps) {}
+
+  /** Recupera la conversación guardada (una sola vez). */
+  restore(): Promise<ChatTurn[]> {
+    this.historyReady ??= (this.deps.loadHistory?.() ?? Promise.resolve([]))
+      .catch(() => [] as ChatTurn[])
+      .then((turns) => {
+        this.history = trimHistory(turns);
+      });
+    return this.historyReady.then(() => [...this.history]);
+  }
+
+  private async record(role: ChatTurn['role'], text: string) {
+    if (!text.trim()) return;
+    this.history = trimHistory([...this.history, { role, text }]);
+    await this.deps.saveHistory?.(this.history).catch(() => undefined);
+  }
+
+  /** Empieza de cero: olvida la conversación (no las memorias guardadas). */
+  async newConversation(): Promise<void> {
+    await this.restore();
+    this.reset();
+    this.history = [];
+    await this.deps.saveHistory?.([]).catch(() => undefined);
+  }
 
   get pendingAction(): PendingAction | null {
     return this.pending;
@@ -131,15 +206,31 @@ export class AssistantEngine {
   async handle(input: string): Promise<AssistantResponse> {
     const text = input.trim();
     if (!text) return { text: 'No te he oído bien. ¿Puedes repetirlo?' };
+    await this.restore();
+    const res = await this.process(text);
+    await this.record('user', text);
+    if (!res.error) await this.record('model', res.text);
+    return res;
+  }
 
-    // Respuestas de confirmación por voz ("sí", "no").
+  private async process(text: string): Promise<AssistantResponse> {
+    // "Sí" / "no" a secas (también por voz). Si la frase sigue ("sí, y además…",
+    // "no, mejor a las siete"), se atiende también lo demás.
+    const words = text.split(/\s+/).length;
+    const long = words > 4;
+    if (this.pending && YES.test(plain(text)) && long && this.aiAvailable && this.pending.kind !== 'choose_time' && this.pending.kind !== 'choose_reminder') {
+      const done = await this.confirm(false);
+      if (done.error) return done;
+      const next = await this.runCommand(text, `(La propuesta anterior ya está confirmada y guardada: «${done.text}». Atiende solo lo demás.)`);
+      return { ...next, text: `${done.text}\n\n${next.text}` };
+    }
     if (this.pending && YES.test(plain(text))) {
       if (this.pending.kind === 'choose_time' || this.pending.kind === 'choose_reminder') {
         return { text: 'Elige una de las opciones, por favor.', action: this.pending };
       }
-      return this.confirm();
+      return this.confirm(false);
     }
-    if ((this.pending || this.clarifying) && NO.test(plain(text))) {
+    if ((this.pending || this.clarifying) && NO.test(plain(text)) && !(long && this.aiAvailable)) {
       this.reset();
       return { text: 'De acuerdo, lo he cancelado. No he cambiado nada.' };
     }
@@ -168,33 +259,106 @@ export class AssistantEngine {
     return this.runCommand(text);
   }
 
-  private async runCommand(text: string): Promise<AssistantResponse> {
+  /** Próximos recordatorios en texto breve (sin notas ni identificadores). */
+  private async agendaContext(): Promise<string> {
+    const today = this.today();
+    const until = localDateOf(new Date(this.deps.now().getTime() + AGENDA_DAYS * 86_400_000));
+    const [occ, overdue] = await Promise.all([this.deps.service.getOccurrences(today, until), this.deps.service.getOverdue()]);
+    const pending = occ.filter((o) => !o.completed);
+    const line = (r: Reminder, date: string, time: string) => `- ${date} ${time} ${r.title} [prioridad ${r.priority}${r.durationMin ? `, ${r.durationMin} min` : ''}]`;
+    const parts = [`AGENDA de los próximos ${AGENDA_DAYS} días:`, ...(pending.length ? pending.slice(0, AGENDA_MAX).map((o) => line(o.reminder, o.date, o.time)) : ['(vacía)'])];
+    if (pending.length > AGENDA_MAX) parts.push(`(y ${pending.length - AGENDA_MAX} más)`);
+    if (overdue.length) parts.push('Vencidos sin completar:', ...overdue.slice(0, 15).map((r) => line(r, r.date, r.time)));
+    return parts.join('\n');
+  }
+
+  private async runCommand(text: string, note = ''): Promise<AssistantResponse> {
     const now = this.deps.now();
     const transport = this.deps.getTransport();
-    let command: AssistantCommand | null = null;
 
     if (transport) {
       try {
-        const raw = await transport.generateJson(COMMAND_SYSTEM_PROMPT, `${nowContext(now, this.deps.timeZone())}\nUsuario: ${text}`);
-        command = interpretCommand(parseModelJson(raw), now);
+        const agenda = this.deps.agendaConsent?.() === true;
+        const context = [
+          nowContext(now, this.deps.timeZone()),
+          (await this.deps.memoryContext?.().catch(() => '')) ?? '',
+          agenda ? await this.agendaContext().catch(() => '') : '(AGENDA no compartida)',
+          note,
+        ];
+        const prompt = [...context.filter(Boolean), `Usuario: ${text}`].join('\n');
+        const ask = async () => interpretReply(parseModelJson(await transport.generateJson(COMMAND_SYSTEM_PROMPT, prompt, { history: this.history, smart: true })), now);
+        // Una respuesta mal formada es pasajera: se pide otra vez antes de rendirse.
+        const answer = await ask().catch((e) => {
+          if (toAppError(e).code === 'ai_bad_response') return ask();
+          throw e;
+        });
+        const res = await this.attend(answer.reply, answer.commands, text);
+        const remembered = answer.remember ? ((await this.deps.remember?.(answer.remember).catch(() => [])) ?? []) : [];
+        return remembered.length ? { ...res, remembered } : res;
       } catch (e) {
-        // Si la IA falla, intentamos el intérprete local para consultas.
-        command = interpretAppCommandLocally(text) ?? parseLocalCreate(text, now) ?? interpretLocally(text, now);
-        if (!command) return { text: toUserMessage(e), error: true };
-      }
-    } else {
-      command = interpretAppCommandLocally(text) ?? parseLocalCreate(text, now) ?? interpretLocally(text, now);
-      if (!command) {
-        const wantsCreate = /recu[eé]rdame|a[ñn]ade|crea|apunta|tengo (un|una)/i.test(text);
-        return {
-          text: wantsCreate
-            ? 'No he entendido bien la orden sin IA. Te abro el formulario para que lo crees a mano (o prueba con «Recuérdame mañana a las 18:00 llamar a mamá»).'
-            : 'Sin IA puedo decirte qué tienes hoy, tu próximo recordatorio, tus pendientes o marcar una tarea como completada. Configura Gemini en Ajustes para más.',
-          openEditor: wantsCreate ? { title: '', notes: '', category: 'other', priority: 'medium', date: null, time: null, recurrence: { freq: 'none', interval: 1, weekdays: [], until: null } } : undefined,
-        };
+        // Si la IA falla, el intérprete local solo sirve para frases cortas: con un
+        // mensaje largo entendería una parte y perdería el resto.
+        const local = text.length <= 160 ? (interpretAppCommandLocally(text) ?? parseLocalCreate(text, now) ?? interpretLocally(text, now)) : null;
+        if (!local) return { text: toUserMessage(e), error: true };
+        return this.execute(local, text);
       }
     }
+
+    const command = interpretAppCommandLocally(text) ?? parseLocalCreate(text, now) ?? interpretLocally(text, now);
+    if (!command) {
+      const wantsCreate = /recu[eé]rdame|a[ñn]ade|crea|apunta|tengo (un|una)/i.test(text);
+      return {
+        text: wantsCreate
+          ? 'No he entendido bien la orden sin IA. Te abro el formulario para que lo crees a mano (o prueba con «Recuérdame mañana a las 18:00 llamar a mamá»).'
+          : 'Sin IA puedo decirte qué tienes hoy, tu próximo recordatorio, tus pendientes o marcar una tarea como completada. Configura Gemini en Ajustes para más.',
+        openEditor: wantsCreate ? { title: '', notes: '', category: 'other', priority: 'medium', date: null, time: null, recurrence: { freq: 'none', interval: 1, weekdays: [], until: null } } : undefined,
+      };
+    }
     return this.execute(command, text);
+  }
+
+  /** Atiende la respuesta de la IA: solo texto, una orden o varias. */
+  private async attend(reply: string, commands: AssistantCommand[], text: string): Promise<AssistantResponse> {
+    if (commands.some((c) => c.type === 'need_agenda')) {
+      if (this.deps.agendaConsent?.()) return { text: reply || 'No he podido analizar tu agenda. ¿Me lo preguntas de otra forma?' };
+      this.pending = { kind: 'agenda_consent', text };
+      return {
+        text: `Para responderte necesito leer tu agenda: enviaría a Gemini el título, la fecha, la hora, la prioridad y la duración de tus próximos ${AGENDA_DAYS} días y de lo vencido (sin notas). ¿Me das permiso? Podrás quitarlo en Ajustes → Inteligencia artificial.`,
+        action: this.pending,
+      };
+    }
+    if (commands.length === 0) return { text: reply || 'No lo he entendido del todo. ¿Me lo dices de otra forma?' };
+    if (commands.length === 1) {
+      const res = await this.execute(commands[0], text);
+      // La explicación de la IA acompaña a la propuesta; los datos los pone siempre la app.
+      return reply && commands[0].type !== 'reply' && commands[0].type !== 'unknown' ? { ...res, text: `${reply}\n\n${res.text}` } : reply && commands[0].type === 'unknown' ? { text: reply } : res;
+    }
+
+    const steps: BatchStep[] = [];
+    const notes: string[] = [];
+    let extra: AssistantResponse = { text: '' };
+    const { service } = this.deps;
+    for (const c of commands) {
+      if (c.type === 'create') {
+        if (c.missing.length === 0 && c.draft.date && c.draft.time) steps.push({ op: 'create', draft: c.draft as ReminderDraft & { date: LocalDate; time: LocalTime } });
+        else if (c.draft.title) notes.push(`Me falta ${c.missing.includes('date') ? (c.missing.includes('time') ? 'el día y la hora' : 'el día') : 'la hora'} de «${c.draft.title}»: dímelo y lo añado.`);
+      } else if (c.type === 'complete' || c.type === 'delete' || c.type === 'reschedule') {
+        const found = await service.findReminders(c.target);
+        if (found.length === 1) steps.push(c.type === 'reschedule' ? { op: 'reschedule', reminder: found[0], date: c.date, time: c.time } : { op: c.type, reminder: found[0] });
+        else notes.push(found.length ? `Hay ${found.length} recordatorios que coinciden con «${c.target}»: dime cuál.` : `No encuentro «${c.target}».`);
+      } else if (c.type !== 'unknown' && c.type !== 'organize') {
+        const res = await this.execute(c, text);
+        notes.push(res.text);
+        extra = { ...extra, ...(res.effects ? { effects: { ...extra.effects, ...res.effects } } : {}), ...(res.reminders ? { reminders: [...(extra.reminders ?? []), ...res.reminders] } : {}) };
+      }
+    }
+    const parts = [reply, ...notes].filter(Boolean);
+    if (steps.length) {
+      this.pending = { kind: 'confirm_batch', steps };
+      parts.push(steps.length === 1 ? 'He preparado este cambio. ¿Lo guardo?' : `He preparado ${steps.length} cambios. ¿Los guardo todos?`);
+      return { ...extra, text: parts.join('\n\n'), action: this.pending };
+    }
+    return { ...extra, text: parts.join('\n\n') || 'No lo he entendido del todo. ¿Me lo dices de otra forma?' };
   }
 
   private async execute(cmd: AssistantCommand, originalText: string): Promise<AssistantResponse> {
@@ -301,6 +465,8 @@ export class AssistantEngine {
         if (!this.deps.syncNow) return { text: 'La sincronización en la nube no está configurada. Actívala en Ajustes → Sincronización.' };
         return { text: await this.deps.syncNow() };
       }
+      case 'need_agenda':
+        return this.attend('', [cmd], originalText);
       case 'reply':
         return { text: cmd.text };
       case 'unknown':
@@ -369,8 +535,17 @@ export class AssistantEngine {
     return { text: `¿Quieres ${what}?`, action: this.pending };
   }
 
-  /** Ejecuta la acción pendiente tras la confirmación del usuario. */
-  async confirm(): Promise<AssistantResponse> {
+  /** Ejecuta la acción pendiente tras la confirmación del usuario (`record`: la guarda en la conversación). */
+  async confirm(record = true): Promise<AssistantResponse> {
+    const res = await this.runPending();
+    if (record && !res.error) {
+      await this.record('user', 'Sí, confírmalo.');
+      await this.record('model', res.text);
+    }
+    return res;
+  }
+
+  private async runPending(): Promise<AssistantResponse> {
     const p = this.pending;
     if (!p) return { text: 'No hay ninguna acción pendiente.' };
     const { service } = this.deps;
@@ -405,6 +580,32 @@ export class AssistantEngine {
           this.reset();
           return { text: `Aplicado: «${r.title}» actualizado.` };
         }
+        case 'confirm_batch': {
+          this.reset();
+          const failed: string[] = [];
+          const done: Reminder[] = [];
+          for (const s of p.steps) {
+            const title = s.op === 'create' ? s.draft.title : s.reminder.title;
+            try {
+              if (s.op === 'create') done.push(await service.createReminder({ ...s.draft }));
+              else if (s.op === 'complete') done.push(await service.completeReminder(s.reminder.id));
+              else if (s.op === 'delete') {
+                await service.deleteReminder(s.reminder.id);
+                done.push(s.reminder);
+              } else if (s.op === 'reschedule') done.push(await service.updateReminder(s.reminder.id, { ...(s.date ? { date: s.date } : {}), ...(s.time ? { time: s.time } : {}) }));
+            } catch (e) {
+              const err = toAppError(e);
+              failed.push(`«${title}» (${err.code === 'validation' ? err.message : toUserMessage(err)})`);
+            }
+          }
+          const deleted = new Set(p.steps.filter((s) => s.op === 'delete').map((s) => (s.op === 'delete' ? s.reminder.id : '')));
+          const text = `${done.length ? `Hecho. ${done.length === 1 ? 'He guardado 1 cambio' : `He guardado ${done.length} cambios`}: ${done.map((r) => `«${r.title}»`).join(', ')}.` : ''}${failed.length ? ` No he podido con ${failed.join('; ')}.` : ''}`.trim();
+          return { text, reminders: done.filter((r) => !deleted.has(r.id)), error: done.length === 0 };
+        }
+        case 'agenda_consent':
+          this.reset();
+          this.deps.grantAgendaConsent?.();
+          return this.runCommand(p.text);
         case 'organizer_consent':
           this.reset();
           this.deps.grantOrganizerConsent?.();
@@ -421,6 +622,8 @@ export class AssistantEngine {
 
   cancel(): AssistantResponse {
     this.reset();
+    // Que la IA sepa después que la propuesta anterior no se guardó.
+    void this.record('user', 'No, cancélalo.').then(() => this.record('model', 'Cancelado. No he cambiado nada.'));
     return { text: 'Cancelado. No he cambiado nada.' };
   }
 

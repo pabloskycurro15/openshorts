@@ -12,9 +12,21 @@
  */
 import { AppError } from '../utils/errors';
 
+export interface ChatTurn {
+  role: 'user' | 'model';
+  text: string;
+}
+
+export interface GenerateOptions {
+  /** Conversación anterior, de más antigua a más reciente. */
+  history?: ChatTurn[];
+  /** Usa el modelo más capaz (asistente); las tareas sencillas usan el ligero. */
+  smart?: boolean;
+}
+
 export interface AiTransport {
   readonly kind: 'direct' | 'proxy';
-  generateJson(system: string, user: string): Promise<string>;
+  generateJson(system: string, user: string, opts?: GenerateOptions): Promise<string>;
 }
 
 type FetchLike = (url: string, init: { method: string; headers: Record<string, string>; body: string; signal?: AbortSignal }) => Promise<{
@@ -23,7 +35,9 @@ type FetchLike = (url: string, init: { method: string; headers: Record<string, s
   text(): Promise<string>;
 }>;
 
-const TIMEOUT_MS = 25_000;
+const TIMEOUT_MS = 58_000;
+/** Solo se reintenta si el fallo fue rápido: tras una espera larga no se hace esperar el doble. */
+const RETRY_IF_FASTER_MS = 12_000;
 const GEMINI_ENDPOINT = 'https://generativelanguage.googleapis.com/v1beta/models';
 
 async function fetchWithTimeout(fetchImpl: FetchLike, url: string, init: Parameters<FetchLike>[1]) {
@@ -42,6 +56,7 @@ function mapHttpError(status: number, body: string): AppError {
   if (status === 401 || status === 403 || (status === 400 && /API_KEY|api key/i.test(body))) {
     return new AppError('ai_auth', `Gemini rechazó las credenciales (${status})`);
   }
+  if (status === 413) return new AppError('validation', 'El mensaje es demasiado largo. Divídelo en dos, por favor.');
   if (status === 429) return new AppError('ai_rate_limited', 'Límite de uso de Gemini alcanzado');
   if (status >= 500) return new AppError('ai_unavailable', `Servicio de IA no disponible (${status})`);
   return new AppError('ai_bad_response', `Respuesta inesperada de la IA (${status})`);
@@ -49,10 +64,11 @@ function mapHttpError(status: number, body: string): AppError {
 
 /** Reintenta una vez ante errores transitorios (red o 5xx). */
 async function withRetry<T>(fn: () => Promise<T>): Promise<T> {
+  const started = Date.now();
   try {
     return await fn();
   } catch (e) {
-    if (e instanceof AppError && (e.code === 'ai_network' || e.code === 'ai_unavailable')) {
+    if (Date.now() - started < RETRY_IF_FASTER_MS && e instanceof AppError && (e.code === 'ai_network' || e.code === 'ai_unavailable')) {
       await new Promise((r) => setTimeout(r, 800));
       return fn();
     }
@@ -68,13 +84,13 @@ export class DirectGeminiTransport implements AiTransport {
     private readonly fetchImpl: FetchLike = ((url, init) => fetch(url, init)) as FetchLike,
   ) {}
 
-  async generateJson(system: string, user: string): Promise<string> {
+  async generateJson(system: string, user: string, opts: GenerateOptions = {}): Promise<string> {
     const key = await this.getApiKey();
     if (!key) throw new AppError('ai_not_configured', 'Falta la clave de Gemini');
     const url = `${GEMINI_ENDPOINT}/${encodeURIComponent(this.model)}:generateContent`;
     const body = JSON.stringify({
       systemInstruction: { parts: [{ text: system }] },
-      contents: [{ role: 'user', parts: [{ text: user }] }],
+      contents: [...(opts.history ?? []).map((t) => ({ role: t.role, parts: [{ text: t.text }] })), { role: 'user', parts: [{ text: user }] }],
       generationConfig: { responseMimeType: 'application/json', temperature: 0.2 },
     });
     return withRetry(async () => {
@@ -98,7 +114,7 @@ export class ProxyGeminiTransport implements AiTransport {
     private readonly fetchImpl: FetchLike = ((url, init) => fetch(url, init)) as FetchLike,
   ) {}
 
-  async generateJson(system: string, user: string): Promise<string> {
+  async generateJson(system: string, user: string, opts: GenerateOptions = {}): Promise<string> {
     if (!/^https?:\/\//.test(this.baseUrl)) throw new AppError('ai_not_configured', 'Falta la URL del proxy');
     const token = await this.getToken();
     const headers: Record<string, string> = { 'Content-Type': 'application/json' };
@@ -107,7 +123,7 @@ export class ProxyGeminiTransport implements AiTransport {
       const res = await fetchWithTimeout(this.fetchImpl, `${this.baseUrl.replace(/\/+$/, '')}/v1/generate`, {
         method: 'POST',
         headers,
-        body: JSON.stringify({ system, prompt: user }),
+        body: JSON.stringify({ system, prompt: user, ...(opts.history?.length ? { history: opts.history } : {}), ...(opts.smart ? { smart: true } : {}) }),
       });
       const text = await res.text();
       if (!res.ok) throw mapHttpError(res.status, text);

@@ -127,7 +127,7 @@ Las variables `EXPO_PUBLIC_*` **son públicas**: se incrustan en el paquete de l
 ### Hecho y verificado aquí
 
 - Toda la app (pantallas, servicio, base de datos, notificaciones, asistente, voz, IA, JARVIS, copias de seguridad).
-- 170 tests unitarios en verde (incluida una simulación de dos dispositivos sincronizando), `tsc` sin errores, ESLint sin avisos y `expo-doctor` 20/20.
+- 182 tests unitarios en verde (incluida una simulación de dos dispositivos sincronizando), `tsc` sin errores, ESLint sin avisos y `expo-doctor` 20/20.
 - Configuración nativa validada con `expo prebuild`: el manifiesto de Android contiene los permisos y el receptor de reinicio.
 - Paquetes JavaScript de Android e iOS generados correctamente con `expo export`.
 - Proxy de Gemini probado en local: salud, autenticación, validación y llamada real a Google (rechazada con una clave de prueba, como debe ser).

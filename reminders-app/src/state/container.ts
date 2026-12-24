@@ -11,7 +11,7 @@
 import Constants from 'expo-constants';
 import * as Crypto from 'expo-crypto';
 import { AssistantEngine } from '../ai/AssistantEngine';
-import { DirectGeminiTransport, ProxyGeminiTransport, type AiTransport } from '../ai/GeminiClient';
+import { DirectGeminiTransport, ProxyGeminiTransport, type AiTransport, type ChatTurn } from '../ai/GeminiClient';
 import { deviceTimeZone } from '../domain/dates';
 import { openAppDatabase } from '../data/expoSqlite';
 import { DocStore } from '../data/DocStore';
@@ -24,6 +24,7 @@ import { JarvisCommandHandler } from '../integrations/jarvis/JarvisCommandHandle
 import { JarvisConnector } from '../integrations/jarvis/JarvisConnector';
 import type { JarvisEvent } from '../integrations/jarvis/protocol';
 import { createExpoGateway, PLATFORM_LIMIT } from '../services/notifications/expoGateway';
+import { StoppedAlarms } from '../services/notifications/alarms';
 import { NotificationSync } from '../services/notifications/NotificationSync';
 import { ReminderService } from '../services/ReminderService';
 import { AccountService } from '../services/AccountService';
@@ -32,7 +33,7 @@ import { SupabaseSyncTransport, SyncService } from '../services/SyncService';
 import { AutomationEngine } from '../services/AutomationEngine';
 import { BackupService } from '../services/BackupService';
 import { Workspace } from '../services/Workspace';
-import { memoryContext } from '../domain/memory';
+import { memoryContext, newMemories } from '../domain/memory';
 import { sha256Hex } from '../utils/hash';
 import { getSupabase } from '../services/supabase';
 import { AppError, reportError } from '../utils/errors';
@@ -55,6 +56,8 @@ export interface Container {
   /** Transporte de IA según ajustes, o null si la IA está desactivada. */
   getAiTransport(): AiTransport | null;
   createAssistant(): AssistantEngine;
+  /** Para la alarma de esa aparición: no vuelve a insistir. */
+  stopAlarm(reminderId: string, date: string, time: string): Promise<void>;
   jarvis: JarvisConnector;
   sync: SyncService;
   account: AccountService;
@@ -85,7 +88,9 @@ async function build(): Promise<Container> {
   const prefs = () => ({ sound: settings.notificationSound, vibration: settings.notificationVibration });
 
   const gateway = createExpoGateway(prefs, () => settings.alarmClockDelivery);
-  const sync = new NotificationSync(gateway, prefs, { maxTotal: PLATFORM_LIMIT, horizonDays: 60, maxPerReminder: 60 });
+  const stopped = new StoppedAlarms(kv);
+  await stopped.load();
+  const sync = new NotificationSync(gateway, prefs, { maxTotal: PLATFORM_LIMIT, horizonDays: 60, maxPerReminder: 60, stopped: stopped.keys });
   const repo = new SqliteReminderRepository(db);
   const docs = new DocStore(db);
   const service = new ReminderService(repo, sync, { now: () => new Date() }, () => Crypto.randomUUID());
@@ -189,6 +194,8 @@ async function build(): Promise<Container> {
     if (soundChanged) await service.syncNotifications();
   };
 
+  // La conversación se queda en este dispositivo, separada por cuenta.
+  const historyKey = () => `assistant.history:${account.current()?.id ?? 'local'}`;
   const createAssistant = () =>
     new AssistantEngine({
       service,
@@ -201,6 +208,21 @@ async function build(): Promise<Container> {
         saveSettings({ ...settings, ai: { ...settings.ai, privacyAccepted: true } }).catch((e) => reportError(e, 'settings'));
       },
       memoryContext: memoryCtx,
+      agendaConsent: () => settings.ai.shareAgenda,
+      grantAgendaConsent: () => {
+        saveSettings({ ...settings, ai: { ...settings.ai, shareAgenda: true } }).catch((e) => reportError(e, 'settings'));
+      },
+      remember: async (raw) => {
+        if (!settings.memoryEnabled) return [];
+        const saved = [];
+        for (const m of newMemories(raw, await ws.memories())) saved.push(await ws.saveMemory({ ...m, source: 'learned' }));
+        return saved;
+      },
+      loadHistory: async () => {
+        const turns = await kv.get<ChatTurn[]>(historyKey());
+        return Array.isArray(turns) ? turns.filter((t) => (t?.role === 'user' || t?.role === 'model') && typeof t.text === 'string') : [];
+      },
+      saveHistory: (turns) => kv.set(historyKey(), turns),
       syncNow: async () => {
         if (!settings.sync.enabled) return 'La copia en tu cuenta está desactivada. Actívala en Ajustes → Cuenta.';
         const r = await syncService.syncNow();
@@ -222,6 +244,10 @@ async function build(): Promise<Container> {
   if (settings.autoBackup) backups.autoDaily().catch((e) => reportError(e, 'backup'));
 
   return { service, kv, docs, ws, automations, backups, memoryContext: memoryCtx, sessionToken: () => account.token(), secrets: secureSecretStore, getSettings, saveSettings, getAiTransport, createAssistant,
+    stopAlarm: async (id, date, time) => {
+      await stopped.stop(id, date, time);
+      await service.syncNotifications();
+    },
     jarvis,
     sync: syncService,
     account,

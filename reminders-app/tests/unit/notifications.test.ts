@@ -1,5 +1,5 @@
 import { DEFAULT_EXTRAS } from '../../src/domain/extras';
-import { planNotifications, reconcile, channelFor, CHANNELS } from '../../src/services/notifications/planner';
+import { ALARM_RINGS, alarmKey, planNotifications, reconcile, channelFor, CHANNELS } from '../../src/services/notifications/planner';
 import { NotificationSync } from '../../src/services/notifications/NotificationSync';
 import type { Reminder } from '../../src/domain/types';
 import { FakeGateway } from '../helpers/fakes';
@@ -111,12 +111,25 @@ describe('NotificationSync', () => {
     await sync.sync([{ ...r, status: 'completed' }]);
     expect(gw.scheduled.size).toBe(0);
   });
-  test('los urgentes suenan dos veces (a su hora y 2 minutos después); los demás, una', () => {
+  test('los urgentes insisten como una alarma; los demás avisan una vez', () => {
     const plan = planNotifications([reminder({ id: 'u', priority: 'urgent' }), reminder({ id: 'n' })], now, prefs, opts);
     const urgent = plan.filter((p) => p.reminderId === 'u');
-    expect(urgent).toHaveLength(2);
-    expect(+urgent[1].fireAt - +urgent[0].fireAt).toBe(2 * 60_000);
-    expect(new Set(urgent.map((p) => p.identifier)).size).toBe(2);
+    expect(urgent.map((u) => (+u.fireAt - +urgent[0].fireAt) / 60_000)).toEqual(ALARM_RINGS);
+    expect(new Set(urgent.map((p) => p.identifier)).size).toBe(ALARM_RINGS.length);
     expect(plan.filter((p) => p.reminderId === 'n')).toHaveLength(1);
+  });
+
+  test('alarma: abrir la app a mitad conserva los avisos que faltan y pararla los quita', () => {
+    const r = reminder({ id: 'u', priority: 'urgent' });
+    const start = planNotifications([r], now, prefs, opts)[0].fireAt;
+    const mid = new Date(+start + 90_000);
+    expect(planNotifications([r], mid, prefs, opts).map((n) => (+n.fireAt - +start) / 60_000)).toEqual([2, 3, 5]);
+    expect(planNotifications([r], mid, prefs, { ...opts, stopped: new Set([alarmKey('u', r.date, r.time)]) })).toHaveLength(0);
+  });
+
+  test('alarma repetitiva: solo las primeras apariciones insisten con todos los avisos', () => {
+    const plan = planNotifications([reminder({ id: 'u', priority: 'urgent', recurrence: { freq: 'daily', interval: 1, weekdays: [], until: null } })], now, prefs, { ...opts, maxTotal: 200, maxPerReminder: 5 });
+    const perDay = [...new Set(plan.map((n) => n.date))].map((d) => plan.filter((n) => n.date === d).length);
+    expect(perDay).toEqual([5, 5, 5, 2, 2]);
   });
 });

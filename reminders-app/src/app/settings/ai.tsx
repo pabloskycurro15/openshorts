@@ -60,7 +60,7 @@ export default function AiSettings() {
       <Banner
         icon="shield-checkmark-outline"
         title="Privacidad"
-        text="La IA solo recibe el texto que escribes o dictas al asistente, junto con la fecha y hora actuales. Tus recordatorios no se envían, salvo si pides «organizar mi día» (y entonces solo título, fecha, hora, categoría y prioridad, con tu permiso). Sin IA, la app funciona igual de forma manual."
+        text="La IA recibe lo que escribes o dictas al asistente, la conversación reciente, tus memorias activas y la fecha y hora. Tus recordatorios solo se envían con tu permiso (título, fecha, hora, prioridad y duración; nunca las notas). La conversación se guarda en este dispositivo y se borra con «Nueva conversación». Sin IA, la app funciona igual de forma manual."
       />
 
       {Platform.OS === 'web' && (mode === 'direct' || mode === 'proxy') && (
@@ -87,7 +87,7 @@ export default function AiSettings() {
       </Group>
 
       {mode === 'account' && (
-        <Group title="Gemini con tu cuenta" footer="Recomendado. La clave de Gemini está guardada en el servidor (variable GEMINI_API_KEY de Netlify) y nunca llega a tu móvil. La app usa tu sesión para pedir respuestas. Hay un límite de uso por hora para proteger la cuota.">
+        <Group title="Gemini con tu cuenta" footer="Recomendado. La clave de Gemini está guardada en el servidor (secretos de Supabase) y nunca llega a tu móvil. La app usa tu sesión para pedir respuestas. Hay un límite de uso por hora para proteger la cuota.">
           <View style={{ height: spacing.sm }} />
         </Group>
       )}
@@ -132,6 +132,13 @@ export default function AiSettings() {
             label="Permitir «organizar mi día» sin volver a preguntar"
             toggle={settings.ai.privacyAccepted}
             onToggle={(v) => updateSettings((s) => ({ ...s, ai: { ...s.ai, privacyAccepted: v } }))}
+          />
+          <ListRow
+            icon="calendar-outline"
+            label="El asistente puede leer mi agenda"
+            subtitle="Próximos 14 días y vencidos, sin notas. Así puede buscar huecos y aconsejarte."
+            toggle={settings.ai.shareAgenda}
+            onToggle={(v) => updateSettings((s) => ({ ...s, ai: { ...s.ai, shareAgenda: v } }))}
             last
           />
         </Group>

@@ -1,19 +1,20 @@
 /**
  * Memoria de preferencias. Son notas que el usuario controla por completo:
- * puede verlas, editarlas, desactivarlas o borrarlas. Órbita solo SUGIERE
- * patrones detectados en tus propios datos (en el dispositivo); nada se
- * guarda como memoria hasta que lo aceptas.
+ * puede verlas, editarlas, desactivarlas o borrarlas.
+ *  - Lo que Órbita detecta en tus datos (en el dispositivo) solo se SUGIERE.
+ *  - Lo que le cuentas al asistente y conviene recordar se guarda avisándote en
+ *    la propia respuesta, con un botón para deshacerlo.
  *
  * Las memorias activas se añaden como contexto a las peticiones de IA que
- * haces tú (organizar, dividir tareas, plan de viaje), y solo si la memoria
- * está activada en ajustes.
+ * haces tú (asistente, organizar, dividir tareas, plan de viaje), y solo si la
+ * memoria está activada en ajustes.
  */
 import { BUILTIN_CATEGORY_META } from './catalog';
 import { PROFILE_META } from './profiles';
 import type { BuiltinCategoryId, Completion, Reminder } from './types';
 
-export const MEMORY_TEXT_MAX = 280;
-export const MEMORY_CONTEXT_MAX = 1500;
+export const MEMORY_TEXT_MAX = 500;
+export const MEMORY_CONTEXT_MAX = 12_000;
 
 export type MemoryKind = 'preference' | 'routine' | 'fact';
 export const MEMORY_KIND_LABEL: Record<MemoryKind, string> = { preference: 'Preferencia', routine: 'Rutina', fact: 'Dato' };
@@ -123,6 +124,31 @@ export function learnSuggestions(reminders: Reminder[], completions: Completion[
     const sorted = [...durs].sort((a, b) => a - b);
     const median = sorted[Math.floor(sorted.length / 2)];
     push({ key: `duration:${median}`, kind: 'preference', text: `Mis tareas suelen durar unos ${median} minutos.`, evidence: `mediana de ${durs.length} tareas con duración` });
+  }
+  return out;
+}
+
+const memoryKey = (t: string) =>
+  t
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[^a-z0-9ñ ]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+
+/** Recuerdos que propone el asistente: se validan y se descartan los que ya existen. */
+export function newMemories(raw: unknown, existing: MemoryItem[]): { text: string; kind: MemoryKind }[] {
+  if (!Array.isArray(raw)) return [];
+  const known = new Set(existing.map((m) => memoryKey(m.text)));
+  const out: { text: string; kind: MemoryKind }[] = [];
+  for (const x of raw) {
+    const r = (x && typeof x === 'object' ? x : {}) as { text?: unknown; kind?: unknown };
+    const v = validateMemoryText(r.text);
+    if (!v.ok || known.has(memoryKey(v.value))) continue;
+    known.add(memoryKey(v.value));
+    out.push({ text: v.value, kind: r.kind === 'routine' || r.kind === 'preference' ? r.kind : 'fact' });
+    if (out.length >= 5) break;
   }
   return out;
 }

@@ -134,3 +134,14 @@ export async function scheduleTestNotification(prefs: NotificationPrefs, seconds
     trigger: { type: Notifications.SchedulableTriggerInputTypes.TIME_INTERVAL, seconds, channelId: channelFor(prefs) },
   });
 }
+
+/** Prueba de la alarma de los urgentes (con el modo alarma del sistema en Android). */
+export async function scheduleTestAlarm(prefs: NotificationPrefs): Promise<Date> {
+  const at = new Date(Date.now() + 20_000);
+  await Notifications.scheduleNotificationAsync({
+    identifier: `test-alarm:${at.getTime()}`,
+    content: { title: '🚨 Prueba de alarma', body: 'Alarma de Órbita', sound: prefs.sound ? 'default' : false, vibrate: prefs.vibration ? VIBRATION_PATTERN : undefined },
+    trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: at, channelId: channelFor(prefs), delivery: 'alarmClock' },
+  });
+  return at;
+}

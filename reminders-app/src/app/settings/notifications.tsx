@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { Platform, View } from 'react-native';
-import { getScheduledCount, scheduleTestNotification } from '../../services/notifications/expoGateway';
+import { getScheduledCount, PLATFORM_LIMIT, scheduleTestAlarm, scheduleTestNotification } from '../../services/notifications/expoGateway';
 import type { SyncReport } from '../../services/notifications/NotificationSync';
 import { enablePush, pushActive } from '../../services/pwa';
 import {
@@ -43,6 +43,20 @@ export default function NotificationSettings() {
         Platform.OS === 'web'
           ? 'Notificación de prueba en 15 segundos. Deja esta pestaña abierta.'
           : 'Notificación de prueba programada en 15 segundos. Cierra la app (deslízala fuera de recientes) para comprobar que llega igualmente.',
+      );
+    } catch (e) {
+      setMsg(toUserMessage(e));
+    }
+  };
+
+  const testAlarm = async () => {
+    try {
+      const at = await scheduleTestAlarm({ sound: settings.notificationSound, vibration: settings.notificationVibration });
+      const hour = at.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+      setMsg(
+        Platform.OS === 'web' && !pushActive()
+          ? `La alarma sonará a las ${hour} solo si dejas la app abierta: los avisos con la app cerrada no están activos en este dispositivo.`
+          : `La alarma sonará a las ${hour}. Espera 5 segundos y bloquea el móvil o cierra la app para comprobarlo.`,
       );
     } catch (e) {
       setMsg(toUserMessage(e));
@@ -115,6 +129,17 @@ export default function NotificationSettings() {
         )}
       </Group>
 
+      <Group
+        title="Alarma de los urgentes"
+        footer={
+          Platform.OS === 'web'
+            ? 'Con la app cerrada, el móvil muestra el aviso de Órbita y suena varias veces durante 5 minutos hasta que lo atiendes. El sonido es el de notificaciones del móvil: en silencio o en modo concentración puede no oírse. Con la app abierta suena una alarma a pantalla completa.'
+            : 'Los recordatorios con prioridad urgente insisten durante 5 minutos hasta que los atiendes.'
+        }
+      >
+        <ListRow icon="alarm-outline" label="Probar la alarma" subtitle="Suena en el próximo minuto" onPress={testAlarm} last />
+      </Group>
+
       <Group title="Diagnóstico">
         <View style={{ paddingVertical: spacing.md, gap: 6 }}>
           <AppText variant="small" color="muted">
@@ -124,7 +149,7 @@ export default function NotificationSettings() {
             Próximo aviso: {report?.nextFireAt ? report.nextFireAt.toLocaleString() : 'ninguno'}
           </AppText>
           <AppText variant="small" color="faint">
-            Se programan por adelantado las próximas apariciones (hasta 60 días, máx. {Platform.OS === 'ios' ? 60 : 300} por límite del sistema) y se rellenan al abrir la app y en segundo plano.
+            Se programan por adelantado las próximas apariciones (hasta 60 días, máx. {PLATFORM_LIMIT} por límite del sistema) y se rellenan al abrir la app y en segundo plano.
           </AppText>
         </View>
       </Group>

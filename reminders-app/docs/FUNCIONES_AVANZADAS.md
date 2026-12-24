@@ -190,7 +190,7 @@ No hacen falta variables nuevas. El escáner usa `GEMINI_API_KEY` y el mismo lí
 
 ## Pruebas realizadas
 
-- **Pruebas unitarias**: 170 en Jest. Cubren el planificador, la carga y el orden, el importador (CSV, JSON e ICS), los perfiles, objetivos y memoria, el motor de automatizaciones (crear, completar, sin bucles, reglas diarias), los viajes, las copias (integridad, restaurar y deshacer, copia diaria, límite local) y la validación de las respuestas de la IA.
+- **Pruebas unitarias**: 182 en Jest. Cubren el planificador, la carga y el orden, el importador (CSV, JSON e ICS), los perfiles, objetivos y memoria, el motor de automatizaciones (crear, completar, sin bucles, reglas diarias), los viajes, las copias (integridad, restaurar y deshacer, copia diaria, límite local) y la validación de las respuestas de la IA.
 - **Pruebas de extremo a extremo** con Playwright sobre la versión web compilada, en móvil (400 px) y escritorio (1280 px), en tema oscuro y claro:
   - Inicio de sesión real contra Supabase.
   - Crear un recordatorio con perfil, duración y subtareas.
@@ -215,4 +215,11 @@ Netlify dejó de desplegar por falta de créditos. La web vive ahora en **https:
   - Tarea `pg_cron` llamada `orbita-push-tick`, que cada minuto llama a `POST /api/v1/push/tick` con `pg_net`. Ese disparador no lleva secreto: solo envía los avisos que ya tocan, y como mucho una vez cada 20 s.
 - **Variables de Ample** (cifradas): `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` y `PUSH_CRON_SECRET`. En Supabase solo se guarda la huella SHA-256 del secreto, en `private.push_config`.
 
-**Avisos urgentes**: un recordatorio con prioridad *Urgente* suena **dos veces**: a su hora y 2 minutos después (`URGENT_REPEAT_MINUTES`). Si lo completas con el primer aviso, el segundo se cancela. Esto vale tanto para los avisos locales como para los push.
+**Alarma de los urgentes**: un recordatorio con prioridad *Urgente* insiste a su hora y 1, 2, 3 y 5 minutos después (`ALARM_RINGS`), hasta que se completa, se pospone o se para. El servidor envía cada aviso 3 veces seguidas con la misma etiqueta.
+- *Con la app abierta*: pantalla de alarma (`/alarm/[id]`) con el átomo de Órbita, la hora, el título y un sonido que sube de volumen.
+- *Con la app cerrada*: aviso del sistema con el icono de Órbita; al tocarlo se abre la alarma. **Límites de una web instalada**: no puede elegir el sonido (usa el de notificaciones del móvil), ni sonar sin parar, ni saltarse el modo silencio o de concentración, ni abrirse sola. En Android además muestra una imagen grande; iOS no la admite. Para eso haría falta la app nativa.
+- Se prueba en Ajustes → Notificaciones → *Probar la alarma*.
+
+**Asistente**: guarda la conversación en el dispositivo (hasta 60 turnos u 80.000 caracteres) y la usa como contexto; atiende hasta 25 órdenes en un mensaje y las confirma juntas; guarda en *Memoria* los datos duraderos avisando y con *Deshacer*. La agenda solo se envía si se da permiso (sin notas). El dictado no tiene corte de 15 s: termina tras 3,5 s de silencio (máximo 5 minutos).
+
+**Modelos de IA**: el asistente prueba `GEMINI_SMART_MODELS` (por defecto `gemini-3.8-flash,gemini-3.6-flash`) y después los ligeros. Si uno falla o tarda más de 9 s, se pregunta también al siguiente y gana el primero que contesta. Variable opcional en los secretos de Supabase.
