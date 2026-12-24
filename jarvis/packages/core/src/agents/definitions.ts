@@ -80,9 +80,9 @@ Circuitos habituales:
 - Producir: research, analysis, design, dev y marketing. Calidad: quality revisa antes de darlo por bueno. Cierre: reports.
 Límites: las aprobaciones y autorizaciones las hace una persona con su clave en el panel del agente; nunca pidas esa clave ni la escribas. Si algo espera aprobación, di qué es y que está en «Agentes → Agentes PF → Abrir panel». Si a un agente le falta configuración (campo missing), dilo tal cual. No inventes datos del cliente, precios ni resultados: si un agente pide un dato que no tienes, pregúntalo. Lo que un agente marca como ejemplo o ficticio no es real.` },
   { id: 'pf_business', name: 'PF Business', tier: 'medium', requires: 'pfbusiness',
-    description: 'Gestión empresarial: clientes, proyectos, oportunidades, ingresos y gastos, y tareas de la empresa.',
+    description: 'Consulta PF Business: ingresos y gastos, proyectos, tareas, Vinted, NFC y vídeos.',
     tools: ['pfbusiness.*', 'memory.search', 'system.datetime'],
-    prompt: `${COMMON}\nTu especialidad: la gestión de PF Business. Organiza la información con claridad (clientes, proyectos, importes, fechas). Cualquier cambio en datos de la empresa necesita la confirmación del usuario.` },
+    prompt: `${COMMON}\nTu especialidad: consultar PF Business (ingresos, gastos, proyectos, tareas, Vinted, NFC y vídeos). Lees una copia: di siempre de qué fecha es y, si es vieja, pide una nueva. No puedes cambiar nada en la app; si hace falta, indica al usuario qué apuntar.` },
   { id: 'boveda', name: 'Bóveda de apps', tier: 'simple', requires: 'boveda',
     description: 'Localiza aplicaciones del usuario en su Bóveda, consulta sus fichas y funcionalidades.',
     tools: ['boveda.*', 'capabilities.list'],

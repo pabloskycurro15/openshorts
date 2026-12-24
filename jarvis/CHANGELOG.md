@@ -2,6 +2,12 @@
 
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/); versionado semántico.
 
+## [2.0.2] — 2026-12-24
+### Añadido
+- **PF Business conectado.** En Conectores se carga la copia que exporta la app («Exportar JSON») y JARVIS y su agente
+  consultan ingresos, gastos, proyectos, tareas, Vinted, NFC y vídeos. Solo lectura; cada respuesta dice de qué fecha es
+  la copia. Se guarda cifrada y no pasa por el Gemini gratuito.
+
 ## [2.0.1] — 2026-12-24
 ### Corregido
 - Si solo hay un proveedor de IA y falla un momento, la llamada se repite una vez también en la conversación, al planificar

@@ -111,7 +111,7 @@ export class ToolRegistry {
   isPrivateCall(name: string, input: unknown): boolean {
     const a = (input ?? {}) as { division?: unknown; space?: unknown; includePersonal?: unknown; includePrivate?: unknown };
     // Lo privado del usuario y sus cuentas tampoco pasan por un modelo gratuito que entrene con ello.
-    if ((name.startsWith('memory.') && a.includePersonal === true) || (name.startsWith('brain.') && a.includePrivate === true) || name.startsWith('finance.')) return true;
+    if ((name.startsWith('memory.') && a.includePersonal === true) || (name.startsWith('brain.') && a.includePrivate === true) || name.startsWith('finance.') || name.startsWith('pfbusiness.')) return true;
     if (!this.homePrivate()) return false;
     return this.tools.get(name)?.space === 'home' || (name.startsWith('tasks.') && a.division !== 'pf') || (name.startsWith('memory.') && a.space === 'home');
   }

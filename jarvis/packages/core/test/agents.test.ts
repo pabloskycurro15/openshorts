@@ -35,8 +35,7 @@ describe('Agentes: definiciones', () => {
     const src = join(import.meta.dirname, '../src');
     const code = readdirSync(src, { recursive: true, encoding: 'utf8' }).filter((f) => f.endsWith('.ts')).map((f) => readFileSync(join(src, f), 'utf8')).join('\n');
     const names = new Set([...code.matchAll(/name: ['`]([a-z_]+\.[a-z_]+)['`]/g)].map((m) => m[1]!));
-    // PF Business todavía no tiene conector: el agente sale como no disponible y lo dice.
-    const wrong = AGENTS.filter((a) => a.id !== 'pf_business').flatMap((a) => a.tools.filter((t) => (t.endsWith('.*') ? ![...names].some((n) => n.startsWith(t.slice(0, -1))) : !names.has(t))).map((t) => `${a.id}: ${t}`));
+    const wrong = AGENTS.flatMap((a) => a.tools.filter((t) => (t.endsWith('.*') ? ![...names].some((n) => n.startsWith(t.slice(0, -1))) : !names.has(t))).map((t) => `${a.id}: ${t}`));
     expect(wrong).toEqual([]);
   });
 

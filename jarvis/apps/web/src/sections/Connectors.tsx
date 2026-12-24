@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react';
-import { AlertTriangle, CheckCircle2, ExternalLink, GitBranch, Globe, Mail, Music, Palette, Phone, ShoppingBag, KeyRound, MessageCircle, Send, Smartphone, Clapperboard, Cable, UsersRound } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, ExternalLink, GitBranch, Globe, Mail, Music, Palette, Phone, ShoppingBag, KeyRound, MessageCircle, Send, Smartphone, Clapperboard, Cable, UsersRound, Briefcase, Upload } from 'lucide-react';
 import type { ConnectorInfo } from '@jarvis/shared';
 import { Badge, Button, Dot, Empty, ErrorNote, Panel } from '../components/ui';
 import { AppsPanel } from '../components/AppsPanel';
@@ -8,7 +8,7 @@ import { core } from '../lib/api';
 import { useCoreData } from '../lib/connection';
 import { timeAgo } from '../lib/labels';
 
-const ICON: Record<string, typeof Cable> = { google: Mail, spotify: Music, phone: Phone, vinted: ShoppingBag, adobe: Palette, whatsapp: MessageCircle, telegram: Send, github: GitBranch, netlify: Globe, openshorts: Clapperboard, pf: UsersRound };
+const ICON: Record<string, typeof Cable> = { google: Mail, spotify: Music, phone: Phone, vinted: ShoppingBag, adobe: Palette, whatsapp: MessageCircle, telegram: Send, github: GitBranch, netlify: Globe, openshorts: Clapperboard, pf: UsersRound, pfbusiness: Briefcase };
 const RISK: Record<string, { label: string; tone: 'ok' | 'muted' | 'warn' | 'danger' }> = {
   low: { label: 'Lectura', tone: 'ok' }, medium: { label: 'Pide permiso', tone: 'muted' }, high: { label: 'Confirma', tone: 'warn' }, critical: { label: 'Confirma siempre', tone: 'danger' },
 };
@@ -75,7 +75,7 @@ function ConnectorCard({ c, refresh }: { c: ConnectorInfo; refresh: () => Promis
           <div className="flex flex-wrap items-center gap-2">
             <h3 className="text-sm font-medium text-ink">{c.name}</h3>
             {c.enabled ? <Badge tone="ok">Activo</Badge> : <Badge>Apagado</Badge>}
-            {c.id === 'pf' ? <Badge tone="muted">En este equipo</Badge> : c.official ? <Badge tone="muted">API oficial</Badge> : <Badge tone="danger">No oficial</Badge>}
+            {c.id === 'pf' || c.id === 'pfbusiness' ? <Badge tone="muted">En este equipo</Badge> : c.official ? <Badge tone="muted">API oficial</Badge> : <Badge tone="danger">No oficial</Badge>}
           </div>
           <p className="mt-0.5 text-xs text-muted">{c.description}</p>
         </div>
@@ -131,6 +131,7 @@ function ConnectorCard({ c, refresh }: { c: ConnectorInfo; refresh: () => Promis
 
       {c.id === 'google' && <GoogleStatus c={c} run={run} busy={busy} />}
       {c.id === 'spotify' && <SpotifyStatus c={c} run={run} busy={busy} />}
+      {c.id === 'pfbusiness' && <BusinessCopy c={c} run={run} busy={busy} />}
       {c.enabled && c.id === 'phone' && (
         <div className="mt-3 space-y-2 rounded-lg border border-navy-600 bg-navy-950/50 p-3 text-xs text-muted">
           <div className="flex flex-wrap items-center gap-3">
@@ -217,6 +218,32 @@ function WhatsAppStatus({ c, run, busy }: { c: ConnectorInfo; run: RunFn; busy: 
       ) : (
         <p className="flex items-center gap-2 text-muted"><Dot tone="warn" pulse />Conectando con WhatsApp…{s.lastError ? ` (${s.lastError})` : ''}</p>
       )}
+    </div>
+  );
+}
+
+function BusinessCopy({ c, run, busy }: { c: ConnectorInfo; run: RunFn; busy: boolean }) {
+  const s = c.status as { exportedAt?: string | null; old?: boolean; movements?: number; projects?: number; tasks?: number };
+  const load = (file: File) => run(async () => {
+    if (file.size > 900_000) throw new Error('Ese archivo es demasiado grande para ser la copia de PF Business.');
+    let data: unknown;
+    try { data = JSON.parse(await file.text()); } catch { throw new Error('Ese archivo no es la copia .json de PF Business.'); }
+    const r = await core.connectorAction(c.id, 'import', { data, exportedAt: new Date(file.lastModified).toISOString() });
+    if (!c.enabled) await core.enableConnector(c.id);
+    return `Copia cargada: ${String(r.movements)} movimientos, ${String(r.projects)} proyectos y ${String(r.tasks)} tareas.`;
+  });
+  return (
+    <div className="mt-3 space-y-2 rounded-lg border border-navy-600 bg-navy-950/50 p-3 text-xs text-muted">
+      {s.exportedAt
+        ? <p>Copia de {timeAgo(s.exportedAt)}: {s.movements} movimientos, {s.projects} proyectos y {s.tasks} tareas.{s.old && <span className="text-warn"> Es antigua: carga una nueva.</span>}</p>
+        : <p>Todavía no hay ninguna copia cargada.</p>}
+      <div className="flex flex-wrap gap-2">
+        <label className={`inline-flex cursor-pointer items-center gap-2 rounded-lg border border-navy-600 px-3 py-1.5 text-sm text-ink focus-within:border-accent hover:border-accent ${busy ? 'pointer-events-none opacity-50' : ''}`}>
+          <Upload size={14} aria-hidden /> {s.exportedAt ? 'Cargar otra copia' : 'Cargar copia'}
+          <input type="file" accept="application/json,.json" className="sr-only" disabled={busy} aria-label="Copia de PF Business" onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) void load(f); }} />
+        </label>
+        {s.exportedAt && <Button tone="ghost" disabled={busy} onClick={() => { if (confirm('¿Borrar de JARVIS la copia de PF Business? La app no se toca.')) void run(async () => { await core.deleteConnectorCredentials(c.id); return 'Copia borrada.'; }); }}>Borrar copia</Button>}
+      </div>
     </div>
   );
 }

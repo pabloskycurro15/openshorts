@@ -23,6 +23,7 @@ import { TaskManager } from './agents/tasks';
 import { CapabilityRegistry } from './capabilities/registry';
 import { OrbitaBridge } from './connectors/orbita';
 import { bovedaConnector } from './connectors/boveda';
+import { pfBusinessConnector } from './connectors/pfbusiness';
 import { citypulseConnector } from './connectors/citypulse';
 import { cityRoom } from './connectors/citypulse-office';
 import { pfConnector } from './connectors/pf/connector';
@@ -80,7 +81,7 @@ import { VisionService } from './vision/service';
 import { createBuilderTools } from './builder/workspace';
 import { NoticeDigest } from './notify/digest';
 
-export const VERSION = '2.0.1';
+export const VERSION = '2.0.2';
 
 export interface Jarvis {
   version: string;
@@ -312,7 +313,7 @@ export function createJarvis(config: JarvisConfig, opts: { dbFile?: string; extr
   };
   const pfLive = opts.pfLive ?? new PfLive();
   pfLive.outside = () => cityRoom(!!citypulse());
-  for (const c of opts.connectors ?? [googleConnector(), spotifyConnector(), phone.def(), whatsappConnector(), telegramConnector(), githubConnector(), netlifyConnector(), openshortsConnector(), vintedConnector(), adobe.def(), orbita.def(), bovedaConnector(), citypulseConnector({ live: pfLive }), pfConnector({ dir: config.pfDir, citypulse, ai, live: pfLive }), homeAssistantConnector(() => home.active())]) connectors.register(c);
+  for (const c of opts.connectors ?? [googleConnector(), spotifyConnector(), phone.def(), whatsappConnector(), telegramConnector(), githubConnector(), netlifyConnector(), openshortsConnector(), vintedConnector(), adobe.def(), orbita.def(), bovedaConnector(), pfBusinessConnector(), citypulseConnector({ live: pfLive }), pfConnector({ dir: config.pfDir, citypulse, ai, live: pfLive }), homeAssistantConnector(() => home.active())]) connectors.register(c);
 
   const core = { kind: 'core', id: 'kernel' } as const;
   async function emergency(by: Principal, on: boolean): Promise<number> {

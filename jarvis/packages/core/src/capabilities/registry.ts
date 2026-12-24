@@ -45,10 +45,10 @@ const BUILTIN_APPS: Omit<AppRow, 'created_at' | 'updated_at' | 'builtin' | 'enab
       { name: 'data-status', description: 'Estado de las fuentes' },
     ]),
     notes: 'API v1 publicada (Edge Function api-v1). Falta poner su dirección y una clave cp_… en Conectores → CityPulse.' },
-  { id: 'pf_business', name: 'PF Business', integration: 'none', base_url: '', connector: 'pfbusiness',
+  { id: 'pf_business', name: 'PF Business', integration: 'pull', base_url: '', connector: 'pfbusiness',
     description: 'Gestión empresarial: clientes, proyectos, oportunidades, ingresos y gastos.',
     capabilities: '[]',
-    notes: 'No localizada en los repositorios accesibles. Cuando se conozca su arquitectura se definirá su integración.' },
+    notes: 'Guarda los datos en el navegador donde se usa. JARVIS lee la copia que exporta la app (Conectores → PF Business).' },
 ];
 
 /**

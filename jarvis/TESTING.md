@@ -247,3 +247,7 @@ JARVIS real con Claude, GPT, Gemini, Telegram y CityPulse **simulados** en el pr
   reinicio, emergencia, PIN, huella virtual, palmada y diagnóstico.
 - Las 19 pantallas a 1440, 820 y 390 px, en oscuro y claro: sin desbordes, errores de código ni botones sin nombre.
 - Las pruebas propias de los 14 agentes PF y PF CORE: 344/344.
+
+## PF Business (2026-12-24, 2.0.2)
+510/510 pruebas, typecheck y lint OK. Con la app publicada, en un navegador vacío: exportar, cargar en JARVIS, mismo capital en
+los dos sitios y agente terminado con IA simulada.

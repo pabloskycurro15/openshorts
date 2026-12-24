@@ -197,3 +197,7 @@
 - [x] Mapa sin nombres pisados, olvidar sin eco y caja de escribir en el móvil.
 - [x] Recorrido completo de JARVIS con IA simulada (detalle en TESTING.md).
 - [ ] Sin probar: Mac real, Touch ID, micrófono real y clave de IA real.
+
+## 2026-12-24 — PF Business (2.0.2)
+- [x] Conector por copia exportada, pantalla para cargarla y agente en marcha.
+- [ ] En directo: necesita cambiar la app PF Business.

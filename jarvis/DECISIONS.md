@@ -398,3 +398,8 @@ Electron. En Node 22 muestra un aviso «experimental» (silenciado); en Node 24 
 - El nivel (solo lectura, análisis, borradores, con confirmación, automático) es un tope sobre los permisos de siempre: puede
   quitar, nunca dar.
 - Solo se reintentan solas las tareas con fallos pasajeros, dos veces como mucho.
+
+## ADR-047 · PF Business por copia exportada ✅
+- La app no tiene servidor para sus datos: viven en el navegador donde se usa. No hay nada que consultar desde fuera.
+- JARVIS lee la copia que exporta la propia app, sin tocarla. A cambio, sabe lo que había ese día y lo dice siempre.
+- Para que fuera en directo habría que cambiar la app (guardar en una base de datos con cuenta y dar una clave de lectura).
