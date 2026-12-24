@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { agentIcon } from '../src/lib/agents';
 import { ClapDetector } from '../src/lib/clap';
 
 const SR = 16000;
@@ -31,4 +32,9 @@ describe('palmada', () => {
     expect(count(t, 2, 1)).toBe(0);
     expect(count(t, 2, 5)).toBe(1);
   });
+});
+
+it('el icono de un agente es siempre un icono, aunque su id sea una palabra de JavaScript', () => {
+  for (const id of ['constructor', 'toString', '__proto__', 'desconocido']) expect(agentIcon(id)).toBe(agentIcon('otro'));
+  expect(agentIcon('constructor_apps')).not.toBe(agentIcon('otro'));
 });

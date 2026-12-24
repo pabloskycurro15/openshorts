@@ -177,7 +177,7 @@ const AGENT_RULES: { agent: string; re: RegExp; tools: string[] }[] = [
   { agent: 'planificador', re: /\b(haz(me)? un plan|plan de (accion|trabajo|proyecto)|planifica|por fases|hoja de ruta)/, tools: ['plans.*'] },
   { agent: 'finanzas', re: /\b(balance|gastos fijos|presupuesto de la empresa|mis cuentas|ingresos y gastos)/, tools: ['finance.*'] },
   { agent: 'informes', re: /\b(informe (diario|semanal|de la empresa|de mantenimiento)|resumen (del dia|de la semana))/, tools: ['routines.run'] },
-  { agent: 'constructor', re: /\b(desarrolla|repositorio|ensayo|banco de pruebas)/, tools: ['builder.*', 'fs.*'] },
+  { agent: 'constructor_apps', re: /\b(desarrolla|repositorio|ensayo|banco de pruebas)/, tools: ['builder.*', 'fs.*'] },
   { agent: 'vision', re: /\b(imagen|captura|foto|pantallazo)/, tools: ['vision.*'] },
   { agent: 'conocimiento', re: /\b(mi cerebro|que sabes (de|sobre)|segundo cerebro|contradicciones)/, tools: ['brain.*'] },
   { agent: 'programador', re: /\b(codigo|programa(r|me)|script|bug|depura|refactoriza|compila)/, tools: ['fs.*', 'command.*'] },

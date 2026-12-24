@@ -35,7 +35,7 @@ async function open() {
   ok('arranca y conecta con el núcleo', true, `${Date.now() - t} ms, ${process.platform} ${process.arch}`);
   const nav = a.page.getByRole('navigation', { name: 'Secciones' }).first().getByRole('button');
   const n = await nav.count();
-  ok('están las 18 pantallas', n === 18, String(n));
+  ok('están las 19 pantallas', n === 19, String(n));
   for (let i = 0; i < n; i++) {
     const before = a.errors.length;
     const label = (await nav.nth(i).innerText()).trim();

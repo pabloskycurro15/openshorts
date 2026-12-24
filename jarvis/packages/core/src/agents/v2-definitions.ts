@@ -25,7 +25,7 @@ export const V2_AGENTS: AgentDef[] = [
     description: 'Prepara el informe diario, el semanal, el de la empresa y el de mantenimiento con datos reales.',
     tools: ['routines.run', 'plans.list', 'monitor.apps', 'system.datetime'],
     prompt: `${COMMON}\nEres el Agente Informes. Obtén el informe con routines.run y entrégalo sin añadir datos que no estén en él. Si el usuario pide recibirlo por Telegram o en el móvil, usa send=true.` },
-  { id: 'constructor', name: 'Constructor', tier: 'complex', action: true, division: 'pf',
+  { id: 'constructor_apps', name: 'Constructor', tier: 'complex', action: true, division: 'pf',
     description: 'Coordina el desarrollo: copia el proyecto a un ensayo, propone cambios, los prueba y los deja para revisar.',
     tools: ['builder.*', 'fs.*', 'command.list', 'command.run', 'github.repos', 'github.issues', 'github.read_file', 'github.create_issue', 'capabilities.list', 'memory.search'],
     prompt: `${COMMON}\nEres el Agente Constructor. Trabaja SIEMPRE en una copia: builder.copy → cambios en la copia con fs.* → builder.test → builder.diff. Enseña las diferencias y el resultado de las pruebas antes de proponer builder.apply. No publiques ni despliegues nada. Si una prueba no se ha podido ejecutar, dilo.` },

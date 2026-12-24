@@ -22,7 +22,7 @@ async function setup(script: ConstructorParameters<typeof ScriptedProvider>[0]) 
 describe('Agentes: definiciones', () => {
   it('14 agentes de siempre + 8 de la 2.0 + 8 del hogar, con herramientas acotadas', () => {
     expect(AGENTS.map((a) => a.id)).toEqual(['investigador', 'programador', 'documental', 'productividad', 'analista', 'sistema', 'automatizacion', 'integraciones', 'supervisor', 'citypulse', 'equipo_pf', 'pf_business', 'boveda', 'orbita',
-      'monitor', 'recuperacion', 'planificador', 'finanzas', 'informes', 'constructor', 'vision', 'conocimiento',
+      'monitor', 'recuperacion', 'planificador', 'finanzas', 'informes', 'constructor_apps', 'vision', 'conocimiento',
       'hogar', 'compras', 'cocina', 'mantenimiento', 'familia', 'casa_inteligente', 'finanzas_hogar', 'asistente_personal']);
     const prog = AGENTS.find((a) => a.id === 'programador')!;
     expect(allowsTool(prog, 'fs.create_file')).toBe(true);
