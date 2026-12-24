@@ -1,21 +1,23 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { Building, ClipboardList, ExternalLink, Minus, Plus, Radio, Scan, Settings, X } from 'lucide-react';
-import type { OfficeAgent, OfficeEvent, OfficeState } from '@jarvis/shared';
+import type { OfficeAgent, OfficeEvent, OfficeFound, OfficeState } from '@jarvis/shared';
 import { CommandBar } from '../components/CommandBar';
 import { Badge, Button, Dot, Empty, ErrorNote, Panel } from '../components/ui';
 import { core } from '../lib/api';
 import { useCoreData } from '../lib/connection';
 import { timeAgo } from '../lib/labels';
 import { prefersReducedMotion, useSettings } from '../lib/settings';
-import { ABOUT, PLAN } from '../office/layout';
+import { ABOUT, ANNEX, PLAN } from '../office/layout';
 import type { OfficeScene } from '../office/scene';
 import { inputCls } from './hogar/common';
 
 type Tone = 'accent' | 'ok' | 'warn' | 'danger' | 'muted';
 const STATE: Record<OfficeAgent['state'], [string, Tone]> = {
-  missing: ['No incluido', 'danger'], off: ['En reposo', 'muted'], starting: ['Encendiéndose', 'accent'], ready: ['Libre', 'ok'],
+  missing: ['No incluido', 'danger'], unplugged: ['Sin conectar', 'warn'], off: ['En reposo', 'muted'], starting: ['Encendiéndose', 'accent'], ready: ['Libre', 'ok'],
   working: ['Trabajando', 'accent'], thinking: ['Pensando con la IA', 'accent'], error: ['Ha fallado', 'danger'],
 };
+const CITYPULSE_WEB = 'https://citypulse-nerja-torrox.netlify.app';
+const stateOf = (a: OfficeAgent): [string, Tone] => (a.id === ANNEX && a.state === 'ready' ? ['Conectado', 'ok'] : STATE[a.state]);
 const live = (a: OfficeAgent) => a.state === 'working' || a.state === 'thinking' || a.state === 'starting';
 const short = (name: string) => name.replace(/^PF /, '');
 const doing = (a: OfficeAgent): string | null => { const j = a.jobs.find((x) => x.thinking) ?? a.jobs[0]; return j ? j.doing : a.state === 'starting' ? 'Encendiéndose' : null; };
@@ -33,7 +35,7 @@ function sentence(e: OfficeEvent, name: (id: string) => string) {
   return e.to === 'persona' ? `${a} ha terminado tu encargo` : `${a} entrega su trabajo a ${b}`;
 }
 
-/** La casa de la empresa: una sala por agente PF, con lo que está haciendo de verdad en cada momento. */
+/** La casa de la empresa: una sala por agente PF y otra para CityPulse, con lo que está haciendo de verdad en cada momento. */
 export function OfficeSection({ navigate }: { navigate: (id: string) => void }) {
   const { data, error, refresh } = useCoreData(() => core.office(), [], 900);
   const { data: ai } = useCoreData(() => core.aiStatus());
@@ -76,8 +78,8 @@ export function OfficeSection({ navigate }: { navigate: (id: string) => void }) 
             <li key={a.id}>
               <button type="button" onClick={() => { setSelected(a.id); document.getElementById('casa')?.scrollIntoView?.({ block: 'start', behavior: prefersReducedMotion() ? 'auto' : 'smooth' }); }} aria-pressed={selected === a.id}
                 className={`flex h-full w-full items-start gap-2 rounded-lg border p-2.5 text-left transition-colors ${selected === a.id ? 'border-accent bg-accent/10' : 'border-navy-700 hover:border-accent/50'}`}>
-                <span className="mt-1.5"><Dot tone={STATE[a.state][1]} pulse={live(a)} /></span>
-                <span className="min-w-0"><span className="block text-sm font-medium">{a.name}</span><span className="block text-xs text-muted">{ABOUT[a.id]}</span><span className={`mt-0.5 block text-xs ${live(a) ? 'text-accent' : 'text-dim'}`}>{doing(a) ?? STATE[a.state][0]}</span></span>
+                <span className="mt-1.5"><Dot tone={stateOf(a)[1]} pulse={live(a)} /></span>
+                <span className="min-w-0"><span className="block text-sm font-medium">{a.name}</span><span className="block text-xs text-muted">{ABOUT[a.id]}</span><span className={`mt-0.5 block text-xs ${live(a) ? 'text-accent' : 'text-dim'}`}>{doing(a) ?? stateOf(a)[0]}</span></span>
               </button>
             </li>
           ))}
@@ -148,7 +150,7 @@ function Stage({ state, selected, onSelect }: { state: OfficeState; selected: st
         const edge = a?.state === 'error' ? 'border-danger/80' : active ? 'border-accent shadow-[0_0_14px_-2px_var(--accent)]' : 'border-navy-600/70';
         return (
           <button key={id} type="button" ref={(el) => { if (el) labels.current.set(id, el); else labels.current.delete(id); }} onClick={() => { onSelect(id); }} style={{ visibility: 'hidden' }}
-            aria-label={a ? `Sala de ${a.name}: ${text ?? STATE[a.state][0]}` : 'Núcleo de JARVIS'}
+            aria-label={a ? `Sala de ${a.name}: ${text ?? stateOf(a)[0]}` : 'Núcleo de JARVIS'}
             className={`absolute top-0 left-0 w-max rounded-md border bg-navy-950/85 px-[0.6em] py-[0.3em] text-center leading-tight ${edge} ${selected === id ? 'ring-1 ring-accent' : ''}`}>
             <span className={`block font-display font-semibold tracking-wide ${a ? 'text-ink' : 'text-accent'}`}>{a ? short(a.name) : 'JARVIS'}</span>
             {text ? <span className="block text-[0.95em] text-accent-soft">{text}</span> : selected === id && ABOUT[id] && <span className="block text-[0.9em] text-muted max-sm:hidden">{ABOUT[id]}</span>}
@@ -165,7 +167,8 @@ function Stage({ state, selected, onSelect }: { state: OfficeState; selected: st
 }
 
 function AgentCard({ a, name, onClose, onDone, navigate }: { a: OfficeAgent; name: (id: string) => string; onClose: () => void; onDone: () => Promise<void>; navigate: (id: string) => void }) {
-  const [label, tone] = STATE[a.state];
+  const [label, tone] = stateOf(a);
+  const city = a.id === ANNEX;
   const [note, setNote] = useState<string | null>(null);
   const open = async () => {
     setNote(null);
@@ -187,10 +190,11 @@ function AgentCard({ a, name, onClose, onDone, navigate }: { a: OfficeAgent; nam
         ))}
         {a.error && !a.jobs.length && <ErrorNote>{a.error}</ErrorNote>}
         {a.last?.ok && !a.jobs.length && <p className="text-xs text-muted">Lo último: {a.last.about ?? a.last.doing} · {timeAgo(a.last.at)} · tardó {lasted(a.last.ms)}</p>}
-        <p className="text-xs text-muted">Trabaja con {a.model ?? 'reglas y plantillas, sin IA'}.</p>
-        {a.missing.length > 0 && <p className="text-xs text-warn">Le falta: {a.missing.join(' · ')}. <button type="button" className="underline" onClick={() => { navigate('agentes'); }}>Ponerlo en Agentes</button></p>}
-        {a.order ? <OrderForm a={a} onDone={onDone} /> : <p className="rounded-lg border border-navy-700 p-3 text-xs text-muted">Desde aquí no se le encarga nada: solo envía correos que ya habéis aprobado tú y el adulto responsable, en su panel.</p>}
-        <Button onClick={() => void open()} disabled={!local()} title={local() ? undefined : 'Solo desde el equipo donde está JARVIS'}><ExternalLink size={14} aria-hidden /> Abrir su panel</Button>
+        <p className="text-xs text-muted">{city ? 'Funciona en Internet: JARVIS y tus agentes le preguntan con tu clave.' : `Trabaja con ${a.model ?? 'reglas y plantillas, sin IA'}.`}</p>
+        {a.missing.length > 0 && <p className="text-xs text-warn">Le falta: {a.missing.join(' · ')}. <button type="button" className="underline" onClick={() => { navigate(city ? 'conectores' : 'agentes'); }}>Ponerlo en {city ? 'Conectores' : 'Agentes'}</button></p>}
+        {a.order ? <OrderForm a={a} onDone={onDone} /> : city ? null : <p className="rounded-lg border border-navy-700 p-3 text-xs text-muted">Desde aquí no se le encarga nada: solo envía correos que ya habéis aprobado tú y el adulto responsable, en su panel.</p>}
+        {city ? <Button onClick={() => window.open(CITYPULSE_WEB, '_blank', 'noopener')}><ExternalLink size={14} aria-hidden /> Abrir su web</Button>
+          : <Button onClick={() => void open()} disabled={!local()} title={local() ? undefined : 'Solo desde el equipo donde está JARVIS'}><ExternalLink size={14} aria-hidden /> Abrir su panel</Button>}
         {note && <ErrorNote>{note}</ErrorNote>}
       </div>
     </Panel>
@@ -202,14 +206,17 @@ function OrderForm({ a, onDone }: { a: OfficeAgent; onDone: () => Promise<void> 
   const [v, setV] = useState<Record<string, string>>({});
   const [sending, setSending] = useState(false);
   const [note, setNote] = useState<{ ok: boolean; text: string } | null>(null);
+  const [found, setFound] = useState<OfficeFound[]>([]);
   const submit = async (e: FormEvent) => {
     e.preventDefault();
+    setFound([]);
     setSending(true);
     setNote(null);
     try {
       const r = await core.officeOrder(a.id, v);
-      setNote({ ok: true, text: /^(pendiente|en_curso|en_cola|investigando|trabajando)/.test(r.status ?? '') ? 'Sigue con ello. Lo verás en su sala.' : 'Hecho. El resultado está en su panel.' });
-      setV({});
+      setFound(r.found ?? []);
+      setNote({ ok: true, text: r.note ? r.note : /^(pendiente|en_curso|en_cola|investigando|trabajando)/.test(r.status ?? '') ? 'Sigue con ello. Lo verás en su sala.' : 'Hecho. El resultado está en su panel.' });
+      if (!r.note) setV({});
     } catch (err) { setNote({ ok: false, text: (err as Error).message }); }
     setSending(false);
     await onDone();
@@ -237,6 +244,7 @@ function OrderForm({ a, onDone }: { a: OfficeAgent; onDone: () => Promise<void> 
         </>
       )}
       {note && (note.ok ? <p role="status" className="text-xs text-ok">{note.text}</p> : <ErrorNote>{note.text}</ErrorNote>)}
+      {found.length > 0 && <ol className="max-h-72 space-y-2 overflow-y-auto" aria-label="Negocios encontrados" tabIndex={0}>{found.map((f, i) => <li key={`${i}-${f.name}`} className="rounded-lg border border-navy-700 p-2"><p className="font-medium break-words">{f.name}</p><p className="text-xs text-muted">{f.detail}</p></li>)}</ol>}
     </form>
   );
 }

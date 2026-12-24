@@ -191,7 +191,9 @@ El logger censura campos `token`, `apiKey`, `password`, `secret` y la cabecera `
 
 ### Agentes PF (1.6.0)
 - Escuchan solo en 127.0.0.1. No heredan las variables de JARVIS: cada uno recibe únicamente lo suyo. La clave de
-  Resend va solo a PF EMAIL SENDER y la de CityPulse, a los dos que lo consultan.
+  Resend va solo a PF EMAIL SENDER.
+- La clave de CityPulse no llega a ningún agente (1.9.0): PF CONTACT RESEARCHER y PF RESEARCH preguntan a JARVIS, que solo
+  deja pasar consultas de lectura y pone la clave.
 - La puerta comprueba la dirección exacta, el origen y la sesión (cookie `HttpOnly`, `SameSite=Strict`, 12 horas).
 - Las claves de aprobación pasan por la consola del propio agente, que guarda solo su huella. JARVIS no las guarda, no
   las registra y rechaza cualquier petición de la IA o de otro agente que lleve una.

@@ -24,6 +24,7 @@ import { CapabilityRegistry } from './capabilities/registry';
 import { OrbitaBridge } from './connectors/orbita';
 import { bovedaConnector } from './connectors/boveda';
 import { citypulseConnector } from './connectors/citypulse';
+import { cityRoom } from './connectors/citypulse-office';
 import { pfConnector } from './connectors/pf/connector';
 import { PfLive } from './connectors/pf/live';
 import { createAgentTools } from './agents/tools';
@@ -66,7 +67,7 @@ import { SecurityMonitor } from './security/monitor';
 import { VideoStudio, createProgramTools } from './video/studio';
 import { nodePlatform } from './control/platform';
 
-export const VERSION = '1.8.1';
+export const VERSION = '1.9.0';
 
 export interface Jarvis {
   version: string;
@@ -260,7 +261,8 @@ export function createJarvis(config: JarvisConfig, opts: { dbFile?: string; extr
     return c.__enabled === 'true' && c.baseUrl && key ? { url: c.baseUrl.replace(/\/+$/, '').replace(/\/v1$/, ''), key } : null;
   };
   const pfLive = opts.pfLive ?? new PfLive();
-  for (const c of opts.connectors ?? [googleConnector(), spotifyConnector(), phone.def(), whatsappConnector(), telegramConnector(), githubConnector(), netlifyConnector(), openshortsConnector(), vintedConnector(), adobe.def(), orbita.def(), bovedaConnector(), citypulseConnector(), pfConnector({ dir: config.pfDir, citypulse, ai, live: pfLive }), homeAssistantConnector(() => home.active())]) connectors.register(c);
+  pfLive.outside = () => cityRoom(!!citypulse());
+  for (const c of opts.connectors ?? [googleConnector(), spotifyConnector(), phone.def(), whatsappConnector(), telegramConnector(), githubConnector(), netlifyConnector(), openshortsConnector(), vintedConnector(), adobe.def(), orbita.def(), bovedaConnector(), citypulseConnector({ live: pfLive }), pfConnector({ dir: config.pfDir, citypulse, ai, live: pfLive }), homeAssistantConnector(() => home.active())]) connectors.register(c);
 
   const core = { kind: 'core', id: 'kernel' } as const;
   const self: Jarvis = {

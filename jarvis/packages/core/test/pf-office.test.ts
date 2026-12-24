@@ -1,4 +1,5 @@
 import fs from 'node:fs';
+import http from 'node:http';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import type { OfficeAgent, OfficeState } from '@jarvis/shared';
@@ -50,11 +51,13 @@ describe('Casa 3D: actividad real de los agentes PF', () => {
     const { j, office } = await boot();
     const o = await office();
     expect(o.on).toBe(true);
-    expect(o.agents.map((a) => a.id)).toEqual([...PF_IDS]);
-    expect(o.agents.every((a) => a.state === 'off' && !a.jobs.length && !a.last)).toBe(true);
+    expect(o.agents.map((a) => a.id)).toEqual([...PF_IDS, 'citypulse']);
+    // CityPulse tiene sala aunque falte conectarlo, y lo dice: no aparece como disponible.
+    expect(o.agents.at(-1)).toMatchObject({ state: 'unplugged', order: null, missing: ['Su dirección y su clave'] });
+    expect(o.agents.slice(0, -1).every((a) => a.state === 'off' && !a.jobs.length && !a.last)).toBe(true);
     expect(o.events).toEqual([]);
     // Todos tienen un encargo sencillo menos el que envía correos: eso exige las dos aprobaciones.
-    expect(o.agents.filter((a) => !a.order).map((a) => a.id)).toEqual(['email-sender']);
+    expect(o.agents.filter((a) => !a.order).map((a) => a.id)).toEqual(['email-sender', 'citypulse']);
     await j.connectors.disable({ kind: 'user', id: 'owner' }, 'pf');
     expect(await office()).toMatchObject({ on: false, agents: [] });
   }, 30_000);
@@ -129,6 +132,84 @@ describe('Casa 3D: actividad real de los agentes PF', () => {
     expect(f.options).toEqual([['pagina-web', 'Página web']]);
     expect(await order('email-writer', { name: 'Panadería Ficticia', sector: 'panadería', email: 'hola@panaderia.example', serviceId: 'pagina-web' })).toMatchObject({ ok: true });
   }, 40_000);
+
+  it('CityPulse: su sala enseña las consultas reales de la persona, de JARVIS y de los agentes, que no ven su clave', async () => {
+    const key = `cp_0a1b2c3d_${'e'.repeat(64)}`;
+    const uuid = (n: number) => `11111111-2222-4333-8444-${String(n).padStart(12, '0')}`;
+    const seen: { url: string; auth: string }[] = [];
+    let slow = 0;
+    const srv = http.createServer((req, res) => {
+      seen.push({ url: req.url!, auth: req.headers.authorization ?? '' });
+      const send = (status: number, body: unknown) => setTimeout(() => { res.writeHead(status, { 'content-type': 'application/json' }); res.end(JSON.stringify(body)); }, slow);
+      if (req.url === '/v1/cities') return send(200, { data: [{ id: 'nerja' }, { id: 'torrox' }] });
+      if (req.url!.startsWith('/v1/prospects')) {
+        if (/cities=madrid/.test(req.url!)) return send(404, { error: { code: 'city_not_loaded', message: 'Madrid no está cargado' } });
+        return send(200, { data: { candidates: 40, nextOffset: null, items: [1, 2].map((n) => ({ ref: `est:${uuid(n)}`, city: 'nerja', name: `Peluquería Ficticia ${n}`, sector: 'personal_services', category: 'hairdresser', address: { street: 'Calle Falsa', number: String(n) }, web: { status: 'not_listed' }, need: { code: 'citas', label: 'Reservas en línea' } })) } });
+      }
+      return send(200, { data: {} });
+    });
+    await new Promise<void>((r) => srv.listen(0, '127.0.0.1', r));
+    const target = `http://127.0.0.1:${(srv.address() as { port: number }).port}`;
+    try {
+      const pfLive = new PfLive();
+      const dataDir = tmpDir();
+      const j = createJarvis(loadConfig({}, { dataDir, logLevel: 'silent', pfDir: PF_DIR } as never), { dbFile: ':memory:', embedder: null, pfLive, fetch: (i, o) => fetch(String(i).replace('https://api.test', target), o) });
+      await j.start();
+      running.push(j);
+      const USER = { kind: 'user', id: 'owner' } as const;
+      const app = await buildServer(j, TOKEN);
+      const headers = { authorization: `Bearer ${TOKEN}` };
+      const office = async () => (await app.inject({ method: 'GET', url: '/api/office', headers })).json() as OfficeState;
+      const room = async () => (await office()).agents.find((a) => a.id === 'citypulse')!;
+      const order = async (agent: string, fields: Record<string, string>) => { const r = await app.inject({ method: 'POST', url: '/api/office/order', headers, payload: { agent, fields } }); return { code: r.statusCode, ...(r.json() as { error?: string; note?: string; found?: { name: string; detail: string }[] }) }; };
+      // Sin conectar, el encargo se rechaza con su motivo.
+      expect((await order('citypulse', { city: 'Nerja' })).code).toBe(400);
+      j.connectors.configure(USER, 'citypulse', { baseUrl: 'https://api.test', apiKey: key });
+      expect((await j.connectors.enable(USER, 'citypulse')).ok).toBe(true);
+      expect(await room()).toMatchObject({ state: 'ready', missing: [], jobs: [] });
+
+      // La persona, desde la sala. Mientras contesta, la sala trabaja.
+      slow = 300;
+      const pending = order('citypulse', { city: 'Nerja', need: 'citas', count: '2' });
+      await new Promise((r) => setTimeout(r, 150));
+      expect((await room()).jobs).toMatchObject([{ from: 'persona', doing: 'Buscando negocios', about: 'Nerja' }]);
+      const r = await pending;
+      slow = 0;
+      expect(r.found).toEqual([1, 2].map((n) => ({ name: `Peluquería Ficticia ${n}`, detail: `Calle Falsa ${n} · no consta su web · podría necesitar: Reservas en línea` })));
+      expect(r.note).toContain('2 de 40 posibles');
+      expect(await room()).toMatchObject({ state: 'ready', jobs: [], last: { ok: true, doing: 'Buscando negocios' } });
+      expect((await order('citypulse', { city: '  ' })).error).toBe('Falta «Municipio»');
+      expect((await order('citypulse', { city: 'Madrid' })).error).toContain('Municipios disponibles: nerja, torrox');
+      expect((await room()).state).toBe('error');
+
+      // Un agente de verdad: pasa por JARVIS, que pone la clave.
+      const before = seen.length;
+      const imp = await j.tools.invoke(USER, 'pf.work', { agent: 'contact-researcher', method: 'POST', path: '/v1/businesses/import', body: { source: 'citypulse', query: { cities: 'Nerja', sector: 'peluquerías', limit: 2 } } });
+      expect(JSON.stringify(imp)).not.toContain('"status":"error"');
+      expect(seen.slice(before).some((s) => s.url.startsWith('/v1/prospects?') && s.auth === `Bearer ${key}`)).toBe(true);
+      const o = await office();
+      expect(o.events.some((e) => e.kind === 'visit' && e.from === 'contact-researcher' && e.to === 'citypulse' && e.text === 'Buscando negocios: Nerja')).toBe(true);
+      expect(o.agents.find((a) => a.id === 'citypulse')).toMatchObject({ state: 'ready', last: { ok: true } });
+      const listed = await j.tools.invoke(USER, 'pf.read', { agent: 'contact-researcher', path: '/v1/businesses' });
+      expect(JSON.stringify(listed)).toContain('Peluquería Ficticia 1');
+      if (fs.existsSync('/proc')) {
+        const kids = fs.readdirSync('/proc').filter((p) => /^\d+$/.test(p)).filter((p) => { try { return fs.readFileSync(`/proc/${p}/environ`, 'utf8').includes(dataDir); } catch { return false; } });
+        const envs = kids.map((p) => fs.readFileSync(`/proc/${p}/environ`, 'utf8'));
+        expect(envs.some((e) => e.includes('CITYPULSE_API_URL=http://127.0.0.1'))).toBe(true);
+        expect(envs.some((e) => e.includes(key))).toBe(false);
+      }
+      // Lo que falla se dice, y en modo emergencia no se consulta nada.
+      const bad = await j.tools.invoke(USER, 'pf.work', { agent: 'contact-researcher', method: 'POST', path: '/v1/businesses/import', body: { source: 'citypulse', query: { cities: 'Madrid', limit: 2 } } });
+      expect(JSON.stringify(bad)).toContain('Municipios disponibles: nerja, torrox');
+      j.permissions.setLockdown(USER, true);
+      const count = seen.length;
+      expect((await order('citypulse', { city: 'Nerja' })).code).toBe(400);
+      expect(seen.length).toBe(count);
+      j.permissions.setLockdown(USER, false);
+      await j.connectors.disable(USER, 'citypulse');
+      expect((await room()).state).toBe('unplugged');
+    } finally { srv.closeAllConnections(); srv.close(); }
+  }, 60_000);
 
   it('el título de un encargo sale solo de campos que son un título', () => {
     expect(subject({ title: '  Una   web ' })).toBe('Una web');

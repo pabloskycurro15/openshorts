@@ -280,4 +280,36 @@ export const THEMES: Record<string, Theme> = {
     for (let i = 0; i < 4; i++) kit.box(printer, [0.72, 0.02, 0.5], [0, 0.46 + i * 0.025, 0.78], '#ffffff');
     return (t, k) => { const f = (t * 1.1) % 1; sheet.position.z = 0.25 + k * f * 0.55; sheet.position.y = 0.71 - k * Math.max(0, f - 0.7) * 0.5; led.emissiveIntensity = 0.8 + k * (Math.sin(t * 9) > 0 ? 1.2 : -0.6); };
   } },
+
+  // CityPulse: una maqueta de ciudad. Los edificios no representan ningún dato.
+  citypulse: { color: '#d946ef', build(kit, room) {
+    kit.picture(room, [5.6, 1.9], [0, 1.65, BACK + 0.03], board(kit.p.light ? '#ffe9f2' : '#2a1330', (c, w, h) => {
+      c.fillStyle = '#ffd3a1'; c.beginPath(); c.arc(w * 0.78, h * 0.34, h * 0.15, 0, TAU); c.fill();
+      for (const [layer, col] of [[0, kit.p.light ? '#f3b6cf' : '#5b2a55'], [1, kit.p.light ? '#e07ba6' : '#93407a']] as const) {
+        c.fillStyle = col;
+        for (let i = 0; i < 12; i++) { const t = h * (0.24 + (((i * 5 + layer * 3) % 7) / 7) * 0.4 - layer * 0.1); c.fillRect((i * w) / 12 + layer * 14, h - t, w / 12 - 5, t); }
+      }
+    }), { glow: 0.45 });
+    const block = (x: number, z: number, h: number, i: number) => {
+      const g = kit.group(room, [x, 0, z]);
+      kit.box(g, [0.5, h, 0.5], [0, h / 2, 0], ['#dfe8f7', '#ffb7d2', '#ffcf9e'][i % 3]!);
+      for (let y = 0.3; y < h - 0.1; y += 0.32) for (const s of [-0.12, 0.12]) kit.box(g, [0.12, 0.13, 0.03], [s, y, 0.25], '#ffcf5a', { glow: 0.7 });
+    };
+    kit.box(room, [1.5, 0.1, 2.5], [2.25, 0.05, 0.1], '#3f9d6b');
+    ([[1.85, -0.8, 1.45], [2.5, -0.75, 1.05], [2.6, 0, 1.25], [1.9, 0.85, 0.6], [2.55, 0.8, 0.8]] as const).forEach(([x, z, h], i) => { block(x, z, h, i); });
+    const pin = kit.group(room, [1.9, 0.2, 0.05]);
+    kit.ball(pin, 0.2, [0, 0.62, 0], '#d946ef', { glow: 0.9 });
+    kit.cyl(pin, 0.13, 0.01, 0.42, [0, 0.32, 0], '#d946ef', { glow: 0.6 });
+    const waves = [0, 1].map(() => { const m = kit.own('#d946ef', { glow: 1.6, opacity: 0.01 }); const r = kit.ring(room, 0.4, 0.035, [1.9, 0.14, 0.05], m); r.rotation.x = Math.PI / 2; return { r, m }; });
+    const mast = kit.group(room, [-2.4, 0, -1.2]);
+    kit.cyl(mast, 0.05, 0.3, 1.5, [0, 0.75, 0], kit.p.metal);
+    const scope = kit.group(mast, [0, 1.6, 0], 0.5);
+    kit.cyl(scope, 0.2, 0.13, 1.05, [0, 0.1, 0.12], '#dfe8f7').rotation.x = 1.15;
+    kit.ball(scope, 0.15, [0, 0.32, 0.62], '#d946ef', { glow: 0.8 });
+    return (t, k) => {
+      scope.rotation.y = 0.5 + Math.sin(t * 1.2) * 0.9;
+      pin.position.y = 0.2 + k * Math.abs(Math.sin(t * 3.4)) * 0.3;
+      waves.forEach(({ r, m }, i) => { const f = (t * 0.8 + i / 2) % 1; r.scale.setScalar(0.6 + f * 2.1); m.opacity = 0.01 + k * (1 - f) * 0.8; });
+    };
+  } },
 };

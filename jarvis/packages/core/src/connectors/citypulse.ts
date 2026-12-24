@@ -1,5 +1,7 @@
 import { z } from 'zod';
 import { defineTool, type ToolDefinition } from '../tools/registry';
+import { cityWork } from './citypulse-office';
+import type { PfLive } from './pf/live';
 import type { ConnectorCtx, ConnectorDef } from './framework';
 
 /**
@@ -14,7 +16,7 @@ const NEED = z.enum(['citas', 'restauracion', 'pedidos', 'alojamiento', 'socios'
 const UUID = z.string().uuid();
 const PLACE_ID = z.string().regex(/^(est:)?[0-9a-f-]{36}$/, 'El «ref» del negocio (est:…)');
 
-export function citypulseConnector(): ConnectorDef {
+export function citypulseConnector(o: { live?: PfLive } = {}): ConnectorDef {
   const call = async (ctx: ConnectorCtx, method: 'GET' | 'POST', path: string, query: Record<string, string | number | boolean | undefined> = {}, body?: unknown) => {
     const base = (ctx.get('baseUrl') ?? '').replace(/\/+$/, '').replace(/\/v1$/, '');
     const qs = new URLSearchParams(Object.entries(query).filter((e) => e[1] !== undefined && e[1] !== '').map(([k, v]): [string, string] => [k, String(v)])).toString();
@@ -87,6 +89,12 @@ export function citypulseConnector(): ConnectorDef {
       execute: ({ id }) => call(ctx, 'GET', `/v1/reports/${id}`) }) as ToolDefinition,
   ];
 
+  /** Lo que JARVIS o la persona le piden también se ve en su sala mientras dura. */
+  const seen = (t: ToolDefinition): ToolDefinition => ({ ...t, execute: async (args, x) => {
+    const job = o.live?.begin('citypulse', x.principal.kind === 'user' ? 'persona' : 'jarvis', t.name, null, cityWork(t.name, args as { city?: string }));
+    try { const r: unknown = await t.execute(args, x); job?.end(true); return r; } catch (e) { job?.end(false, (e as Error).message); throw e; }
+  } });
+
   return {
     id: 'citypulse', name: 'CityPulse', official: true,
     description: 'Negocios que podrían necesitar tus servicios, locales por zona, indicadores y oportunidades de Nerja y Torrox, siempre con fuente.',
@@ -95,7 +103,7 @@ export function citypulseConnector(): ConnectorDef {
       { key: 'baseUrl', label: 'Dirección de la API', secret: false, required: true, placeholder: 'https://<proyecto>.supabase.co/functions/v1/api-v1', help: 'La Edge Function api-v1 de CityPulse.' },
       { key: 'apiKey', label: 'Clave de JARVIS', secret: true, required: true, placeholder: 'cp_…', help: 'Se crea en CityPulse, con permiso para leer locales (places:read) y, si quieres marcar clientes, prospects:write.' },
     ],
-    tools,
+    tools: (ctx) => tools(ctx).map(seen),
     test: async (ctx) => {
       if (!/^https:\/\//.test(ctx.get('baseUrl') ?? '')) return { ok: false, detail: 'La dirección debe empezar por https://' };
       if (!/^cp_[0-9a-f]{8}_[0-9a-f]{64}$/.test(ctx.get('apiKey') ?? '')) return { ok: false, detail: 'La clave no tiene la forma de las de CityPulse (cp_ + 8 caracteres + _ + 64 caracteres)' };

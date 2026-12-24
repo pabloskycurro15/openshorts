@@ -57,6 +57,7 @@ Abre **Casa 3D** en el menú. Cada agente tiene su sala. Tócala para ver en qu�
 último, y para encargarle algo con un formulario corto. También puedes pedírselo a JARVIS debajo de la casa.
 - La sala se enciende mientras el agente trabaja. Si nadie trabaja, nada se mueve.
 - Las cartas que cruzan los pasillos son encargos, consultas y avisos reales entre agentes.
+- La sala de detrás es CityPulse. Conéctalo en Conectores y podrás buscar negocios desde ella.
 - Arrastra para girar; usa los botones para acercar, alejar o ver toda la casa.
 - Lo que sale en «Lo que está pasando» empieza de cero cada vez que abres JARVIS.
 

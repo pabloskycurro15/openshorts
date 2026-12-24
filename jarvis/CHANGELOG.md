@@ -2,6 +2,15 @@
 
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/); versionado semántico.
 
+## [1.9.0] — 2026-12-24
+### Añadido
+- **CityPulse tiene su sala en la Casa 3D** (la número 15) y su ficha en Agentes → Agentes PF. Se enciende cuando la persona,
+  JARVIS o un agente le consultan de verdad. Sin su clave pone «Sin conectar» y lleva a Conectores.
+- Desde su sala se buscan negocios por municipio y necesidad; la lista sale ahí mismo.
+
+### Seguridad
+- PF CONTACT RESEARCHER y PF RESEARCH consultan CityPulse a través de JARVIS: ya no reciben su clave.
+
 ## [1.8.1] — 2026-12-23
 ### Corregido
 - En el Mac, la primera ventana ya no espera a que contestes al permiso del micrófono.

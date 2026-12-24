@@ -1,10 +1,11 @@
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
-import { HomeSettings, type HomeSnapshot, type HouseAgent, type HouseState, type IntegrationStatus, type OfficeState, type Principal } from '@jarvis/shared';
+import { HomeSettings, type HomeSnapshot, type HouseAgent, type HouseState, type IntegrationStatus, type OfficeState, type Principal, type ToolResult } from '@jarvis/shared';
 import type { Jarvis } from '../app';
 import { AGENTS, isMain } from '../agents/definitions';
 import { AdultAuthError, HOME_GRANTS } from '../home/access';
 import { PF_IDS } from '../connectors/pf/catalog';
+import { cityOrder } from '../connectors/citypulse-office';
 import { placeOrder } from '../connectors/pf/orders';
 import { plain } from '../connectors/pf/live';
 import { overview } from '../home/tools';
@@ -68,15 +69,20 @@ export function registerHomeRoutes(app: FastifyInstance, j: Jarvis) {
   app.get('/api/office', async () => officeState(j));
   // Encargo dado por la persona desde la sala de un agente. Pasa por las mismas herramientas (permisos y auditoría) que usa JARVIS.
   app.post('/api/office/order', async (req, reply) => {
-    const b = z.object({ agent: z.enum(PF_IDS), fields: z.record(z.string().max(40), z.string().max(40_000)) }).strict().parse(req.body);
-    const services = (j.pfLive.state().agents.find((a) => a.id === b.agent)?.order?.fields.find((f) => f.key === 'serviceId')?.options ?? []);
+    const b = z.object({ agent: z.enum([...PF_IDS, 'citypulse']), fields: z.record(z.string().max(40), z.string().max(40_000)) }).strict().parse(req.body);
+    const done = (r: ToolResult) => { if (r.status !== 'ok') throw new Error(r.status === 'error' ? r.error : r.status === 'denied' ? r.reason : 'Está esperando tu permiso en Seguridad y permisos'); return r.output; };
+    const { agent } = b;
+    if (agent === 'citypulse') {
+      // Consultar no cambia nada, pero en emergencia la casa dice que nadie trabaja: que sea verdad.
+      if (j.permissions.isLockdown()) return reply.code(400).send({ error: 'Modo emergencia activo: nadie trabaja' });
+      try { return { ok: true, status: null, ...(await cityOrder(b.fields, async (args) => done(await j.tools.invoke(USER, 'citypulse.prospects', args)))) }; } catch (err) { return reply.code(400).send({ error: (err as Error).message }); }
+    }
+    const services = (j.pfLive.state().agents.find((a) => a.id === agent)?.order?.fields.find((f) => f.key === 'serviceId')?.options ?? []);
     try {
       let output: unknown = null;
-      await placeOrder(b.agent, b.fields, services, async (method, path, body) => {
-        const r = await j.tools.invoke(USER, method === 'GET' ? 'pf.read' : 'pf.work', method === 'GET' ? { agent: b.agent, path } : { agent: b.agent, method, path, body });
-        if (r.status !== 'ok') throw new Error(r.status === 'error' ? r.error : r.status === 'denied' ? r.reason : 'Está esperando tu permiso en Seguridad y permisos');
-        output = r.output;
-        return ((method === 'GET' ? r.output : (r.output as { result?: unknown }).result) ?? {}) as Record<string, unknown>;
+      await placeOrder(agent, b.fields, services, async (method, path, body) => {
+        output = done(await j.tools.invoke(USER, method === 'GET' ? 'pf.read' : 'pf.work', method === 'GET' ? { agent, path } : { agent, method, path, body }));
+        return ((method === 'GET' ? output : (output as { result?: unknown }).result) ?? {}) as Record<string, unknown>;
       });
       const o = output as { status?: string; result?: { task?: { error?: string | null }; error?: string | null } } | null;
       if (/^(error|fallid)/.test(o?.status ?? '')) throw new Error(o?.result?.task?.error ?? o?.result?.error ?? 'El agente no ha podido terminarlo: mira su panel');

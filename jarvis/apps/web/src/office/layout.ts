@@ -3,11 +3,14 @@ export const ROOM = { w: 6.4, d: 5.2 };
 export const AISLE = 1.1;
 export const HALL = 2;
 /** De izquierda a derecha y de atrás hacia delante. El centro es de JARVIS. */
-export const PLAN = [
+const GRID = [
   'research', 'contact-researcher', 'commerce', 'analysis', 'finance',
   'dev', 'design', 'jarvis', 'project-manager', 'quality',
   'marketing', 'email-writer', 'email-sender', 'client-support', 'reports',
 ] as const;
+/** CityPulse no es un programa de este equipo: tiene su propio edificio detrás, unido por el pasillo. */
+export const ANNEX = 'citypulse';
+export const PLAN = [...GRID, ANNEX] as const;
 
 /** En qué se basa cada sala. */
 export const ABOUT: Record<string, string> = {
@@ -25,21 +28,26 @@ export const ABOUT: Record<string, string> = {
   'email-sender': 'Correos: solo sale lo aprobado por dos personas.',
   'client-support': 'Atención al cliente: clasifica consultas y prepara respuestas.',
   reports: 'Imprenta: reúne los resultados de todos en un informe.',
+  citypulse: 'Observatorio: negocios y datos de cada municipio.',
 };
 
 export interface Spot { id: string; x: number; z: number; col: number; row: number }
-export interface Plan { spots: Record<string, Spot>; cols: number; rows: number; width: number; depth: number }
+export interface Plan { spots: Record<string, Spot>; cols: number; rows: number; width: number; depth: number;
+  /** Lo que ocupa el anexo por detrás. */
+  back: number }
 
 /** En pantallas estrechas la casa se gira: tres salas de ancho y cinco de fondo. */
 export function plan(narrow: boolean): Plan {
   const cols = narrow ? 3 : 5;
-  const rows = PLAN.length / cols;
-  const spots = Object.fromEntries(PLAN.map((id, i) => {
+  const rows = GRID.length / cols;
+  const spots: Record<string, Spot> = Object.fromEntries(GRID.map((id, i) => {
     const col = i % cols;
     const row = Math.floor(i / cols);
     return [id, { id, col, row, x: (col - (cols - 1) / 2) * (ROOM.w + AISLE), z: (row - (rows - 1) / 2) * (ROOM.d + HALL) }];
   }));
-  return { spots, cols, rows, width: cols * ROOM.w + (cols - 1) * AISLE, depth: rows * (ROOM.d + HALL) };
+  const back = ROOM.d + HALL;
+  spots[ANNEX] = { id: ANNEX, col: (cols - 1) / 2, row: -1, x: 0, z: -((rows + 1) / 2) * back };
+  return { spots, cols, rows, back, width: cols * ROOM.w + (cols - 1) * AISLE, depth: rows * (ROOM.d + HALL) };
 }
 
 export type Point = [x: number, z: number];

@@ -163,6 +163,10 @@
 - [ ] Publicar en Supabase la nueva función `api-v1` de CityPulse. No es urgente: JARVIS ya lo resuelve por su lado.
 - [ ] Abrir la app en un Mac: hay una prueba lista en GitHub Actions para cuando haya uno disponible.
 
+## 2026-12-24 — Sala de CityPulse (1.9.0)
+- [x] Sala 15 en la Casa 3D, con consultas reales, encargo desde la sala y ficha en Agentes.
+- [ ] Verla con la clave definitiva del usuario y en un Mac real.
+
 ## Decisiones tomadas por el usuario
 - En Navidad cambia a un portátil Mac con M5: preparar la versión de Mac sin borrar nada.
 - Añadir Adobe Express, Spotify, YouTube (publicar vídeos que haga JARVIS, con programas instalables) y mensajes

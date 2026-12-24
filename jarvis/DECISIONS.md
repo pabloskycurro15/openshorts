@@ -375,3 +375,5 @@ Electron. En Node 22 muestra un aviso «experimental» (silenciado); en Node 24 
 - `three` va dentro de la app, sin descargas externas, y se carga al abrir la casa. Sin 3D en el equipo, una lista enseña
   lo mismo.
 - Los dibujos de las paredes son decoración: no llevan cifras.
+- CityPulse (1.9.0) funciona en Internet, no como proceso local. Tiene un edificio detrás, unido por el pasillo, para no mover
+  las demás salas. Para ver las consultas de los agentes, estas pasan por JARVIS (`/citypulse/…` en su dirección local).

@@ -9,7 +9,7 @@ type V3 = [number, number, number];
 type Finish = { glow?: number; rough?: number; metal?: number; opacity?: number };
 export const ORANGE = '#ff7a1a';
 
-/** Piezas de construcción. Geometrías y materiales iguales se comparten: con 14 salas se nota. */
+/** Piezas de construcción. Geometrías y materiales iguales se comparten: con tantas salas se nota. */
 export class Kit {
   private geos = new Map<string, THREE.BufferGeometry>();
   private mats = new Map<string, THREE.Material>();

@@ -628,19 +628,21 @@ export interface OfficeEvent {
   seq: number;
   at: string;
   kind: 'order' | 'result' | 'visit' | 'notice';
-  /** Identificador de un agente PF, «jarvis» o «persona». */
+  /** Identificador de un agente PF, «citypulse», «jarvis» o «persona». */
   from: string;
   to: string;
   text: string;
   ok: boolean;
 }
 export interface OfficeField { key: string; label: string; long?: boolean; required?: boolean; placeholder?: string; options?: [string, string][] }
+/** Un resultado que se enseña en la propia sala. */
+export interface OfficeFound { name: string; detail: string }
 export interface OfficeAgent {
   id: string;
   name: string;
   role: string;
-  /** off = apagado hasta que haga falta · ready = encendido y sin trabajo. */
-  state: 'missing' | 'off' | 'starting' | 'ready' | 'working' | 'thinking' | 'error';
+  /** off = apagado hasta que haga falta · ready = encendido y sin trabajo · unplugged = falta conectarlo. */
+  state: 'missing' | 'unplugged' | 'off' | 'starting' | 'ready' | 'working' | 'thinking' | 'error';
   jobs: OfficeJob[];
   last: { at: string; doing: string; about: string | null; ok: boolean; ms: number; error: string | null } | null;
   /** Qué le falta por configurar. */

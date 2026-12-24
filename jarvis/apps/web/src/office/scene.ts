@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import type { OfficeAgent, OfficeEvent, OfficeState } from '@jarvis/shared';
-import { PLAN, ROOM, along, length, plan, route, type Plan, type Point } from './layout';
+import { ANNEX, PLAN, ROOM, along, length, plan, route, type Plan, type Point } from './layout';
 import { DARK, Kit, LIGHT, ORANGE } from './kit';
 import { Robot } from './robot';
 import { THEMES, type Animate } from './rooms';
@@ -87,8 +87,8 @@ export class OfficeScene {
     sun.position.set(-14, 30, 20);
     sun.castShadow = true;
     sun.shadow.mapSize.set(2048, 2048);
-    const r = Math.max(this.p.width, this.p.depth) * 0.66;
-    Object.assign(sun.shadow.camera, { left: -r, right: r, top: r, bottom: -r, near: 1, far: 90 });
+    const r = Math.max(this.p.width, this.p.depth + this.p.back * 2) * 0.66;
+    Object.assign(sun.shadow.camera, { left: -r, right: r, top: r, bottom: -r, near: 1, far: 110 });
     sun.shadow.bias = -0.0006;
     sun.shadow.normalBias = 0.03;
     this.scene.add(sun);
@@ -101,10 +101,19 @@ export class OfficeScene {
     const d = p.depth + 1.4;
     kit.box(this.scene, [w + 3.6, 0.3, d + 5.4], [0, -0.75, 1.6], c.ground);
     kit.box(this.scene, [w, 0.5, d], [0, -0.35, 0], c.hall);
+    // Anexo de CityPulse, detrás, con su plaza.
+    const aw = ROOM.w + 2.2;
+    const az = -d / 2 - p.back / 2;
+    kit.box(this.scene, [aw + 5, 0.3, p.back + 2.6], [0, -0.75, az - 0.5], c.ground);
+    kit.box(this.scene, [aw, 0.5, p.back + 0.2], [0, -0.35, az], c.hall);
     // Canto encendido del edificio, camino y puerta principal.
     const edge = kit.mat(ORANGE, { glow: 0.9 });
     kit.box(this.scene, [w + 0.06, 0.07, 0.07], [0, -0.13, d / 2], edge);
-    for (const s of [-1, 1]) kit.box(this.scene, [0.07, 0.07, d], [(s * w) / 2, -0.13, 0], edge);
+    for (const s of [-1, 1]) {
+      kit.box(this.scene, [0.07, 0.07, d], [(s * w) / 2, -0.13, 0], edge);
+      kit.box(this.scene, [0.07, 0.07, p.back + 0.2], [(s * aw) / 2, -0.13, az], edge);
+      kit.plant(this.scene, [s * (aw / 2 + 1.2), -0.6, az - 1.2], 1.9);
+    }
     kit.box(this.scene, [3.2, 0.14, 3.7], [0, -0.55, d / 2 + 1.75], c.floor);
     const sign = kit.group(this.scene, [-w / 4 - 0.4, 0.05, d / 2 + 1.9]);
     sign.rotation.x = -0.75;
@@ -216,9 +225,9 @@ export class OfficeScene {
 
   private view(id: string | null): [THREE.Vector3, THREE.Vector3] {
     const s = id ? this.p.spots[id] : null;
-    const target = s ? new THREE.Vector3(s.x, 0.7, s.z + 0.5) : new THREE.Vector3(0, 0, 1.6);
+    const target = s ? new THREE.Vector3(s.x, 0.7, s.z + 0.5) : new THREE.Vector3(0, 0, 1.6 - this.p.back / 2);
     const dir = s ? new THREE.Vector3(0.1, 0.95, 1).normalize() : new THREE.Vector3(0, 1.45, 1).normalize();
-    const half: [number, number, number, number] = s ? [ROOM.w / 2 + 0.2, 3.6, -ROOM.d / 2, ROOM.d / 2 + 0.2] : [this.p.width / 2 + 1.3, 3.4, -this.p.depth / 2, this.p.depth / 2 + 3.2];
+    const half: [number, number, number, number] = s ? [ROOM.w / 2 + 0.2, 3.6, -ROOM.d / 2, ROOM.d / 2 + 0.2] : [this.p.width / 2 + 1.3, 3.4, -this.p.depth / 2 - this.p.back, this.p.depth / 2 + 3.2];
     const cam = this.camera.clone();
     for (let d = 8; d < 160; d += 0.5) {
       cam.position.copy(target).addScaledVector(dir, d);
@@ -267,7 +276,7 @@ export class OfficeScene {
       if (f >= 1) {
         // Al llegar el encargo se ve al agente ponerse con él, aunque el de verdad ya haya terminado: tarda décimas.
         const r = this.rooms.get(c.to);
-        if (r && c.kind === 'order') r.until = now + HEAD_MS;
+        if (r && (c.kind === 'order' || (c.kind === 'visit' && c.to === ANNEX))) r.until = now + HEAD_MS;
         c.mesh.removeFromParent();
         return false;
       }

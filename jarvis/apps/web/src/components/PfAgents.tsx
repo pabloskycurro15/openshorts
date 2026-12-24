@@ -22,7 +22,7 @@ type Act = (name: string, body: Record<string, unknown>, ok: string) => Promise<
 const local = () => ['127.0.0.1', 'localhost'].includes(window.location.hostname);
 const state = (a: PfAgent): [string, 'ok' | 'accent' | 'danger' | 'muted'] => !a.installed ? ['No incluido', 'danger'] : a.busy ? ['Trabajando', 'accent'] : a.starting ? ['Arrancando', 'accent'] : a.running ? ['Encendido', 'ok'] : a.lastError ? ['Falló', 'danger'] : ['En reposo', 'muted'];
 
-/** Los 14 agentes de PF Digital: estado real de cada uno, su panel y los datos que solo puede poner el usuario. */
+/** Los 14 agentes de PF Digital y CityPulse: estado real de cada uno, su panel y los datos que solo puede poner el usuario. */
 export function PfAgents({ navigate }: { navigate: (id: string) => void }) {
   const { data, error, refresh } = useCoreData(() => core.connectorAction('pf', 'status') as unknown as Promise<Status>, [], 5000);
   const [note, setNote] = useState<{ ok: boolean; text: string } | null>(null);
@@ -76,6 +76,11 @@ export function PfAgents({ navigate }: { navigate: (id: string) => void }) {
               </li>
             );
           })}
+          <li className="flex flex-col rounded-xl border border-navy-700 bg-navy-900/50 p-3">
+            <div className="flex items-start justify-between gap-2"><h3 className="text-sm text-ink">CityPulse</h3><Badge tone={data.citypulse ? 'ok' : 'warn'}>{data.citypulse ? 'Conectado' : 'Sin conectar'}</Badge></div>
+            <p className="mt-1 flex-1 text-xs text-muted">Negocios, zonas y estadísticas por municipio. Funciona en Internet y lo consultan JARVIS y tus agentes.</p>
+            <div className="mt-3"><Button onClick={() => navigate('conectores')}>{data.citypulse ? 'Ver su conexión' : 'Conectarlo'}</Button></div>
+          </li>
         </ul>
       </Panel>
       <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-2">

@@ -6,6 +6,7 @@ import { createServer as createNet } from 'node:net';
 import path from 'node:path';
 import type { Logger } from '../../kernel/logger';
 import type { PfLive, Who } from './live';
+import { cityWork } from '../citypulse-office';
 import { PF_AGENTS, PF_IDS, hasPassphrase, personOnly, type PfId } from './catalog';
 
 const HOST = '127.0.0.1';
@@ -54,6 +55,9 @@ export interface PfServiceOptions {
   onNotice: (from: PfId, kind: 'result' | 'assignment', body: Record<string, unknown>) => void;
   /** Un agente pide un texto a la IA. JARVIS responde con su propio modelo: la clave no sale de aquí. */
   think?: (from: PfId, system: string, prompt: string, signal: AbortSignal) => Promise<{ text: string; inputTokens: number; outputTokens: number }>;
+  /** Dirección y clave de CityPulse. Los agentes preguntan a través de JARVIS: la clave no sale de aquí. */
+  citypulse?: () => { url: string; key: string } | null;
+  fetch?: typeof fetch;
   blocked: () => boolean;
   idleMs?: number;
   /** Se llama cuando cambia qué agentes tienen trabajo a medias. */
@@ -68,6 +72,8 @@ const GENERIC: Record<string, string> = {
   write_support_email: 'Das forma de correo a la respuesta de soporte recibida, sin cambiar lo que dice y cumpliendo todas las reglas de «rules» si las hay. Devuelve {"subject": "asunto", "body": "saludo y mensaje, sin firma"}.',
   disambiguate: 'Decides cuál de los candidatos (lista «candidates», empezando por 0) es el mismo negocio que «business». Si no está claro, choice es null. Devuelve {"choice": número o null, "reason": "motivo breve"}.',
 };
+/** Los únicos agentes que consultan CityPulse. */
+export const CITYPULSE_USERS: PfId[] = ['contact-researcher', 'research'];
 const secret = () => randomBytes(32).toString('base64url');
 const readBody = (req: http.IncomingMessage) => new Promise<Buffer>((resolve, reject) => {
   const chunks: Buffer[] = [];
@@ -203,7 +209,7 @@ export class PfService {
     // Trabaja en su carpeta de datos: así no lee ningún .env que hubiera junto al código.
     const child = spawn(process.execPath, ['--disable-warning=ExperimentalWarning', '--import', WATCH, path.join(this.folder(a.id), 'src', 'server.js')], {
       cwd: data, stdio: ['ignore', 'ignore', 'pipe', 'ipc'], windowsHide: true,
-      env: { ...this.env(), ...own, ...this.wiring(a), ...(own.MODELS_FILE ? { OLLAMA_URL: `http://${HOST}:${this.hubPort}/ia/${a.peerToken}` } : {}), ...(own.PF_AI === '1' ? { MODEL_ENDPOINT: `http://${HOST}:${this.hubPort}/ia`, MODEL_TOKEN: a.peerToken } : {}), PORT: String(a.port), HOST, AGENT_TOKEN: a.token, DATA_DIR: data },
+      env: { ...this.env(), ...own, ...this.wiring(a), ...(own.MODELS_FILE ? { OLLAMA_URL: `http://${HOST}:${this.hubPort}/ia/${a.peerToken}` } : {}), ...(own.PF_AI === '1' ? { MODEL_ENDPOINT: `http://${HOST}:${this.hubPort}/ia`, MODEL_TOKEN: a.peerToken } : {}), ...(own.PF_CITYPULSE === '1' ? { CITYPULSE_API_URL: `http://${HOST}:${this.hubPort}/citypulse`, CITYPULSE_API_KEY: a.peerToken, CITYPULSE_API_TOKEN: a.peerToken } : {}), PORT: String(a.port), HOST, AGENT_TOKEN: a.token, DATA_DIR: data },
     });
     a.child = child;
     let ended: string | null = null;
@@ -444,6 +450,28 @@ export class PfService {
     }
   }
 
+  /** Consultas de los agentes a CityPulse. Solo lectura: marcar clientes se hace desde JARVIS, con permiso. */
+  private async citypulse(caller: PfId, req: http.IncomingMessage, res: http.ServerResponse) {
+    const fail = (status: number, message: string) => json(res, status, { error: { code: 'jarvis', message } });
+    const url = new URL(req.url ?? '/', `http://${HOST}`);
+    const p = url.pathname.slice('/citypulse'.length);
+    if (!CITYPULSE_USERS.includes(caller)) return fail(403, `${PF_AGENTS[caller].name} no trabaja con CityPulse`);
+    if (req.method !== 'GET' || !/^\/v1\/[a-z-]+$/.test(p)) return fail(404, 'Consulta no admitida');
+    if (this.o.blocked()) return fail(423, 'Modo emergencia activo');
+    const cp = this.o.citypulse?.();
+    if (!cp) return fail(503, 'CityPulse no está conectado: actívalo en Conectores');
+    const job = this.o.live?.begin('citypulse', caller, p, null, { ...cityWork(p, { cities: url.searchParams.get('cities') ?? undefined }), visit: true });
+    try {
+      const r = await (this.o.fetch ?? fetch)(`${cp.url}${p}${url.search}`, { headers: { authorization: `Bearer ${cp.key}`, accept: 'application/json' }, signal: AbortSignal.timeout(28_000) });
+      const data = (await r.json().catch(() => null)) as { error?: { message?: string } } | null;
+      job?.end(r.ok, r.ok ? undefined : data?.error?.message ?? `CityPulse respondió ${r.status}`);
+      return json(res, r.status, data ?? { error: { message: `CityPulse respondió ${r.status}` } });
+    } catch {
+      job?.end(false, 'No se pudo conectar con CityPulse');
+      return fail(502, 'No se pudo conectar con CityPulse');
+    }
+  }
+
   /** Lo que los agentes cuentan a JARVIS: resultados y encargos por repartir. Son datos, nunca órdenes. */
   private async fromAgent(req: http.IncomingMessage, res: http.ServerResponse) {
     const p = (req.url ?? '').split('?')[0]!;
@@ -451,6 +479,7 @@ export class PfService {
     const caller = this.caller(req);
     if (!caller) return json(res, 401, { error: { message: 'Token no válido' } });
     if (req.method === 'GET' && (p === '/health' || p === '/agent')) return json(res, 200, { ok: true, id: 'jarvis', name: 'JARVIS' });
+    if (p.startsWith('/citypulse/')) return this.citypulse(caller, req, res);
     if (req.method !== 'POST' || (p !== '/v1/agent-results' && p !== '/v1/agent-tasks')) return json(res, 404, { error: { message: 'Ruta no encontrada' } });
     let body: unknown;
     try { body = JSON.parse((await readBody(req)).toString('utf8')); } catch (e) { if (e instanceof PfError) throw e; }

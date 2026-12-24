@@ -1,11 +1,11 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { OfficeAgent, OfficeState } from '@jarvis/shared';
 import { ABOUT, PLAN, ROOM, along, length, plan, route } from '../src/office/layout';
 
 const agent = (id: string, o: Partial<OfficeAgent> = {}): OfficeAgent => ({ id, name: `PF ${id.toUpperCase()}`, role: 'Hace cosas', state: 'off', jobs: [], last: null, missing: [], model: null, error: null, order: { label: `Encargo de ${id}`, note: null, fields: [{ key: 'name', label: 'Negocio', required: true }] }, ...o });
 let office: OfficeState;
-let reply: () => Promise<{ ok: boolean; status: string | null }>;
+let reply: () => Promise<{ ok: boolean; status: string | null; found?: { name: string; detail: string }[]; note?: string }>;
 const orders: unknown[] = [];
 vi.mock('../src/lib/api', async (orig) => ({ ...(await orig<object>()), core: { aiStatus: async () => ({ configured: false }), officeOrder: (id: string, f: unknown) => { orders.push([id, f]); return reply(); }, connectorAction: async () => ({}) } }));
 vi.mock('../src/lib/connection', () => ({ useCoreData: (load: () => unknown) => ({ data: String(load).includes('office') ? office : { configured: false }, error: null, refresh: async () => undefined }), useConnection: () => ({ status: 'online', revision: 0 }) }));
@@ -22,7 +22,7 @@ describe('Casa 3D', () => {
   beforeEach(() => {
     orders.length = 0;
     reply = async () => ({ ok: true, status: null });
-    office = { updatedAt: '', on: true, core: { state: 'idle', activeTasks: 0, pendingApprovals: 0, lockdown: false }, helpers: [], events: [], agents: [agent('design'), agent('email-sender', { order: null })] };
+    office = { updatedAt: '', on: true, core: { state: 'idle', activeTasks: 0, pendingApprovals: 0, lockdown: false }, helpers: [], events: [], agents: [agent('design'), agent('email-sender', { order: null }), agent('citypulse', { name: 'CityPulse', state: 'unplugged', order: null, missing: ['Su dirección y su clave'] })] };
   });
 
   it('cada sala tiene su sitio, sin solaparse, y JARVIS está en el centro', () => {
@@ -55,7 +55,7 @@ describe('Casa 3D', () => {
   it('cada sala tiene su propia decoración y dice en qué se basa', async () => {
     const { THEMES } = await import('../src/office/rooms');
     expect(Object.keys(THEMES).sort()).toEqual(PLAN.filter((id) => id !== 'jarvis').sort());
-    expect(new Set(Object.values(THEMES).map((t) => t.color)).size).toBe(14);
+    expect(new Set(Object.values(THEMES).map((t) => t.color)).size).toBe(15);
     expect(Object.keys(ABOUT).sort()).toEqual(Object.keys(THEMES).sort());
   });
 
@@ -96,6 +96,25 @@ describe('Casa 3D', () => {
     fireEvent.click(screen.getByRole('button', { name: /PF EMAIL-SENDER/ }));
     expect(screen.getByText(/solo envía correos que ya habéis aprobado/)).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Encargar' })).toBeNull();
+  });
+
+  it('CityPulse tiene su sala: sin conectar lleva a Conectores y, conectado, enseña ahí mismo los negocios', async () => {
+    const navigate = await show();
+    fireEvent.click(screen.getByRole('button', { name: /CityPulse.*Sin conectar/ }));
+    expect(screen.queryByRole('button', { name: 'Encargar' })).toBeNull();
+    expect(screen.queryByText(/ya habéis aprobado/)).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Ponerlo en Conectores' }));
+    expect(navigate).toHaveBeenCalledWith('conectores');
+    cleanup();
+    office.agents[2] = agent('citypulse', { name: 'CityPulse', state: 'ready' });
+    reply = async () => ({ ok: true, status: null, found: [{ name: 'Bar Ficticio', detail: 'Calle Falsa 1' }], note: '1 de 9 posibles' });
+    await show();
+    fireEvent.click(screen.getByRole('button', { name: /CityPulse.*Conectado/ }));
+    expect(screen.getByRole('button', { name: /Abrir su web/ })).toBeTruthy();
+    fireEvent.change(screen.getByLabelText('Negocio'), { target: { value: 'x' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Encargar' }));
+    expect(await screen.findByText('Bar Ficticio')).toBeTruthy();
+    expect(screen.getByText('1 de 9 posibles')).toBeTruthy();
   });
 
   it('con los agentes apagados la casa está cerrada y lleva a Conectores', async () => {

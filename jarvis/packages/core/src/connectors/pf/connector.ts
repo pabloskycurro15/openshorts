@@ -9,7 +9,7 @@ import type { ConnectorCtx, ConnectorDef } from '../framework';
 import type { PfLive } from './live';
 import { orderForm } from './orders';
 import { PF_AGENTS, PF_AI, PF_BEST, PF_IDS, classify, hasPassphrase, pfId, type PfId } from './catalog';
-import { PfError, PfService } from './service';
+import { CITYPULSE_USERS, PfError, PfService } from './service';
 
 const MAX_TEXT = 40_000;
 const WAIT_MS = 45_000;
@@ -133,8 +133,7 @@ export function pfConnector(o: { dir?: string; citypulse?: () => { url: string; 
 
   const env = (id: PfId): Record<string, string> => {
     const out: Record<string, string> = aiEnv(id);
-    const cp = id === 'contact-researcher' || id === 'research' ? o.citypulse?.() : null;
-    if (cp) Object.assign(out, { CITYPULSE_API_URL: cp.url, [id === 'research' ? 'CITYPULSE_API_TOKEN' : 'CITYPULSE_API_KEY']: cp.key });
+    if (CITYPULSE_USERS.includes(id) && o.citypulse?.()) out.PF_CITYPULSE = '1';
     if (id === 'commerce' || id === 'reports') { const b = browser(); if (b) out.PDF_BROWSER = b; }
     if (id === 'email-sender') {
       const key = ctx.get('resendKey');
@@ -170,7 +169,7 @@ export function pfConnector(o: { dir?: string; citypulse?: () => { url: string; 
     }
     if (id === 'email-writer' && !fs.existsSync(agencyFile(c))) out.push('Los datos de tu agencia');
     if (id === 'commerce' && !fs.existsSync(servicesFile(c))) out.push('Tus precios');
-    if ((id === 'contact-researcher' || id === 'research') && !o.citypulse?.()) out.push('CityPulse (opcional)');
+    if (CITYPULSE_USERS.includes(id) && !o.citypulse?.()) out.push('CityPulse (opcional)');
     return out;
   };
   const overview = (c: ConnectorCtx) => PF_IDS.map((id) => ({ id, name: PF_AGENTS[id].name, role: PF_AGENTS[id].role, missing: missing(c, id), ...(svc?.view(id) ?? { installed: false, running: false, starting: false, busy: false, lastError: null }) }));
@@ -275,7 +274,7 @@ export function pfConnector(o: { dir?: string; citypulse?: () => { url: string; 
     async start(c) {
       ctx = c;
       if (!o.dir) throw new Error('Esta instalación de JARVIS no incluye los agentes PF');
-      const s = new PfService({ dir: o.dir, dataDir: root(c), logger: c.logger, env, onNotice: notice, think, blocked: c.lockdown, idleMs: o.idleMs, live: o.live, onBusy: (ids) => c.set('busy', JSON.stringify(ids)) });
+      const s = new PfService({ dir: o.dir, dataDir: root(c), logger: c.logger, env, onNotice: notice, think, citypulse: o.citypulse, fetch: c.fetch, blocked: c.lockdown, idleMs: o.idleMs, live: o.live, onBusy: (ids) => c.set('busy', JSON.stringify(ids)) });
       await s.open();
       svc = s;
       if (o.live) o.live.source = () => overview(c).map(({ id, ...a }) => ({ ...a, id, model: o.ai?.catalogue().find((m) => m.id === aiModel(c, id))?.label ?? null, order: orderForm(id, agencyServices(c)) }));

@@ -175,6 +175,14 @@ simulado que imita la API de Anthropic: comprueba el circuito, no la calidad de 
   carpetas y archivos, comandos, 15 conectores sin configurar, modo emergencia, y cerrar y volver a abrir JARVIS.
 - Agentes PF: clave, agencia, precios, IA, los 14 paneles, un proyecto y un correo redactado con IA simulada.
 
+## Sala de CityPulse (2026-12-24, 1.9.0)
+Typecheck OK, lint OK (0 avisos), **435/435 pruebas superadas**.
+- `pf-office.test.ts`, con PF CONTACT RESEARCHER real y un simulador de la API: consultas de la persona y del agente, municipio
+  sin datos, emergencia, desconexión y que la clave no está en el entorno de ningún agente.
+- `office.test.tsx`: sala sin conectar, conectada y con la lista de negocios; ningún mensajero atraviesa salas.
+- Chromium con JARVIS completo: escritorio, 390 px y modo claro, sin errores ni desbordes.
+- Sin probar en esta versión: CityPulse real (se probó en la 1.8.1) y un Mac real.
+
 ## Casa 3D (2026-12-23, 1.8.0)
 Typecheck OK, lint OK (0 avisos), **433/433 pruebas superadas**.
 - `packages/core/test/pf-office.test.ts`, con los agentes reales: cada encargo enciende su sala y la apaga al acabar, los

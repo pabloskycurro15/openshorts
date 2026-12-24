@@ -145,7 +145,7 @@ Todas las rutas salvo `/api/ping` requieren `Authorization: Bearer <token>`.
 | POST | `/api/memory/semantic/load` | Descargar y preparar el modelo |
 | GET / PUT | `/api/control/config` | Listas blancas de carpetas, aplicaciones y comandos (solo el usuario) |
 | GET | `/api/house` | Estado real de los agentes por zona (mapa) |
-| GET | `/api/office` | Casa 3D: qué hace de verdad cada agente PF, con los últimos movimientos |
+| GET | `/api/office` | Casa 3D: qué hace de verdad cada agente PF y CityPulse, con los últimos movimientos |
 | POST | `/api/office/order` | Encargar trabajo a un agente PF desde su sala (pasa por `pf.work`, como cualquier encargo) |
 | GET | `/api/integrations` | Estado de cada integración y qué falta |
 | GET / DELETE | `/api/board[/:id]` | Pendientes y objetivos de PF y Hogar |
