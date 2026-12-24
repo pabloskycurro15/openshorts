@@ -1,17 +1,18 @@
 import { useState, type ReactNode } from 'react';
-import { Mic, MicOff, CameraOff, Menu, MonitorOff, Wifi, WifiOff, X, Siren, Cpu } from 'lucide-react';
+import { Lock, Mic, MicOff, CameraOff, Menu, MonitorOff, Wifi, WifiOff, X, Siren, Cpu } from 'lucide-react';
 import { useConnection, useCoreData, type LinkStatus } from '../lib/connection';
 import { core } from '../lib/api';
 import { STATE_LABEL } from '../lib/labels';
 import { CURRENT_PHASE, SECTIONS, type SectionDef } from '../sections/registry';
 import { Dot } from './ui';
-import { useDisplayState, useVoice } from '../voice/VoiceProvider';
+import { useCoreVisual, useVoice } from '../voice/VoiceProvider';
 
 const LINK: Record<LinkStatus, { label: string; tone: 'ok' | 'warn' | 'danger' | 'muted' }> = {
   online: { label: 'Núcleo en línea', tone: 'ok' },
   connecting: { label: 'Conectando…', tone: 'warn' },
   offline: { label: 'Núcleo sin conexión', tone: 'danger' },
   unauthorized: { label: 'Token no válido', tone: 'danger' },
+  locked: { label: 'Bloqueado', tone: 'warn' },
   'no-token': { label: 'Sin vincular', tone: 'muted' },
 };
 
@@ -47,8 +48,8 @@ function NavItem({ s, active, onSelect, badge }: { s: SectionDef; active: boolea
 }
 
 export function Shell({ route, navigate, children }: { route: string; navigate: (id: string) => void; children: ReactNode }) {
-  const { status, lockdown, internet } = useConnection();
-  const assistant = useDisplayState();
+  const { status, lockdown, internet, lockEnabled } = useConnection();
+  const assistant = useCoreVisual();
   const voice = useVoice();
   const [open, setOpen] = useState(false);
   const { data: pending } = useCoreData(() => core.approvals('pending'));
@@ -65,7 +66,7 @@ export function Shell({ route, navigate, children }: { route: string; navigate: 
         </div>
         <div>
           <div className="holo-text holo-flicker font-display text-lg font-bold tracking-[0.3em]">JARVIS</div>
-          <div className="text-[10px] tracking-widest text-dim uppercase">v1.9.0</div>
+          <div className="text-[10px] tracking-widest text-dim uppercase">v2.0.0</div>
         </div>
       </div>
       <ul className="flex-1 space-y-0.5 overflow-y-auto px-2 pb-4">
@@ -109,6 +110,7 @@ export function Shell({ route, navigate, children }: { route: string; navigate: 
           <div className="hidden items-center gap-2 rounded-lg border border-navy-700 bg-navy-900/70 px-2.5 py-1.5 text-xs text-muted md:flex" aria-live="polite">
             <Cpu size={13} aria-hidden className="text-accent" /> {STATE_LABEL[assistant]}
           </div>
+          {lockEnabled && <button type="button" onClick={() => void core.lockNow()} title="Bloquear ahora" aria-label="Bloquear ahora" className="flex h-8 w-8 items-center justify-center rounded-lg border border-navy-700 bg-navy-900/70 text-muted hover:text-accent"><Lock size={15} aria-hidden /></button>}
           <div className="flex items-center gap-1.5" aria-label="Indicadores de privacidad y conexión">
             <Indicator icon={internet ? Wifi : WifiOff} label={internet ? 'Internet disponible' : 'Sin Internet'} active tone={internet ? 'ok' : 'danger'} />
             <Indicator icon={voice.listening || voice.wakeActive ? Mic : MicOff}

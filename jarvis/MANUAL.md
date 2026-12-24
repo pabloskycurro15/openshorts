@@ -61,6 +61,23 @@ Abre **Casa 3D** en el menú. Cada agente tiene su sala. Tócala para ver en qu�
 - Arrastra para girar; usa los botones para acercar, alejar o ver toda la casa.
 - Lo que sale en «Lo que está pasando» empieza de cero cada vez que abres JARVIS.
 
+### Mi cerebro
+Ábrelo en el menú. La primera vez, pulsa «Importar» y elige tu archivo. Después, díselo en la conversación o por Telegram:
+
+| Para… | Di… |
+|---|---|
+| Guardar | «Recuerda que prefiero reuniones por la tarde», «Guarda esta idea para mi empresa: …» |
+| Cambiar | «Recuerda que ahora cobro 200 € por una web»: te enseña lo anterior y pregunta |
+| Consultar | «¿Cuáles son mis proyectos pendientes?», «¿Qué te dije sobre … hace dos semanas?», «¿Qué sabes sobre mí?» |
+| Borrar | «Olvida lo de …»: te enseña qué va a borrar y pregunta |
+
+Exportar, borrar todo y ver quién ha leído tus datos: Mi cerebro → Resumen → Mis datos.
+
+### Bloqueo y palmada
+1. Seguridad y permisos → «Crear PIN». Apúntalo: hace falta para cambiarlo.
+2. «Registrar este dispositivo» para entrar con Touch ID, huella o cara.
+3. Si quieres, activa la palmada y pulsa «Probar». Dos palmadas encienden la pantalla de desbloqueo; después te identificas.
+
 ### Piloto automático
 1. Abre **Piloto automático**, escribe un objetivo («Conseguir dos clientes nuevos al mes») y pulsa «Encender».
 2. JARVIS lo repasa a la hora que elijas y te propone tareas. Tú pulsas «Encargar» o «Descartar».
@@ -94,7 +111,7 @@ JARVIS no compra ni paga: prepara la lista y apunta los gastos.
 - **Historial:** todo queda en un registro de auditoría que no se puede alterar sin que se note.
 
 ## 5. Mantenimiento
-- **Configuración → Diagnóstico:** 12 comprobaciones; «Copiar informe» no incluye claves.
+- **Configuración → Diagnóstico:** 14 comprobaciones; «Copiar informe» no incluye claves.
 - **Restaurar una copia:** Copias → Restaurar → reinicia JARVIS. Para otro PC, copia el `.jarvisbak` a la carpeta
   de copias y usa tu frase.
 - **Actualizaciones:** Diagnóstico → «Buscar actualizaciones».

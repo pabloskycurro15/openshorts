@@ -8,7 +8,7 @@ import { core, formatBytes, formatDuration, formatUsd } from '../lib/api';
 import { ControlCenter } from './ControlCenter';
 import { useSettings, ACCENTS } from '../lib/settings';
 import { useSystemInfo } from '../lib/useSystem';
-import { useDisplayState } from '../voice/VoiceProvider';
+import { useCoreVisual } from '../voice/VoiceProvider';
 import { STATE_LABEL, timeAgo } from '../lib/labels';
 import { describe } from './Notifications';
 
@@ -47,7 +47,7 @@ function Agenda({ navigate }: { navigate: (id: string) => void }) {
 
 export function HomeSection({ navigate }: { navigate: (id: string) => void }) {
   const { status, lockdown, internet, feed } = useConnection();
-  const assistant = useDisplayState();
+  const assistant = useCoreVisual();
   const { appearance } = useSettings();
   const { info } = useSystemInfo(4000, 2);
   const { data: health } = useCoreData(() => core.health(), [], 15000);

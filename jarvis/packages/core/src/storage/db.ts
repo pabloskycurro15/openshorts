@@ -422,6 +422,40 @@ const MIGRATIONS: string[] = [
     proposals INTEGER NOT NULL DEFAULT 0, cost_usd REAL NOT NULL DEFAULT 0
   );
   `,
+  // 14 — JARVIS 2.0: bloqueo, estados, vigilancia, planes, cuentas de la empresa, autoevaluación y Mi cerebro
+  `
+  CREATE TABLE lock_sessions (id TEXT PRIMARY KEY, token_hash TEXT NOT NULL UNIQUE, method TEXT NOT NULL, device TEXT NOT NULL, created_at TEXT NOT NULL, last_seen_at TEXT NOT NULL);
+  CREATE TABLE passkeys (id TEXT PRIMARY KEY, name TEXT NOT NULL, rp_id TEXT NOT NULL, public_key TEXT NOT NULL, algorithm INTEGER NOT NULL, counter INTEGER NOT NULL DEFAULT 0, created_at TEXT NOT NULL, last_used_at TEXT);
+  CREATE TABLE access_log (id INTEGER PRIMARY KEY AUTOINCREMENT, ts TEXT NOT NULL, kind TEXT NOT NULL, outcome TEXT NOT NULL, detail TEXT NOT NULL DEFAULT '');
+  CREATE TABLE system_state_log (id INTEGER PRIMARY KEY AUTOINCREMENT, ts TEXT NOT NULL, from_state TEXT NOT NULL, to_state TEXT NOT NULL, event TEXT NOT NULL, detail TEXT NOT NULL DEFAULT '');
+  CREATE TABLE watch_targets (id TEXT PRIMARY KEY, name TEXT NOT NULL, url TEXT NOT NULL, own INTEGER NOT NULL DEFAULT 0, enabled INTEGER NOT NULL DEFAULT 1, fails INTEGER NOT NULL DEFAULT 0, down_since TEXT, created_at TEXT NOT NULL);
+  CREATE TABLE watch_checks (id INTEGER PRIMARY KEY AUTOINCREMENT, target_id TEXT NOT NULL REFERENCES watch_targets(id) ON DELETE CASCADE, ts TEXT NOT NULL, ok INTEGER NOT NULL, status INTEGER, ms INTEGER, detail TEXT NOT NULL DEFAULT '');
+  CREATE INDEX watch_checks_target ON watch_checks(target_id, id);
+  CREATE TABLE plans (id TEXT PRIMARY KEY, title TEXT NOT NULL, goal TEXT NOT NULL DEFAULT '', project TEXT, status TEXT NOT NULL DEFAULT 'active', created_at TEXT NOT NULL, updated_at TEXT NOT NULL);
+  CREATE TABLE plan_steps (id TEXT PRIMARY KEY, plan_id TEXT NOT NULL REFERENCES plans(id) ON DELETE CASCADE, idx INTEGER NOT NULL, title TEXT NOT NULL, phase TEXT NOT NULL DEFAULT '', priority TEXT NOT NULL DEFAULT 'normal',
+    status TEXT NOT NULL DEFAULT 'pending', depends TEXT NOT NULL DEFAULT '[]', due_date TEXT, UNIQUE (plan_id, idx));
+  CREATE TABLE ledger (id TEXT PRIMARY KEY, kind TEXT NOT NULL CHECK (kind IN ('income','expense')), amount_cents INTEGER NOT NULL CHECK (amount_cents > 0), concept TEXT NOT NULL, category TEXT NOT NULL DEFAULT '',
+    date TEXT NOT NULL, project TEXT, recurring TEXT, source TEXT NOT NULL, created_at TEXT NOT NULL);
+  CREATE INDEX ledger_date ON ledger(date);
+  CREATE TABLE ledger_budgets (category TEXT PRIMARY KEY, limit_cents INTEGER NOT NULL CHECK (limit_cents > 0));
+  CREATE TABLE notice_queue (id INTEGER PRIMARY KEY AUTOINCREMENT, ts TEXT NOT NULL, title TEXT NOT NULL, body TEXT NOT NULL, source TEXT NOT NULL);
+  CREATE TABLE task_retries (task_id TEXT PRIMARY KEY REFERENCES tasks(id) ON DELETE CASCADE, attempts INTEGER NOT NULL DEFAULT 0, last_at TEXT NOT NULL);
+  ALTER TABLE tasks ADD COLUMN evaluation TEXT;
+  ALTER TABLE agent_settings ADD COLUMN level INTEGER;
+  ALTER TABLE memories ADD COLUMN module TEXT;
+  ALTER TABLE memories ADD COLUMN subcategory TEXT NOT NULL DEFAULT '';
+  ALTER TABLE memories ADD COLUMN entity TEXT;
+  ALTER TABLE memories ADD COLUMN slot TEXT;
+  ALTER TABLE memories ADD COLUMN importance INTEGER NOT NULL DEFAULT 3;
+  ALTER TABLE memories ADD COLUMN lifecycle TEXT NOT NULL DEFAULT 'active';
+  ALTER TABLE memories ADD COLUMN privacy TEXT NOT NULL DEFAULT 'normal';
+  ALTER TABLE memories ADD COLUMN question TEXT;
+  CREATE INDEX memories_module ON memories(module, lifecycle);
+  CREATE INDEX memories_slot ON memories(slot) WHERE slot IS NOT NULL;
+  CREATE TABLE memory_history (id INTEGER PRIMARY KEY AUTOINCREMENT, memory_id TEXT NOT NULL REFERENCES memories(id) ON DELETE CASCADE, ts TEXT NOT NULL, by TEXT NOT NULL, action TEXT NOT NULL, note TEXT NOT NULL DEFAULT '', before TEXT);
+  CREATE INDEX memory_history_memory ON memory_history(memory_id, id);
+  CREATE TABLE brain_access (id INTEGER PRIMARY KEY AUTOINCREMENT, ts TEXT NOT NULL, by TEXT NOT NULL, action TEXT NOT NULL, n INTEGER NOT NULL DEFAULT 0, detail TEXT NOT NULL DEFAULT '');
+  `,
 ];
 
 export function openDatabase(file: string): Database {

@@ -4,6 +4,9 @@
  * con esquemas zod, para validar en ambos extremos.
  */
 import { z } from 'zod';
+import type { PermissionLevel, SystemEvent, SystemState, TaskEvaluation } from './system';
+
+export * from './system';
 
 // ───────────────────────── Estados del asistente ─────────────────────────
 
@@ -144,6 +147,10 @@ export interface JarvisEvents {
   'notification': { title: string; body: string; source: string };
   'security.alert': SecurityAlert;
   'security.auth_failed': { ip: string; path: string };
+  'system.state': { state: SystemState; from: SystemState; event: SystemEvent };
+  'lock.changed': { reason: string };
+  'brain.changed': { action: string; id: string | null };
+  'watch.changed': { id: string; up: boolean };
 }
 export type JarvisEventName = keyof JarvisEvents;
 
@@ -161,6 +168,8 @@ export const HealthResponse = z.object({
   uptimeSec: z.number(),
   lockdown: z.boolean(),
   modules: z.array(ModuleInfo),
+  /** Bloqueo de la pantalla (2.0). */
+  lock: z.object({ enabled: z.boolean(), unlocked: z.boolean() }).optional(),
 });
 export type HealthResponse = z.infer<typeof HealthResponse>;
 
@@ -352,7 +361,7 @@ export interface ElevenLabsVoice {
 }
 
 export const VoiceEventRequest = z.object({
-  event: z.enum(['mic_on', 'mic_off', 'mic_denied', 'handsfree_on', 'handsfree_off', 'wake_on', 'wake_off', 'wake_detected']),
+  event: z.enum(['mic_on', 'mic_off', 'mic_denied', 'handsfree_on', 'handsfree_off', 'wake_on', 'wake_off', 'wake_detected', 'clap_on', 'clap_off']),
   /** Servicio que procesa el audio (p. ej. "navegador (Google)"). */
   processor: z.string().max(80).optional(),
 });
@@ -481,12 +490,17 @@ export interface AgentInfo {
   status: 'idle' | 'busy' | 'disabled' | 'needs_setup';
   /** Conector que necesita para trabajar (p. ej. «orbita»). */
   requires: string | null;
+  /** Nivel de permiso real, y si es un límite puesto por el usuario. */
+  level: PermissionLevel;
+  levelCapped: boolean;
 }
 
 export const AgentConfigRequest = z.object({
   enabled: z.boolean().optional(),
   instructions: z.string().max(4000).optional(),
   model: z.string().max(80).regex(/^[A-Za-z0-9._:/-]*$/).optional(),
+  /** Límite de permisos (1-5); null = sin límite extra. */
+  level: z.literal([1, 2, 3, 4, 5]).nullable().optional(),
 }).strict();
 
 export interface AgentHistoryEntry { taskId: string; taskTitle: string; subtaskId: string; title: string; status: string; model: string | null; costUsd: number; startedAt: string | null; finishedAt: string | null }
@@ -558,6 +572,8 @@ export interface TaskView {
   review: string | null;
   /** Interrumpida, fallida o detenida: se puede continuar sin repetir lo ya hecho. */
   resumable: boolean;
+  /** Autoevaluación al terminar (null si aún no la hay). */
+  evaluation: TaskEvaluation | null;
 }
 
 export const CreateTaskRequest = z.object({
@@ -926,6 +942,8 @@ export const NotifySettings = z.object({
   home: Channels.default({ push: true, telegram: false }),
   security: Channels.default({ push: true, telegram: true }),
   other: Channels.default({ push: true, telegram: false }),
+  /** Los avisos poco importantes, al momento o agrupados. */
+  digest: z.enum(['instant', 'hourly', 'daily']).default('instant'),
 });
 export type NotifySettings = z.infer<typeof NotifySettings>;
 

@@ -7,10 +7,10 @@ import { notifyType } from '../notify/router';
 
 interface TgUser { id: number; first_name?: string; username?: string }
 interface TgFile { file_id: string; duration?: number; file_size?: number }
-interface TgMessage { message_id: number; chat: { id: number; type: string; title?: string; first_name?: string; username?: string }; from?: TgUser; text?: string; voice?: TgFile; audio?: TgFile }
+interface TgMessage { message_id: number; chat: { id: number; type: string; title?: string; first_name?: string; username?: string }; from?: TgUser; text?: string; voice?: TgFile; audio?: TgFile; photo?: TgFile[]; caption?: string }
 interface TgUpdate { update_id: number; message?: TgMessage; callback_query?: { id: string; from: TgUser; data?: string; message?: TgMessage } }
 
-const MENU = [['status', 'Cómo está todo'], ['tasks', 'Tareas en marcha'], ['schedule', 'Lo programado, o programar algo'], ['report', 'Informe de las últimas 24 h'], ['autopilot', 'Piloto automático'], ['agents', 'Equipo de agentes'], ['models', 'Modelos y gasto'], ['pause', 'Parar lo automático'], ['resume', 'Reanudar'], ['help', 'Ayuda']]
+const MENU = [['status', 'Cómo está todo'], ['tasks', 'Tareas en marcha'], ['schedule', 'Lo programado, o programar algo'], ['report', 'Informe de las últimas 24 h'], ['buenosdias', 'Agenda, prioridades y proyectos'], ['cerebro', 'Lo que sé y lo que falta'], ['perfil', 'Lo que sé de ti'], ['proyectos', 'Tus proyectos'], ['autopilot', 'Piloto automático'], ['agents', 'Equipo de agentes'], ['models', 'Modelos y gasto'], ['pause', 'Parar lo automático'], ['resume', 'Reanudar'], ['help', 'Ayuda']]
   .map(([command, description]) => ({ command, description }));
 const MAX_VOICE_SEC = 300;
 const MAX_VOICE_BYTES = 20 * 1024 * 1024;
@@ -108,22 +108,26 @@ export function telegramConnector(opts: { baseUrl?: string; pollTimeoutSec?: num
   
   async function hear(ctx: ConnectorCtx, f: TgFile): Promise<string> {
     if ((f.duration ?? 0) > MAX_VOICE_SEC || (f.file_size ?? 0) > MAX_VOICE_BYTES) throw new Error('Esa nota de voz es muy larga: máximo 5 minutos');
+    return ctx.hub.transcribe(await download(ctx, f, MAX_VOICE_BYTES));
+  }
+  async function download(ctx: ConnectorCtx, f: TgFile, max: number): Promise<Uint8Array> {
     const { file_path } = await api<{ file_path?: string }>(ctx, 'getFile', { file_id: f.file_id });
-    if (!file_path) throw new Error('Telegram no ha dado el audio');
+    if (!file_path) throw new Error('Telegram no ha dado el archivo');
     const r = await ctx.fetch(`${base}/file/bot${ctx.get('botToken')}/${file_path}`, { signal: AbortSignal.timeout(60_000) });
-    if (!r.ok) throw new Error(`No he podido descargar la nota de voz (${r.status})`);
-    const audio = new Uint8Array(await r.arrayBuffer());
-    if (audio.length > MAX_VOICE_BYTES) throw new Error('Ese audio es demasiado grande');
-    return ctx.hub.transcribe(audio);
+    if (!r.ok) throw new Error(`No he podido descargar el archivo (${r.status})`);
+    const data = new Uint8Array(await r.arrayBuffer());
+    if (data.length > max) throw new Error('Ese archivo es demasiado grande');
+    return data;
   }
 
   async function onMessage(ctx: ConnectorCtx, m: TgMessage) {
     const voice = m.voice ?? m.audio;
-    if (!m.text && !voice) return;
+    const photo = m.photo?.at(-1);
+    if (!m.text && !voice && !photo) return;
     const chatId = String(m.chat.id);
     const userId = m.from ? String(m.from.id) : null;
     if (!isOwner(ctx, chatId, userId)) {
-      pending.set(chatId, { chatId, userId, name: m.chat.title ?? m.chat.username ?? m.chat.first_name ?? chatId, text: (m.text ?? '(nota de voz)').slice(0, 200), ts: new Date().toISOString() });
+      pending.set(chatId, { chatId, userId, name: m.chat.title ?? m.chat.username ?? m.chat.first_name ?? chatId, text: (m.text ?? (photo ? '(foto)' : '(nota de voz)')).slice(0, 200), ts: new Date().toISOString() });
       if (pending.size > 20) pending.delete(pending.keys().next().value!);
       ctx.log('mensaje', 'info', `Mensaje de un chat no autorizado (${chatId}) ignorado`);
       return;
@@ -138,6 +142,11 @@ export function telegramConnector(opts: { baseUrl?: string; pollTimeoutSec?: num
     talk = talk.then(async () => {
       if (stopped) return;
       let text = m.text ?? '';
+      if (photo) {
+        void api(ctx, 'sendChatAction', { chat_id: chatId, action: 'typing' }).catch(() => undefined);
+        ctx.log('orden', 'info', 'foto');
+        return send(ctx, chatId, await ctx.hub.see(await download(ctx, photo, 6_000_000), 'image/jpeg', m.caption?.slice(0, 1000) ?? ''));
+      }
       if (voice) {
         void api(ctx, 'sendChatAction', { chat_id: chatId, action: 'typing' }).catch(() => undefined);
         text = await hear(ctx, voice);
@@ -200,7 +209,7 @@ export function telegramConnector(opts: { baseUrl?: string; pollTimeoutSec?: num
         ctx.bus.on('approval.resolved', (a) => quiet('confirmación', closeCard(ctx, a))),
         ctx.bus.on('notification', (n) => {
           const o = owner(ctx);
-          if (o && ctx.hub.wants(notifyType(n.source))) quiet('aviso', send(ctx, o.chatId, `🔔 ${n.title}${n.body ? `\n${n.body}` : ''}`));
+          if (o && !ctx.hub.holds(n.source) && ctx.hub.wants(notifyType(n.source))) quiet('aviso', send(ctx, o.chatId, `🔔 ${n.title}${n.body ? `\n${n.body}` : ''}`));
         }),
       ];
       // Menú de órdenes de Telegram (si falla, funcionan igual escribiéndolas).

@@ -66,8 +66,21 @@ import { BackupManager, applyPendingRestore } from './maintenance/backup';
 import { SecurityMonitor } from './security/monitor';
 import { VideoStudio, createProgramTools } from './video/studio';
 import { nodePlatform } from './control/platform';
+import { SystemStateMachine, followActivity } from './state/machine';
+import { LockService } from './security/lock';
+import { BrainStore } from './brain/store';
+import { BrainChat } from './brain/chat';
+import { createBrainTools } from './brain/tools';
+import { Ledger } from './finance/ledger';
+import { PlanStore } from './planning/plans';
+import { AppWatch } from './watch/apps';
+import { Recovery } from './recovery/service';
+import { Routines } from './reports/routines';
+import { VisionService } from './vision/service';
+import { createBuilderTools } from './builder/workspace';
+import { NoticeDigest } from './notify/digest';
 
-export const VERSION = '1.9.0';
+export const VERSION = '2.0.0';
 
 export interface Jarvis {
   version: string;
@@ -106,6 +119,23 @@ export interface Jarvis {
   video: VideoStudio;
   adobe: AdobeBridge;
   phone: PhoneBridge;
+  /** Estado central (en reposo, bloqueado, trabajando…). */
+  state: SystemStateMachine;
+  /** Bloqueo de pantalla: PIN, huella, sesiones y registro de accesos. */
+  lock: LockService;
+  /** Mi cerebro: lo que JARVIS sabe del usuario y de su empresa. */
+  brain: BrainStore;
+  /** Pregunta a Mi cerebro con una frase normal (sin IA). */
+  askBrain(message: string, channel: string): Promise<{ text: string } | null>;
+  ledger: Ledger;
+  plans: PlanStore;
+  watch: AppWatch;
+  recovery: Recovery;
+  routines: Routines;
+  vision: VisionService;
+  digest: NoticeDigest;
+  /** Parada de emergencia completa (o volver a la normalidad). Devuelve las confirmaciones canceladas. */
+  emergency(by: Principal, on: boolean): Promise<number>;
   /** true si al arrancar se aplicó una restauración de copia de seguridad. */
   restored: boolean;
   /** Lo crea el servidor al escuchar (no existe en pruebas sin servidor). */
@@ -134,6 +164,8 @@ export function createJarvis(config: JarvisConfig, opts: { dbFile?: string; extr
   const voice = new ElevenLabsService(db, vault, audit, opts.voiceBaseUrl);
   const home = new HomeAccess(db, audit, permissions);
   // Tres barreras del registro: división de cada agente, PIN del adulto y privacidad de los modelos.
+  const state = new SystemStateMachine(db, bus);
+  const lock = new LockService(db, audit, bus, state);
   tools.guard = crossDivision;
   tools.verifyAdult = (pin) => home.verify(pin);
   tools.homePrivate = () => { const s = home.settings(); return s.active && !s.allowFreeModels; };
@@ -144,6 +176,7 @@ export function createJarvis(config: JarvisConfig, opts: { dbFile?: string; extr
   const lease = new Lease(db, 'scheduler');
   const loopDeps = { budget: ai.budget, tools, audit, bus, markUnavailable: (c: { provider: string; model: string }) => ai.markUnavailable(c) };
   const tasks = new TaskManager(db, ai, loopDeps, permissions, bus, logger, lease.acquire());
+  tools.cap = tasks.cap;
   tasks.home = { active: () => home.active(), allowFreeModels: () => home.settings().allowFreeModels };
   const homeStore = new HomeStore(db, () => ai.budget.getSettings().timezone, (domain) => bus.emit('home.changed', { domain }));
   const board = new TaskBoard(db, bus, () => homeStore.today());
@@ -162,6 +195,12 @@ export function createJarvis(config: JarvisConfig, opts: { dbFile?: string; extr
   modules.register(systemModule);
   modules.register(controlModule(control, config.dataDir, opts.platform));
   const memory = new MemoryStore(db, audit, opts.embedder === undefined ? new LocalEmbedder(config.dataDir) : opts.embedder);
+  const brain = new BrainStore(db, memory, bus);
+  const ledger = new Ledger(db, bus, () => homeStore.today());
+  const plans = new PlanStore(db, bus);
+  const brainChat = new BrainChat({ brain, board, ledger, lockdown: () => permissions.isLockdown(), said: (t, from, to) => ai.store.said(t, from, to) });
+  ai.engine.useBrain((m, channel, key) => brainChat.reply(m, channel, { kind: 'user', id: channel === 'app' ? 'owner' : channel }, key), (from, to) => brainChat.move(from, to));
+  for (const t of [...createBrainTools(brain), ...ledger.tools(), ...plans.tools()]) tools.register(t);
   modules.register({
     manifest: { id: 'memory', name: 'Memoria', version: '0.8.0', description: 'Recuerdos con búsqueda híbrida (palabras, fragmentos y significado local).' },
     start(ctx) {
@@ -185,7 +224,7 @@ export function createJarvis(config: JarvisConfig, opts: { dbFile?: string; extr
     let approvals = 0;
     try {
       // Por teléfono no se puede esperar a una confirmación: queda pendiente en la app.
-      await ai.engine.run({ conversationId, message: text, approvalWaitMs: channel === 'phone' ? 4000 : undefined }, (e) => {
+      await ai.engine.run({ conversationId, message: text, channel, approvalWaitMs: channel === 'phone' ? 4000 : undefined }, (e) => {
         onEvent?.(e);
         if (e.type === 'start') setSetting(db, key, e.conversationId);
         else if (e.type === 'text') out += e.delta;
@@ -218,6 +257,13 @@ export function createJarvis(config: JarvisConfig, opts: { dbFile?: string; extr
   const capabilities = new CapabilityRegistry(db, tools, connectors, audit, vault, bus);
   if (opts.fetch) capabilities.fetchImpl = opts.fetch;
   for (const t of capabilities.toolsAll()) tools.register(t);
+  const watch = new AppWatch(db, bus, () => connectors, opts.fetch ?? ((...a) => fetch(...a)), () => permissions.isLockdown());
+  const recovery = new Recovery(db, tasks, bus, logger, () => permissions.isLockdown() || proactive.paused());
+  const routines = new Routines(() => self);
+  const authorized = (p: string) => resolveAuthorized(control.get().folders, p);
+  const vision = new VisionService(ai, audit, (p) => authorized(p).abs);
+  const writable = (p: string) => { const r = authorized(p); if (r.folder.access !== 'readwrite') throw new Error(`La carpeta «${r.folder.label}» es de solo lectura`); return r.abs; };
+  for (const t of [...watch.tools(), ...recovery.tools(), ...routines.tools(), ...vision.tools(), ...createBuilderTools({ resolveWritable: writable, platform: opts.platform ?? nodePlatform })]) tools.register(t);
   const automations = new AutomationManager(db, tools, permissions, audit, bus, ai, loopDeps, logger, lease);
   automations.connectorOff = (ref) => connectors.offName(ref);
   for (const t of createAutomationTools(automations, bus)) tools.register(t);
@@ -241,8 +287,12 @@ export function createJarvis(config: JarvisConfig, opts: { dbFile?: string; extr
   const devices = new DeviceRegistry(db, audit);
   const push = new PushService(db, vault, logger, opts.pushSender, opts.pushAnyHost);
   const notify = new NotifyPrefs(db);
+  const digest = new NoticeDigest(db, bus, notify);
+  ai.budget.onAlert = (pct, spent, limit) => bus.emit('notification', pct === 100
+    ? { title: 'Presupuesto de IA agotado', body: `Llevas ${spent.toFixed(2)} de ${limit.toFixed(2)} $ este mes. Los modelos de pago quedan parados hasta que lo amplíes o cambie el mes.`, source: 'budget' }
+    : { title: 'Presupuesto de IA al 80 %', body: `Llevas ${spent.toFixed(2)} de ${limit.toFixed(2)} $ este mes.`, source: 'budget' });
   // Avisos al móvil: los tipos que el usuario quiera (solo título y texto breve).
-  bus.on('notification', (n) => { if (notify.wants(notifyType(n.source), 'push')) void push.sendAll({ title: n.title, body: n.body.length > 300 ? `${n.body.slice(0, 297)}…` : n.body, url: n.source === 'autopilot' ? '/#/piloto' : '/#/notificaciones', tag: 'aviso' }).catch(() => undefined); });
+  bus.on('notification', (n) => { if (!digest.holds(n.source) && notify.wants(notifyType(n.source), 'push')) void push.sendAll({ title: n.title, body: n.body.length > 300 ? `${n.body.slice(0, 297)}…` : n.body, url: n.source === 'autopilot' ? '/#/piloto' : '/#/notificaciones', tag: 'aviso' }).catch(() => undefined); });
   bus.on('approval.requested', (a) => { if (notify.wants('approval', 'push')) void push.sendAll({ title: 'JARVIS necesita tu confirmación', body: `${a.tool} (riesgo ${a.risk})`, url: '/#/seguridad', tag: `aprobacion-${a.id}` }).catch(() => undefined); });
   const backups = new BackupManager(db, vault, keys, audit, bus, logger, config.dataDir, VERSION, opts.fetch);
   const monitor = new SecurityMonitor(db, bus, audit, permissions, tools);
@@ -265,10 +315,22 @@ export function createJarvis(config: JarvisConfig, opts: { dbFile?: string; extr
   for (const c of opts.connectors ?? [googleConnector(), spotifyConnector(), phone.def(), whatsappConnector(), telegramConnector(), githubConnector(), netlifyConnector(), openshortsConnector(), vintedConnector(), adobe.def(), orbita.def(), bovedaConnector(), citypulseConnector({ live: pfLive }), pfConnector({ dir: config.pfDir, citypulse, ai, live: pfLive }), homeAssistantConnector(() => home.active())]) connectors.register(c);
 
   const core = { kind: 'core', id: 'kernel' } as const;
+  async function emergency(by: Principal, on: boolean): Promise<number> {
+    permissions.setLockdown(by, on);
+    if (!on) return 0;
+    const cancelled = tools.expireAllPending();
+    if (lock.enabled()) lock.revokeAll('Parada de emergencia');
+    for (const id of lock.settings().emergencyConnectors) if (connectors.has(id) && connectors.isEnabled(id)) await connectors.disable(by, id).catch((err: unknown) => logger.warn({ err, id }, 'No se pudo desactivar el conector'));
+    return cancelled;
+  }
+  let unfollow: (() => void) | null = null;
   const self: Jarvis = {
-    version: VERSION, config, logger, bus, db, audit, permissions, tools, modules, vault, ai, voice, control, memory, tasks, board, pfLive, home, homeStore, capabilities, connectors, automations, autopilot, proactive, notify, transcriber, devices, push, backups, monitor, video, adobe, phone, orbita, restored, converse,
+    version: VERSION, config, logger, bus, db, audit, permissions, tools, modules, vault, ai, voice, control, memory, tasks, board, pfLive, home, homeStore, capabilities, connectors, automations, autopilot, proactive, notify, transcriber, devices, push, backups, monitor, video, adobe, phone, orbita, state, lock, brain, askBrain: (m, channel) => brainChat.reply(m, channel, { kind: 'user', id: channel }, `orden:${channel}`), ledger, plans, watch, recovery, routines, vision, digest, emergency, restored, converse,
     async start() {
       audit.append({ principal: core, action: 'core.start', outcome: 'success', details: { version: VERSION } });
+      if (process.env.JARVIS_RESET_LOCK === '1') lock.resetFromHost();
+      lock.start();
+      unfollow = followActivity(state, bus, () => ({ waiting: tools.listApprovals('pending').length > 0, working: tasks.activeCount() > 0 }));
       await modules.startAll({ config, logger, bus, db, tools, permissions, audit });
       await connectors.startEnabled();
       automations.start();
@@ -276,11 +338,19 @@ export function createJarvis(config: JarvisConfig, opts: { dbFile?: string; extr
       reminders.start();
       backups.start();
       monitor.start();
+      watch.start();
+      recovery.start();
+      digest.start();
       if (restored) audit.append({ principal: core, action: 'backup.restored', outcome: 'success' });
       bus.emit('assistant.state', { state: 'idle' });
     },
     async stop() {
       await this.remote?.close();
+      unfollow?.();
+      lock.stop();
+      watch.stop();
+      recovery.stop();
+      digest.stop();
       autopilot.stop();
       automations.stop();
       reminders.stop();

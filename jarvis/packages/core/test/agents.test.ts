@@ -20,8 +20,9 @@ async function setup(script: ConstructorParameters<typeof ScriptedProvider>[0]) 
 }
 
 describe('Agentes: definiciones', () => {
-  it('14 agentes de siempre + 8 del hogar, con herramientas acotadas', () => {
+  it('14 agentes de siempre + 8 de la 2.0 + 8 del hogar, con herramientas acotadas', () => {
     expect(AGENTS.map((a) => a.id)).toEqual(['investigador', 'programador', 'documental', 'productividad', 'analista', 'sistema', 'automatizacion', 'integraciones', 'supervisor', 'citypulse', 'equipo_pf', 'pf_business', 'boveda', 'orbita',
+      'monitor', 'recuperacion', 'planificador', 'finanzas', 'informes', 'constructor', 'vision', 'conocimiento',
       'hogar', 'compras', 'cocina', 'mantenimiento', 'familia', 'casa_inteligente', 'finanzas_hogar', 'asistente_personal']);
     const prog = AGENTS.find((a) => a.id === 'programador')!;
     expect(allowsTool(prog, 'fs.create_file')).toBe(true);
@@ -121,7 +122,7 @@ describe('Agentes: ejecución', () => {
     await j.tasks.waitFor(created.id);
     expect((await app.inject({ url: `/api/tasks/${created.id}`, headers: auth })).json()).toMatchObject({ status: 'done', result: 'final' });
     expect((await app.inject({ url: '/api/tasks', headers: auth })).json()).toHaveLength(1);
-    expect((await app.inject({ url: '/api/agents', headers: auth })).json()).toHaveLength(22);
+    expect((await app.inject({ url: '/api/agents', headers: auth })).json()).toHaveLength(30);
     j.permissions.setLockdown(USER, true);
     expect((await app.inject({ method: 'POST', url: '/api/tasks', headers: auth, payload: { goal: 'Otra cosa más' } })).statusCode).toBe(423);
     await app.close();

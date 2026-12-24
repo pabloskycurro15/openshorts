@@ -76,6 +76,8 @@ export interface LoopOptions {
   overLimit?: () => string | null;
 }
 
+const isFree = (c: { model: { price: { input: number; output: number } } }) => c.model.price.input === 0 && c.model.price.output === 0;
+
 export interface LoopResult {
   stopReason: string;
   /** Texto de la última respuesta del modelo. */
@@ -109,7 +111,17 @@ export async function runAgentLoop(d: LoopDeps, o: LoopOptions): Promise<LoopRes
       return { stopReason: 'max_steps', finalText, costUsd: total, model: candidates[ci]!.model.id };
     }
     const b = budget.state();
-    if (b.blocked) {
+    if (b.blocked && !isFree(candidates[ci]!)) {
+      // Sin presupuesto, los modelos de pago se apagan; si el plan admite uno gratuito o local, se sigue con él.
+      const free = candidates.filter(isFree);
+      if (free.length) {
+        candidates = free;
+        ci = 0;
+        o.emit({ type: 'warning', message: `Presupuesto del mes agotado: sigo con ${free[0]!.model.label}, sin coste.` });
+        announce();
+      }
+    }
+    if (b.blocked && !isFree(candidates[ci]!)) {
       o.emit({ type: 'error', message: `Límite de gasto mensual alcanzado (${b.spent.toFixed(2)} de ${b.limit.toFixed(2)} $). Puedes ampliarlo en Configuración.` });
       return { stopReason: 'budget', finalText, costUsd: total, model: candidates[ci]!.model.id };
     }
@@ -183,7 +195,7 @@ export async function runAgentLoop(d: LoopDeps, o: LoopOptions): Promise<LoopRes
       }
       candidates = rest;
       ci = 0;
-      o.emit({ type: 'warning', message: `Los datos del hogar no pasan por el modelo gratuito: sigo con ${rest[0]!.model.label}.` });
+      o.emit({ type: 'warning', message: `Los datos ${tools.homePrivate() ? 'del hogar' : 'privados'} no pasan por el modelo gratuito: sigo con ${rest[0]!.model.label}.` });
       announce();
       continue;
     }

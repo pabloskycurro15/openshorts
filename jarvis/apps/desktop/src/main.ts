@@ -89,6 +89,8 @@ function createWindow() {
       nodeIntegration: false,
       webSecurity: true,
       spellcheck: false,
+      // La palmada y la palabra «Jarvis» deben seguir oyéndose con la ventana escondida.
+      backgroundThrottling: false,
     },
   });
   win.once('ready-to-show', () => win?.show());
@@ -132,13 +134,14 @@ function buildTray() {
     const lockdown = running?.jarvis.permissions.isLockdown() ?? false;
     tray!.setContextMenu(Menu.buildFromTemplate([
       { label: 'Mostrar JARVIS', click: showWindow },
+      ...(running?.jarvis.lock.enabled() ? [{ label: 'Bloquear ahora', click: () => { running?.jarvis.lock.revokeAll('Bloqueado desde la barra de menús'); } }] : []),
       { type: 'separator' },
       {
+        // Reanudar tras una emergencia se hace dentro, ya identificado.
+        enabled: !lockdown || !running?.jarvis.lock.enabled(),
         label: lockdown ? 'Desactivar modo emergencia' : 'Activar modo emergencia',
         click: () => {
-          running?.jarvis.permissions.setLockdown(USER, !lockdown);
-          if (!lockdown) running?.jarvis.ai.engine.stopAll();
-          refresh();
+          void running?.jarvis.emergency(USER, !lockdown).finally(refresh);
         },
       },
       {
@@ -159,6 +162,7 @@ function buildTray() {
   };
   refresh();
   running?.jarvis.bus.on('emergency.changed', refresh);
+  running?.jarvis.bus.on('lock.changed', refresh);
   // Avisos de automatizaciones y de notify.send también como notificación del sistema.
   running?.jarvis.bus.on('notification', (n) => {
     if (!Notification.isSupported()) return;
@@ -182,6 +186,25 @@ if (!app.requestSingleInstanceLock()) {
     const url = e.senderFrame?.url ?? '';
     e.returnValue = sameOrigin(url) && running ? { token: running.token, version: app.getVersion(), platform: process.platform } : null;
   });
+
+  // Touch ID del propio Mac: lo pide y lo comprueba macOS. JARVIS solo recibe «sí» o «no», nunca la huella.
+  const touchId = () => IS_MAC && systemPreferences.canPromptTouchID();
+  ipcMain.handle('jarvis:touchid', async (e, ask: unknown) => {
+    if (!running || !sameOrigin(e.senderFrame?.url ?? '')) return { available: false };
+    if (!touchId() || !running.jarvis.lock.enabled()) return { available: false };
+    if (ask !== true) return { available: true };
+    const { lock } = running.jarvis;
+    lock.begin();
+    try {
+      await systemPreferences.promptTouchID('desbloquear JARVIS');
+      return { available: true, session: lock.unlockByOs('App en Mac (Touch ID)') };
+    } catch {
+      lock.failOs();
+      return { available: true, error: 'No se ha reconocido la huella o se ha cancelado' };
+    }
+  });
+  // Tras una palmada: trae la ventana delante para que te identifiques.
+  ipcMain.handle('jarvis:show', (e) => { if (sameOrigin(e.senderFrame?.url ?? '')) showWindow(); });
 
   app.whenReady().then(async () => {
     try {

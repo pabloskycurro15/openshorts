@@ -314,3 +314,20 @@ body {
 @keyframes node-work { from { background-position: -100% 0; } to { background-position: 250% 0; } }
 .scroll-tabs { scrollbar-width: none; }
 .scroll-tabs::-webkit-scrollbar { display: none; }
+
+/* ── Mi cerebro: naranja y azul, con luz ── */
+:root { --brain-blue: #4c9bff; }
+[data-theme='light'] { --brain-blue: #1f5fc4; }
+.brain-blue { color: var(--brain-blue); }
+.brain-hero { background: radial-gradient(600px 220px at 8% 0%, rgb(var(--accent-rgb) / 0.28), transparent 70%), radial-gradient(700px 260px at 95% 100%, rgb(60 130 255 / 0.28), transparent 70%), var(--color-navy-900); }
+.brain-orb { display: grid; place-items: center; width: 62px; height: 62px; border-radius: 999px; color: var(--color-on-accent); background: radial-gradient(circle at 35% 30%, var(--accent-soft), var(--accent)); box-shadow: 0 0 34px rgb(var(--accent-rgb) / 0.65), 0 0 0 7px rgb(60 130 255 / 0.18); animation: brain-breathe 4.5s ease-in-out infinite; }
+.brain-card { border-radius: 14px; border: 1px solid var(--color-navy-600); background: linear-gradient(160deg, rgb(60 130 255 / 0.12), transparent 55%), var(--color-navy-900); transition: border-color 0.2s, box-shadow 0.2s, transform 0.2s; }
+.brain-card:hover, .brain-card:focus-visible { border-color: var(--accent); box-shadow: 0 0 26px -6px rgb(var(--accent-rgb) / 0.75); transform: translateY(-2px); }
+.brain-chip { display: grid; place-items: center; width: 28px; height: 28px; flex-shrink: 0; border-radius: 9px; color: var(--accent); background: rgb(var(--accent-rgb) / 0.14); }
+.brain-breathe { animation: brain-fade 4.5s ease-in-out infinite; }
+.map-label { fill: var(--color-ink); paint-order: stroke; stroke: var(--color-bg); stroke-width: 4px; stroke-linejoin: round; }
+.clap-wake::before { content: ''; position: absolute; inset: 0; margin: auto; width: 30vmin; height: 30vmin; border-radius: 999px; border: 3px solid var(--accent); box-shadow: 0 0 60px var(--accent); animation: clap-ring 1.2s ease-out forwards; pointer-events: none; }
+@keyframes brain-breathe { 50% { transform: scale(1.06); } }
+@keyframes brain-fade { 50% { opacity: 0.55; } }
+@keyframes clap-ring { to { transform: scale(5); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .brain-orb, .brain-breathe, .clap-wake::before { animation: none; } .clap-wake::before { display: none; } .brain-card { transition: none; } }

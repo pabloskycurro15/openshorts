@@ -2,6 +2,23 @@
 
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/); versionado semántico.
 
+## [2.0.0] — 2026-12-24
+### Añadido
+- **Mi cerebro**: segundo cerebro personal y de empresa con once apartados, búsqueda, filtros, historial, mapa, informes,
+  importar, exportar y borrar. Se usa también hablando, desde la app o Telegram, y no gasta IA.
+- **Bloqueo** con PIN o contraseña, huella o cara (passkeys) y Touch ID en la app de Mac; sesiones, registro de accesos y
+  espera creciente tras cinco fallos.
+- **Palmada**: despierta la pantalla de desbloqueo. Nunca identifica ni abre nada. El sonido se analiza en el equipo.
+- **Estados centrales** de JARVIS, con sus transiciones permitidas y su registro.
+- Ocho agentes: Monitor, Recuperación, Planificación, Finanzas, Informes, Constructor, Visión y Conocimiento.
+- Cinco niveles de permiso por agente y autoevaluación al terminar cada tarea.
+- Vigilancia de tus apps, reintento de tareas con fallos pasajeros, modo mantenimiento y avisos agrupados.
+- Rutinas de buenos días, PF Digital, noche, mantenimiento e informe semanal. Botón para enseñarle una imagen.
+
+### Cambiado
+- Sin clave de IA, la conversación ya se puede abrir para guardar y consultar recuerdos.
+- Lo que se guardaba en Memoria se ve también en Mi cerebro: es la misma base de datos.
+
 ## [1.9.0] — 2026-12-24
 ### Añadido
 - **CityPulse tiene su sala en la Casa 3D** (la número 15) y su ficha en Agentes → Agentes PF. Se enciende cuando la persona,

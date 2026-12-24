@@ -1,5 +1,7 @@
 import { Shell } from './components/Shell';
 import { ConnectScreen } from './components/ConnectScreen';
+import { LockScreen } from './components/LockScreen';
+import { BrainSection } from './sections/Brain';
 import { useConnection } from './lib/connection';
 import { useHashRoute } from './lib/router';
 import { ACCENTS, useSettings } from './lib/settings';
@@ -53,6 +55,7 @@ export function App() {
       case 'comandos': return <CommandsSection />;
       case 'configuracion': return <SettingsSection />;
       case 'archivos': return <FilesSection />;
+      case 'cerebro': return <BrainSection navigate={navigate} />;
       case 'memoria': return <MemorySection />;
       case 'casa': return <OfficeSection navigate={navigate} />;
       case 'tareas': return <TasksSection />;
@@ -74,6 +77,8 @@ export function App() {
       <div className="relative z-10 h-full">
         {status === 'no-token' || status === 'unauthorized' ? (
           <ConnectScreen />
+        ) : status === 'locked' ? (
+          <LockScreen />
         ) : (
           <Shell route={section.id} navigate={navigate}><div key={section.id} className="section-enter h-full">{content}</div></Shell>
         )}

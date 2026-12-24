@@ -56,7 +56,12 @@ escritorio (Windows 11), iOS y PWA.
 - Multiagente (Fase 7): un coordinador reparte objetivos entre 8 agentes especializados, cada uno con sus
   herramientas e identidad de permisos; Centro de tareas en directo y panel de Agentes.
 - Búsqueda web con Claude preparada y **desactivada** hasta que el usuario la active (tiene coste).
-- 185 pruebas automatizadas (ver [TESTING.md](TESTING.md)).
+- **JARVIS 2.0** (diciembre de 2026):
+  - Mi cerebro: perfil, empresa, proyectos, clientes, cuentas y objetivos, con historial, búsqueda, mapa y chat sin gastar IA.
+  - Bloqueo con PIN, huella o cara; la palmada solo despierta la pantalla de desbloqueo.
+  - Ocho agentes nuevos (Monitor, Recuperación, Planificación, Finanzas, Informes, Constructor, Visión y Conocimiento) y
+    cinco niveles de permiso por agente.
+- Más de 500 pruebas automatizadas (ver [TESTING.md](TESTING.md)).
 
 ## Instalar la app de escritorio en Windows 11
 
@@ -70,7 +75,7 @@ escritorio (Windows 11), iOS y PWA.
    npm install
    npm run dist:win
    ```
-3. Ejecuta `jarvis\apps\desktop\release\JARVIS-Setup-1.9.0.exe`. Windows SmartScreen avisará de que el
+3. Ejecuta `jarvis\apps\desktop\release\JARVIS-Setup-2.0.0.exe`. Windows SmartScreen avisará de que el
    instalador no está firmado: «Más información» → «Ejecutar de todas formas» (firmarlo requiere un certificado de pago).
 
 Para probar sin instalar: `npm run desktop` (desde `jarvis/`).

@@ -47,6 +47,7 @@ export function toGeminiContents(messages: ChatMessage[]): { role: string; parts
     const parts: Part[] = [];
     for (const b of m.content) {
       if (b.type === 'text') parts.push({ text: b.text });
+      else if (b.type === 'image') parts.push({ inlineData: { mimeType: b.mediaType, data: b.data } });
       else if (b.type === 'tool_use') parts.push({ functionCall: { name: toApiToolName(b.name), args: b.input ?? {} } });
       else if (b.type === 'tool_result') parts.push({ functionResponse: { name: toApiToolName(names.get(b.toolUseId) ?? 'herramienta'), response: b.isError ? { error: b.content } : { result: b.content } } });
     }

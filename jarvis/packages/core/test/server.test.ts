@@ -86,7 +86,7 @@ describe('API HTTP', () => {
     const msgs: { type: string; payload: unknown }[] = [];
     await new Promise<void>((resolve) => ws.on('message', (d) => { msgs.push(JSON.parse(String(d))); if (msgs.length === 1) resolve(); }));
     expect(msgs[0]!.type).toBe('hello');
-    const next = new Promise((resolve) => ws.once('message', (d) => resolve(JSON.parse(String(d)))));
+    const next = new Promise((resolve) => ws.on('message', (d) => { const m = JSON.parse(String(d)) as { type: string }; if (m.type === 'assistant.state') resolve(m); }));
     j.bus.emit('assistant.state', { state: 'thinking' });
     expect(await next).toMatchObject({ type: 'assistant.state', payload: { state: 'thinking' } });
     ws.close();

@@ -127,7 +127,7 @@ describe('Memoria: herramientas y reglas', () => {
     j.ai.setApiKey(USER, 'sk-ant-api03-PRUEBA-0000000000000000');
     j.ai.budget.updateSettings({ model: 'claude-opus-5-5' });
     j.permissions.grant(USER, JARVIS_PRINCIPAL, 'memory.write');
-    await j.ai.engine.run({ message: 'Recuerda que mi color favorito es el naranja' }, () => {});
+    await j.ai.engine.run({ message: 'No olvides que mi color favorito es el naranja' }, () => {});
     await j.ai.engine.run({ message: 'Me encanta mirar portfolios de diseñadores' }, () => {});
     const all = await j.memory.search({ query: '' });
     expect(Object.fromEntries(all.map((m) => [m.title, m.status]))).toEqual({ 'Color favorito': 'confirmed', 'Le gusta el diseño': 'suggested' });

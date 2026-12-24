@@ -5,11 +5,15 @@ import type { AuditLog } from '../security/audit';
 import type { ToolRegistry } from '../tools/registry';
 import type { Budget } from './budget';
 import type { ConversationStore } from './conversations';
-import { ProviderError } from './provider';
+import { ProviderError, type ChatMessage } from './provider';
 import { runAgentLoop } from './loop';
 import type { Plan } from './service';
 import { SYSTEM_PROMPT } from './prompt';
 import { NO_PRIVATE_MODEL } from '../home/access';
+
+const HIDDEN = '[Mensaje sobre datos personales resuelto en Mi cerebro, sin IA. No se comparte.]';
+/** El historial que sale hacia un modelo: lo privado que resolvió Mi cerebro va tapado. */
+const shareable = (l: ChatMessage[]): ChatMessage[] => l.map((m) => (m.raw?.provider === 'brain' ? { role: m.role, content: [{ type: 'text', text: HIDDEN }] } : m));
 
 /** Identidad con la que el asistente invoca herramientas. Nunca es el usuario. */
 export const JARVIS_PRINCIPAL: Principal = { kind: 'agent', id: 'jarvis' };
@@ -26,6 +30,10 @@ export interface EngineDeps {
   logger: Logger;
   /** Plan del repartidor: candidatos ordenados (o un único modelo fijado por el usuario). */
   plan: (message: string, o?: { noFree?: boolean }) => Plan;
+  /** Mi cerebro: contesta o guarda en local lo que entiende con claridad (null = que siga la IA). */
+  brain?: (message: string, channel: string, key: string) => Promise<{ text: string; private: boolean; empty?: boolean } | null>;
+  /** La conversación nueva ya tiene id: la pregunta pendiente se muda con ella. */
+  brainMoved?: (from: string, to: string) => void;
   /** Jarvis Home: ¿este mensaje debe quedar fuera de los modelos gratuitos? Texto de sistema adicional. */
   home?: { isPrivate: (message: string) => boolean; prompt: () => string };
   markUnavailable: (c: { provider: string; model: string }) => void;
@@ -44,6 +52,9 @@ export class ChatEngine {
 
   constructor(private d: EngineDeps) {}
 
+  /** Conecta Mi cerebro (se crea después que el motor). */
+  useBrain(brain: NonNullable<EngineDeps['brain']>, moved: NonNullable<EngineDeps['brainMoved']>) { this.d.brain = brain; this.d.brainMoved = moved; }
+
   activeConversations(): string[] {
     return [...this.active.keys()];
   }
@@ -59,8 +70,30 @@ export class ChatEngine {
     return this.active.size;
   }
 
-  async run(input: { conversationId?: string; message: string; approvalWaitMs?: number }, emit: (e: ChatEvent) => void, outerSignal?: AbortSignal): Promise<void> {
+  /** Respuesta de Mi cerebro: queda en la conversación, pero lo privado va marcado para no salir de aquí. */
+  private local(input: { conversationId?: string; message: string }, channel: string, r: { text: string; private: boolean }, emit: (e: ChatEvent) => void) {
     const { store, bus } = this.d;
+    if (input.conversationId && !store.exists(input.conversationId)) throw new Error('Conversación inexistente');
+    const conv = input.conversationId ? store.get(input.conversationId)! : store.create(input.message.replace(/\s+/g, ' ').trim().slice(0, 60));
+    // Un «sí» en una conversación recién creada debe encontrar su pregunta.
+    if (!input.conversationId) this.d.brainMoved?.(`${channel}:nueva`, `${channel}:${conv.id}`);
+    const raw = r.private ? { provider: 'brain', blocks: [] } : null;
+    emit({ type: 'start', conversationId: conv.id, title: conv.title });
+    store.append(conv.id, { role: 'user', content: [{ type: 'text', text: input.message }], raw });
+    store.append(conv.id, { role: 'assistant', content: [{ type: 'text', text: r.text }], raw });
+    bus.emit('assistant.state', { state: 'speaking' });
+    emit({ type: 'text', delta: r.text });
+    emit({ type: 'message_end' });
+    bus.emit('assistant.state', { state: 'idle' });
+    emit({ type: 'done', stopReason: 'end_turn' });
+  }
+
+  async run(input: { conversationId?: string; message: string; approvalWaitMs?: number; channel?: string }, emit: (e: ChatEvent) => void, outerSignal?: AbortSignal): Promise<void> {
+    const { store, bus } = this.d;
+    if (input.conversationId && this.active.has(input.conversationId)) throw new ConversationBusyError('Esta conversación ya está respondiendo');
+    const channel = input.channel ?? 'app';
+    const local = channel === 'phone' ? null : await this.d.brain?.(input.message, channel, `${channel}:${input.conversationId ?? 'nueva'}`);
+    if (local && !(local.empty && this.d.plan(input.message).candidates.length)) return this.local(input, channel, local, emit);
     // Una conversación que ya ha consultado datos del hogar sigue fuera del nivel gratuito.
     const noFree = !!this.d.home?.isPrivate(input.message) || (!!input.conversationId && store.exists(input.conversationId)
       && store.history(input.conversationId).some((m) => m.content.some((c) => c.type === 'tool_use' && this.d.tools.isPrivateCall(c.name, c.input))));
@@ -94,7 +127,7 @@ export class ChatEngine {
         principal: JARVIS_PRINCIPAL,
         system: SYSTEM_PROMPT + (this.d.home?.prompt() ?? ''),
         allowTool: (name) => { const t = this.d.tools.get(name); return !t?.agentOnly && !t?.userOnly; },
-        history: { get: () => store.history(conv.id), append: (m) => { store.append(conv.id, m); } },
+        history: { get: () => shareable(store.history(conv.id)), append: (m) => { store.append(conv.id, m); } },
         usageTag: conv.id,
         emit,
         signal: ctrl.signal,

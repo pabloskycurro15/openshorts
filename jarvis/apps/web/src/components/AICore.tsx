@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react';
-import type { AssistantState } from '@jarvis/shared';
+import type { CoreVisual } from '../lib/labels';
 import { prefersReducedMotion } from '../lib/settings';
 
 /**
@@ -24,7 +24,7 @@ interface Params {
   hue: 0 | 1 | 2; // 0 acento, 1 peligro, 2 gris
 }
 
-export const STATE_PARAMS: Record<AssistantState, Params> = {
+export const STATE_PARAMS: Record<CoreVisual, Params> = {
   idle: { spin: 0.18, glow: 0.55, wave: 0.18, waveFreq: 3, particleSpeed: 0.25, inward: 0, pulse: 0.25, scan: 0, jitter: 0, hue: 0 },
   listening: { spin: 0.3, glow: 0.8, wave: 0.85, waveFreq: 7, particleSpeed: 0.4, inward: 0.1, pulse: 0.45, scan: 0, jitter: 0, hue: 0 },
   processing: { spin: 0.8, glow: 0.7, wave: 0.3, waveFreq: 5, particleSpeed: 0.9, inward: 0.35, pulse: 0.3, scan: 1, jitter: 0, hue: 0 },
@@ -33,6 +33,11 @@ export const STATE_PARAMS: Record<AssistantState, Params> = {
   executing: { spin: 1, glow: 0.8, wave: 0.35, waveFreq: 12, particleSpeed: 1.6, inward: 0.2, pulse: 0.35, scan: 1, jitter: 0, hue: 0 },
   error: { spin: 0.2, glow: 0.75, wave: 0.5, waveFreq: 14, particleSpeed: 0.2, inward: 0, pulse: 0.6, scan: 0, jitter: 1, hue: 1 },
   offline: { spin: 0.05, glow: 0.18, wave: 0.04, waveFreq: 2, particleSpeed: 0.05, inward: 0, pulse: 0.05, scan: 0, jitter: 0, hue: 2 },
+  sleeping: { spin: 0.06, glow: 0.3, wave: 0.05, waveFreq: 2, particleSpeed: 0.08, inward: 0.15, pulse: 0.5, scan: 0, jitter: 0, hue: 0 },
+  locked: { spin: 0.12, glow: 0.5, wave: 0.12, waveFreq: 2, particleSpeed: 0.15, inward: 0.45, pulse: 0.2, scan: 0, jitter: 0, hue: 0 },
+  authenticating: { spin: 0.6, glow: 0.8, wave: 0.25, waveFreq: 6, particleSpeed: 0.7, inward: 0.45, pulse: 0.4, scan: 1, jitter: 0, hue: 0 },
+  waiting: { spin: 0.15, glow: 0.75, wave: 0.3, waveFreq: 3, particleSpeed: 0.2, inward: 0, pulse: 0.8, scan: 0, jitter: 0, hue: 0 },
+  maintenance: { spin: 0.1, glow: 0.35, wave: 0.1, waveFreq: 2, particleSpeed: 0.1, inward: 0.1, pulse: 0.1, scan: 0.4, jitter: 0, hue: 2 },
 };
 
 const DANGER = '#ff4d4f';
@@ -52,7 +57,7 @@ function mix(a: [number, number, number], b: [number, number, number], t: number
 const css = (c: [number, number, number], a: number) => `rgba(${c[0] | 0},${c[1] | 0},${c[2] | 0},${Math.max(0, Math.min(1, a)).toFixed(3)})`;
 
 export interface AICoreProps {
-  state: AssistantState;
+  state: CoreVisual;
   accent: string;
   /** 0 = estático, 1 = normal, 1.5 = intenso */
   motion?: number;

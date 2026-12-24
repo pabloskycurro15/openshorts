@@ -19,7 +19,7 @@ function Toggle({ label, checked, onChange }: { label: string; checked: boolean;
   );
 }
 
-const LINK_LABEL: Record<LinkStatus, string> = { online: 'en línea', connecting: 'conectando', offline: 'sin conexión', unauthorized: 'token no válido', 'no-token': 'sin vincular' };
+const LINK_LABEL: Record<LinkStatus, string> = { online: 'en línea', connecting: 'conectando', offline: 'sin conexión', unauthorized: 'token no válido', 'no-token': 'sin vincular', locked: 'bloqueado' };
 
 const MOTION: { v: Appearance['motion']; label: string }[] = [
   { v: 0, label: 'Sin animación' }, { v: 0.5, label: 'Suave' }, { v: 1, label: 'Normal' }, { v: 1.5, label: 'Intensa' },

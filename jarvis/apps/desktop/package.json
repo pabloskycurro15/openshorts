@@ -1,6 +1,6 @@
 {
   "name": "@jarvis/desktop",
-  "version": "1.9.0",
+  "version": "2.0.0",
   "private": true,
   "description": "JARVIS — aplicación de escritorio",
   "author": "JARVIS",
@@ -269,7 +269,7 @@
       "darkModeSupport": true,
       "minimumSystemVersion": "12.0",
       "extendInfo": {
-        "NSMicrophoneUsageDescription": "JARVIS usa el micrófono solo cuando le hablas (botón o palabra «Jarvis»).",
+        "NSMicrophoneUsageDescription": "JARVIS usa el micrófono cuando le hablas (botón o palabra «Jarvis») y, si lo activas, para reconocer una palmada en tu propio equipo. No graba.",
         "NSAppleEventsUsageDescription": "JARVIS controla las ventanas y aplicaciones que tú autorices (traer al frente, minimizar, cerrar).",
         "NSSpeechRecognitionUsageDescription": "JARVIS transcribe lo que le dices para entender tus órdenes."
       },

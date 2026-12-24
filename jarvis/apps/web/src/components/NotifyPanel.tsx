@@ -37,6 +37,10 @@ export function NotifyPanel() {
           </tr>
         ))}</tbody>
       </table>
+      <label className="mt-3 flex flex-wrap items-center gap-2 border-t border-navy-700 pt-3 text-sm text-ink">Avisos poco importantes
+        <select className="rounded-lg border border-navy-600 bg-navy-900 px-2 py-1 text-sm" value={data.digest} onChange={(e) => void core.setNotifySettings({ digest: e.target.value as typeof data.digest }).then(refresh).catch((x: Error) => setErr(x.message))}>
+          <option value="instant">Al momento</option><option value="hourly">Juntos, cada hora</option><option value="daily">Juntos, una vez al día</option>
+        </select><span className="text-xs text-dim">Confirmaciones, seguridad, caídas y gasto llegan siempre al momento.</span></label>
       {push && !push.subscriptions && <p className="mt-3 text-xs text-warn">Ningún móvil tiene los avisos activados: hazlo en Seguridad y permisos → Dispositivos.</p>}
       {connectors && !telegram && <p className="mt-1.5 text-xs text-warn">Telegram está apagado: actívalo en Conectores.</p>}
       {err && <div className="mt-3"><ErrorNote>{err}</ErrorNote></div>}

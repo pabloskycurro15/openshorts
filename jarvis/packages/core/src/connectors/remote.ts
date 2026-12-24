@@ -19,6 +19,10 @@ export interface RemoteHub {
   resolve(id: string, approve: boolean): Promise<ToolResult>;
   wants(type: NotifyType): boolean;
   transcribe(audio: Uint8Array): Promise<string>;
+  /** Mira una foto que manda el usuario. No se guarda. */
+  see(image: Uint8Array, mediaType: string, question: string): Promise<string>;
+  /** ¿Este aviso espera al resumen agrupado? */
+  holds(source: string): boolean;
 }
 
 const HELP = `Escríbeme o mándame una nota de voz. También:
@@ -26,6 +30,10 @@ const HELP = `Escríbeme o mándame una nota de voz. También:
 /tasks — objetivos y tareas en marcha
 /schedule — lo programado (o «/schedule cada lunes a las 9 recuérdame…»)
 /report — informe de las últimas 24 h
+/buenosdias — agenda, prioridades y proyectos
+/cerebro — lo que sé de tu empresa y qué falta
+/perfil — lo que sé de ti
+/proyectos — tus proyectos
 /autopilot — piloto automático (on, off o ahora)
 /agents — el equipo de agentes
 /models — modelos de IA y gasto
@@ -33,7 +41,7 @@ const HELP = `Escríbeme o mándame una nota de voz. También:
 /help — esta ayuda`;
 
 const ALIAS: Record<string, string> = {
-  start: 'help', ayuda: 'help', estado: 'status', agentes: 'agents', modelos: 'models', tareas: 'tasks', programar: 'schedule', horario: 'schedule', informe: 'report', piloto: 'autopilot', pausa: 'pause', reanudar: 'resume',
+  start: 'help', ayuda: 'help', estado: 'status', agentes: 'agents', modelos: 'models', tareas: 'tasks', programar: 'schedule', horario: 'schedule', informe: 'report', piloto: 'autopilot', pausa: 'pause', reanudar: 'resume', buenos_dias: 'buenosdias', buenos: 'buenosdias', brain: 'cerebro', yo: 'perfil', projects: 'proyectos',
 };
 const TASK: Record<string, string> = { planning: 'planificando', running: 'en marcha', reviewing: 'en revisión', done: 'terminada', failed: 'con fallo', cancelled: 'detenida' };
 
@@ -42,6 +50,7 @@ export function createRemoteHub(j: () => Jarvis): RemoteHub {
   // Lo de casa no se detalla fuera de la app.
   const title = (t: { title: string; division: string }) => (t.division === 'home' || t.division === 'both' ? 'Una tarea de casa' : t.title);
 
+  const ask = async (q: string) => (await j().askBrain(q, 'telegram'))?.text;
   const run: Record<string, (arg: string) => string | Promise<string>> = {
     help: () => HELP,
     status: () => {
@@ -92,6 +101,14 @@ export function createRemoteHub(j: () => Jarvis): RemoteHub {
       }
     },
     report: () => j().autopilot.report(),
+    buenosdias: () => j().routines.build('buenos_dias', OWNER, { calendar: j().connectors.isEnabled('google'), email: j().connectors.isEnabled('google') }),
+    cerebro: async () => {
+      const o = j().brain.overview();
+      const n = o.byModule;
+      return [`🧠 Tengo ${o.total} datos tuyos`, `Proyectos ${n.project} · Clientes ${n.client} · Empresa ${n.business} · Objetivos ${n.goal} · Decisiones y avances ${n.timeline}`, ...(o.conflicts.length ? [`⚠️ ${o.conflicts.length} contradicción(es)`] : []), ...(o.suggestions.length ? ['', ...o.suggestions.map((s) => `• ${s}`)] : []), '', 'Háblame normal: «He conseguido un nuevo cliente: …», «Recuerda que…», «¿Qué te dije sobre…?»'].join('\n');
+    },
+    perfil: async () => (await ask('qué sabes sobre mí')) ?? 'Todavía no sé nada de ti.',
+    proyectos: async () => (await ask('mis proyectos')) ?? 'No tengo ningún proyecto guardado.',
     autopilot: async (arg) => {
       const p = j().autopilot;
       if (/^(on|encender|enciende|activar|activa)$/i.test(arg)) p.configure(OWNER, { enabled: true });
@@ -137,5 +154,7 @@ export function createRemoteHub(j: () => Jarvis): RemoteHub {
     },
     wants: (t) => j().notify.wants(t, 'telegram'),
     transcribe: (audio) => j().transcriber.transcribe(audio),
+    holds: (s) => j().digest.holds(s),
+    see: async (image, mediaType, question) => (await j().vision.analyze(OWNER, { data: Buffer.from(image).toString('base64'), mediaType: mediaType as 'image/jpeg', question })).text,
   };
 }

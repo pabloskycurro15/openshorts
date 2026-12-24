@@ -103,12 +103,16 @@ export class ToolRegistry {
   private inflight = new Set<string>();
   /** Barrera entre divisiones: devuelve el motivo si el principal no puede usar la herramienta. */
   guard: (principal: Principal, tool: ToolDefinition) => string | null = () => null;
+  /** Tope de nivel que el usuario ha puesto a un agente (ver agents/levels.ts). */
+  cap: (principal: Principal, tool: ToolDefinition) => { deny?: string; ask?: string } = () => ({});
   /** ¿Los datos del hogar deben quedarse fuera del nivel gratuito de Google? (ver ai/loop.ts) */
   homePrivate: () => boolean = () => false;
   /** ¿Esta llamada mueve datos del hogar que no deben pasar por un modelo gratuito? */
   isPrivateCall(name: string, input: unknown): boolean {
+    const a = (input ?? {}) as { division?: unknown; space?: unknown; includePersonal?: unknown; includePrivate?: unknown };
+    // Lo privado del usuario y sus cuentas tampoco pasan por un modelo gratuito que entrene con ello.
+    if ((name.startsWith('memory.') && a.includePersonal === true) || (name.startsWith('brain.') && a.includePrivate === true) || name.startsWith('finance.')) return true;
     if (!this.homePrivate()) return false;
-    const a = (input ?? {}) as { division?: unknown; space?: unknown };
     return this.tools.get(name)?.space === 'home' || (name.startsWith('tasks.') && a.division !== 'pf') || (name.startsWith('memory.') && a.space === 'home');
   }
   /** Verifica el PIN del adulto responsable (lanza si no es válido). Sin configurar, nada sensible se aprueba. */
@@ -145,6 +149,7 @@ export class ToolRegistry {
   }
 
   /** Busca una herramienta por nombre (para adaptadores de IA que necesitan su esquema). */
+  all(): ToolDefinition[] { return [...this.tools.values()]; }
   get(name: string): ToolDefinition | undefined {
     return this.tools.get(name);
   }
@@ -157,6 +162,8 @@ export class ToolRegistry {
 
     const barrier = tool.userOnly && principal.kind !== 'user' ? 'Solo el usuario puede hacerlo desde la interfaz' : this.guard(principal, tool);
     if (barrier) return this.finish(principal, name, null, { status: 'denied', reason: barrier });
+    const cap = this.cap(principal, tool);
+    if (cap.deny) return this.finish(principal, name, null, { status: 'denied', reason: cap.deny });
 
     const parsed = tool.parameters.safeParse(rawArgs ?? {});
     if (!parsed.success) {
@@ -176,6 +183,7 @@ export class ToolRegistry {
     const adult = tool.adult?.(args) ?? false;
     if (adult) return this.requestApproval(principal, tool, args, scopes, 'Acción sensible del hogar: la autoriza un adulto responsable con su PIN', opts.context, true);
     if (verdict.decision === 'ask') return this.requestApproval(principal, tool, args, scopes, verdict.reason, opts.context);
+    if (cap.ask) return this.requestApproval(principal, tool, args, scopes, cap.ask, opts.context);
     return this.run(principal, tool, args, signal, opts.context);
   }
 
@@ -303,7 +311,7 @@ export class ToolRegistry {
       target: name,
       outcome,
       // Datos del hogar (alergias, gastos, agenda…): en la auditoría solo constan los campos, no su contenido.
-      details: { args: this.tools.get(name)?.space === 'home' && args && typeof args === 'object' ? { campos: Object.keys(args) } : args, ...(result.status === 'ok' ? {} : result) },
+      details: { args: (this.tools.get(name)?.space === 'home' || /^(brain|finance)\./.test(name)) && args && typeof args === 'object' ? { campos: Object.keys(args) } : args, ...(result.status === 'ok' ? {} : result) },
     });
     this.bus.emit('tool.invoked', { tool: name, principal, outcome: result.status });
     return result;

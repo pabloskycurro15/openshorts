@@ -181,6 +181,8 @@ export class MemoryStore {
       params.push(...o.spaces);
     }
     if (!o.includePersonal) where.push("m.category <> 'personal'");
+    // Lo que ya no vale (Mi cerebro) se consulta en su historial, no se da como actual.
+    where.push("m.lifecycle <> 'historic'");
     if (o.includeSuggested === false) where.push("m.status = 'confirmed'");
     if (o.project) {
       where.push('m.project = ?');

@@ -167,6 +167,13 @@
 - [x] Sala 15 en la Casa 3D, con consultas reales, encargo desde la sala y ficha en Agentes.
 - [ ] Verla con la clave definitiva del usuario y en un Mac real.
 
+## 2026-12-24 — JARVIS 2.0 y Mi cerebro (2.0.0)
+- [x] Mi cerebro completo: datos, conversación, panel, mapa, informes, importar, exportar y borrar.
+- [x] Bloqueo, passkeys, palmada y estados centrales.
+- [x] Ocho agentes, niveles de permiso, autoevaluación, vigilancia y recuperación.
+- [ ] Touch ID, la palmada con un micrófono de verdad y la app 2.0 en un Mac real.
+- [ ] Visión, Constructor y los demás agentes nuevos con una IA real.
+
 ## Decisiones tomadas por el usuario
 - En Navidad cambia a un portátil Mac con M5: preparar la versión de Mac sin borrar nada.
 - Añadir Adobe Express, Spotify, YouTube (publicar vídeos que haga JARVIS, con programas instalables) y mensajes

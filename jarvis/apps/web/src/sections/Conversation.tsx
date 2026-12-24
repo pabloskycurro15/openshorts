@@ -4,6 +4,7 @@ import { useVoice } from '../voice/VoiceProvider';
 import { ModelSwitch, modelShortName } from '../components/ModelSwitch';
 import type { AiStatus, ChatEvent, ChatMessageView, ConversationSummary, RiskLevel } from '@jarvis/shared';
 import { Badge, Button, ErrorNote, Meter } from '../components/ui';
+import { ImageAsk } from '../components/ImageAsk';
 import { Markdown } from '../components/Markdown';
 import { core, formatUsd } from '../lib/api';
 import { useConnection } from '../lib/connection';
@@ -65,18 +66,13 @@ function ToolChip({ item, onDecide }: { item: Extract<Item, { kind: 'tool' }>; o
   );
 }
 
+/** Sin clave de IA se puede hablar con Mi cerebro; para lo demás hace falta una. */
 function NotConfigured({ goSettings }: { goSettings: () => void }) {
   return (
-    <div className="mx-auto mt-10 max-w-md panel p-6 text-center">
-      <KeyRound size={28} className="mx-auto text-accent" aria-hidden />
-      <h2 className="mt-3 font-display text-sm tracking-[0.2em] uppercase">Cerebro sin configurar</h2>
-      <p className="mt-2 text-sm text-muted">Para conversar, JARVIS necesita al menos una clave: Anthropic (Claude), OpenAI (GPT) o Google (Gemini, con nivel gratis). Se guardan cifradas en tu equipo.</p>
-      <ol className="mt-4 list-decimal space-y-1 pl-5 text-left text-sm text-muted">
-        <li>Carga crédito en <a className="text-accent-soft underline" href="https://platform.claude.com/settings/billing" target="_blank" rel="noreferrer">platform.claude.com</a> (sin recarga automática).</li>
-        <li>Crea una clave en <a className="text-accent-soft underline" href="https://platform.claude.com/settings/keys" target="_blank" rel="noreferrer">API Keys</a>.</li>
-        <li>Pégala en Configuración → Cerebro IA.</li>
-      </ol>
-      <div className="mt-5"><Button tone="accent" onClick={goSettings}>Ir a Configuración</Button></div>
+    <div className="m-3 flex flex-wrap items-center gap-3 rounded-xl border border-accent/40 bg-accent/8 p-3">
+      <KeyRound size={18} className="text-accent" aria-hidden />
+      <p className="min-w-0 flex-1 text-sm text-muted"><strong className="block text-ink">Falta la clave de IA</strong>Ya puedes guardar y preguntar recuerdos de Mi cerebro. Para todo lo demás, añade una clave de Anthropic, OpenAI o Google.</p>
+      <Button tone="accent" onClick={goSettings}>Ir a Configuración</Button>
     </div>
   );
 }
@@ -263,8 +259,6 @@ export function ConversationSection({ navigate }: { navigate: (id: string) => vo
     }
   };
 
-  if (status && !status.configured) return <NotConfigured goSettings={() => navigate('configuracion')} />;
-
   const sidebar = (
     <div className="flex h-full flex-col">
       <Button tone="accent" onClick={() => open(null)}><MessageSquarePlus size={15} aria-hidden /> Nueva conversación</Button>
@@ -324,6 +318,7 @@ export function ConversationSection({ navigate }: { navigate: (id: string) => vo
             </div>
           )}
         </header>
+        {status && !status.configured && <NotConfigured goSettings={() => navigate('configuracion')} />}
 
         <div className="flex-1 overflow-y-auto px-4 py-4" aria-live="polite">
           {!items.length && (
@@ -374,6 +369,7 @@ export function ConversationSection({ navigate }: { navigate: (id: string) => vo
           <textarea id="chat-input" rows={1} value={input} onChange={(e) => setInput(e.target.value)} onKeyDown={onKey}
             placeholder="Escribe a JARVIS…  (Intro para enviar, Mayús+Intro para salto de línea)" maxLength={20000}
             className="max-h-40 min-h-[42px] flex-1 resize-y rounded-xl border border-navy-600 bg-navy-900 px-3 py-2.5 text-sm text-ink outline-none placeholder:text-dim focus:border-accent" />
+          {!busy && <ImageAsk onUse={setInput} />}
           {voice.recognitionSupported && !busy && (
             <button type="button" onClick={() => void talk()} disabled={status?.blocked}
               aria-pressed={voice.listening} aria-label={voice.listening ? 'Terminar de hablar' : 'Hablar con JARVIS'}

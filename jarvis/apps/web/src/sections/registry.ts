@@ -1,5 +1,5 @@
 import {
-  Activity, Armchair, Bot, Brain, Building2, Cable, FlaskConical, FolderKanban, History, Home, ListChecks,
+  Activity, Armchair, Bot, Brain, BrainCircuit, Building2, Cable, FlaskConical, FolderKanban, History, Home, ListChecks,
   MessageSquare, Bell, Compass, Settings, ShieldCheck, TerminalSquare, Workflow, type LucideIcon,
 } from 'lucide-react';
 
@@ -14,10 +14,11 @@ export interface SectionDef {
   planned?: string[];
 }
 
-/** Las 15 secciones del documento de requisitos, en su orden, más Casa 3D, Hogar (Jarvis Home) y Piloto automático. */
+/** Las 15 secciones del documento de requisitos, en su orden, más Mi cerebro, Casa 3D, Hogar (Jarvis Home) y Piloto automático. */
 export const SECTIONS: SectionDef[] = [
   { id: 'inicio', label: 'Inicio', icon: Home, phase: 2, summary: 'Núcleo, estado del sistema y resumen.' },
   { id: 'conversacion', label: 'Conversación', icon: MessageSquare, phase: 3, summary: 'Habla o escribe a JARVIS.' },
+  { id: 'cerebro', label: 'Mi cerebro', icon: BrainCircuit, phase: 14, summary: 'Tu segundo cerebro: perfil, empresa, proyectos, clientes, cuentas y objetivos.' },
   { id: 'casa', label: 'Casa 3D', icon: Building2, phase: 13, summary: 'La casa de la empresa: una sala por agente, con su trabajo en directo.' },
   { id: 'tareas', label: 'Centro de tareas', icon: ListChecks, phase: 7, summary: 'Objetivos que reparte el equipo de agentes.' },
   { id: 'hogar', label: 'Hogar', icon: Armchair, phase: 12, summary: 'Jarvis Home: casa, compras, cocina, familia y cuentas.' },
@@ -37,6 +38,6 @@ export const SECTIONS: SectionDef[] = [
 ];
 
 /** Última fase completada y verificada. */
-export const CURRENT_PHASE = 13;
+export const CURRENT_PHASE = 14;
 
 export const sectionById = (id: string) => SECTIONS.find((s) => s.id === id);

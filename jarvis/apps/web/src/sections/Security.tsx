@@ -5,6 +5,7 @@ import { Badge, Button, Empty, ErrorNote, Panel } from '../components/ui';
 import { useConnection, useCoreData } from '../lib/connection';
 import { core } from '../lib/api';
 import { PRINCIPAL_LABEL, RISK_LABEL, levelText, timeAgo } from '../lib/labels';
+import { LockPanels } from '../components/LockPanels';
 import { DevicesPanel } from '../components/DevicesPanel';
 import { AlertsPanel } from '../components/MaintenancePanels';
 
@@ -119,13 +120,15 @@ export function SecuritySection() {
         </div>
       </Panel>
 
+      <LockPanels />
+
       <AlertsPanel />
 
       <DevicesPanel />
 
       <Panel title="Sensores y privacidad" icon={Eye}>
         <ul className="space-y-2 text-sm">
-          {[['Micrófono', 'Solo al pulsarlo · indicador rojo · auditado'], ['Cámara', 'Desactivada · sin uso previsto aún'], ['Análisis de pantalla', 'Desactivado · Fase 5, con indicador visible']].map(([k, v]) => (
+          {[['Micrófono', 'Al pulsarlo, con «Jarvis» o con la palmada si los activas · indicador visible'], ['Cámara', 'Desactivada · sin uso previsto aún'], ['Análisis de pantalla', 'Desactivado · Fase 5, con indicador visible']].map(([k, v]) => (
             <li key={k} className="flex items-center justify-between"><span className="text-muted">{k}</span><Badge>{v}</Badge></li>
           ))}
         </ul>

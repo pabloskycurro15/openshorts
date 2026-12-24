@@ -197,7 +197,7 @@ describe('Diagnóstico, mantenimiento y actualizaciones', () => {
     const { j } = await make();
     j.vault.set('ai.anthropic.apiKey', 'sk-ant-api03-SECRETO-00000000000000');
     const r = runDiagnostics(j);
-    expect(r.checks.map((c) => c.id)).toEqual(['db', 'audit', 'vault', 'modules', 'disk', 'ai', 'connectors', 'automations', 'backup', 'security', 'remote', 'runtime']);
+    expect(r.checks.map((c) => c.id)).toEqual(['db', 'audit', 'vault', 'modules', 'disk', 'ai', 'connectors', 'automations', 'backup', 'security', 'remote', 'lock', 'apps', 'runtime']);
     expect(r.checks.find((c) => c.id === 'db')!.status).toBe('ok');
     expect(r.checks.find((c) => c.id === 'backup')!.status).toBe('warn');
     expect(JSON.stringify(r)).not.toContain('SECRETO');
@@ -226,7 +226,7 @@ describe('Diagnóstico, mantenimiento y actualizaciones', () => {
     expect(b).toMatchObject({ verified: true });
     expect((await app.inject({ url: '/api/backups', headers: auth })).json()).toMatchObject({ hasPassphrase: true, backups: [{ id: b.id }] });
     expect(JSON.stringify((await app.inject({ url: '/api/backups', headers: auth })).json())).not.toContain(PASS);
-    expect((await app.inject({ url: '/api/diagnostics', headers: auth })).json().checks.length).toBe(12);
+    expect((await app.inject({ url: '/api/diagnostics', headers: auth })).json().checks.length).toBe(14);
     expect((await app.inject({ url: '/api/security/alerts', headers: auth })).json()).toMatchObject({ autoLockdown: true });
     await app.close();
   });

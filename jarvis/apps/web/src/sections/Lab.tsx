@@ -1,17 +1,16 @@
 import { useState } from 'react';
 import { FlaskConical } from 'lucide-react';
-import type { AssistantState } from '@jarvis/shared';
 import { AICore } from '../components/AICore';
 import { Badge, Panel } from '../components/ui';
 import { ACCENTS, useSettings } from '../lib/settings';
-import { STATE_LABEL } from '../lib/labels';
+import { STATE_LABEL, type CoreVisual } from '../lib/labels';
 
-const STATES = Object.keys(STATE_LABEL) as AssistantState[];
+const STATES = Object.keys(STATE_LABEL) as CoreVisual[];
 
 /** Vista previa local de los estados del núcleo. No cambia el estado real de JARVIS. */
 export function LabSection() {
   const { appearance } = useSettings();
-  const [state, setState] = useState<AssistantState>('thinking');
+  const [state, setState] = useState<CoreVisual>('thinking');
   return (
     <div className="mx-auto grid grid-cols-1 max-w-6xl gap-4 lg:grid-cols-[1.4fr_1fr]">
       <Panel title="Simulador del núcleo visual" icon={FlaskConical} actions={<Badge tone="accent">Vista previa</Badge>}>

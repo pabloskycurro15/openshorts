@@ -8,7 +8,8 @@ const KEY = 'notify.settings';
 export function notifyType(source: string): NotifyType {
   const s = source.split(':')[0]!;
   if (s === 'automation' || s === 'autopilot' || s === 'report' || s === 'security') return s;
-  if (s === 'backup') return 'security';
+  if (s === 'digest') return 'report';
+  if (s === 'backup' || s === 'watch') return 'security';
   return s === 'hogar' ? 'home' : 'other';
 }
 

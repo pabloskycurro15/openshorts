@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
-import { TASK_STATE_OF, type AgentHistoryEntry, type AgentInfo, type ChatEvent, type Principal, type SubtaskLogEntry, type SubtaskStatus, type SubtaskView, type TaskDivision, type TaskPriority, type TaskState, type TaskStatus, type TaskView } from '@jarvis/shared';
+import { TASK_STATE_OF, type AgentHistoryEntry, type AgentInfo, type ChatEvent, type PermissionLevel, type Principal, type SubtaskLogEntry, type SubtaskStatus, type SubtaskView, type TaskDivision, type TaskEvaluation, type TaskPriority, type TaskState, type TaskStatus, type TaskView } from '@jarvis/shared';
 import type { Database } from '../storage/db';
 import type { EventBus } from '../kernel/events';
 import type { Logger } from '../kernel/logger';
@@ -11,6 +11,8 @@ import { ProviderError, type ChatMessage } from '../ai/provider';
 import { AGENTS, COORDINATOR_ID, agentDef, allowsTool, isMain, type AgentDef } from './definitions';
 import { classifyDivision } from './division';
 import { recordState } from './board';
+import { evaluateTask } from './evaluation';
+import { levelGate, naturalLevel } from './levels';
 import { NO_PRIVATE_MODEL } from '../home/access';
 import { PresenceTracker } from './presence';
 
@@ -51,7 +53,7 @@ export function extractJson(text: string): unknown {
   return JSON.parse(src.slice(start, end + 1));
 }
 
-type TaskRow = { kind: 'goal' | 'item'; division: TaskDivision; priority: TaskPriority; review: string | null; id: string; title: string; goal: string; status: TaskStatus; result: string | null; error: string | null; cost_usd: number; created_at: string; updated_at: string; finished_at: string | null };
+type TaskRow = { kind: 'goal' | 'item'; division: TaskDivision; priority: TaskPriority; review: string | null; evaluation: string | null; id: string; title: string; goal: string; status: TaskStatus; result: string | null; error: string | null; cost_usd: number; created_at: string; updated_at: string; finished_at: string | null };
 type SubRow = { id: string; task_id: string; idx: number; agent_id: string; title: string; instructions: string; status: SubtaskStatus; result: string | null; error: string | null; model: string | null; cost_usd: number; log: string; started_at: string | null; finished_at: string | null; depends: string; revisions: number };
 
 const toSub = (r: SubRow): SubtaskView => ({
@@ -104,10 +106,13 @@ export class TaskManager {
   /** Estado de Jarvis Home (lo inyecta la app). Desactivado, el equipo es exactamente el de antes. */
   home: { active: () => boolean; allowFreeModels: () => boolean } = { active: () => false, allowFreeModels: () => false };
 
-  private settingsOf(id: string): { enabled: boolean; instructions: string; model: string } {
-    const r = this.db.prepare('SELECT enabled, instructions, model FROM agent_settings WHERE agent_id = ?').get(id) as { enabled: number; instructions: string; model: string } | undefined;
-    return { enabled: r ? !!r.enabled : true, instructions: r?.instructions ?? '', model: r?.model ?? '' };
+  private settingsOf(id: string): { enabled: boolean; instructions: string; model: string; level: PermissionLevel | null } {
+    const r = this.db.prepare('SELECT enabled, instructions, model, level FROM agent_settings WHERE agent_id = ?').get(id) as { enabled: number; instructions: string; model: string; level: PermissionLevel | null } | undefined;
+    return { enabled: r ? !!r.enabled : true, instructions: r?.instructions ?? '', model: r?.model ?? '', level: r?.level ?? null };
   }
+
+  /** Tope de nivel puesto por el usuario (lo consulta ToolRegistry en cada llamada). */
+  cap = (p: Principal, tool: Parameters<typeof levelGate>[1]) => (p.kind === 'agent' ? levelGate(this.settingsOf(p.id).level, tool) : {});
 
   isEnabled(id: string): boolean {
     return this.settingsOf(id).enabled;
@@ -130,15 +135,15 @@ export class TaskManager {
   }
 
   /** Configura un agente (solo el usuario): activar, instrucciones extra y modelo preferido. Sus herramientas y permisos no cambian. */
-  configure(by: Principal, id: string, patch: { enabled?: boolean; instructions?: string; model?: string }): void {
+  configure(by: Principal, id: string, patch: { enabled?: boolean; instructions?: string; model?: string; level?: PermissionLevel | null }): void {
     if (by.kind !== 'user') throw new Error('Solo el usuario configura los agentes');
     if (!AGENTS.some((a) => a.id === id)) throw new Error('Agente desconocido');
     if (patch.model && !this.ai.status().models.some((m) => m.id === patch.model)) throw new Error('Modelo desconocido');
     const cur = this.settingsOf(id);
-    const next = { enabled: patch.enabled ?? cur.enabled, instructions: (patch.instructions ?? cur.instructions).trim(), model: patch.model ?? cur.model };
-    this.db.prepare(`INSERT INTO agent_settings (agent_id, enabled, instructions, model) VALUES (?, ?, ?, ?)
-      ON CONFLICT(agent_id) DO UPDATE SET enabled = excluded.enabled, instructions = excluded.instructions, model = excluded.model`)
-      .run(id, next.enabled ? 1 : 0, next.instructions, next.model);
+    const next = { enabled: patch.enabled ?? cur.enabled, instructions: (patch.instructions ?? cur.instructions).trim(), model: patch.model ?? cur.model, level: patch.level === undefined ? cur.level : patch.level };
+    this.db.prepare(`INSERT INTO agent_settings (agent_id, enabled, instructions, model, level) VALUES (?, ?, ?, ?, ?)
+      ON CONFLICT(agent_id) DO UPDATE SET enabled = excluded.enabled, instructions = excluded.instructions, model = excluded.model, level = excluded.level`)
+      .run(id, next.enabled ? 1 : 0, next.instructions, next.model, next.level);
   }
 
   /** Definición efectiva: la base + las instrucciones extra del usuario. */
@@ -169,18 +174,20 @@ export class TaskManager {
     const by = new Map(stats.map((s) => [s.agent_id, s]));
     const grants = this.permissions.listGrants();
     const presence = this.presence.all();
+    const registered = this.loopDeps.tools.all();
     return AGENTS.map((a) => {
       const s = by.get(a.id);
       const cfg = this.settingsOf(a.id);
       const needs = this.needs(a);
       const needsSetup = needs !== null;
+      const natural = naturalLevel(a, registered, grants.filter((g) => g.principal.kind === 'agent' && g.principal.id === a.id));
       return {
         division: a.division ?? 'core', main: isMain(a.id), presence: presence.get(a.id)?.presence ?? 'available',
         id: a.id, name: a.name, description: a.description, tools: a.tools, tier: a.tier, enabled: cfg.enabled,
         availableNote: needs ?? a.availableNote ?? null,
         stats: { subtasks: s?.n ?? 0, done: s?.done ?? 0, failed: s?.failed ?? 0, costUsd: s?.cost ?? 0, active: s?.active ?? 0 },
         grants: grants.filter((g) => g.principal.kind === 'agent' && g.principal.id === a.id).map((g) => g.scope),
-        role: a.role ?? null, model: cfg.model, instructions: cfg.instructions, requires: a.requires ?? null,
+        level: cfg.level && cfg.level < natural ? cfg.level : natural, levelCapped: cfg.level !== null, role: a.role ?? null, model: cfg.model, instructions: cfg.instructions, requires: a.requires ?? null,
         status: !cfg.enabled ? 'disabled' : needsSetup ? 'needs_setup' : (s?.active ?? 0) > 0 ? 'busy' : 'idle',
       };
     });
@@ -252,10 +259,12 @@ export class TaskManager {
 
   private spent(id: string): number { return this.ai.budget.spentBy(`tarea:${id}`); }
 
+  private limitOf(id: string): number {
+    return (this.db.prepare('SELECT budget_usd FROM tasks WHERE id = ?').get(id) as { budget_usd: number | null } | undefined)?.budget_usd ?? this.ai.budget.getSettings().taskLimitUsd;
+  }
   /** Motivo si la tarea ya ha gastado su tope (el suyo o el general de Configuración). */
   private overLimit(id: string): string | null {
-    const own = (this.db.prepare('SELECT budget_usd FROM tasks WHERE id = ?').get(id) as { budget_usd: number | null } | undefined)?.budget_usd;
-    const limit = own ?? this.ai.budget.getSettings().taskLimitUsd;
+    const limit = this.limitOf(id);
     return this.spent(id) >= limit ? `La tarea ha llegado a su tope de ${limit.toFixed(2)} $` : null;
   }
 
@@ -531,6 +540,8 @@ Responde SOLO con JSON: {"verdict":"approved"|"needs_changes","issues":["…"],"
   private finish(id: string, status: TaskStatus, result: string | null, error: string | null) {
     const now = new Date().toISOString();
     this.db.prepare('UPDATE tasks SET status = ?, result = ?, error = ?, updated_at = ?, finished_at = ? WHERE id = ?').run(status, result, error, now, now, id);
+    const t = status === 'cancelled' ? undefined : this.get(id);
+    if (t) this.db.prepare('UPDATE tasks SET evaluation = ? WHERE id = ?').run(JSON.stringify(evaluateTask(t, { limitUsd: this.limitOf(id) })), id);
     this.changed(id);
   }
 
@@ -565,7 +576,7 @@ Responde SOLO con JSON: {"verdict":"approved"|"needs_changes","issues":["…"],"
     const subtasks = this.subs(r.id);
     return {
       id: r.id, title: r.title, goal: r.goal, status: r.status, result: r.result, error: r.error, costUsd: r.cost_usd, createdAt: r.created_at, updatedAt: r.updated_at, finishedAt: r.finished_at, subtasks,
-      state: this.stateOf(r.id)!, division: r.division, priority: r.priority, review: r.review, resumable: !live && (r.status === 'failed' || r.status === 'cancelled' || (r.status === 'done' && subtasks.some((x) => x.status === 'failed'))),
+      state: this.stateOf(r.id)!, division: r.division, priority: r.priority, review: r.review, evaluation: r.evaluation ? JSON.parse(r.evaluation) as TaskEvaluation : null, resumable: !live && (r.status === 'failed' || r.status === 'cancelled' || (r.status === 'done' && subtasks.some((x) => x.status === 'failed'))),
     };
   }
 }

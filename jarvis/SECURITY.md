@@ -203,11 +203,26 @@ El logger censura campos `token`, `apiKey`, `password`, `secret` y la cabecera `
 - IA de los agentes (1.7.0): la clave del proveedor se queda en JARVIS y no llega a sus procesos. Lo que redactan viaja al
   proveedor elegido; con Gemini gratis, Google puede usarlo, y la pantalla lo avisa. El gasto queda registrado por agente.
 
+### Bloqueo, palmada y Mi cerebro (2.0.0)
+- El bloqueo está apagado hasta que el usuario crea su PIN (6 a 12 cifras) o contraseña (8 o más). Se guarda su hash con sal.
+- Con bloqueo, tener el token no basta: cada ventana necesita su sesión. Sin ella, la API responde 423 y el WebSocket se cierra.
+- Huella y cara: WebAuthn. A JARVIS solo llegan una clave pública y una firma; el dato biométrico no sale del dispositivo. En
+  el Mac se usa Touch ID del sistema. Si el dispositivo no lo tiene, se dice y queda el PIN.
+- A partir del quinto fallo hay que esperar 1, 2, 4… hasta 60 minutos, también tras reiniciar.
+- La palmada solo lleva de reposo a la pantalla de desbloqueo. La máquina de estados no tiene ningún paso de un sonido a
+  «preparado». No se graba ni se envía audio; se registra la hora.
+- Olvido del PIN: solo desde el propio equipo, arrancando con `JARVIS_RESET_LOCK=1`. El bloqueo protege la app, no los
+  archivos: quien use tu sesión del Mac podría leerlos. Para eso están la contraseña del Mac y FileVault.
+- Lo que JARVIS hace solo (automatizaciones, avisos, Telegram autorizado) sigue con la pantalla bloqueada.
+- Mi cerebro: lo privado no llega a ninguna IA sin confirmarlo cada vez. Las IAs pueden leer lo demás y proponer datos, que
+  quedan por aclarar; no pueden cambiar ni borrar. Cada lectura queda apuntada. No guarda contraseñas ni claves.
+- La exportación de Mi cerebro no va cifrada. Las copias de seguridad, sí.
+- Visión no usa Gemini gratis y no guarda las imágenes. Constructor trabaja sobre una copia y aplicar los cambios es del usuario.
+
 ## Pendiente (con fase prevista)
 | Medida | Fase |
 |---|---|
 | Clave maestra en iOS (Keychain) | 10 |
-| Panel de emergencia en la interfaz (la API ya existe) | 2 |
 
 ## Normas para desarrolladores
 - Nunca incluir claves en el código ni en `.env` versionados.

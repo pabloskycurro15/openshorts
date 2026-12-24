@@ -25,6 +25,9 @@ export function monthStart(now = new Date()): string {
 export class Budget {
   constructor(private db: Database) {}
 
+  /** Aviso al cruzar el 80 % y el 100 % (una vez por mes y umbral). */
+  onAlert: (percent: 80 | 100, spent: number, limit: number) => void = () => {};
+
   getSettings(): AiSettings {
     const raw = getSetting(this.db, KEY);
     if (!raw) return { ...DEFAULT_AI_SETTINGS };
@@ -46,6 +49,14 @@ export class Budget {
          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       )
       .run(new Date().toISOString(), entry.conversationId, entry.provider, entry.model, u.inputTokens, u.outputTokens, u.cacheReadTokens, u.cacheWriteTokens, entry.costUsd);
+    const b = this.state();
+    const level = b.blocked ? 100 : b.warn ? 80 : 0;
+    if (!level) return;
+    const month = monthStart().slice(0, 7);
+    const [m, last] = (getSetting(this.db, 'ai.budget.alerted') ?? ':').split(':');
+    if (m === month && Number(last) >= level) return;
+    setSetting(this.db, 'ai.budget.alerted', `${month}:${level}`);
+    this.onAlert(level, b.spent, b.limit);
   }
 
   monthSpend(now = new Date()): number {

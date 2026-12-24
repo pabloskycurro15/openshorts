@@ -9,6 +9,7 @@ import type { ToolDescriptor } from '@jarvis/shared';
 /** Bloques de contenido neutros, independientes del proveedor. */
 export type ContentBlock =
   | { type: 'text'; text: string }
+  | { type: 'image'; mediaType: 'image/png' | 'image/jpeg' | 'image/webp' | 'image/gif'; data: string }
   | { type: 'tool_use'; id: string; name: string; input: unknown }
   | { type: 'tool_result'; toolUseId: string; content: string; isError?: boolean };
 

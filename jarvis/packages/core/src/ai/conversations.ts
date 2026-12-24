@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import type { ChatMessageView, ConversationSummary } from '@jarvis/shared';
 import type { Database } from '../storage/db';
 import type { ChatMessage, ContentBlock } from './provider';
+import { fold } from '../memory/store';
 
 /** Persistencia de conversaciones. Los mensajes son de solo inserción (el historial no se reescribe). */
 export class ConversationStore {
@@ -61,8 +62,17 @@ export class ConversationStore {
     }[];
     return rows.map((r) => {
       const model = r.role === 'assistant' && r.raw ? (JSON.parse(r.raw) as { model?: string }).model : undefined;
-      return { seq: r.seq, role: r.role, content: JSON.parse(r.content) as ContentBlock[], createdAt: r.created_at, ...(model ? { model } : {}) };
+      return { seq: r.seq, role: r.role, content: (JSON.parse(r.content) as ContentBlock[]).filter((b) => b.type !== 'image'), createdAt: r.created_at, ...(model ? { model } : {}) };
     });
+  }
+
+  /** Lo que el usuario escribió sobre un tema (no las preguntas a Mi cerebro ni las respuestas). */
+  said(topic: string, from: string | null, to: string | null, limit = 5): { text: string; at: string }[] {
+    const words = fold(topic).split(/\s+/).filter((w) => w.length > 2);
+    if (!words.length) return [];
+    return (this.db.prepare("SELECT content, created_at FROM messages WHERE role = 'user' AND created_at >= ? AND created_at <= ? ORDER BY seq DESC LIMIT 3000").all(from ?? '', to ?? '9') as { content: string; created_at: string }[])
+      .map((r) => ({ text: (JSON.parse(r.content) as ContentBlock[]).flatMap((b) => (b.type === 'text' ? [b.text] : [])).join(' ').trim(), at: r.created_at }))
+      .filter((m) => m.text && !/\?\s*$|^¿|^qu[eé]\s/i.test(m.text) && words.every((w) => fold(m.text).includes(w))).slice(0, limit);
   }
 
   delete(id: string): boolean {

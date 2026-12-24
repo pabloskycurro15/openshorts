@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react';
 import { KeyRound, Network, Search } from 'lucide-react';
-import type { AgentInfo, HouseAgent } from '@jarvis/shared';
+import { PERMISSION_LEVELS, PERMISSION_LEVEL_LABEL, type AgentInfo, type HouseAgent, type PermissionLevel } from '@jarvis/shared';
 import { Badge, Button, Empty, ErrorNote, Panel } from '../components/ui';
 import { HouseMap } from '../components/HouseMap';
 import { PfAgents } from '../components/PfAgents';
@@ -29,7 +29,7 @@ function Detail({ a, live, onChanged, navigate }: { a: AgentInfo; live?: HouseAg
           <p className="text-sm text-muted">{a.description}</p>
           <div className="mt-2 flex flex-wrap gap-1.5">
             <Badge tone={!a.enabled || live?.needsSetup ? 'muted' : PRESENCE_TONE[a.presence]}>{!a.enabled ? 'Pausado' : live?.needsSetup ? 'Por configurar' : live?.label ?? 'Disponible'}</Badge>
-            <Badge>{DIVISION_LABEL[a.division]}</Badge><Badge>{TIER[a.tier]}</Badge>{a.availableNote && <Badge tone="warn">{a.availableNote}</Badge>}
+            <Badge>{DIVISION_LABEL[a.division]}</Badge><Badge>{TIER[a.tier]}</Badge><Badge tone={a.levelCapped ? 'accent' : 'muted'}>{PERMISSION_LEVEL_LABEL[a.level]}</Badge>{a.availableNote && <Badge tone="warn">{a.availableNote}</Badge>}
           </div>
           {live?.activity && <p className="mt-2 text-sm text-ink">{live.activity}</p>}
           {live?.needsSetup && <p className="mt-2 text-sm text-warn">{live.needsSetup}</p>}
@@ -59,21 +59,22 @@ function Detail({ a, live, onChanged, navigate }: { a: AgentInfo; live?: HouseAg
   );
 }
 
-/** Instrucciones propias y modelo preferido de un agente. No cambia sus herramientas ni sus permisos. */
+/** Instrucciones propias, modelo preferido y tope de permisos de un agente. Nunca le da permisos nuevos. */
 function Config({ a, onSaved }: { a: AgentInfo; onSaved: () => void }) {
   const { data: ai } = useCoreData(() => core.aiStatus(), [], 60_000);
   const [text, setText] = useState(a.instructions);
   const [model, setModel] = useState(a.model);
+  const [level, setLevel] = useState<PermissionLevel | null>(a.levelCapped ? a.level : null);
   const [note, setNote] = useState<{ ok: boolean; text: string } | null>(null);
   const on = new Set<string>(ai?.providers.filter((p) => p.configured).map((p) => p.id));
   const models = (ai?.models ?? []).filter((m) => !ai?.settings.disabledModels.includes(m.id));
   const save = async (e: FormEvent) => {
     e.preventDefault();
-    try { await core.configureAgent(a.id, { instructions: text, model }); setNote({ ok: true, text: 'Guardado. Se usa desde su próximo trabajo.' }); onSaved(); } catch (err) { setNote({ ok: false, text: (err as Error).message }); }
+    try { await core.configureAgent(a.id, { instructions: text, model, level }); setNote({ ok: true, text: 'Guardado. Se usa desde su próximo trabajo.' }); onSaved(); } catch (err) { setNote({ ok: false, text: (err as Error).message }); }
   };
   return (
     <details className="mt-4 border-t border-navy-700 pt-3">
-      <summary className="cursor-pointer text-sm text-accent-soft">Personalizar{(a.instructions || a.model) && ' (con cambios tuyos)'}</summary>
+      <summary className="cursor-pointer text-sm text-accent-soft">Personalizar{(a.instructions || a.model || a.levelCapped) && ' (con cambios tuyos)'}</summary>
       <form onSubmit={save} className="mt-3 space-y-3">
         <label className="block text-xs text-muted">Instrucciones añadidas<textarea rows={4} maxLength={4000} className={`mt-1 ${inputCls}`} value={text} onChange={(e) => setText(e.target.value)} placeholder="Ej.: Responde siempre con una tabla y termina con el siguiente paso." /></label>
         <label className="block max-w-md text-xs text-muted">Modelo preferido<select className={`mt-1 ${inputCls}`} value={model} onChange={(e) => setModel(e.target.value)}>
@@ -81,7 +82,10 @@ function Config({ a, onSaved }: { a: AgentInfo; onSaved: () => void }) {
           {models.map((m) => <option key={m.id} value={m.id}>{m.label}{on.has(m.provider) ? '' : ' (falta la clave)'}</option>)}
           {model && !models.some((m) => m.id === model) && <option value={model}>{model} (no disponible)</option>}
         </select></label>
-        <div className="flex flex-wrap items-center gap-3"><Button type="submit" tone="accent" disabled={text === a.instructions && model === a.model}>Guardar</Button>{note && <span role="status" className={`text-sm ${note.ok ? 'text-ok' : 'text-danger'}`}>{note.text}</span>}</div>
+        <label className="block max-w-md text-xs text-muted">Hasta dónde puede llegar<select className={`mt-1 ${inputCls}`} value={level ?? ''} onChange={(e) => setLevel(e.target.value ? Number(e.target.value) as PermissionLevel : null)}>
+          <option value="">Lo que permiten sus permisos</option>{PERMISSION_LEVELS.map((l) => <option key={l} value={l}>{l}. {PERMISSION_LEVEL_LABEL[l]}</option>)}
+        </select><span className="mt-1 block text-dim">Es un tope: puede quitarle permisos, nunca darle más.</span></label>
+        <div className="flex flex-wrap items-center gap-3"><Button type="submit" tone="accent" disabled={text === a.instructions && model === a.model && level === (a.levelCapped ? a.level : null)}>Guardar</Button>{note && <span role="status" className={`text-sm ${note.ok ? 'text-ok' : 'text-danger'}`}>{note.text}</span>}</div>
       </form>
     </details>
   );

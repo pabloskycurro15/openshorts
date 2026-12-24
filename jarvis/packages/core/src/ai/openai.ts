@@ -33,7 +33,9 @@ export function toOpenAiInput(messages: ChatMessage[]): Item[] {
       continue;
     }
     const text = m.content.filter((b) => b.type === 'text').map((b) => (b as { text: string }).text).join('\n');
-    if (text) out.push({ role: 'user', content: text });
+    const images = m.content.flatMap((b) => (b.type === 'image' ? [{ type: 'input_image', image_url: `data:${b.mediaType};base64,${b.data}` }] : []));
+    if (images.length) out.push({ role: 'user', content: [...images, ...(text ? [{ type: 'input_text', text }] : [])] });
+    else if (text) out.push({ role: 'user', content: text });
     for (const b of m.content) if (b.type === 'tool_result') out.push({ type: 'function_call_output', call_id: b.toolUseId, output: b.isError ? `ERROR: ${b.content}` : b.content });
   }
   return out;

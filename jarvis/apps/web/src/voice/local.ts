@@ -80,11 +80,11 @@ export class WhisperEngine {
 
 export const whisper = new WhisperEngine();
 
-/** Micrófono a 16 kHz mediante AudioWorklet. Devuelve una función para cerrarlo. */
-async function openMic(onChunk: (c: Float32Array) => void): Promise<() => void> {
+/** Micrófono a 16 kHz mediante AudioWorklet. Devuelve una función para cerrarlo. `raw`: sin filtros (para la palmada). */
+export async function openMic(onChunk: (c: Float32Array) => void, raw = false): Promise<() => void> {
   let stream: MediaStream;
   try {
-    stream = await navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
+    stream = await navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1, echoCancellation: !raw, noiseSuppression: !raw, autoGainControl: !raw } });
   } catch {
     throw new RecognitionFailure('not-allowed', 'Permiso de micrófono denegado o sin micrófono.');
   }

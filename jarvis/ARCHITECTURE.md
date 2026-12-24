@@ -74,6 +74,18 @@ jarvis/
     └── ios/             (Fase 10) Capacitor
 ```
 
+## Módulos de la 2.0 (`packages/core/src`)
+| Carpeta | Qué hace |
+|---|---|
+| `brain` | Mi cerebro: datos, frases, conversación y herramientas de solo lectura o propuesta para las IAs |
+| `state`, `security/lock.ts` | Estados centrales y bloqueo (PIN, passkeys, sesiones) |
+| `watch`, `recovery` | Vigilar aplicaciones y recuperar tareas |
+| `planning`, `finance`, `reports` | Planes con dependencias, cuentas e informes con datos reales |
+| `vision`, `builder` | Analizar imágenes y trabajar sobre una copia de un proyecto |
+| `agents/v2-definitions.ts`, `levels.ts`, `evaluation.ts` | Agentes nuevos, niveles de permiso y autoevaluación |
+
+Un agente nuevo es una entrada en las definiciones más sus herramientas en el `ToolRegistry`; el resto no cambia.
+
 ## API (v1)
 
 Todas las rutas salvo `/api/ping` requieren `Authorization: Bearer <token>`.

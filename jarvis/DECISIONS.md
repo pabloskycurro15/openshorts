@@ -377,3 +377,24 @@ Electron. En Node 22 muestra un aviso «experimental» (silenciado); en Node 24 
 - Los dibujos de las paredes son decoración: no llevan cifras.
 - CityPulse (1.9.0) funciona en Internet, no como proceso local. Tiene un edificio detrás, unido por el pasillo, para no mover
   las demás salas. Para ver las consultas de los agentes, estas pasan por JARVIS (`/citypulse/…` en su dirección local).
+
+## ADR-044 · Mi cerebro sobre la memoria que ya había ✅ (petición del usuario)
+- Es la misma tabla de recuerdos, ampliada (categoría, proyecto, estado, privacidad, historial). No hay dos memorias.
+- **SQLite local en vez de Supabase con pgvector.** JARVIS no usa Supabase como base de datos, el plan gratuito está lleno y así
+  los datos personales no salen del equipo. La búsqueda por significado usa el modelo local de la fase 6.
+- Las frases habituales se entienden con reglas locales: funciona sin clave de IA y sin coste. Lo que no encaja sigue a la IA.
+- Antes de cambiar un dato que ya estaba, pregunta. El anterior pasa al histórico.
+- Los datos personales nunca van al repositorio, que es público: se cargan con un archivo aparte.
+
+## ADR-045 · Bloqueo y palmada ✅ (petición del usuario)
+- El bloqueo lo decide el núcleo, no la pantalla: sin sesión, la API no contesta.
+- WebAuthn se ha escrito sin dependencias (ES256 y RS256, contra `node:crypto`), porque solo hace falta esa parte.
+- La palmada necesita la app abierta: en Mac basta con que siga en la barra de menús; en un navegador, la pestaña; en iPhone,
+  la app en pantalla. La interfaz lo dice. Por defecto pide dos palmadas, porque una sola se confunde más.
+
+## ADR-046 · Agentes 2.0 y niveles ✅ (petición del usuario)
+- Se añaden a los que había; ninguno se ha quitado ni sustituido. Finanzas no es PF FINANCE: apunta las cuentas del usuario
+  en Mi cerebro, y PF FINANCE lleva las de los proyectos de la agencia.
+- El nivel (solo lectura, análisis, borradores, con confirmación, automático) es un tope sobre los permisos de siempre: puede
+  quitar, nunca dar.
+- Solo se reintentan solas las tareas con fallos pasajeros, dos veces como mucho.

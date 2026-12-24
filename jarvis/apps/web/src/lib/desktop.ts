@@ -3,6 +3,9 @@ export interface DesktopBridge {
   token: string;
   version: string;
   platform: string;
+  /** Touch ID nativo del Mac: con ask=false solo dice si está disponible. */
+  touchId?: (ask: boolean) => Promise<{ available: boolean; session?: string; error?: string }>;
+  show?: () => Promise<void>;
 }
 
 export function desktop(): DesktopBridge | null {

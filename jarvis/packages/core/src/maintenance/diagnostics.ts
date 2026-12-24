@@ -95,6 +95,8 @@ export function runDiagnostics(j: Jarvis): DiagnosticsReport {
     if (r.mode === 'lan' && !r.listening) return ['error', r.error ?? 'No escucha'];
     return ['ok', r.mode === 'lan' ? `Red local en el puerto ${r.port}${r.publicUrl ? ` · ${r.publicUrl}` : ''}` : `Solo este equipo${r.publicUrl ? ` · ${r.publicUrl}` : ''}`];
   });
+  add('lock', 'Bloqueo de pantalla', () => (j.lock.enabled() ? ['ok', `Activado · se cierra a los ${j.lock.settings().autoLockMin} min`] : [j.remote && j.remote.status().mode !== 'off' ? 'warn' : 'ok', 'Sin PIN: cualquiera con este equipo entra en JARVIS']));
+  add('apps', 'Aplicaciones vigiladas', () => { const l = j.watch.list(); const down = l.filter((t) => t.downSince); return [down.length ? 'error' : 'ok', down.length ? `No funcionan: ${down.map((t) => t.name).join(', ')}` : `${l.length} en vigilancia`]; });
   add('runtime', 'Entorno', () => ['ok', `JARVIS ${j.version} · Node ${process.versions.node}${process.versions.electron ? ` · Electron ${process.versions.electron}` : ''} · ${process.platform} ${process.arch}`]);
   return { generatedAt: new Date().toISOString(), version: j.version, checks };
 }

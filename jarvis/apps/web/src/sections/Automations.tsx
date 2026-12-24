@@ -32,7 +32,16 @@ export function describeTrigger(t: Trigger): string {
 }
 const TRIGGER_ICON: Record<Trigger['type'], typeof Clock> = { daily: CalendarClock, interval: Clock, monthly: CalendarClock, once: CalendarClock, whatsapp: MessageCircle, gmail: Mail, condition: Cpu, manual: Play, webhook: Webhook };
 
+/** Informe con datos reales de JARVIS, sin IA: llega como aviso a la app, al móvil y a Telegram. */
+const routine = (title: string, time: string, days: number[], args: Record<string, unknown>, description: string): { title: string; hint: string; draft: Draft } => ({
+  title, hint: `Sin IA · ${time} · app, móvil y Telegram`, draft: { name: title, description, retries: 1, maxRunsPerDay: 3, trigger: { type: 'daily', time, days }, action: { mode: 'steps', steps: [{ tool: 'routines.run', args: { ...args, send: true } }] } },
+});
 const TEMPLATES: { title: string; hint: string; draft: Draft }[] = [
+  routine('Buenos días', '08:00', ALL_DAYS, { routine: 'buenos_dias', calendar: true, email: true }, 'Agenda, correos importantes, prioridades, proyectos y objetivos. Añade "place": "tu ciudad" para el tiempo.'),
+  routine('PF Digital', '09:00', [1, 2, 3, 4, 5], { routine: 'pf_digital' }, 'Clientes, tareas comerciales, proyectos, cuentas y aplicaciones.'),
+  routine('Cierre del día', '21:30', ALL_DAYS, { routine: 'noche' }, 'Lo terminado, lo pendiente, decisiones y prioridades de mañana.'),
+  routine('Mantenimiento', '07:30', [1], { routine: 'mantenimiento' }, 'Conectores, copias, errores y aplicaciones.'),
+  routine('Informe semanal', '18:00', [7], { routine: 'semanal' }, 'La semana de la empresa en un solo mensaje.'),
   { title: 'Buenos días por teléfono', hint: 'IA · 7:15 · te llama con el día', draft: { name: 'Buenos días por teléfono', description: 'Cambia TU_CIUDAD por tu ciudad o pueblo antes de guardar.', retries: 1, maxRunsPerDay: 1,
     trigger: { type: 'daily', time: '07:15', days: [1, 2, 3, 4, 5, 6, 7] },
     action: { mode: 'ai', instructions: 'Prepárame unos buenos días hablados de menos de 40 segundos: saluda, di la fecha, el tiempo de hoy en TU_CIUDAD, mis eventos de hoy y si tengo correos importantes sin leer (solo cuántos y de quién). Luego llámame con phone.call para decírmelo. Tono cercano y con energía. Si algún dato no está disponible, omítelo sin mencionarlo.', tools: ['weather.forecast', 'calendar.events', 'gmail.search', 'phone.call'] } } },

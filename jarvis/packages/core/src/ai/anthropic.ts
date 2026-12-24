@@ -42,6 +42,8 @@ export function toApiMessages(messages: ChatMessage[]): Anthropic.Beta.BetaMessa
       switch (b.type) {
         case 'text':
           return { type: 'text', text: b.text };
+        case 'image':
+          return { type: 'image', source: { type: 'base64', media_type: b.mediaType, data: b.data } };
         case 'tool_use':
           return { type: 'tool_use', id: b.id, name: toApiToolName(b.name), input: b.input as Record<string, unknown> };
         case 'tool_result':

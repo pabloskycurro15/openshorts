@@ -1,4 +1,7 @@
 import type {
+  AccessEntry, BrainAccessEntry, BrainDetail, BrainFile, BrainImportResult, BrainInput, BrainItem, BrainListQuery, BrainMap, BrainOverview, BrainPatch,
+  LedgerEntry, LedgerInput, LedgerSummary, LockPublic, LockSettings, LockStatus, PasskeyInfo, PermissionLevel, PlanStepStatus, PlanView, RoutineId,
+  SystemState, SystemStateView, VisionResult, WatchTarget,
   AppInput,
   AutopilotGoal,
   AutopilotGoalInput,
@@ -56,6 +59,9 @@ import { isNative } from './platform';
 
 const TOKEN_KEY = 'jarvis.token';
 const CORE_URL_KEY = 'jarvis.coreUrl';
+const SESSION_KEY = 'jarvis.session';
+const readSession = () => { try { return window.sessionStorage.getItem(SESSION_KEY); } catch { return null; } };
+const writeSession = (s: string | null) => { try { if (s) window.sessionStorage.setItem(SESSION_KEY, s); else window.sessionStorage.removeItem(SESSION_KEY); } catch { /* sin almacenamiento: vale para esta página */ } };
 
 export interface DeviceInfo { id: string; name: string; platform: string; createdAt: string; lastSeenAt: string | null; lastIp: string | null; push: boolean }
 export interface RemoteStatus { mode: 'off' | 'lan'; port: number; listening: boolean; error: string | null; addresses: string[]; urls: string[]; publicUrl: string | null }
@@ -79,6 +85,20 @@ export class CoreClient {
     return !!this.token;
   }
 
+  /** Sesión de desbloqueo: solo de esta ventana (se pierde al cerrarla). */
+  private session: string | null = readSession();
+  /** Avisa de que el núcleo está bloqueado. */
+  onLocked: (() => void) | null = null;
+  private touched = 0;
+  get hasSession() { return !!this.session; }
+  setSession(s: string | null) { this.session = s; writeSession(s); }
+  /** Actividad de la persona: retrasa el bloqueo por inactividad (como mucho, un aviso cada 30 s). */
+  touch() {
+    if (!this.session || Date.now() - this.touched < 30_000) return;
+    this.touched = Date.now();
+    void this.req('/api/lock/touch', { method: 'POST', body: '{}' }).catch(() => undefined);
+  }
+
   setToken(token: string | null) {
     this.token = token;
     if (!desktop()) writeStore(TOKEN_KEY, token);
@@ -95,7 +115,7 @@ export class CoreClient {
   }
 
   eventsUrl(): string {
-    const q = `/api/events?token=${encodeURIComponent(this.token ?? '')}`;
+    const q = `/api/events?token=${encodeURIComponent(this.token ?? '')}${this.session ? `&session=${encodeURIComponent(this.session)}` : ''}`;
     if (/^https?:\/\//.test(this.base)) return `${this.base.replace(/^http/, 'ws')}${q}`;
     const loc = window.location;
     const proto = loc.protocol === 'https:' ? 'wss:' : 'ws:';
@@ -105,6 +125,7 @@ export class CoreClient {
   private async req<T>(path: string, init: RequestInit = {}): Promise<T> {
     const headers: Record<string, string> = { ...(init.headers as Record<string, string>) };
     if (this.token) headers.authorization = `Bearer ${this.token}`;
+    if (this.session) headers['x-jarvis-session'] = this.session;
     if (init.body) headers['content-type'] = 'application/json';
     let res: Response;
     try {
@@ -122,6 +143,7 @@ export class CoreClient {
       } catch {
         /* cuerpo vacío */
       }
+      if (res.status === 423) this.onLocked?.();
       throw new ApiError(res.status, msg, code);
     }
     return (await res.json()) as T;
@@ -144,6 +166,58 @@ export class CoreClient {
       }
     }
   }
+
+  // ── Bloqueo ──
+  lockPublic = () => this.req<LockPublic>('/api/lock/public');
+  lockWake = (how: 'sound' | 'open') => this.post<{ awake: boolean; state: SystemState }>('/api/lock/wake', { how });
+  lockUnlock = (secret: string) => this.post<{ session: string }>('/api/lock/unlock', { secret });
+  lockEmergency = () => this.post<{ lockdown: boolean }>('/api/lock/emergency');
+  lockStatus = () => this.req<LockStatus>('/api/lock');
+  lockSettings = (p: Partial<LockSettings>) => this.req<LockSettings>('/api/lock/settings', { method: 'PUT', body: JSON.stringify(p) });
+  lockSecret = (secret: string, current?: string) => this.post<{ session?: string }>('/api/lock/secret', { secret, current });
+  lockDisable = (current: string) => this.post<{ ok: boolean }>('/api/lock/disable', { current });
+  lockNow = () => this.post<{ ok: boolean }>('/api/lock/now');
+  lockRevoke = (id: string) => this.req<{ revoked: boolean }>(`/api/lock/sessions/${id}`, { method: 'DELETE' });
+  accessLog = () => this.req<AccessEntry[]>('/api/lock/access-log');
+  passkeyRegisterChallenge = () => this.post<{ challenge: string; rpId: string; exclude: string[] }>('/api/lock/passkey/register/challenge');
+  passkeyRegister = (b: unknown) => this.post<PasskeyInfo>('/api/lock/passkey/register', b);
+  passkeyLoginChallenge = () => this.post<{ challenge: string; rpId: string; ids: string[] }>('/api/lock/passkey/login/challenge');
+  passkeyLogin = (b: unknown) => this.post<{ session: string }>('/api/lock/passkey/login', b);
+  passkeyRemove = (id: string) => this.req<{ deleted: boolean }>(`/api/lock/passkey/${encodeURIComponent(id)}`, { method: 'DELETE' });
+  systemState = () => this.req<SystemStateView>('/api/system/state');
+  setMaintenance = (on: boolean) => this.post<SystemStateView>('/api/system/maintenance', { on });
+
+  // ── Mi cerebro ──
+  brain = () => this.req<BrainOverview>('/api/brain');
+  brainItems = (q: BrainListQuery) => this.req<BrainItem[]>(`/api/brain/items?${new URLSearchParams(Object.entries(q).filter(([, v]) => v !== undefined && v !== '').map(([k, v]) => [k, String(v)]))}`);
+  brainSearch = (q: string) => this.req<BrainItem[]>(`/api/brain/search?q=${encodeURIComponent(q)}`);
+  brainItem = (id: string) => this.req<BrainDetail>(`/api/brain/items/${id}`);
+  brainAdd = (i: BrainInput) => this.post<{ item: BrainItem; result: 'created' | 'duplicate' | 'replaced' }>('/api/brain/items', i);
+  brainEdit = (id: string, p: Partial<BrainPatch>) => this.req<BrainItem>(`/api/brain/items/${id}`, { method: 'PATCH', body: JSON.stringify(p) });
+  brainDelete = (id: string) => this.req<{ deleted: boolean }>(`/api/brain/items/${id}`, { method: 'DELETE' });
+  brainClear = () => this.post<{ deleted: number }>('/api/brain/clear', { confirm: 'BORRAR' });
+  brainMap = () => this.req<BrainMap>('/api/brain/map');
+  brainAccess = () => this.req<BrainAccessEntry[]>('/api/brain/access');
+  brainExport = () => this.req<BrainFile>('/api/brain/export');
+  brainImport = (f: unknown) => this.post<BrainImportResult>('/api/brain/import', f);
+  finance = () => this.req<{ summary: LedgerSummary; entries: LedgerEntry[] }>('/api/finance');
+  financeAdd = (e: LedgerInput) => this.post<LedgerEntry>('/api/finance/entries', e);
+  financeDelete = (id: string) => this.req<{ deleted: boolean }>(`/api/finance/entries/${id}`, { method: 'DELETE' });
+  financeBudget = (category: string, amount: number | null) => this.req<LedgerSummary>('/api/finance/budgets', { method: 'PUT', body: JSON.stringify({ category, amount }) });
+  plans = () => this.req<PlanView[]>('/api/plans');
+  planStep = (id: string, step: number, status: PlanStepStatus) => this.post<PlanView>(`/api/plans/${id}/steps`, { step, status });
+  planDelete = (id: string) => this.req<{ deleted: boolean }>(`/api/plans/${id}`, { method: 'DELETE' });
+  watch = () => this.req<{ everyMin: number; targets: WatchTarget[]; errors: { ts: string; connector: string; operation: string; detail: string }[] }>('/api/watch');
+  watchAdd = (name: string, url: string) => this.post<WatchTarget>('/api/watch', { name, url });
+  watchCheck = () => this.post<WatchTarget[]>('/api/watch/check');
+  watchEvery = (everyMin: number) => this.req<{ everyMin: number }>('/api/watch/settings', { method: 'PUT', body: JSON.stringify({ everyMin }) });
+  watchToggle = (id: string, enabled: boolean) => this.req<{ ok: boolean }>(`/api/watch/${id}`, { method: 'PUT', body: JSON.stringify({ enabled }) });
+  watchDelete = (id: string) => this.req<{ deleted: boolean }>(`/api/watch/${id}`, { method: 'DELETE' });
+  recovery = () => this.req<{ auto: boolean }>('/api/recovery');
+  setRecovery = (auto: boolean) => this.req<{ auto: boolean }>('/api/recovery', { method: 'PUT', body: JSON.stringify({ auto }) });
+  routine = (id: RoutineId, send = false) => this.post<{ text: string }>(`/api/routines/${id}`, { send });
+  vision = (data: string, mediaType: string, question: string) => this.post<VisionResult>('/api/vision', { data, mediaType, question });
+  private post = <T>(path: string, body: unknown = {}) => this.req<T>(path, { method: 'POST', body: JSON.stringify(body) });
 
   ping = () => this.req<{ pong: boolean; api: string }>('/api/ping');
   health = () => this.req<HealthResponse>('/api/health');
@@ -213,7 +287,7 @@ export class CoreClient {
   // ── Agentes y tareas ──
   agents = () => this.req<AgentInfo[]>('/api/agents');
   setAgentEnabled = (id: string, enabled: boolean) => this.req<{ enabled: boolean }>(`/api/agents/${id}`, { method: 'PUT', body: JSON.stringify({ enabled }) });
-  configureAgent = (id: string, patch: { instructions?: string; model?: string }) => this.req<AgentInfo>(`/api/agents/${id}`, { method: 'PUT', body: JSON.stringify(patch) });
+  configureAgent = (id: string, patch: { instructions?: string; model?: string; level?: PermissionLevel | null }) => this.req<AgentInfo>(`/api/agents/${id}`, { method: 'PUT', body: JSON.stringify(patch) });
   tasks = () => this.req<TaskView[]>('/api/tasks');
   agentHistory = (id: string) => this.req<AgentHistoryEntry[]>(`/api/agents/${id}/history`);
   createTask = (goal: string, o: { division?: Exclude<TaskDivision, 'general'>; priority?: TaskPriority } = {}) => this.req<TaskView>('/api/tasks', { method: 'POST', body: JSON.stringify({ goal, ...o }) });
@@ -328,7 +402,7 @@ export class CoreClient {
   // ── Control del equipo ──
   control = () => this.req<{ folders: { id: string; label: string; path: string; access: 'read' | 'readwrite' }[]; apps: { id: string; name: string; command: string; args: string[]; processName?: string }[]; commands: { id: string; name: string; description: string; command: string; args: string[]; cwdFolderId?: string; timeoutSec: number }[] }>('/api/control/config');
   setControl = (cfg: unknown) => this.req<Awaited<ReturnType<CoreClient['control']>>>('/api/control/config', { method: 'PUT', body: JSON.stringify(cfg) });
-  voiceEvent = (event: 'mic_on' | 'mic_off' | 'mic_denied' | 'handsfree_on' | 'handsfree_off' | 'wake_on' | 'wake_off' | 'wake_detected', processor?: string) =>
+  voiceEvent = (event: 'mic_on' | 'mic_off' | 'mic_denied' | 'handsfree_on' | 'handsfree_off' | 'wake_on' | 'wake_off' | 'wake_detected' | 'clap_on' | 'clap_off', processor?: string) =>
     this.req<{ ok: boolean }>('/api/voice/event', { method: 'POST', body: JSON.stringify({ event, processor }) });
   voiceStatus = () => this.req<VoiceStatus>('/api/voice/status');
   setElevenLabsKey = (apiKey: string) => this.req<{ configured: boolean }>('/api/voice/elevenlabs/key', { method: 'PUT', body: JSON.stringify({ apiKey }) });
@@ -342,7 +416,7 @@ export class CoreClient {
   async chat(body: { conversationId?: string; message: string }, onEvent: (e: ChatEvent) => void, signal?: AbortSignal): Promise<void> {
     const res = await fetch(`${this.base}/api/chat`, {
       method: 'POST',
-      headers: { 'content-type': 'application/json', ...(this.token ? { authorization: `Bearer ${this.token}` } : {}) },
+      headers: { 'content-type': 'application/json', ...(this.token ? { authorization: `Bearer ${this.token}` } : {}), ...(this.session ? { 'x-jarvis-session': this.session } : {}) },
       body: JSON.stringify(body),
       signal,
     });

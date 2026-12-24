@@ -2,6 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import type { AssistantState } from '@jarvis/shared';
 import { readStore, writeStore } from '../lib/storage';
 import { useConnection } from '../lib/connection';
+import type { CoreVisual } from '../lib/labels';
 import { core } from '../lib/api';
 import { SentenceChunker, speakableText } from './text';
 import { RecognitionFailure, type SpeechSynthesizer } from './types';
@@ -94,7 +95,9 @@ export function VoiceProvider({ children, recognizer: injectedRec }: { children:
   const [speaking, setSpeaking] = useState(false);
   const [partial, setPartial] = useState('');
   const [error, setError] = useState<string | null>(null);
-  const { feed: events } = useConnection();
+  const { feed: events, status } = useConnection();
+  // Bloqueado o sin conexión no se escucha la palabra «Jarvis».
+  const canHear = status !== 'locked';
 
   const browserRec = useMemo(() => injectedRec ?? new WebSpeechRecognizer(), [injectedRec]);
   const localRec = useMemo(() => new LocalWhisperRecognizer(), []);
@@ -168,7 +171,7 @@ export function VoiceProvider({ children, recognizer: injectedRec }: { children:
 
   // Palabra de activación: escucha local continua mientras esté activada.
   useEffect(() => {
-    if (!(settings.wakeWord && settings.recognition === 'local' && whisper.supported)) {
+    if (!(canHear && settings.wakeWord && settings.recognition === 'local' && whisper.supported)) {
       if (wake.active) { wake.stop(); setWakeActive(false); void core.voiceEvent('wake_off').catch(() => undefined); }
       return;
     }
@@ -185,7 +188,7 @@ export function VoiceProvider({ children, recognizer: injectedRec }: { children:
       void core.voiceEvent('wake_on', 'Whisper local').catch(() => undefined);
     }).catch((e: Error) => { setError(`Palabra de activación: ${e.message}`); setSettings((s) => ({ ...s, wakeWord: false })); });
     return () => { cancelled = true; wake.stop(); setWakeActive(false); };
-  }, [settings.wakeWord, settings.recognition, settings.lang, wake]);
+  }, [canHear, settings.wakeWord, settings.recognition, settings.lang, wake]);
 
   // No despertarse con su propia voz ni mientras se escucha una orden.
   useEffect(() => { wake.paused = listening || speaking; }, [listening, speaking, wake]);
@@ -251,4 +254,12 @@ export function useDisplayState(): AssistantState {
   if (listening) return 'listening';
   if (speaking) return 'speaking';
   return assistant;
+}
+
+/** Lo que muestra el núcleo visual: el estado del asistente más los del sistema (espera, mantenimiento). */
+export function useCoreVisual(): CoreVisual {
+  const { system } = useConnection();
+  const display = useDisplayState();
+  if (display !== 'idle') return display;
+  return system === 'WAITING' ? 'waiting' : system === 'MAINTENANCE' ? 'maintenance' : 'idle';
 }

@@ -1,5 +1,6 @@
 import { Cpu, HardDrive, ListTree, Server } from 'lucide-react';
 import { Badge, Empty, ErrorNote, Meter, Panel, Stat } from '../components/ui';
+import { WatchPanel } from '../components/WatchPanel';
 import { Sparkline } from '../components/Sparkline';
 import { useEffect, useState } from 'react';
 import { core, formatBytes, formatDuration } from '../lib/api';
@@ -35,6 +36,8 @@ export function MonitorSection() {
           <Stat label="Encendido" value={formatDuration(info.uptimeSec)} />
         </div>
       </Panel>
+
+      <WatchPanel />
 
       <Panel title="Procesos con más CPU" icon={ListTree}><Processes /></Panel>
     </div>

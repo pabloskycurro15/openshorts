@@ -1,6 +1,9 @@
 import { levelOf, SCREEN_READS, type AssistantState, type RiskLevel } from '@jarvis/shared';
 
-export const STATE_LABEL: Record<AssistantState, string> = {
+/** Estados que sabe dibujar el núcleo: los del asistente y los del sistema (bloqueo, espera…). */
+export type CoreVisual = AssistantState | 'sleeping' | 'locked' | 'authenticating' | 'waiting' | 'maintenance';
+
+export const STATE_LABEL: Record<CoreVisual, string> = {
   idle: 'En espera',
   listening: 'Escuchando',
   processing: 'Procesando',
@@ -9,6 +12,11 @@ export const STATE_LABEL: Record<AssistantState, string> = {
   executing: 'Ejecutando tareas',
   error: 'Error',
   offline: 'Desconectado',
+  sleeping: 'En reposo',
+  locked: 'Bloqueado',
+  authenticating: 'Comprobando quién eres',
+  waiting: 'Espera tu confirmación',
+  maintenance: 'En mantenimiento',
 };
 
 export const RISK_LABEL: Record<RiskLevel, string> = { low: 'Bajo', medium: 'Medio', high: 'Alto', critical: 'Crítico' };

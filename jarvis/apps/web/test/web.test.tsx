@@ -10,8 +10,8 @@ import { readStore, writeStore } from '../src/lib/storage';
 
 describe('secciones', () => {
   it('existen las 15 secciones del documento más Hogar, con ids únicos', () => {
-    expect(SECTIONS).toHaveLength(18);
-    expect(new Set(SECTIONS.map((s) => s.id)).size).toBe(18);
+    expect(SECTIONS).toHaveLength(19);
+    expect(new Set(SECTIONS.map((s) => s.id)).size).toBe(19);
   });
 
   it('toda sección aún no operativa explica qué hará y en qué fase', () => {
@@ -48,8 +48,8 @@ describe('Markdown', () => {
 });
 
 describe('núcleo visual', () => {
-  it('define parámetros y etiqueta para los 8 estados', () => {
-    const states = ['idle', 'listening', 'processing', 'thinking', 'speaking', 'executing', 'error', 'offline'];
+  it('define parámetros y etiqueta para los 8 estados del asistente y los 5 del sistema', () => {
+    const states = ['idle', 'listening', 'processing', 'thinking', 'speaking', 'executing', 'error', 'offline', 'sleeping', 'locked', 'authenticating', 'waiting', 'maintenance'];
     expect(Object.keys(STATE_PARAMS).sort()).toEqual([...states].sort());
     expect(Object.keys(STATE_LABEL).sort()).toEqual([...states].sort());
     expect(STATE_PARAMS.error.hue).toBe(1);
@@ -172,19 +172,44 @@ describe('App', () => {
     expect(JSON.parse(window.localStorage.getItem('jarvis.token')!)).toBe('token-del-iphone');
   });
 
-  it('con token válido muestra el panel con las 18 secciones y reacciona a eventos', async () => {
+  it('con token válido muestra el panel con las 19 secciones y reacciona a eventos', async () => {
     mockCore('buen-token');
     window.localStorage.setItem('jarvis.token', JSON.stringify('buen-token'));
     await renderApp();
     await waitFor(() => expect(screen.getAllByText('Núcleo en línea').length).toBeGreaterThan(0));
     const nav = screen.getAllByRole('navigation', { name: 'Secciones' })[0]!;
-    expect(nav.querySelectorAll('button')).toHaveLength(18);
+    expect(nav.querySelectorAll('button')).toHaveLength(19);
 
     act(() => FakeWS.last!.emit('assistant.state', { state: 'thinking' }));
     await waitFor(() => expect(document.querySelector('canvas[data-state="thinking"]')).toBeTruthy());
 
     act(() => FakeWS.last!.emit('emergency.changed', { lockdown: true, by: { kind: 'user', id: 'owner' } }));
     await waitFor(() => expect(screen.getAllByText('Modo emergencia').length).toBeGreaterThan(0));
+  });
+
+  it('bloqueado: solo se ve la pantalla de desbloqueo y con el PIN se entra', async () => {
+    mockCore('t');
+    window.localStorage.setItem('jarvis.token', JSON.stringify('t'));
+    const inner = globalThis.fetch;
+    let sent: string | null = null;
+    vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit) => {
+      const path = String(url); const session = (init?.headers as Record<string, string> | undefined)?.['x-jarvis-session'];
+      if (path === '/api/lock/public') return new Response(JSON.stringify({ enabled: true, unlocked: false, passkeys: false, state: 'LOCKED', standbySec: 30, retryInSec: 0 }));
+      if (path === '/api/lock/unlock') { sent = String(init?.body); return sent.includes('482913') ? new Response('{"session":"sesion-de-prueba"}') : new Response('{"error":"PIN o contraseña incorrectos"}', { status: 403 }); }
+      if (path === '/api/health' && session !== 'sesion-de-prueba') return new Response(JSON.stringify({ status: 'ok', version: '0', uptimeSec: 1, lockdown: false, modules: [], lock: { enabled: true, unlocked: false } }));
+      return inner(url, init);
+    }));
+    await renderApp();
+    const pin = await screen.findByLabelText('PIN o contraseña');
+    expect(screen.queryByRole('navigation', { name: 'Secciones' })).toBeNull();
+    fireEvent.change(pin, { target: { value: '111222' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Entrar' }));
+    expect(await screen.findByText('PIN o contraseña incorrectos')).toBeTruthy();
+    fireEvent.change(screen.getByLabelText('PIN o contraseña'), { target: { value: '482913' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Entrar' }));
+    await waitFor(() => expect(screen.getAllByText('Núcleo en línea').length).toBeGreaterThan(0));
+    expect(window.localStorage.getItem('jarvis.session')).toBeNull(); // la sesión no se queda en el equipo
+    window.sessionStorage.clear();
   });
 
   it('las secciones futuras dicen claramente que no funcionan aún', async () => {
@@ -227,7 +252,8 @@ describe('App', () => {
     window.localStorage.setItem('jarvis.token', JSON.stringify('t'));
     window.location.hash = '/conversacion';
     await renderApp();
-    await waitFor(() => expect(screen.getByText('Cerebro sin configurar')).toBeTruthy());
+    await waitFor(() => expect(screen.getByText('Falta la clave de IA')).toBeTruthy());
+    expect(document.querySelector('#chat-input')).toBeTruthy(); // los recuerdos se atienden sin clave
     aiConfigured = true;
   });
 

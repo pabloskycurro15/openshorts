@@ -2,6 +2,7 @@ import type { AgentInfo, Division } from '@jarvis/shared';
 import type { ModelRole } from '../ai/router';
 import { COMMON } from './common';
 import { HOME_AGENTS } from './home-definitions';
+import { V2_AGENTS } from './v2-definitions';
 
 export interface AgentDef {
   id: string;
@@ -96,7 +97,7 @@ Límites: las aprobaciones y autorizaciones las hace una persona con su clave en
 export const PF_MAIN = ['investigador', 'programador', 'documental', 'productividad', 'analista', 'sistema', 'automatizacion', 'integraciones'];
 const PF_IDS = new Set([...PF_MAIN, 'citypulse', 'pf_business', 'equipo_pf']);
 
-export const AGENTS: AgentDef[] = [...BASE_AGENTS.map((a) => ({ ...a, division: (PF_IDS.has(a.id) ? 'pf' : 'core') as Division })), ...HOME_AGENTS];
+export const AGENTS: AgentDef[] = [...BASE_AGENTS.map((a) => ({ ...a, division: (PF_IDS.has(a.id) ? 'pf' : 'core') as Division })), ...V2_AGENTS, ...HOME_AGENTS];
 const BY_ID = new Map(AGENTS.map((a) => [a.id, a]));
 
 export const agentDef = (id: string): AgentDef | undefined => BY_ID.get(id);

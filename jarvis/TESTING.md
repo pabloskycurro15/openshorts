@@ -175,6 +175,20 @@ simulado que imita la API de Anthropic: comprueba el circuito, no la calidad de 
   carpetas y archivos, comandos, 15 conectores sin configurar, modo emergencia, y cerrar y volver a abrir JARVIS.
 - Agentes PF: clave, agencia, precios, IA, los 14 paneles, un proyecto y un correo redactado con IA simulada.
 
+## JARVIS 2.0 y Mi cerebro (2026-12-24, 2.0.0)
+Typecheck OK, lint OK (0 avisos), **504/504 pruebas superadas**. Datos de prueba inventados.
+- `brain.test.ts`: frases, cambios con confirmación, historial, contradicciones, privacidad ante las IAs, importar, exportar,
+  borrar y que todo sigue ahí tras reiniciar.
+- `lock.test.ts`: PIN, espera por fallos, sesiones, passkeys con firmas reales (buenas y manipuladas) y que ningún sonido
+  lleva a «preparado».
+- `v2.test.ts`: agentes, niveles, recuperación, vigilancia, planes, cuentas e informes.
+- `clap.test.ts`: reconoce palmadas y descarta voz, música, portazos y ruido, todo con sonido sintético.
+- Chromium con JARVIS completo: importar, chat sin clave de IA, crear PIN, registrar y usar una huella con un autenticador
+  virtual, bloquear, volver al reposo, despertar con palmadas (audio simulado) y entrar con PIN. 1440 y 390 px, claro y oscuro.
+- Fallos encontrados y corregidos: los proyectos por aclarar no salían en su apartado, la ficha lateral quedaba encajada y sin
+  clave de IA no se podía abrir la conversación.
+- Sin probar: Touch ID, un micrófono de verdad, un Mac real y los agentes nuevos con una IA real.
+
 ## Sala de CityPulse (2026-12-24, 1.9.0)
 Typecheck OK, lint OK (0 avisos), **435/435 pruebas superadas**.
 - `pf-office.test.ts`, con PF CONTACT RESEARCHER real y un simulador de la API: consultas de la persona y del agente, municipio

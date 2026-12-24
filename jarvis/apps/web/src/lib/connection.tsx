@@ -1,9 +1,9 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import type { AssistantState, EventEnvelope } from '@jarvis/shared';
+import type { AssistantState, EventEnvelope, SystemState } from '@jarvis/shared';
 import { ApiError, core } from './api';
 import { isScreenEvent } from './labels';
 
-export type LinkStatus = 'connecting' | 'online' | 'offline' | 'unauthorized' | 'no-token';
+export type LinkStatus = 'connecting' | 'online' | 'offline' | 'unauthorized' | 'no-token' | 'locked';
 
 export interface FeedItem {
   id: number;
@@ -15,6 +15,10 @@ export interface FeedItem {
 interface ConnectionState {
   status: LinkStatus;
   assistant: AssistantState;
+  /** Estado central de JARVIS (máquina de estados del núcleo). */
+  system: SystemState;
+  /** ¿Está configurado el bloqueo? */
+  lockEnabled: boolean;
   lockdown: boolean;
   internet: boolean;
   feed: FeedItem[];
@@ -22,6 +26,8 @@ interface ConnectionState {
   revision: number;
   connect: (token: string) => Promise<void>;
   disconnect: () => void;
+  /** Guarda la sesión de desbloqueo y entra. */
+  unlocked: (session: string) => void;
   setLockdownLocal: (v: boolean) => void;
 }
 
@@ -37,6 +43,8 @@ export function ConnectionProvider({ children }: { children: ReactNode }) {
   const [status, setStatus] = useState<LinkStatus>(core.hasToken ? 'connecting' : 'no-token');
   const [assistant, setAssistant] = useState<AssistantState>('offline');
   const [lockdown, setLockdown] = useState(false);
+  const [system, setSystem] = useState<SystemState>('READY');
+  const [lockEnabled, setLockEnabled] = useState(false);
   const [internet, setInternet] = useState(() => navigator.onLine);
   const [feed, setFeed] = useState<FeedItem[]>([]);
   const [revision, setRevision] = useState(0);
@@ -67,6 +75,14 @@ export function ConnectionProvider({ children }: { children: ReactNode }) {
         const h = await core.health();
         if (cancelled) return;
         setLockdown(h.lockdown);
+        setLockEnabled(!!h.lock?.enabled);
+        if (h.lock?.enabled && !h.lock.unlocked) {
+          core.setSession(null);
+          setFeed([]);
+          setStatus('locked');
+          setAssistant('offline');
+          return;
+        }
       } catch (err) {
         if (cancelled) return;
         if (err instanceof ApiError && err.status === 401) {
@@ -81,6 +97,7 @@ export function ConnectionProvider({ children }: { children: ReactNode }) {
       ws.onopen = () => {
         failures = 0;
         setStatus('online');
+        void core.systemState().then((s) => { if (!cancelled) setSystem(s.state); }).catch(() => undefined);
         setAssistant((s) => (s === 'offline' ? 'idle' : s));
       };
       ws.onmessage = (msg) => {
@@ -91,14 +108,16 @@ export function ConnectionProvider({ children }: { children: ReactNode }) {
           return;
         }
         if (env.type === 'assistant.state') setAssistant((env.payload as { state: AssistantState }).state);
+        if (env.type === 'system.state') { setSystem((env.payload as { state: SystemState }).state); return; }
         if (env.type === 'emergency.changed') setLockdown((env.payload as { lockdown: boolean }).lockdown);
         if ((env.type as string) !== 'hello' && !isScreenEvent(env.type, env.payload)) {
           setFeed((f) => [{ id: ++seq.current, type: env.type, ts: env.ts, payload: env.payload }, ...f].slice(0, FEED_MAX));
           setRevision((r) => r + 1);
         }
       };
-      ws.onclose = () => {
+      ws.onclose = (e) => {
         if (cancelled) return;
+        if (e.code === 4423) { setAttempt((a) => a + 1); return; }
         setStatus('offline');
         setAssistant('offline');
         schedule();
@@ -119,6 +138,22 @@ export function ConnectionProvider({ children }: { children: ReactNode }) {
       ws?.close();
     };
   }, [attempt]);
+
+  // Cualquier respuesta «bloqueado» lleva a la pantalla de desbloqueo.
+  useEffect(() => {
+    core.onLocked = () => setAttempt((a) => a + 1);
+    return () => { core.onLocked = null; };
+  }, []);
+  // Actividad de la persona: evita que se bloquee mientras la usa.
+  useEffect(() => {
+    if (!lockEnabled || status !== 'online') return;
+    const on = () => core.touch();
+    window.addEventListener('pointerdown', on);
+    window.addEventListener('keydown', on);
+    return () => { window.removeEventListener('pointerdown', on); window.removeEventListener('keydown', on); };
+  }, [lockEnabled, status]);
+
+  const unlocked = useCallback((session: string) => { core.setSession(session); setAttempt((a) => a + 1); }, []);
 
   const connect = useCallback(async (token: string) => {
     core.setToken(token.trim());
@@ -143,8 +178,8 @@ export function ConnectionProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const value = useMemo(
-    () => ({ status, assistant, lockdown, internet, feed, revision, connect, disconnect, setLockdownLocal: setLockdown }),
-    [status, assistant, lockdown, internet, feed, revision, connect, disconnect],
+    () => ({ status, assistant, system, lockEnabled, unlocked, lockdown, internet, feed, revision, connect, disconnect, setLockdownLocal: setLockdown }),
+    [status, assistant, system, lockEnabled, unlocked, lockdown, internet, feed, revision, connect, disconnect],
   );
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

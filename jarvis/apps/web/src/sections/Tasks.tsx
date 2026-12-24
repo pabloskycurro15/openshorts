@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react';
 import { Bot, CircleStop, ListChecks, Play, RotateCcw, Trash2 } from 'lucide-react';
-import type { SubtaskStatus, TaskPriority, TaskView } from '@jarvis/shared';
+import type { TaskEvaluation, SubtaskStatus, TaskPriority, TaskView } from '@jarvis/shared';
 import { Badge, Button, Empty, ErrorNote, Panel } from '../components/ui';
 import { QueuePanel } from '../components/QueuePanel';
 import { Markdown } from '../components/Markdown';
@@ -72,6 +72,7 @@ function TaskDetail({ t }: { t: TaskView }) {
           </li>
         ))}
       </ol>
+      {t.evaluation && <Evaluation e={t.evaluation} />}
       {t.review && <p className="mt-3 text-xs text-muted">Supervisor: {t.review}</p>}
       {t.result && (
         <div className="mt-4 rounded-lg border border-accent/40 bg-accent/5 p-3">
@@ -148,12 +149,29 @@ export function TasksSection() {
               ))}
             </ul>
           ) : <Empty>Aún no hay tareas.</Empty>}
+          <AutoRetry />
         </Panel>
       </div>
       <Panel>{current ? <TaskDetail t={current} /> : <Empty>Encarga un objetivo al equipo de agentes para verlo trabajar aquí.</Empty>}</Panel>
     </div>
     </>
   );
+}
+
+/** Lo que JARVIS ha comprobado al terminar, con los datos reales de la tarea. */
+function Evaluation({ e }: { e: TaskEvaluation }) {
+  return (
+    <details className="mt-3 rounded-lg border border-navy-700 p-3 text-sm">
+      <summary className="cursor-pointer text-muted">Autoevaluación: <span className={e.score >= 80 ? 'text-ok' : e.score >= 50 ? 'text-warn' : 'text-danger'}>{e.score} de 100</span></summary>
+      <ul className="mt-2 space-y-1">{e.checks.map((c) => <li key={c.id} className="flex gap-2"><span aria-hidden className={c.ok === null ? 'text-dim' : c.ok ? 'text-ok' : 'text-danger'}>{c.ok === null ? '–' : c.ok ? '✓' : '✗'}</span><span><span className="text-ink">{c.label}</span><span className="block text-xs text-muted">{c.detail}</span></span></li>)}</ul>
+    </details>
+  );
+}
+
+function AutoRetry() {
+  const { data, refresh } = useCoreData(() => core.recovery(), [], 60_000);
+  if (!data) return null;
+  return <label className="mt-3 flex items-start gap-2 border-t border-navy-700 pt-3 text-xs text-muted"><input type="checkbox" className="mt-0.5 h-4 w-4 accent-[var(--accent)]" checked={data.auto} onChange={(e) => void core.setRecovery(e.target.checked).then(refresh)} /><span>Reintentar solo si falla por un corte pasajero (dos veces como mucho; vuelve a gastar IA en lo que faltaba).</span></label>;
 }
 
 /** Pendientes sueltos de las dos divisiones, apuntados por ti o por cualquier agente. */

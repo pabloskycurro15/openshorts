@@ -24,6 +24,8 @@ import { registerAutomationRoutes } from './automation-routes';
 import { registerAutopilotRoutes } from './autopilot-routes';
 import { registerDeviceRoutes } from './device-routes';
 import { registerMaintenanceRoutes } from './maintenance-routes';
+import { registerLockRoutes, openWhileLocked, sessionOf, SESSION_HEADER } from './lock-routes';
+import { registerBrainRoutes } from './brain-routes';
 import { AuthThrottle } from '../security/devices';
 
 const USER: Principal = { kind: 'user', id: 'owner' };
@@ -51,7 +53,7 @@ export async function buildServer(j: Jarvis, token: string): Promise<FastifyInst
     const origin = req.headers.origin;
     if (origin && NATIVE_ORIGINS.has(origin) && req.url.startsWith('/api/')) {
       void reply.header('access-control-allow-origin', origin).header('vary', 'origin')
-        .header('access-control-allow-headers', 'authorization, content-type').header('access-control-allow-methods', 'GET, POST, PUT, DELETE');
+        .header('access-control-allow-headers', `authorization, content-type, ${SESSION_HEADER}`).header('access-control-allow-methods', 'GET, POST, PUT, PATCH, DELETE');
       if (req.method === 'OPTIONS') return reply.code(204).send();
     }
     // La interfaz estática es pública (no contiene datos); toda la API exige token o dispositivo vinculado.
@@ -64,11 +66,13 @@ export async function buildServer(j: Jarvis, token: string): Promise<FastifyInst
     const fromHeader = header?.startsWith('Bearer ') ? header.slice(7) : undefined;
     const fromQuery = req.url.startsWith('/api/events') ? (req.query as { token?: string }).token : undefined;
     const provided = fromHeader ?? fromQuery;
-    if (provided && tokensEqual(provided, token)) return;
+    /** Con el bloqueo puesto, además de ser un equipo conocido hay que haberse identificado. */
+    const gate = () => (j.lock.allows(sessionOf(req)) || openWhileLocked(req.url) ? undefined : reply.code(423).send({ error: 'JARVIS está bloqueado', code: 'locked' }));
+    if (provided && tokensEqual(provided, token)) return gate();
     const device = provided && provided.length >= 32 && provided.length <= 64 ? j.devices.authenticate(provided, req.ip) : null;
     if (device) {
       (req as typeof req & { device?: typeof device }).device = device;
-      return;
+      return gate();
     }
     throttle.fail(req.ip);
     j.bus.emit('security.auth_failed', { ip: req.ip, path: req.url.split('?')[0]! });
@@ -88,14 +92,16 @@ export async function buildServer(j: Jarvis, token: string): Promise<FastifyInst
 
   app.get('/api/ping', async () => ({ pong: true, api: API_VERSION }));
 
-  app.get('/api/health', async (): Promise<HealthResponse> => {
+  app.get('/api/health', async (req): Promise<HealthResponse> => {
     const modules = j.modules.list();
+    const lock = { enabled: j.lock.enabled(), unlocked: j.lock.allows(sessionOf(req)) };
     return {
       status: modules.every((m) => m.status === 'running') ? 'ok' : 'degraded',
       version: j.version,
       uptimeSec: Math.round(process.uptime()),
       lockdown: j.permissions.isLockdown(),
-      modules,
+      modules: lock.unlocked ? modules : [],
+      lock,
     };
   });
 
@@ -141,8 +147,7 @@ export async function buildServer(j: Jarvis, token: string): Promise<FastifyInst
 
   app.post('/api/emergency', async (req) => {
     const { lockdown } = EmergencyRequest.parse(req.body);
-    j.permissions.setLockdown(USER, lockdown);
-    const cancelled = lockdown ? j.tools.expireAllPending() : 0;
+    const cancelled = await j.emergency(USER, lockdown);
     return { lockdown, cancelledApprovals: cancelled };
   });
 
@@ -179,13 +184,18 @@ export async function buildServer(j: Jarvis, token: string): Promise<FastifyInst
   registerAutomationRoutes(app, j);
   registerAutopilotRoutes(app, j);
   registerDeviceRoutes(app, j);
+  registerLockRoutes(app, j);
+  registerBrainRoutes(app, j);
   registerMaintenanceRoutes(app, j);
 
-  app.get('/api/events', { websocket: true }, (socket) => {
+  app.get('/api/events', { websocket: true }, (socket, req) => {
+    const session = sessionOf(req);
+    // Al bloquear (o revocar la sesión) se corta el canal: con la pantalla cerrada no llega nada.
+    const offLock = j.bus.on('lock.changed', () => { if (!j.lock.allows(session)) socket.close(4423, 'locked'); });
     const off = j.bus.onAny((env) => {
       if (socket.readyState === socket.OPEN) socket.send(JSON.stringify(env));
     });
-    socket.on('close', off);
+    socket.on('close', () => { off(); offLock(); });
     socket.send(JSON.stringify({ type: 'hello', ts: new Date().toISOString(), payload: { api: API_VERSION } }));
   });
 
