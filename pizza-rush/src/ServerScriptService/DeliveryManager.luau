@@ -172,7 +172,14 @@ function DeliveryManager.pickup(player: Player): boolean
 	while #r.recent > 8 do
 		table.remove(r.recent, 1)
 	end
-	PizzaBox.give(player.Character :: Model, golden)
+	local character = player.Character :: Model
+	PizzaBox.give(character, golden)
+	character:SetAttribute("Anim", "pickup")
+	task.delay(0.85, function()
+		if character:GetAttribute("Anim") == "pickup" then
+			character:SetAttribute("Anim", "")
+		end
+	end)
 	CustomerManager.counterServe()
 	send(player)
 	return true

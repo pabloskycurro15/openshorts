@@ -31,6 +31,9 @@ export type Ride = {
 }
 
 BikeController.ride = nil :: Ride?
+local launched = false
+BikeController.launched = Signal.new() -- lleva un cuarto de segundo en el aire
+BikeController.splashed = Signal.new()
 BikeController.landed = Signal.new() -- ({airTime, impact, flips, spins})
 BikeController.turbo = Signal.new()
 BikeController.jolt = Signal.new() -- bache
@@ -183,6 +186,11 @@ function BikeController.step(dt: number)
 	end
 	ride.thrust.Force = out.accel * chassis.AssemblyMass
 	ride.gyro.CFrame = out.target
+	local flying = ride.state.airTime > 0.25
+	if flying and not launched then
+		BikeController.launched:fire()
+	end
+	launched = flying
 	if out.landed then
 		BikeController.landed:fire(out.landed)
 		if out.landed.airTime > 0.5 then
@@ -203,6 +211,7 @@ function BikeController.watch(ride: Ride, input: { throttle: number }, now: numb
 	local y = ride.chassis.Position.Y
 	if y < -6.8 and now - recoverAsked > 1.5 then
 		recoverAsked = now
+		BikeController.splashed:fire()
 		ClientState.toast:fire("¡Al agua! La moto vuelve a la carretera", "info")
 		Net.event("Recover"):FireServer()
 	end

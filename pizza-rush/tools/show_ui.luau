@@ -49,6 +49,10 @@ local function snap(name)
 end
 local want = {}
 for i = 2, #process.args do want[process.args[i]] = true end
+-- Noche de tormenta para ver luces y asfalto mojado
+if want.noche then
+	want.conduciendo = true
+end
 local function shot(name) if next(want) == nil or want[name] then snap(name) end end
 local function click(t) assert(ana.click(t)) end
 
@@ -82,8 +86,9 @@ local bot = require("./lib/Bot").new(emu, ana)
 bot.mount()
 local order = emu.srv("DeliveryManager").order(ana.player)
 if next(want) == nil or want.conduciendo then
+	if want.noche then emu.srv("WeatherManager").setHour(22) emu.srv("WeatherManager").setWeather("rain") end
 	bot.drive(order.address.curb, 20, 9, function(e) return e.id == order.address.edge end)
-	shot("conduciendo")
+	snap(if want.noche then "noche" else "conduciendo")
 end
 if next(want) == nil or want.puerta or want.recompensa then
 	bot.stop()

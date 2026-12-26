@@ -3,6 +3,7 @@
 -- física de la partida y para la moto de exposición del garaje.
 -- Jerarquía: Chassis --Lean--> Body --Steer--> Fork --FrontAxle--> FrontWheel
 --                                Body --RearAxle--> RearWheel
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local BikeCatalog = require(script.Parent.BikeCatalog)
 local Kit = require(script.Parent.Parent.Util.Kit)
 
@@ -308,6 +309,32 @@ function BikeFactory.build(bikeId: string, loadout: BikeCatalog.Loadout, parent:
 	joint("FrontAxle", column, fw, CFrame.new(0, shape.r, shape.front))
 	joint("RearAxle", core, rw, CFrame.new(0, shape.r, shape.rear))
 	local roots = { [body] = core, [fork] = column, [fw.Parent :: any] = fw, [rw.Parent :: any] = rw }
+	-- Modelos definitivos: ReplicatedStorage.BikeAssets."<moto>_Body", "_Fork" o "_Wheel" sustituyen a las piezas
+	-- provisionales del mismo grupo (ver docs/RECURSOS.md). Las piezas con atributo Paint toman el color elegido.
+	for group, at in { [body] = CFrame.new(0, lift, 0), [fork] = pivot, [fw.Parent :: any] = CFrame.new(fw.Position), [rw.Parent :: any] = CFrame.new(rw.Position) } :: any do
+		local library = ReplicatedStorage:FindFirstChild("BikeAssets")
+		local asset = library and library:FindFirstChild(`{bike.id}_{if group == body then "Body" elseif group == fork then "Fork" else "Wheel"}`)
+		if asset and asset:IsA("Model") then
+			for _, d in group:GetDescendants() do
+				if d:IsA("BasePart") then
+					d.Transparency = 1
+				elseif d:IsA("SurfaceGui") then
+					d.Enabled = false
+				end
+			end
+			local c = asset:Clone()
+			c:PivotTo(at)
+			for _, d in c:GetDescendants() do
+				if d:IsA("BasePart") then
+					d.CanQuery, d.CanTouch = false, false
+					if d:GetAttribute("Paint") then
+						d.Color = paint
+					end
+				end
+			end
+			c.Parent = group
+		end
+	end
 	for group, root in roots :: any do
 		for _, p in group:GetDescendants() do
 			if p:IsA("BasePart") and p ~= root then

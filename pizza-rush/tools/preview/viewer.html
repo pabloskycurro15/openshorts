@@ -6,9 +6,10 @@ const q=new URLSearchParams(location.search),night=q.get('night')==='1';
 const S=await (await fetch(q.get('scene')||'./out/scene.json')).json();
 const r=new THREE.WebGLRenderer({antialias:true,preserveDrawingBuffer:true});r.setSize(innerWidth,innerHeight);r.shadowMap.enabled=true;r.shadowMap.type=THREE.PCFSoftShadowMap;r.toneMapping=THREE.ACESFilmicToneMapping;r.toneMappingExposure=night?.9:1.0;document.body.append(r.domElement);
 const scene=new THREE.Scene();const sky=night?0x0b1026:0xa9cdea;scene.background=new THREE.Color(sky);scene.fog=new THREE.Fog(sky,900,3600);
-scene.add(new THREE.HemisphereLight(night?0x3a4a80:0xcfe4ff,night?0x141420:0x7a6a50,night?0.7:1.3));
+scene.add(new THREE.HemisphereLight(night?0x505c90:0xcfe4ff,night?0x282a3c:0x7a6a50,night?1.5:1.3));
 const sun=new THREE.DirectionalLight(night?0x8090d0:0xfff0d6,night?.4:2.6);sun.castShadow=true;sun.shadow.mapSize.set(4096,4096);scene.add(sun,sun.target);
 if(S.view&&S.view.indoor){sun.castShadow=false;sun.intensity=1.5;sun.color.set(0xfff0d8);scene.add(new THREE.AmbientLight(0xffffff,.9))}
+if(night&&S.view){const e=S.view.eye;const L=(S.lights||[]).map(l=>[Math.hypot(l[0]-e[0],l[1]-e[1],l[2]-e[2]),l]).sort((a,b)=>a[0]-b[0]).slice(0,40);for(const [,l] of L){const k=l[4]*l[3]*l[3]*.12;let o;if(l[6]){o=new THREE.SpotLight(l[5],k,l[3]*1.3,Math.min(1.5,l[7]*Math.PI/360),.6,1.6);o.target.position.set(l[0]+l[6][0]*10,l[1]+l[6][1]*10,l[2]+l[6][2]*10);scene.add(o.target)}else o=new THREE.PointLight(l[5],k*.6,l[3]*1.3,1.6);o.position.set(l[0],l[1],l[2]);scene.add(o)}}
 const cam=new THREE.PerspectiveCamera(60,innerWidth/innerHeight,1,9000);
 const wedge=()=>{const g=new THREE.BufferGeometry();const v=[[-.5,-.5,-.5],[.5,-.5,-.5],[-.5,-.5,.5],[.5,-.5,.5],[-.5,.5,.5],[.5,.5,.5]];const f=[[0,1,3],[0,3,2],[2,3,5],[2,5,4],[0,4,5],[0,5,1],[0,2,4],[1,5,3]];const p=[];for(const t of f)for(const i of t)p.push(...v[i]);g.setAttribute('position',new THREE.Float32BufferAttribute(p,3));g.computeVertexNormals();return g};
 const cyl=new THREE.CylinderGeometry(.5,.5,1,20);cyl.rotateZ(Math.PI/2);

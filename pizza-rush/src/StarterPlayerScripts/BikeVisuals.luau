@@ -3,6 +3,7 @@
 -- humo, llamas y sonido del motor.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
+local SoundService = game:GetService("SoundService")
 local Modules = ReplicatedStorage:WaitForChild("Modules")
 local BikeCatalog = require(Modules.Bike.BikeCatalog)
 local BikeFactory = require(Modules.Bike.BikeFactory)
@@ -240,6 +241,25 @@ function BikeVisuals.start()
 			SoundController.play("land", ride.chassis, 1.2 - math.min(info.impact, 60) / 120)
 		end
 	end)
+	BikeController.launched:connect(function()
+		local ride = BikeController.ride
+		if ride then
+			SoundController.play("jump", ride.chassis)
+		end
+	end)
+	BikeController.splashed:connect(function()
+		SoundController.play("splash")
+	end)
+	-- El viento crece con la velocidad propia
+	local wind = SoundController.create("wind", SoundService)
+	if wind then
+		RunService.Heartbeat:Connect(function()
+			local ride = BikeController.ride
+			local speed = if ride then math.abs(ride.state.speed) else 0
+			setPlaying(wind, speed > 25)
+			wind.Volume = math.clamp((speed - 25) / 90, 0, 1) * 0.35
+		end)
+	end
 	BikeController.jolt:connect(function()
 		local ride = BikeController.ride
 		if ride then

@@ -46,7 +46,7 @@ function MainHUD.start()
 	local phaseText = Ui.text("", 11, { Size = UDim2.new(1, 0, 0, 14), Position = UDim2.fromOffset(0, 35), TextXAlignment = CENTER, TextColor3 = C.amber, FontFace = Ui.BOLD, Parent = clock })
 
 	-- Navegación
-	local nav = Ui.frame({ AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 74), Size = UDim2.fromOffset(330, 58), BackgroundColor3 = C.panel, BackgroundTransparency = 0.12, Corner = 16, Visible = false, Parent = root })
+	local nav = Ui.frame({ AnchorPoint = Vector2.new(if touch then 0 else 0.5, 0), Position = if touch then UDim2.fromOffset(484, 74) else UDim2.new(0.5, 0, 0, 74), Size = UDim2.fromOffset(330, 58), BackgroundColor3 = C.panel, BackgroundTransparency = 0.12, Corner = 16, Visible = false, Parent = root })
 	local navIcon = Ui.text("", 32, { Size = UDim2.fromOffset(56, 58), TextXAlignment = CENTER, Parent = nav })
 	local navDistance = Ui.text("", 19, { Position = UDim2.fromOffset(60, 5), Size = UDim2.new(1, -70, 0, 24), FontFace = Ui.BLACK, TextColor3 = C.amber, Parent = nav })
 	local navName = Ui.text("", 14, { Position = UDim2.fromOffset(60, 28), Size = UDim2.new(1, -66, 0, 24), TextTruncate = Enum.TextTruncate.AtEnd, TextWrapped = false, Parent = nav })
@@ -155,7 +155,7 @@ function MainHUD.start()
 		Ui.tween(rewardScale, 0.3, { Scale = 1 }, Enum.EasingStyle.Back)
 		SoundController.play("coins")
 		task.delay(0.25, function()
-			SoundController.play("success")
+			SoundController.play(if r.onTime then "success" else "fail")
 		end)
 		task.delay(3.4, function()
 			if shown == id then
@@ -185,6 +185,9 @@ function MainHUD.start()
 		local second = math.ceil(left)
 		if not testing and second ~= lastSecond then
 			lastSecond = second
+			if ClientState.screen == "city" then
+				SoundController.music(if phase == "playing" and second <= 60 then "music_final" else "music_city")
+			end
 			if phase == "ready" and second >= 1 and second <= 3 then
 				shout(tostring(second), 0.9)
 				SoundController.play("countdown")

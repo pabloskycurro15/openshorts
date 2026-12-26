@@ -316,8 +316,10 @@ function CharacterFactory.build(appearance: { [string]: any }, options: Options?
 		return Kit.new(frames[bone], g)
 	end
 	local function custom(slot: string, id: any, bone: string): boolean
-		local library = ReplicatedStorage:FindFirstChild("CharacterAssets")
-		local asset = library and library:FindFirstChild(`{slot}_{tostring(id)}`)
+		local name = `{slot}_{tostring(id)}`
+		local players, others = ReplicatedStorage:FindFirstChild("CharacterAssets"), ReplicatedStorage:FindFirstChild("CustomerAssets")
+		-- Clientes y trabajadores pueden tener su propia versión
+		local asset = (not opts.humanoid and others and others:FindFirstChild(name)) or (players and players:FindFirstChild(name))
 		if asset and asset:IsA("Model") and asset.PrimaryPart then
 			local c = asset:Clone()
 			c:PivotTo(frames[bone])

@@ -13,19 +13,21 @@ local QualityController = require(script.Parent.QualityController)
 local SoundController = require(script.Parent.SoundController)
 local TrafficController = require(script.Parent.TrafficController)
 
+local CityLayout = require(ReplicatedStorage.Modules.World.CityLayout)
+
 local AmbienceController = {}
 local rgb = Color3.fromRGB
 
 type Key = { h: number, ambient: Color3, outdoor: Color3, brightness: number, tint: Color3, air: Color3, decay: Color3, density: number, haze: number, glare: number, exposure: number, shift: Color3 }
 local KEYS: { Key } = {
-	{ h = 0, ambient = rgb(44, 48, 76), outdoor = rgb(58, 66, 104), brightness = 1.1, tint = rgb(214, 224, 255), air = rgb(60, 74, 122), decay = rgb(24, 28, 56), density = 0.3, haze = 1.2, glare = 0, exposure = 0.15, shift = rgb(120, 140, 220) },
+	{ h = 0, ambient = rgb(56, 62, 94), outdoor = rgb(80, 90, 134), brightness = 1.3, tint = rgb(214, 224, 255), air = rgb(60, 74, 122), decay = rgb(24, 28, 56), density = 0.3, haze = 1.2, glare = 0, exposure = 0.15, shift = rgb(120, 140, 220) },
 	{ h = 5.2, ambient = rgb(60, 58, 86), outdoor = rgb(80, 80, 116), brightness = 1.2, tint = rgb(226, 222, 250), air = rgb(110, 104, 150), decay = rgb(70, 50, 80), density = 0.34, haze = 1.8, glare = 0.1, exposure = 0.12, shift = rgb(180, 150, 200) },
 	{ h = 6.6, ambient = rgb(96, 84, 92), outdoor = rgb(140, 120, 124), brightness = 2, tint = rgb(255, 238, 222), air = rgb(255, 196, 158), decay = rgb(214, 120, 96), density = 0.36, haze = 2.2, glare = 0.5, exposure = 0.05, shift = rgb(255, 190, 130) },
 	{ h = 9, ambient = rgb(98, 100, 112), outdoor = rgb(138, 144, 160), brightness = 2.8, tint = rgb(255, 252, 246), air = rgb(200, 220, 240), decay = rgb(110, 140, 176), density = 0.28, haze = 1, glare = 0.15, exposure = 0, shift = rgb(255, 240, 214) },
 	{ h = 14, ambient = rgb(104, 106, 116), outdoor = rgb(146, 152, 166), brightness = 3, tint = rgb(255, 254, 250), air = rgb(196, 222, 246), decay = rgb(106, 140, 180), density = 0.26, haze = 0.8, glare = 0.1, exposure = 0, shift = rgb(255, 246, 226) },
 	{ h = 18, ambient = rgb(104, 86, 88), outdoor = rgb(150, 122, 118), brightness = 2.4, tint = rgb(255, 234, 212), air = rgb(255, 186, 132), decay = rgb(226, 104, 78), density = 0.34, haze = 2, glare = 0.7, exposure = 0.03, shift = rgb(255, 168, 96) },
 	{ h = 19.6, ambient = rgb(72, 62, 92), outdoor = rgb(98, 84, 122), brightness = 1.5, tint = rgb(244, 222, 244), air = rgb(170, 110, 150), decay = rgb(96, 52, 92), density = 0.35, haze = 1.9, glare = 0.2, exposure = 0.1, shift = rgb(230, 130, 150) },
-	{ h = 21, ambient = rgb(46, 50, 80), outdoor = rgb(62, 70, 110), brightness = 1.1, tint = rgb(216, 224, 255), air = rgb(64, 78, 128), decay = rgb(28, 30, 60), density = 0.3, haze = 1.3, glare = 0, exposure = 0.15, shift = rgb(120, 140, 220) },
+	{ h = 21, ambient = rgb(58, 64, 96), outdoor = rgb(82, 92, 138), brightness = 1.3, tint = rgb(216, 224, 255), air = rgb(64, 78, 128), decay = rgb(28, 30, 60), density = 0.3, haze = 1.3, glare = 0, exposure = 0.15, shift = rgb(120, 140, 220) },
 }
 
 export type Look = { ambient: Color3, outdoor: Color3, brightness: number, tint: Color3, air: Color3, decay: Color3, density: number, haze: number, glare: number, exposure: number, shift: Color3 }
@@ -214,6 +216,10 @@ function AmbienceController.start()
 	if citySound then
 		citySound:Play()
 	end
+	local seaSound = SoundController.create("sea", effects)
+	if seaSound then
+		seaSound:Play()
+	end
 
 	-- Decorado vivo
 	local function smoke(p: Instance)
@@ -230,16 +236,23 @@ function AmbienceController.start()
 		-- La pieza es un cilindro tumbado: su eje X apunta hacia arriba
 		effect("ParticleEmitter", { Rate = 60, Lifetime = NumberRange.new(0.9, 1.2), Speed = NumberRange.new(17, 21), Acceleration = Vector3.new(0, -34, 0), Size = NumberSequence.new(0.7, 1.4), Transparency = NumberSequence.new(0.35, 0.9), Color = ColorSequence.new(rgb(220, 240, 255)), EmissionDirection = Enum.NormalId.Right, SpreadAngle = Vector2.new(11, 11) }, p)
 	end
-	for tag, fn in { Smoke = smoke, OvenFire = fire, Fountain = water } :: { [string]: (Instance) -> () } do
-		CollectionService:GetInstanceAddedSignal(tag):Connect(fn)
-		for _, p in CollectionService:GetTagged(tag) do
-			fn(p)
-		end
-	end
-	for _, spot in CollectionService:GetTagged("PickupPoint") do
-		local s = SoundController.create("kitchen", spot)
+	local function kitchen(p: Instance)
+		local s = SoundController.create("kitchen", p)
 		if s then
 			s:Play()
+		end
+	end
+	local dressed: { [Instance]: boolean } = setmetatable({} :: any, { __mode = "k" }) :: any
+	for tag, fn in { Smoke = smoke, OvenFire = fire, Fountain = water, PickupPoint = kitchen } :: { [string]: (Instance) -> () } do
+		local function dress(p: Instance)
+			if not dressed[p] then
+				dressed[p] = true
+				fn(p)
+			end
+		end
+		CollectionService:GetInstanceAddedSignal(tag):Connect(dress)
+		for _, p in CollectionService:GetTagged(tag) do
+			dress(p)
 		end
 	end
 
@@ -311,6 +324,13 @@ function AmbienceController.start()
 			elseif current.rain <= 0.05 and rainSound.IsPlaying then
 				rainSound:Stop()
 			end
+		end
+		if citySound then
+			citySound.Volume = if ClientState.screen == "garage" then 0.05 else 0.35
+		end
+		if seaSound then
+			local away = CityLayout.shoreX(cameraCf.Position.Z) - cameraCf.Position.X
+			seaSound.Volume = if ClientState.screen == "garage" then 0 else 0.5 * math.clamp(1 - away / 420, 0, 1)
 		end
 		-- Relámpagos
 		if State.get("Weather") == "storm" and ClientState.screen ~= "garage" then

@@ -27,6 +27,14 @@ function MainMenu.start()
 	local left = Ui.box({ AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 64, 0.5, 6), Size = UDim2.fromOffset(500, 520), Parent = root })
 	Ui.list("y", 12).Parent = left
 	local title = Ui.text("PIZZA RUSH", 92, { Size = UDim2.new(1, 0, 0, 112), FontFace = Ui.TITLE, TextColor3 = C.white, TextWrapped = false, LayoutOrder = 1, Parent = left })
+	-- Un ImageLabel "Logo" en ReplicatedStorage.UIAssets sustituye al título escrito
+	local art = ReplicatedStorage:FindFirstChild("UIAssets") and (ReplicatedStorage :: any).UIAssets:FindFirstChild("Logo")
+	if art and art:IsA("ImageLabel") then
+		local logo = art:Clone()
+		logo.LayoutOrder = 1
+		logo.Parent = left
+		title.Visible = false
+	end
 	Ui.make("UIStroke", { Color = C.redDark, Thickness = 5, Parent = title })
 	Ui.make("UIGradient", { Color = ColorSequence.new(Color3.fromRGB(255, 224, 120), Color3.fromRGB(255, 96, 60)), Rotation = 90, Parent = title })
 	Ui.text("La ciudad no espera. ¡Entrega más rápido que nadie!", 19, { Size = UDim2.new(1, 40, 0, 30), LayoutOrder = 2, Parent = left })

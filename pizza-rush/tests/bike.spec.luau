@@ -230,3 +230,27 @@ T.test("todas las motos y todas las piezas se construyen, cuelgan del chasis y s
 		end
 	end
 end)
+
+T.test("un modelo definitivo en BikeAssets sustituye a las piezas provisionales y sigue pintándose", function()
+	local new = emu.create
+	local m = new("Model")
+	m.Name = "street_racer_Body"
+	local p = new("Part")
+	p.Name, p.Size = "Mesh", V.new(1, 1, 3)
+	p:SetAttribute("Paint", true)
+	p.Parent = m
+	m.PrimaryPart = p
+	m.Parent = emu.service("ReplicatedStorage").BikeAssets
+	local l = Catalog.defaultLoadout("street_racer")
+	l.paint = "azul"
+	if not Catalog.partById.paint.azul then l.paint = Catalog.SLOTS[1].parts[2].id end
+	local bike = Factory.build("street_racer", l)
+	local mesh = bike.Body:FindFirstChild("Mesh", true)
+	T.ok(mesh, "no usa el modelo")
+	T.eq(tostring(mesh.Color), tostring(Catalog.partById.paint[l.paint].look.color))
+	T.ok(mesh.Massless and not mesh.CanCollide and mesh:FindFirstChildOfClass("WeldConstraint"))
+	T.eq(bike.Body.Core.Transparency, 1)
+	T.ok(bike:FindFirstChild("RiderSeat", true))
+	T.eq(Factory.build("scooter_classic", Catalog.defaultLoadout("scooter_classic")).Body:FindFirstChild("Mesh", true), nil)
+	m:Destroy()
+end)
