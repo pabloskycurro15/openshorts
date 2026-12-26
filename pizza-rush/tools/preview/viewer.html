@@ -8,6 +8,7 @@ const r=new THREE.WebGLRenderer({antialias:true,preserveDrawingBuffer:true});r.s
 const scene=new THREE.Scene();const sky=night?0x0b1026:0xa9cdea;scene.background=new THREE.Color(sky);scene.fog=new THREE.Fog(sky,900,3600);
 scene.add(new THREE.HemisphereLight(night?0x3a4a80:0xcfe4ff,night?0x141420:0x7a6a50,night?0.7:1.3));
 const sun=new THREE.DirectionalLight(night?0x8090d0:0xfff0d6,night?.4:2.6);sun.castShadow=true;sun.shadow.mapSize.set(4096,4096);scene.add(sun,sun.target);
+if(S.view&&S.view.indoor){sun.castShadow=false;sun.intensity=1.5;sun.color.set(0xfff0d8);scene.add(new THREE.AmbientLight(0xffffff,.9))}
 const cam=new THREE.PerspectiveCamera(60,innerWidth/innerHeight,1,9000);
 const wedge=()=>{const g=new THREE.BufferGeometry();const v=[[-.5,-.5,-.5],[.5,-.5,-.5],[-.5,-.5,.5],[.5,-.5,.5],[-.5,.5,.5],[.5,.5,.5]];const f=[[0,1,3],[0,3,2],[2,3,5],[2,5,4],[0,4,5],[0,5,1],[0,2,4],[1,5,3]];const p=[];for(const t of f)for(const i of t)p.push(...v[i]);g.setAttribute('position',new THREE.Float32BufferAttribute(p,3));g.computeVertexNormals();return g};
 const cyl=new THREE.CylinderGeometry(.5,.5,1,20);cyl.rotateZ(Math.PI/2);

@@ -421,12 +421,21 @@ function Emulator.new(options)
 				return
 			end
 			d.props[name] = value
+			if d.class == "WeldConstraint" and d.props.Part0 and d.props.Part1 then
+				-- Como en Roblox: la soldadura recuerda la posición relativa del momento de crearla
+				d.offset = d.props.Part0.CFrame:ToObjectSpace(d.props.Part1.CFrame)
+			end
 		end
 		if d.changed and d.changed[name] then
 			d.changed[name]:Fire()
 		end
 		if d.signals.Changed then
-			d.signals.Changed:Fire(name)
+			-- En los objetos *Value, Changed entrega el valor nuevo y no el nombre de la propiedad
+			if d.class:sub(-5) ~= "Value" then
+				d.signals.Changed:Fire(name)
+			elseif name == "Value" then
+				d.signals.Changed:Fire(value)
+			end
 		end
 	end
 
@@ -1502,6 +1511,9 @@ function Emulator.new(options)
 		TouchEnabled = function()
 			return emu.touch == true
 		end,
+		MouseEnabled = function()
+			return not emu.touch
+		end,
 	}
 	methods.ContextActionService = {
 		BindAction = function() end,
@@ -1534,9 +1546,11 @@ function Emulator.new(options)
 	local RAY_CELL = 60
 	local function buildRayGrid()
 		rayGrid = {}
+		-- El tráfico del cliente se mueve cada fotograma: no puede quedar congelado en la rejilla
+		local moving = workspace:FindFirstChild("ClientTraffic")
 		eachDescendant(workspace, function(p)
 			local d = data(p)
-			if classIsA(d.class, "BasePart") and d.class ~= "Terrain" and d.props.CanQuery ~= false and d.props.CanCollide ~= false and d.props.Anchored then
+			if not (moving and p:IsDescendantOf(moving)) and classIsA(d.class, "BasePart") and d.class ~= "Terrain" and d.props.CanQuery ~= false and d.props.CanCollide ~= false and d.props.Anchored then
 				local cf, half = p.CFrame, p.Size / 2
 				local r, u, l = cf.RightVector * half.X, cf.UpVector * half.Y, cf.LookVector * half.Z
 				local ex = math.abs(r.X) + math.abs(u.X) + math.abs(l.X)

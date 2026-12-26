@@ -34,6 +34,7 @@ AssetIds.SOUNDS = {
 	wrench = { id = "", fallback = S .. "unsheath.wav", volume = 0.5 },
 	countdown = { id = "", fallback = S .. "electronicpingshort.wav", volume = 0.6, speed = 0.9 },
 	go = { id = "", fallback = S .. "electronicpingshort.wav", volume = 0.8, speed = 1.8 },
+	thunder = { id = "", fallback = S .. "impact_explosion_03.mp3", volume = 0.5, speed = 0.5 },
 	splash = { id = "", fallback = S .. "impact_water.mp3", volume = 0.7 },
 	oven = { id = "", fallback = S .. "action_falling.ogg", volume = 0.2, loop = true, speed = 0.5 },
 	kitchen = { id = "", fallback = "", volume = 0.35, loop = true },

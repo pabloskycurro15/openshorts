@@ -16,6 +16,7 @@ Config.BELL_DISTANCE = 13
 Config.DOOR_DISTANCE = 13
 Config.RECOVER_COOLDOWN = 4
 Config.HORN_COOLDOWN = 0.6
+Config.TEST_SECONDS = 60 -- prueba de moto desde el garaje
 
 -- Pedidos: la distancia es la de la ruta por carretera, en studs
 Config.ORDERS = {

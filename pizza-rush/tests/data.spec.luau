@@ -1,0 +1,102 @@
+-- Guardado: caídas de DataStore, bloqueo de sesión, datos dañados y desconexiones
+local T = require("./T")
+local Harness = require("../tools/lib/Harness")
+local emu = Harness.boot()
+local Data, Eco, Profile = emu.srv("DataManager"), emu.srv("EconomyManager"), emu.mod("Game", "Profile")
+local function disk(id) return (emu.dataStores[Data.STORE] or {})[`jugador_{id}`] end
+local function put(id, v) emu.dataStores[Data.STORE] = emu.dataStores[Data.STORE] or {} emu.dataStores[Data.STORE][`jugador_{id}`] = v end
+local function join(name, id) return emu.join(name, id, { light = true }) end
+local function gone(p) return emu.data(p).kicked ~= nil end
+
+T.test("salir guarda y suelta el bloqueo; volver recupera", function()
+	local a = join("Ana", 1)
+	emu.run(1)
+	T.ok(disk(1).lock, "sin bloqueo mientras juega")
+	Eco.pay(a.player, "t:1", 777, 5)
+	emu.removePlayer(a.player)
+	emu.run(1)
+	T.eq(disk(1).data.coins, 777)
+	T.eq(disk(1).lock, nil)
+	local b = join("Ana", 1)
+	emu.run(1)
+	T.eq(Data.get(b.player).coins, 777)
+	emu.removePlayer(b.player)
+	emu.run(1)
+end)
+
+T.test("dos fallos seguidos de DataStore se reintentan sin perder nada", function()
+	emu.dataStoreFailures = 2
+	local a = join("Ana", 1)
+	emu.run(8, 1 / 10)
+	T.eq(Data.isTemporary(a.player), false)
+	T.eq(Data.get(a.player).coins, 777)
+	Eco.pay(a.player, "t:2", 23, 0)
+	emu.dataStoreFailures = 2
+	emu.removePlayer(a.player)
+	emu.run(8, 1 / 10)
+	T.eq(disk(1).data.coins, 800)
+end)
+
+T.test("con DataStore caído se juega con datos temporales que nunca pisan los reales", function()
+	emu.dataStoreFailures = 5
+	local a = join("Ana", 1)
+	emu.run(25, 1 / 10)
+	T.eq(Data.isTemporary(a.player), true)
+	T.eq(a.player:GetAttribute("TemporaryData"), true)
+	Eco.pay(a.player, "t:3", 5000, 0)
+	emu.removePlayer(a.player)
+	emu.run(2)
+	T.eq(disk(1).data.coins, 800, "pisó los datos buenos")
+end)
+
+T.test("abierto en otro servidor: espera y, si no se libera, no deja entrar", function()
+	put(2, { data = { coins = 50 }, lock = { job = "otro", at = math.floor(emu.epoch + emu.now) } })
+	local a = join("Beto", 2)
+	emu.run(10, 1 / 10)
+	T.eq(Data.get(a.player), nil)
+	disk(2).lock = nil -- el otro servidor termina
+	emu.run(8, 1 / 10)
+	T.eq(Data.get(a.player).coins, 50)
+	emu.removePlayer(a.player)
+	emu.run(1)
+	put(3, { data = { coins = 9 }, lock = { job = "otro", at = math.floor(emu.epoch + emu.now) } })
+	local c = join("Carla", 3)
+	emu.run(60, 1 / 10)
+	T.ok(gone(c.player), "entra con el perfil abierto en otro sitio")
+	T.eq(disk(3).data.coins, 9)
+	T.eq(disk(3).lock.job, "otro")
+end)
+
+T.test("un bloqueo caducado (servidor caído) no deja fuera para siempre", function()
+	put(4, { data = { coins = 12 }, lock = { job = "caido", at = math.floor(emu.epoch + emu.now) - 1000 } })
+	local a = join("Dani", 4)
+	emu.run(1)
+	T.eq(Data.get(a.player).coins, 12)
+	-- Si otro servidor lo toma, este deja de guardar y expulsa: no se duplican monedas
+	disk(4).lock = { job = "otro", at = math.floor(emu.epoch + emu.now) }
+	Eco.pay(a.player, "t:9", 1000, 0)
+	emu.await(function() return Data.save(a.player) end, emu.server)
+	emu.run(1)
+	T.eq(disk(4).data.coins, 12)
+	T.ok(gone(a.player))
+end)
+
+T.test("autoguardado sin salir", function()
+	local a = join("Eva", 5)
+	emu.run(1)
+	Eco.pay(a.player, "t:1", 60, 0)
+	emu.run(Data.AUTOSAVE + 3, 1 / 10)
+	T.eq(disk(5).data.coins, 60)
+	Eco.pay(a.player, "t:2", 40, 0)
+	emu.close()
+	T.eq(disk(5).data.coins, 100, "el cierre del servidor no guarda")
+	T.eq(disk(5).lock, nil)
+end)
+
+T.test("datos dañados o antiguos se reparan", function()
+	local p = Profile.reconcile({ coins = -5, xp = 0 / 0, bikes = { inventada = {}, scooter_classic = { paint = "???" } }, selectedBike = "inventada", character = { gender = "chica", hair = "nada" }, stats = { deliveries = "x" }, settings = 4, owned = "roto" })
+	T.eq(p.coins, 0) T.eq(p.xp, 0) T.eq(p.selectedBike, "scooter_classic") T.eq(p.bikes.inventada, nil)
+	T.eq(p.character.gender, "chica") T.eq(p.stats.deliveries, 0) T.eq(type(p.owned), "table") T.eq(p.settings.quality, "auto")
+end)
+
+T.test("sin errores en ningún hilo", function() T.eq(#emu.errors, 0, emu.errors[1]) end)

@@ -79,13 +79,14 @@ function BikeManager.despawn(player: Player)
 end
 
 -- `ground`: posición a ras de suelo con el morro hacia -Z
-function BikeManager.spawn(player: Player, ground: CFrame): Model?
+-- `demo`: moto de prueba del garaje, con el equipamiento de serie si no es suya
+function BikeManager.spawn(player: Player, ground: CFrame, demo: string?): Model?
 	local profile = DataManager.get(player)
 	if not profile then
 		return nil
 	end
 	BikeManager.despawn(player)
-	local bikeId: string = profile.selectedBike
+	local bikeId: string = demo or profile.selectedBike
 	local loadout = Economy.loadout(profile, bikeId)
 	local model = BikeFactory.build(bikeId, loadout)
 	local chassis = model.PrimaryPart :: BasePart

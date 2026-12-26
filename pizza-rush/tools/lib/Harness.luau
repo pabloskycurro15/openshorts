@@ -11,7 +11,11 @@ function Harness.boot(options)
 	options = options or {}
 	local emu = Project.emulator({ verbose = true, print = options.print })
 	emu.clientContexts = {}
+	emu.touch = options.touch
 	local world = emu.service("Workspace")
+	if options.size then
+		world.CurrentCamera.ViewportSize = options.size
+	end
 	if not options.terrain then
 		emu.service("ServerStorage").WorldBuilder.TerrainBuilder.Source = "return { build = function() end }"
 	end
@@ -46,6 +50,7 @@ function Harness.boot(options)
 					if hit and hit.Normal.Y < 0.35 then
 						v -= hit.Normal * math.min(0, v:Dot(hit.Normal)) * 1.15
 						emu.bumps = (emu.bumps or 0) + 1
+						emu.lastHit = hit.Instance:GetFullName()
 					end
 				end
 				chassis.AssemblyLinearVelocity = v
@@ -60,7 +65,8 @@ function Harness.boot(options)
 		end
 	end
 
-	function emu.join(name, id)
+	-- `light`: jugador sin interfaz ni controladores, para pruebas del servidor
+	function emu.join(name, id, how)
 		local ctx = { name = name }
 		local player
 		-- El contexto debe existir antes de que el servidor le mande nada
@@ -70,9 +76,80 @@ function Harness.boot(options)
 		emu.clientContexts[player] = ctx
 		emu.context = original
 		local client = { player = player, context = ctx }
-		emu.runScript(emu.service("StarterPlayer").StarterPlayerScripts.Client, ctx)
+		-- Roblox copia StarterPlayerScripts en cada jugador
+		for _, m in emu.service("StarterPlayer").StarterPlayerScripts:GetChildren() do
+			m:Clone().Parent = player.PlayerScripts
+		end
+		if not (how and how.light) then
+			emu.runScript(player.PlayerScripts.Client, ctx)
+		end
 		function client.require(moduleName)
-			return emu.require(emu.service("StarterPlayer").StarterPlayerScripts[moduleName], ctx)
+			return emu.require(player.PlayerScripts[moduleName], ctx)
+		end
+		function client.ui(moduleName)
+			return emu.require(emu.service("StarterGui")[moduleName], ctx)
+		end
+		-- Pantallas visibles, de la más alta a la más baja
+		function client.screens()
+			local out = {}
+			for _, g in player.PlayerGui:GetChildren() do
+				if g:IsA("ScreenGui") and g.Enabled then
+					table.insert(out, g)
+				end
+			end
+			table.sort(out, function(a, b) return a.DisplayOrder > b.DisplayOrder end)
+			return out
+		end
+		local function textOf(b)
+			local t = b.Text
+			for _, d in b:GetDescendants() do
+				if d:IsA("TextLabel") then t ..= "|" .. d.Text end
+			end
+			return t
+		end
+		local function shown(g)
+			while g and not g:IsA("ScreenGui") do
+				if g:IsA("GuiObject") and not g.Visible then return false end
+				g = g.Parent
+			end
+			return true
+		end
+		-- Todos los textos visibles, para comprobar lo que lee el jugador
+		function client.texts(screen)
+			local out = {}
+			for _, g in client.screens() do
+				if not screen or g.Name == screen then
+					for _, d in g:GetDescendants() do
+						if (d:IsA("TextLabel") or d:IsA("TextButton")) and d.Text ~= "" and shown(d) then table.insert(out, d.Text) end
+					end
+				end
+			end
+			return table.concat(out, "\n")
+		end
+		function client.button(text)
+			for _, g in client.screens() do
+				local blocker = false
+				for _, d in g:GetDescendants() do
+					if d:IsA("TextButton") and shown(d) then
+						if textOf(d):find(text, 1, true) then return d end
+						blocker = blocker or (d.Size.X.Scale == 1 and d.Size.Y.Scale == 1 and d.Parent.Name == "Root")
+					end
+				end
+				if blocker then return nil end -- una ventana modal tapa lo de debajo
+			end
+			return nil
+		end
+		-- Pulsa el botón visible con ese texto, como lo haría un dedo o el ratón
+		function client.click(text)
+			local b = client.button(text)
+			if not b then return false, `no se ve «{text}»` end
+			if b:GetAttribute("Disabled") then return false, `«{text}» está desactivado` end
+			local prev = emu.context
+			emu.context = ctx
+			b.Activated:Fire()
+			emu.context = prev
+			emu.run(0.4)
+			return true
 		end
 		function client.fire(remote, ...)
 			local prev = emu.context

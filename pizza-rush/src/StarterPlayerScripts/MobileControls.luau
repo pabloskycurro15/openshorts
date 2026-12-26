@@ -15,7 +15,7 @@ local touch = InputController.touch
 
 local function hold(parent: Instance, text: string, x: number, y: number, size: number, color: Color3, set: (boolean) -> ())
 	local b: TextButton = Ui.make("TextButton", {
-		Text = text, TextSize = size * 0.24, FontFace = Ui.BLACK, TextColor3 = C.white, TextWrapped = true, BackgroundColor3 = color, BackgroundTransparency = 0.3,
+		Text = text, TextSize = size * (if #text > 6 then 0.17 else 0.24), FontFace = Ui.BLACK, TextColor3 = C.white, TextWrapped = true, BackgroundColor3 = color, BackgroundTransparency = 0.3,
 		AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(1, x, 1, y), Size = UDim2.fromOffset(size, size), Corner = "full", Stroke = { C.white, 2 }, Parent = parent,
 	})
 	local active: { [InputObject]: boolean } = {}

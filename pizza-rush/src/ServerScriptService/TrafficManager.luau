@@ -58,7 +58,7 @@ function TrafficManager.start()
 		end
 		local elapsed = math.min(stepAt, 0.2)
 		stepAt = 0
-		local city = PlayerManager.cityPlayers()
+		local city = PlayerManager.outside()
 		if #city == 0 then
 			filled = false
 			return -- nadie mirando: no se gasta CPU
@@ -96,7 +96,7 @@ function TrafficManager.start()
 		end
 	end)
 	Players.PlayerRemoving:Connect(function()
-		if #PlayerManager.cityPlayers() == 0 then
+		if #PlayerManager.outside() == 0 then
 			filled = false
 		end
 	end)

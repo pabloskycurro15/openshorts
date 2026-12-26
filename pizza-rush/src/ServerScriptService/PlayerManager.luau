@@ -32,6 +32,18 @@ function PlayerManager.cityPlayers(): { Player }
 	return out
 end
 
+-- Todos los que están en la calle, también quien prueba una moto
+function PlayerManager.outside(): { Player }
+	local out = {}
+	for _, p in Players:GetPlayers() do
+		local a = p:GetAttribute("Activity")
+		if a == "city" or a == "test" then
+			table.insert(out, p)
+		end
+	end
+	return out
+end
+
 -- Plaza de aparcamiento fija mientras el jugador esté en la ciudad
 function PlayerManager.slot(player: Player): CFrame
 	local plan = CityPlan.get()
@@ -93,7 +105,7 @@ function PlayerManager.spawnCharacter(player: Player, cf: CFrame)
 	local humanoid = character:FindFirstChildOfClass("Humanoid") :: Humanoid
 	humanoid.Died:Connect(function()
 		task.wait(2)
-		if player.Parent and player.Character == character and PlayerManager.inCity(player) then
+		if player.Parent and player.Character == character and player:GetAttribute("Activity") ~= "menu" then
 			BikeManager.dismount(player)
 			PlayerManager.toPizzeria(player)
 		end
@@ -101,10 +113,10 @@ function PlayerManager.spawnCharacter(player: Player, cf: CFrame)
 end
 
 -- Jugador nuevo en la ciudad: de pie junto a su moto, en su plaza de la pizzería
-function PlayerManager.toPizzeria(player: Player)
+function PlayerManager.toPizzeria(player: Player, demo: string?)
 	local slot = PlayerManager.slot(player)
 	PlayerManager.spawnCharacter(player, slot * CFrame.new(3.4, 3.2, 1))
-	BikeManager.spawn(player, slot)
+	BikeManager.spawn(player, slot, demo)
 end
 
 function PlayerManager.toMenu(player: Player)

@@ -28,6 +28,7 @@ T.test("sin personaje no se puede jugar; al crearlo, EMPEZAR lleva a la pizzerí
 	T.ok(ana.require("BikeController").myBike(), "sin moto")
 	T.eq(State.get("Phase"), "countdown")
 	bot = Bot.new(emu, ana)
+	bot.log = true
 end)
 
 T.test("se monta y se conduce durante la cuenta atrás", function()

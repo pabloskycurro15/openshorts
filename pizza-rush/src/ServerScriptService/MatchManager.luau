@@ -4,6 +4,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerScriptService = game:GetService("ServerScriptService")
 local Modules = ReplicatedStorage:WaitForChild("Modules")
+local BikeCatalog = require(Modules.Bike.BikeCatalog)
 local Config = require(Modules.Game.Config)
 local Economy = require(Modules.Game.Economy)
 local Modes = require(Modules.Game.Modes)
@@ -167,8 +168,29 @@ function MatchManager.start()
 		DeliveryManager.resetMatch(player)
 		PlayerManager.toPizzeria(player)
 	end)
+	-- Prueba de moto: un minuto por la ciudad, fuera de la partida y sin pedidos
+	local tests: { [Player]: number } = {}
+	SecurityManager.on("TestRide", { "id" }, 1, 3, function(player, bikeId: string)
+		local profile = DataManager.get(player)
+		if player:GetAttribute("Activity") ~= "menu" or not profile or not profile.character or not BikeCatalog.bikeById[bikeId] then
+			return
+		end
+		local token = os.clock()
+		tests[player] = token
+		player:SetAttribute("Activity", "test")
+		player:SetAttribute("TestEnds", workspace:GetServerTimeNow() + Config.TEST_SECONDS)
+		PlayerManager.toPizzeria(player, bikeId)
+		task.delay(Config.TEST_SECONDS, function()
+			if tests[player] == token and player.Parent and player:GetAttribute("Activity") == "test" then
+				PlayerManager.toMenu(player)
+			end
+		end)
+	end)
 	SecurityManager.on("LeaveToMenu", {}, 1, 3, function(player)
-		if PlayerManager.inCity(player) then
+		if player:GetAttribute("Activity") == "test" then
+			tests[player] = nil
+			PlayerManager.toMenu(player)
+		elseif PlayerManager.inCity(player) then
 			DeliveryManager.cancel(player)
 			votes[player] = nil
 			PlayerManager.toMenu(player)
@@ -177,6 +199,7 @@ function MatchManager.start()
 	SecurityManager.on("Vote", { "int" }, 3, 6, MatchManager.vote)
 	Players.PlayerRemoving:Connect(function(player)
 		votes[player] = nil
+		tests[player] = nil
 	end)
 	task.spawn(function()
 		while true do

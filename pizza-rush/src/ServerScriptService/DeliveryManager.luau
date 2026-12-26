@@ -144,7 +144,7 @@ end
 function DeliveryManager.pickup(player: Player): boolean
 	local r = record(player)
 	local root = rootOf(player)
-	if not root or State.get("Phase") ~= "playing" then
+	if not root or State.get("Phase") ~= "playing" or player:GetAttribute("Activity") ~= "city" then
 		return false
 	end
 	if r.order then

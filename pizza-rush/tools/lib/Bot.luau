@@ -96,6 +96,9 @@ function Bot.new(emu, client)
 			if still > 60 * 3 then
 				still = 0
 				bot.recovers += 1
+				if bot.log then
+					print("   atasco en", p, "meta", goal, "punto", at, "/", #route.points, route.points[at], "vel", speed, "want", want, emu.lastHit)
+				end
 				client.fire("Recover")
 				emu.run(0.3, 1 / 60)
 				plan()

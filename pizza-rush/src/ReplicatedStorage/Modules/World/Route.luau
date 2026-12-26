@@ -175,7 +175,7 @@ function Route.find(net: RoadNetwork.Network, from: RoadNetwork.Location, to: Ro
 			return math.clamp(if dir > 0 then s - e.trimA else e.length - e.trimB - s, 0, span)
 		end
 		local u0, u1 = if i == 1 then toU(s0) else 0, if i == #pieces then toU(s1) else span
-		if u1 > u0 then
+		if u1 > u0 or #pieces == 1 then -- origen y destino en el mismo punto también son una ruta
 			local n = if e.straight then 1 else math.max(1, math.ceil((u1 - u0) / 18))
 			for k = 0, n do
 				push((Lanes.at(e, dir, offset, u0 + (u1 - u0) * k / n)))

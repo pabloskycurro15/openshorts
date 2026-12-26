@@ -7,7 +7,7 @@ local Net = {}
 
 Net.EVENTS = {
 	-- cliente -> servidor
-	"Play", "LeaveToMenu", "Mount", "Dismount", "Recover", "Horn", "Stunt", "Pickup", "RingBell", "HandOver", "Vote", "SaveSettings",
+	"Play", "LeaveToMenu", "Mount", "Dismount", "Recover", "Horn", "Stunt", "Pickup", "RingBell", "HandOver", "Vote", "SaveSettings", "TestRide",
 	-- servidor -> cliente
 	"Order", "Toast", "Reward", "Profile", "Results", "HornFx",
 }
