@@ -25,29 +25,60 @@
         "EnvironmentDiffuseScale": 1,
         "EnvironmentSpecularScale": 1,
         "ShadowSoftness": 0.15,
-        "Ambient": [0.27, 0.28, 0.33],
-        "OutdoorAmbient": [0.42, 0.44, 0.5]
+        "Ambient": [
+          0.27,
+          0.28,
+          0.33
+        ],
+        "OutdoorAmbient": [
+          0.42,
+          0.44,
+          0.5
+        ]
       }
     },
     "SoundService": {
       "$className": "SoundService",
-      "$properties": { "RespectFilteringEnabled": true, "RolloffScale": 1, "DistanceFactor": 3.33, "DopplerScale": 0.4 }
+      "$properties": {
+        "RespectFilteringEnabled": true,
+        "RolloffScale": 1,
+        "DistanceFactor": 3.33,
+        "DopplerScale": 0.4
+      }
     },
     "Players": {
       "$className": "Players",
-      "$properties": { "CharacterAutoLoads": false }
+      "$properties": {
+        "CharacterAutoLoads": false
+      }
     },
     "ReplicatedStorage": {
       "$className": "ReplicatedStorage",
-      "Modules": { "$path": "src/ReplicatedStorage/Modules" }
+      "Modules": {
+        "$path": "src/ReplicatedStorage/Modules"
+      },
+      "BikeAssets": {
+        "$className": "Folder"
+      },
+      "CharacterAssets": {
+        "$className": "Folder"
+      },
+      "CustomerAssets": {
+        "$className": "Folder"
+      },
+      "UIAssets": {
+        "$className": "Folder"
+      }
     },
     "ServerStorage": {
       "$className": "ServerStorage",
-      "WorldBuilder": { "$path": "src/ServerStorage/WorldBuilder" }
+      "WorldBuilder": {
+        "$path": "src/ServerStorage/WorldBuilder"
+      }
     },
     "ServerScriptService": {
       "$className": "ServerScriptService",
-      "PizzaRush": { "$path": "src/ServerScriptService" }
+      "$path": "src/ServerScriptService"
     },
     "StarterPlayer": {
       "$className": "StarterPlayer",
@@ -61,12 +92,16 @@
       },
       "StarterPlayerScripts": {
         "$className": "StarterPlayerScripts",
-        "PizzaRushClient": { "$path": "src/StarterPlayerScripts" }
+        "$path": "src/StarterPlayerScripts"
       }
     },
     "StarterGui": {
       "$className": "StarterGui",
-      "$properties": { "ResetPlayerGuiOnSpawn": false, "ScreenOrientation": "LandscapeSensor" }
+      "$path": "src/StarterGui",
+      "$properties": {
+        "ResetPlayerGuiOnSpawn": false,
+        "ScreenOrientation": "LandscapeSensor"
+      }
     }
   }
 }

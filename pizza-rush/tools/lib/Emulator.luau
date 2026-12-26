@@ -70,6 +70,11 @@ function Emulator.new(options)
 		if options.verbose ~= false then
 			print("[emu:error] " .. text)
 		end
+		-- Un fallo repetido en cada fotograma no aporta nada: se corta la ejecución
+		if #emu.errors > (options.maxErrors or 12) then
+			print("demasiados errores: se detiene la prueba")
+			require("@lune/process").exit(1)
+		end
 	end
 
 	local function resume(co, ...)
@@ -227,7 +232,7 @@ function Emulator.new(options)
 		TextButton = { TextBounds = roblox.Vector2.new(50, 20), TextFits = true },
 		ScrollingFrame = { AbsoluteCanvasSize = roblox.Vector2.new(0, 0), AbsoluteWindowSize = roblox.Vector2.new(0, 0) },
 		Camera = { ViewportSize = roblox.Vector2.new(1280, 720) },
-		Humanoid = { MoveDirection = Vector3.zero, SeatPart = false, Sit = false, FloorMaterial = Enum.Material.Air },
+		Humanoid = { Health = 100, MoveDirection = Vector3.zero, SeatPart = false, Sit = false, FloorMaterial = Enum.Material.Air },
 		Sound = { IsPlaying = false, TimeLength = 1, IsLoaded = true, PlaybackLoudness = 0 },
 		Player = { Character = false, UserId = 0, DisplayName = "", AccountAge = 0, LocaleId = "es-es" },
 		Players = { LocalPlayer = false },
@@ -364,7 +369,14 @@ function Emulator.new(options)
 			if info.extra then
 				return info.default
 			end
-			return defaults(d.class)[name]
+			local value = defaults(d.class)[name]
+			if value == nil and classIsA(d.class, "BasePart") then
+				value = defaults("Part")[name]
+				if value == nil and name == "Material" then
+					value = Enum.Material.Plastic
+				end
+			end
+			return value
 		end
 		for _, child in d.children do
 			if child.Name == name then
@@ -1449,6 +1461,21 @@ function Emulator.new(options)
 		end,
 	}
 	methods.UserInputService = {
+		GetFocusedTextBox = function()
+			return nil
+		end,
+		GetConnectedGamepads = function()
+			return emu.gamepads or {}
+		end,
+		GetGamepadState = function()
+			return emu.gamepadState or {}
+		end,
+		IsGamepadButtonDown = function()
+			return false
+		end,
+		IsMouseButtonPressed = function()
+			return false
+		end,
 		IsKeyDown = function(_, key)
 			return emu.keysDown ~= nil and emu.keysDown[key.Name] == true
 		end,
@@ -1670,6 +1697,27 @@ function Emulator.new(options)
 		end,
 	}
 
+	-- En el motor, un Enum inexistente es un error; en Lune devuelve nil
+	local strictEnum = setmetatable({}, {
+		__index = function(self, enumName)
+			local enum = Enum[enumName]
+			assert(enum, `Enum.{enumName} no existe`)
+			local wrapper = setmetatable({}, {
+				__index = function(_, item)
+					if item == "GetEnumItems" then
+						return function()
+							return enum:GetEnumItems()
+						end
+					end
+					local value = enum[item]
+					return value or error(`Enum.{enumName}.{item} no existe`, 2)
+				end,
+			})
+			rawset(self, enumName, wrapper)
+			return wrapper
+		end,
+	})
+
 	local moduleCache = {}
 	local function makeEnv(script, context)
 		local env
@@ -1728,6 +1776,7 @@ function Emulator.new(options)
 			env[name] = roblox[name]
 		end
 		env.CFrame = CFrame
+		env.Enum = strictEnum
 		return env
 	end
 

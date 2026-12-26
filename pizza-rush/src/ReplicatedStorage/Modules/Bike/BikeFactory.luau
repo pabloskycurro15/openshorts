@@ -1,0 +1,334 @@
+--!strict
+-- Construye el modelo 3D de una moto a partir de su configuración. Sirve igual para la moto
+-- física de la partida y para la moto de exposición del garaje.
+-- Jerarquía: Chassis --Lean--> Body --Steer--> Fork --FrontAxle--> FrontWheel
+--                                Body --RearAxle--> RearWheel
+local BikeCatalog = require(script.Parent.BikeCatalog)
+local Kit = require(script.Parent.Parent.Util.Kit)
+
+local BikeFactory = {}
+local M = Enum.Material
+local rgb = Color3.fromRGB
+type K = Kit.Kit
+
+-- Geometría de cada carrocería: radios, batalla, asiento y altura de manillar
+local SHAPES = {
+	scooter = { r = 0.98, front = -2.35, rear = 1.95, seatY = 2.95, seatZ = 0.95, barY = 4.05, barZ = -1.35, tire = 0.55 },
+	sport = { r = 1.18, front = -2.55, rear = 2.15, seatY = 3.05, seatZ = 0.75, barY = 3.75, barZ = -1.35, tire = 0.7 },
+	electric = { r = 1.16, front = -2.6, rear = 2.2, seatY = 3, seatZ = 0.8, barY = 3.8, barZ = -1.35, tire = 0.7 },
+	trail = { r = 1.3, front = -2.65, rear = 2.15, seatY = 3.4, seatZ = 0.7, barY = 4.4, barZ = -1.3, tire = 0.58 },
+	cruiser = { r = 1.18, front = -3, rear = 2.2, seatY = 2.6, seatZ = 0.95, barY = 3.95, barZ = -1.1, tire = 0.9 },
+}
+BikeFactory.SHAPES = SHAPES
+
+local function joint(name: string, a: BasePart, b: BasePart, at: CFrame): Motor6D
+	local j = Instance.new("Motor6D")
+	j.Name = name
+	j.C0 = a.CFrame:ToObjectSpace(at)
+	j.C1 = b.CFrame:ToObjectSpace(at)
+	j.Part0 = a
+	j.Part1 = b
+	j.Parent = a
+	return j
+end
+
+local function wheel(model: Model, name: string, cf: CFrame, r: number, width: number, rims: any, brake: Color3): BasePart
+	local holder = Instance.new("Model")
+	holder.Name = name
+	local k = Kit.new(cf, holder)
+	local tire = k:rod(CFrame.new(), r, width, rgb(24, 24, 26), M.Rubber)
+	tire.Name = "Tire"
+	k:rod(CFrame.new(), r * 0.72, width + 0.04, rgb(34, 35, 40), M.Metal, Kit.DECO)
+	k:rod(CFrame.new(), r * 0.2, width + 0.3, rims.color, M.Metal, Kit.DECO)
+	for i = 1, rims.spokes do
+		k:boxAt(CFrame.Angles(i / rims.spokes * math.pi * 2, 0, 0) * CFrame.new(0, r * 0.38, 0), Vector3.new(width + 0.1, r * 0.76, if rims.spokes > 6 then 0.07 else 0.2), rims.color, M.Metal, Kit.DECO)
+	end
+	k:rod(CFrame.new(width / 2 + 0.06, 0, 0), r * 0.46, 0.06, brake, M.DiamondPlate, Kit.DECO)
+	if rims.neon then
+		k:rod(CFrame.new(), r * 0.76, width + 0.07, rims.neon, M.Neon, Kit.DECO)
+		k:rod(CFrame.new(), r * 0.69, width + 0.09, rgb(24, 24, 28), M.Metal, Kit.DECO)
+	end
+	holder.PrimaryPart = tire
+	holder.Parent = model
+	return tire
+end
+
+function BikeFactory.build(bikeId: string, loadout: BikeCatalog.Loadout, parent: Instance?): Model
+	local bike = BikeCatalog.bikeById[bikeId] or BikeCatalog.BIKES[1]
+	local function look(slot: string): any
+		local parts = BikeCatalog.partById[slot]
+		local p = parts[loadout[slot]] or parts[BikeCatalog.defaultLoadout(bike.id)[slot]]
+		return p.look
+	end
+	local shape = (SHAPES :: any)[bike.body]
+	local paintLook = look("paint")
+	local paint: Color3 = paintLook.color
+	local paintProps = { CanCollide = false, CanQuery = false, Reflectance = if paintLook.chrome then 0.35 else 0.1 }
+	local paintMat = if paintLook.chrome then M.Metal else M.SmoothPlastic
+	local dark, steel = rgb(34, 35, 40), rgb(170, 175, 184)
+	local lift: number = look("suspension").lift
+
+	local model = Instance.new("Model")
+	model.Name = "Bike"
+	model:SetAttribute("BikeId", bike.id)
+	model:SetAttribute("Body", bike.body)
+
+	-- Chasis físico: caja sin fricción; su centro está a RIDE_HEIGHT del suelo
+	local chassis = Kit.new(CFrame.new(), model):box(0, 1.35, 0, 1.7, 1.5, 5, dark, M.SmoothPlastic, { Transparency = 1, CastShadow = false })
+	chassis.Name = "Chassis"
+	chassis.RootPriority = 100
+	chassis.CustomPhysicalProperties = PhysicalProperties.new(1.6, 0, 0, 100, 100)
+	model.PrimaryPart = chassis
+
+	local body = Instance.new("Model")
+	body.Name = "Body"
+	body.Parent = model
+	local b = Kit.new(CFrame.new(0, lift, 0), body)
+	local core = b:box(0, 1.25, 0.1, 0.7, 0.8, 2.6, dark, M.Metal, { CanCollide = false, CanQuery = false })
+	core.Name = "Core"
+	body.PrimaryPart = core
+
+	local function painted(cf: CFrame, size: Vector3): Part
+		return b:boxAt(cf, size, paint, paintMat, paintProps)
+	end
+	local function paintedWedge(x: number, y: number, z: number, w: number, h: number, d: number, yaw: number)
+		b:wedge(x, y, z, w, h, d, yaw, paint, paintMat, paintProps)
+	end
+	local function trim(cf: CFrame, size: Vector3, color: Color3?, mat: Enum.Material?): Part
+		return b:boxAt(cf, size, color or dark, mat or M.Metal, Kit.DECO)
+	end
+	local seatColor: Color3 = look("seat").color
+	local engineColor: Color3 = look("engine").color
+	local kind = bike.body
+	local sideZ, sideY = 1.4, 2.1 -- dónde van vinilos y pegatinas
+
+	if kind == "scooter" then
+		trim(CFrame.new(0, 1.2, -0.35), Vector3.new(1.3, 0.28, 1.9), rgb(60, 60, 66), M.Rubber) -- plataforma
+		painted(CFrame.new(0, 2.35, -1.55) * CFrame.Angles(0.16, 0, 0), Vector3.new(1.55, 2.5, 0.28)) -- escudo
+		painted(CFrame.new(0, 1.95, 1.45), Vector3.new(1.35, 1.25, 2.3))
+		b:rod(CFrame.new(0, 2, 2.6), 0.66, 1.3, paint, paintMat, paintProps)
+		b:rod(CFrame.new(0, 2, 0.35), 0.62, 1.3, paint, paintMat, paintProps)
+		trim(CFrame.new(0, 2.66, 1.35), Vector3.new(1.1, 0.34, 2.3), seatColor, M.Leather)
+		for _, sx in { -1, 1 } do
+			b:rod(CFrame.new(sx * 0.7, 1.75, 1.75), 0.62, 0.16, steel, M.Metal, Kit.DECO)
+		end
+		trim(CFrame.new(0, 1.35, 1.2), Vector3.new(0.9, 0.7, 1.3), engineColor)
+		sideY = 2
+	elseif kind == "sport" then
+		painted(CFrame.new(0, 2.75, -0.35) * CFrame.Angles(0.1, 0, 0), Vector3.new(1.15, 0.95, 1.7)) -- depósito
+		painted(CFrame.new(0, 1.95, -1.1), Vector3.new(1.5, 1.6, 1.5))
+		paintedWedge(0, 1.2, -2.05, 1.4, 1.9, 0.8, 0)
+		b:wedge(0, 3.1, -1.7, 1, 0.85, 0.9, 0, rgb(120, 170, 196), M.Glass, { CanCollide = false, CanQuery = false, Transparency = 0.35 })
+		paintedWedge(0, 2.6, 2.1, 1, 0.75, 1.6, 0)
+		trim(CFrame.new(0, 2.78, 0.95), Vector3.new(0.95, 0.3, 1.3), seatColor, M.Leather)
+		trim(CFrame.new(0, 1.35, 0), Vector3.new(1.1, 1, 1.7), engineColor)
+		for _, sx in { -1, 1 } do
+			painted(CFrame.new(sx * 0.72, 1.5, -0.3) * CFrame.Angles(0.28, 0, 0), Vector3.new(0.14, 1.3, 2.3))
+		end
+		sideY, sideZ = 1.7, -0.4
+	elseif kind == "electric" then
+		painted(CFrame.new(0, 2.55, -0.55) * CFrame.Angles(0.2, 0, 0), Vector3.new(1.05, 0.9, 2))
+		painted(CFrame.new(0, 1.7, -0.2), Vector3.new(1.2, 1.35, 2.4))
+		paintedWedge(0, 1.4, -1.8, 1.2, 1.7, 1, 0)
+		paintedWedge(0, 2.5, 2, 0.9, 0.55, 1.8, 0)
+		trim(CFrame.new(0, 2.7, 0.95), Vector3.new(0.9, 0.24, 1.4), seatColor, M.Leather)
+		local glow = if bike.id == "neon_phantom" then rgb(200, 90, 255) else rgb(70, 230, 255)
+		for _, sx in { -1, 1 } do
+			trim(CFrame.new(sx * 0.62, 1.8, -0.2) * CFrame.Angles(0.4, 0, 0), Vector3.new(0.08, 0.14, 2.2), glow, M.Neon)
+			trim(CFrame.new(sx * 0.62, 1.4, -0.2), Vector3.new(0.08, 0.5, 1.2), engineColor)
+		end
+		trim(CFrame.new(0, 2.85, 2.88), Vector3.new(0.8, 0.1, 0.1), glow, M.Neon)
+		sideY = 2.2
+		sideZ = -0.3
+	elseif kind == "trail" then
+		painted(CFrame.new(0, 3, -0.4) * CFrame.Angles(0.14, 0, 0), Vector3.new(1, 0.8, 1.6))
+		for _, sx in { -1, 1 } do
+			painted(CFrame.new(sx * 0.55, 2.7, -1) * CFrame.Angles(0.5, sx * 0.2, 0), Vector3.new(0.12, 1.2, 1.2))
+			painted(CFrame.new(sx * 0.42, 2.7, 1.5) * CFrame.Angles(-0.12, 0, 0), Vector3.new(0.12, 0.8, 1.5))
+		end
+		painted(CFrame.new(0, 3.35, 2.3) * CFrame.Angles(0.2, 0, 0), Vector3.new(0.7, 0.12, 1.5))
+		trim(CFrame.new(0, 3.2, 0.95), Vector3.new(0.8, 0.28, 2.2), seatColor, M.Leather)
+		trim(CFrame.new(0, 1.75, -0.1), Vector3.new(0.95, 1.2, 1.5), engineColor)
+		trim(CFrame.new(0, 1.05, -0.1), Vector3.new(0.8, 0.14, 1.8), steel, M.DiamondPlate)
+		sideY, sideZ = 2.7, 1.5
+	else
+		painted(CFrame.new(0, 2.6, -0.45) * CFrame.Angles(0.2, 0, 0), Vector3.new(1.1, 0.8, 1.9))
+		b:rod(CFrame.new(0, 2.68, -0.45) * CFrame.Angles(0.2, math.pi / 2, 0), 0.5, 1.9, paint, paintMat, paintProps)
+		painted(CFrame.new(0, 2.15, 2.25) * CFrame.Angles(-0.3, 0, 0), Vector3.new(1.15, 0.24, 2.1))
+		trim(CFrame.new(0, 2.3, 0.95), Vector3.new(1.1, 0.34, 1.6), seatColor, M.Leather)
+		for _, s in { -1, 1 } do
+			b:rod(CFrame.new(0, 1.75, -0.1 + s * 0.42) * CFrame.Angles(s * -0.42, 0, math.pi / 2), 0.4, 1.5, engineColor, M.Metal, Kit.DECO)
+		end
+		b:rod(CFrame.new(0, 1.1, -0.1), 0.55, 1.2, steel, M.Metal, Kit.DECO)
+		sideY, sideZ = 2.6, -0.45
+	end
+
+	-- Basculante, estriberas y caballete
+	for _, sx in { -1, 1 } do
+		trim(CFrame.new(sx * 0.42, (shape.r + 1.3) / 2, (shape.rear + 0.4) / 2 + 0.2) * CFrame.Angles(math.atan2(1.3 - shape.r, shape.rear - 0.4), 0, 0), Vector3.new(0.16, 0.24, shape.rear - 0.1), steel)
+		trim(CFrame.new(sx * 0.85, 1.25, 0.25), Vector3.new(0.6, 0.12, 0.35), dark, M.Rubber)
+		b:rod(CFrame.new(sx * 0.42, 1.9, shape.rear - 0.55) * CFrame.Angles(0.35, 0, math.pi / 2), 0.13, 1.3, look("suspension").color, M.Metal, Kit.DECO)
+	end
+	-- Escape
+	local ex = look("exhaust")
+	if bike.engine ~= "electric" then
+		for i = 1, ex.pipes do
+			local x = if i == 1 then 0.72 else -0.72
+			b:rod(CFrame.new(x, 1.3, shape.rear - 0.1) * CFrame.Angles(0, math.pi / 2, 0) * CFrame.Angles(0, 0, -0.14), 0.2, 2, ex.color, M.Metal, Kit.DECO)
+			local tip = b:rod(CFrame.new(x, 1.46, shape.rear + 0.95) * CFrame.Angles(0, math.pi / 2, 0), 0.15, 0.3, rgb(20, 20, 22), M.Metal, Kit.DECO)
+			tip.Name = "ExhaustTip"
+			tip:SetAttribute("Flame", ex.flame == true)
+		end
+	end
+	-- Luces
+	local tail = trim(CFrame.new(0, 2.35, shape.rear + 0.95), Vector3.new(0.8, 0.24, 0.12), rgb(150, 18, 16), M.Glass)
+	tail.Name = "TailLight"
+	trim(CFrame.new(0, 1.85, shape.rear + 1), Vector3.new(0.8, 0.5, 0.06), rgb(240, 240, 234), M.SmoothPlastic)
+
+	-- Vinilos (a los dos lados)
+	local vinyl = look("vinyl")
+	for _, sx in { -1, 1 } do
+		local x = sx * (if kind == "scooter" then 0.7 elseif kind == "sport" then 0.81 elseif kind == "trail" then 0.5 else 0.64)
+		if vinyl.kind == "racing" then
+			for _, o in { 0.12, -0.12 } do
+				trim(CFrame.new(x, sideY + o, sideZ), Vector3.new(0.05, 0.12, 1.7), vinyl.color, M.SmoothPlastic)
+			end
+		elseif vinyl.kind == "flames" then
+			for i = 0, 3 do
+				trim(CFrame.new(x, sideY - 0.1 + (i % 2) * 0.22, sideZ - 0.6 + i * 0.42) * CFrame.Angles(0.45, 0, 0), Vector3.new(0.05, 0.2, 0.9 - i * 0.1), if i % 2 == 0 then vinyl.color else rgb(255, 220, 80), M.SmoothPlastic)
+			end
+		elseif vinyl.kind == "checker" then
+			for i = 0, 7 do
+				trim(CFrame.new(x, sideY + (if i % 2 == 0 then 0.11 else -0.11), sideZ - 0.77 + i * 0.22), Vector3.new(0.05, 0.22, 0.22), if i % 2 == 0 then vinyl.color else rgb(250, 250, 250), M.SmoothPlastic)
+			end
+		elseif vinyl.kind == "tricolor" then
+			for i, c in { rgb(34, 138, 78), rgb(250, 250, 246), rgb(206, 40, 34) } do
+				trim(CFrame.new(x, sideY + 0.32 - i * 0.16, sideZ), Vector3.new(0.05, 0.16, 1.7), c, M.SmoothPlastic)
+			end
+		end
+	end
+	local sticker = look("sticker")
+	if sticker.text then
+		for _, sx in { -1, 1 } do
+			local s = b:sign(sx * (if kind == "sport" then 0.83 else 0.72), sideY - 0.62, sideZ + 0.1, 1.3, 0.36, sticker.text, { color = sticker.color, back = paint:Lerp(rgb(0, 0, 0), 0.35), yaw = sx * -90, depth = 0.05 })
+			s.Name = "Sticker"
+		end
+	end
+	-- LED bajo el chasis
+	local led = look("led")
+	if led.color then
+		for _, sx in { -1, 1 } do
+			local strip = trim(CFrame.new(sx * 0.5, 0.98, 0), Vector3.new(0.08, 0.08, 2.8), led.color, M.Neon)
+			strip.Name = "LedStrip"
+			strip:SetAttribute("Rainbow", led.rainbow == true)
+		end
+		local l = Instance.new("PointLight")
+		l.Name = "LedLight"
+		l.Color = led.color
+		l.Range = 9
+		l.Brightness = 2.2
+		l.Shadows = false
+		l.Parent = core
+	end
+	-- Baúl de pizzas sobre la parrilla trasera
+	local box = look("box")
+	local by = shape.seatY + 0.05
+	local bz = shape.rear + 0.55
+	trim(CFrame.new(0, by - 0.1, bz), Vector3.new(1.5, 0.12, 1.7), steel, M.DiamondPlate)
+	if box.slice then
+		b:wedge(0, by, bz, 2, 1.7, 2, 180, box.color, M.SmoothPlastic, { CanCollide = false, CanQuery = false })
+		b:boxAt(CFrame.new(0, by + 0.85, bz - 1.05), Vector3.new(2.1, 1.8, 0.3), rgb(214, 150, 78), M.Sandstone, Kit.DECO)
+		for i, o in { { -0.45, 0.5 }, { 0.4, 0.2 }, { 0, -0.4 } } do
+			b:rod(CFrame.new(o[1], by + 1 - o[2] * 0.75 + i * 0.02, bz + o[2] * 0.9) * CFrame.Angles(math.atan2(1.7, 2), 0, 0) * CFrame.Angles(0, 0, math.pi / 2), 0.32, 0.12, box.trim, M.SmoothPlastic, Kit.DECO)
+		end
+	else
+		b:boxAt(CFrame.new(0, by + 0.85, bz), Vector3.new(2, 1.6, 1.9), box.color, M.SmoothPlastic, { CanCollide = false, CanQuery = false })
+		b:boxAt(CFrame.new(0, by + 1.68, bz), Vector3.new(2.1, 0.16, 2), box.trim, M.SmoothPlastic, Kit.DECO)
+		for _, sx in { -1, 1 } do
+			b:sign(sx * 1.02, by + 0.4, bz, 1.7, 0.9, "PIZZA\nRUSH", { color = box.trim, back = box.color, yaw = sx * -90, depth = 0.05, font = Enum.Font.LuckiestGuy })
+		end
+		b:sign(0, by + 0.4, bz + 0.97, 1.8, 0.9, "PIZZA RUSH", { color = box.trim, back = box.color, yaw = 180, depth = 0.05, font = Enum.Font.LuckiestGuy })
+	end
+
+	-- Dirección: horquilla, manillar, faro, espejos y rueda delantera
+	local fork = Instance.new("Model")
+	fork.Name = "Fork"
+	fork.Parent = model
+	local pivot = CFrame.new(0, lift, 0)
+	local f = Kit.new(pivot, fork)
+	local bar = look("handlebar")
+	local barY, barZ = shape.barY + bar.rise, shape.barZ
+	local column = f:boxAt(CFrame.lookAt(Vector3.new(0, (shape.barY + shape.r) / 2, (barZ + shape.front) / 2), Vector3.new(0, shape.r, shape.front)), Vector3.new(0.3, 0.3, 0.6), steel, M.Metal, Kit.DECO)
+	column.Name = "Column"
+	fork.PrimaryPart = column
+	for _, sx in { -1, 1 } do
+		local top, bottom = Vector3.new(sx * 0.3, shape.barY - 0.3, barZ - 0.05), Vector3.new(sx * (shape.tire / 2 + 0.16), shape.r, shape.front)
+		f:rod(CFrame.lookAt(top:Lerp(bottom, 0.5), bottom) * CFrame.Angles(0, math.pi / 2, 0), 0.12, (top - bottom).Magnitude, if sx > 0 then look("suspension").color else steel, M.Metal, Kit.DECO)
+		f:rod(CFrame.new(sx * 0.62 * bar.width, barY, barZ), 0.09, 0.9 * bar.width, steel, M.Metal, Kit.DECO)
+		local grip = f:rod(CFrame.new(sx * 1.2 * bar.width, barY - 0.02, barZ + 0.1), 0.14, 0.62, rgb(26, 26, 28), M.Rubber, Kit.DECO)
+		grip.Name = if sx < 0 then "GripL" else "GripR"
+		if bar.rise > 0.1 then
+			f:boxAt(CFrame.new(sx * 0.3, shape.barY + bar.rise / 2, barZ), Vector3.new(0.12, bar.rise + 0.2, 0.12), steel, M.Metal, Kit.DECO)
+		end
+		f:rod(CFrame.new(sx * 0.95 * bar.width, barY + 0.45, barZ - 0.1) * CFrame.Angles(0, math.pi / 2, 0), 0.24, 0.08, rgb(150, 170, 190), M.Glass, Kit.DECO)
+		f:boxAt(CFrame.new(sx * 0.95 * bar.width, barY + 0.2, barZ - 0.06), Vector3.new(0.06, 0.4, 0.06), dark, M.Metal, Kit.DECO)
+	end
+	f:boxAt(CFrame.new(0, shape.r * 2 + 0.16, shape.front + 0.1), Vector3.new(shape.tire + 0.3, 0.12, 1.5), paint, paintMat, paintProps) -- guardabarros
+	local lamp = f:rod(CFrame.new(0, shape.barY - 0.35, barZ - (if kind == "sport" or kind == "electric" then 0.95 else 0.5)) * CFrame.Angles(0, math.pi / 2, 0), 0.34, 0.3, rgb(255, 250, 230), M.Glass, Kit.DECO)
+	lamp.Name = "HeadLight"
+	local spot = Instance.new("SpotLight")
+	spot.Face = Enum.NormalId.Right -- el eje X del cilindro girado 90° mira a -Z
+	spot.Angle = 70
+	spot.Range = 60
+	spot.Brightness = 3
+	spot.Color = rgb(255, 244, 220)
+	spot.Shadows = false
+	spot.Enabled = false
+	spot.Parent = lamp
+
+	local rims, tires, brakes = look("rims"), look("tires"), look("brakes")
+	local width = shape.tire * tires.width
+	local fw = wheel(model, "FrontWheel", CFrame.new(0, shape.r, shape.front), shape.r, width, rims, brakes.color)
+	local rw = wheel(model, "RearWheel", CFrame.new(0, shape.r, shape.rear), shape.r, if kind == "cruiser" then width * 1.35 else width, rims, brakes.color)
+
+	-- Asiento: aquí se sienta el personaje
+	local seat = Instance.new("Seat")
+	seat.Name = "RiderSeat"
+	seat.Size = Vector3.new(1, 0.3, 1.2)
+	seat.CFrame = CFrame.new(0, shape.seatY + lift, shape.seatZ)
+	seat.Transparency = 1
+	seat.CanCollide = false
+	seat.CanTouch = false
+	seat.CanQuery = false
+	seat.Parent = body
+
+	-- Uniones. Todo cuelga del chasis y no pesa: solo cuenta la masa del chasis.
+	joint("Lean", chassis, core, CFrame.new())
+	joint("Steer", core, column, pivot * CFrame.new(0, shape.barY, barZ) * CFrame.Angles(0.3, 0, 0))
+	joint("FrontAxle", column, fw, CFrame.new(0, shape.r, shape.front))
+	joint("RearAxle", core, rw, CFrame.new(0, shape.r, shape.rear))
+	local roots = { [body] = core, [fork] = column, [fw.Parent :: any] = fw, [rw.Parent :: any] = rw }
+	for group, root in roots :: any do
+		for _, p in group:GetDescendants() do
+			if p:IsA("BasePart") and p ~= root then
+				local w = Instance.new("WeldConstraint")
+				w.Part0 = root
+				w.Part1 = p
+				w.Parent = p
+			end
+		end
+	end
+	for _, p in model:GetDescendants() do
+		if p:IsA("BasePart") then
+			p.Anchored = p == chassis
+			p.CanCollide = p == chassis
+			p.Massless = p ~= chassis
+		end
+	end
+	if parent then
+		model.Parent = parent
+	end
+	return model
+end
+
+return BikeFactory

@@ -129,7 +129,7 @@ export type SignOptions = {
 }
 
 -- Rótulo con texto en su cara frontal.
-function Kit.sign(self: Kit, x: number, y: number, z: number, w: number, h: number, text: string, options: SignOptions?): Part
+function Kit.sign(self: Kit, x: number, y: number, z: number, w: number, h: number, text: string, options: any): Part
 	local o: SignOptions = options or {}
 	local p = self:boxAt(
 		CFrame.new(x, y + h / 2, z) * CFrame.Angles(0, math.rad(o.yaw or 0), 0),

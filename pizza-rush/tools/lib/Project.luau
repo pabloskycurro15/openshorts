@@ -9,6 +9,9 @@ Project.ROJO = process.env.ROJO or "rojo"
 
 function Project.base()
 	fs.writeDir(".build")
+	if process.env.PIZZA_PREBUILT then
+		return fs.readFile(".build/base.rbxl") -- tests/all.sh ya lo ha construido
+	end
 	local r = process.exec(Project.ROJO, { "build", "default.project.json", "-o", ".build/base.rbxl" })
 	assert(r.ok, "rojo build falló:\n" .. r.stderr)
 	return fs.readFile(".build/base.rbxl")
