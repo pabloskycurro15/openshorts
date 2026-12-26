@@ -1,0 +1,72 @@
+{
+  "name": "PizzaRush",
+  "tree": {
+    "$className": "DataModel",
+    "Workspace": {
+      "$className": "Workspace",
+      "$properties": {
+        "StreamingEnabled": true,
+        "StreamingMinRadius": 320,
+        "StreamingTargetRadius": 900,
+        "StreamOutBehavior": "Opportunistic",
+        "ModelStreamingBehavior": "Improved",
+        "FallenPartsDestroyHeight": -400,
+        "Gravity": 196.2
+      }
+    },
+    "Lighting": {
+      "$className": "Lighting",
+      "$properties": {
+        "Technology": "Future",
+        "GlobalShadows": true,
+        "Brightness": 2.6,
+        "ClockTime": 9,
+        "GeographicLatitude": 36,
+        "EnvironmentDiffuseScale": 1,
+        "EnvironmentSpecularScale": 1,
+        "ShadowSoftness": 0.15,
+        "Ambient": [0.27, 0.28, 0.33],
+        "OutdoorAmbient": [0.42, 0.44, 0.5]
+      }
+    },
+    "SoundService": {
+      "$className": "SoundService",
+      "$properties": { "RespectFilteringEnabled": true, "RolloffScale": 1, "DistanceFactor": 3.33, "DopplerScale": 0.4 }
+    },
+    "Players": {
+      "$className": "Players",
+      "$properties": { "CharacterAutoLoads": false }
+    },
+    "ReplicatedStorage": {
+      "$className": "ReplicatedStorage",
+      "Modules": { "$path": "src/ReplicatedStorage/Modules" }
+    },
+    "ServerStorage": {
+      "$className": "ServerStorage",
+      "WorldBuilder": { "$path": "src/ServerStorage/WorldBuilder" }
+    },
+    "ServerScriptService": {
+      "$className": "ServerScriptService",
+      "PizzaRush": { "$path": "src/ServerScriptService" }
+    },
+    "StarterPlayer": {
+      "$className": "StarterPlayer",
+      "$properties": {
+        "LoadCharacterAppearance": false,
+        "CharacterWalkSpeed": 22,
+        "CharacterUseJumpPower": false,
+        "CharacterJumpHeight": 7.2,
+        "CameraMaxZoomDistance": 40,
+        "EnableMouseLockOption": false
+      },
+      "StarterPlayerScripts": {
+        "$className": "StarterPlayerScripts",
+        "PizzaRushClient": { "$path": "src/StarterPlayerScripts" }
+      }
+    },
+    "StarterGui": {
+      "$className": "StarterGui",
+      "$properties": { "ResetPlayerGuiOnSpawn": false, "ScreenOrientation": "LandscapeSensor" }
+    }
+  }
+}

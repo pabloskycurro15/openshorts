@@ -1,0 +1,26 @@
+<!doctype html><meta charset="utf-8"><style>body{margin:0;background:#000;overflow:hidden}</style>
+<script type="importmap">{"imports":{"three":"./node_modules/three/build/three.module.js","three/addons/":"./node_modules/three/examples/jsm/"}}</script>
+<script type="module">
+import * as THREE from 'three';
+const q=new URLSearchParams(location.search),night=q.get('night')==='1';
+const S=await (await fetch(q.get('scene')||'./out/scene.json')).json();
+const r=new THREE.WebGLRenderer({antialias:true,preserveDrawingBuffer:true});r.setSize(innerWidth,innerHeight);r.shadowMap.enabled=true;r.shadowMap.type=THREE.PCFSoftShadowMap;r.toneMapping=THREE.ACESFilmicToneMapping;r.toneMappingExposure=night?.9:1.0;document.body.append(r.domElement);
+const scene=new THREE.Scene();const sky=night?0x0b1026:0xa9cdea;scene.background=new THREE.Color(sky);scene.fog=new THREE.Fog(sky,900,3600);
+scene.add(new THREE.HemisphereLight(night?0x3a4a80:0xcfe4ff,night?0x141420:0x7a6a50,night?0.7:1.3));
+const sun=new THREE.DirectionalLight(night?0x8090d0:0xfff0d6,night?.4:2.6);sun.castShadow=true;sun.shadow.mapSize.set(4096,4096);scene.add(sun,sun.target);
+const cam=new THREE.PerspectiveCamera(60,innerWidth/innerHeight,1,9000);
+const wedge=()=>{const g=new THREE.BufferGeometry();const v=[[-.5,-.5,-.5],[.5,-.5,-.5],[-.5,-.5,.5],[.5,-.5,.5],[-.5,.5,.5],[.5,.5,.5]];const f=[[0,1,3],[0,3,2],[2,3,5],[2,5,4],[0,4,5],[0,5,1],[0,2,4],[1,5,3]];const p=[];for(const t of f)for(const i of t)p.push(...v[i]);g.setAttribute('position',new THREE.Float32BufferAttribute(p,3));g.computeVertexNormals();return g};
+const cyl=new THREE.CylinderGeometry(.5,.5,1,20);cyl.rotateZ(Math.PI/2);
+const G=[new THREE.BoxGeometry(1,1,1),wedge(),cyl,new THREE.SphereGeometry(.5,14,10)];
+const groups=new Map();const M=new THREE.Matrix4(),C=new THREE.Color();
+S.parts.forEach((p,i)=>{const mat=p[17];const k=mat==='Neon'?'neon':mat==='Glass'?(p[18]>.2?'clear':'glass'):mat==='Metal'||mat==='DiamondPlate'?'metal':'matte';const key=p[0]+k;(groups.get(key)||groups.set(key,[]).get(key)).push(p)});
+for(const [key,list] of groups){const k=key.slice(1);const m=k==='neon'?new THREE.MeshBasicMaterial():k==='glass'?new THREE.MeshStandardMaterial({roughness:.18,metalness:.35,emissive:night?0x3a2c12:0}):k==='clear'?new THREE.MeshStandardMaterial({transparent:true,opacity:.35,roughness:.1}):k==='metal'?new THREE.MeshStandardMaterial({roughness:.45,metalness:.35}):new THREE.MeshStandardMaterial({roughness:.92});m.side=THREE.DoubleSide;
+ const im=new THREE.InstancedMesh(G[+key[0]],m,list.length);im.castShadow=k!=='clear'&&k!=='neon';im.receiveShadow=true;im.frustumCulled=false;
+ list.forEach((p,i)=>{M.set(p[4]*p[13],p[7]*p[14],p[10]*p[15],p[1],p[5]*p[13],p[8]*p[14],p[11]*p[15],p[2],p[6]*p[13],p[9]*p[14],p[12]*p[15],p[3],0,0,0,1);im.setMatrixAt(i,M);im.setColorAt(i,C.setHex(p[16],THREE.SRGBColorSpace))});scene.add(im)}
+if(S.terrain){const T=S.terrain,g=new THREE.PlaneGeometry(1,1,T.n-1,T.n-1),pos=g.attributes.position,cols=[];for(let i=0;i<T.h.length;i++){const x=T.min+(i%T.n)*T.step,z=T.min+Math.floor(i/T.n)*T.step,h=T.h[i];pos.setXYZ(i,x,h,z);C.set(h<-4||(x>1200&&z>-60)?0xe4ce9e:h>165?0xf4f6f8:h>110?0x8a857c:0x5c8a44);cols.push(C.r,C.g,C.b)}
+ g.setAttribute('color',new THREE.Float32BufferAttribute(cols,3));g.computeVertexNormals();const t=new THREE.Mesh(g,new THREE.MeshStandardMaterial({vertexColors:true,roughness:1,side:THREE.DoubleSide}));t.receiveShadow=true;scene.add(t);
+ const w=new THREE.Mesh(new THREE.PlaneGeometry(9000,9000),new THREE.MeshStandardMaterial({color:0x1c7a96,roughness:.15,metalness:.3}));w.rotation.x=-Math.PI/2;w.position.y=-7;scene.add(w)}
+for(const [i,text,color] of S.signs||[]){const p=S.parts[i],c=document.createElement('canvas');c.width=512;c.height=Math.max(32,Math.min(512,512*p[14]/p[13]));const x=c.getContext('2d');x.fillStyle='#'+color.toString(16).padStart(6,'0');x.textAlign='center';x.textBaseline='middle';const L=text.split('\n');let f=c.height*.8/L.length;x.font=`900 ${f}px sans-serif`;const mw=Math.max(...L.map(l=>x.measureText(l).width));if(mw>470){f*=470/mw;x.font=`900 ${f}px sans-serif`}L.forEach((l,j)=>x.fillText(l,256,c.height/2+(j-(L.length-1)/2)*f*1.1));
+ const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;const m=new THREE.Mesh(new THREE.PlaneGeometry(p[13],p[14]),new THREE.MeshBasicMaterial({map:t,transparent:true}));m.matrixAutoUpdate=false;const o=-(p[15]/2+.05);m.matrix.set(-p[4],p[7],-p[10],p[1]+p[10]*o,-p[5],p[8],-p[11],p[2]+p[11]*o,-p[6],p[9],-p[12],p[3]+p[12]*o,0,0,0,1);scene.add(m)}
+window.shot=(e,t,fov=60)=>{cam.fov=fov;cam.updateProjectionMatrix();cam.position.set(...e);cam.lookAt(...t);const d=Math.min(900,Math.max(60,cam.position.distanceTo(new THREE.Vector3(...t))*1.2));sun.target.position.set(...t);sun.position.set(t[0]-420,t[1]+700,t[2]-260);const s=sun.shadow.camera;s.left=s.bottom=-d;s.right=s.top=d;s.near=10;s.far=2400;s.updateProjectionMatrix();sun.shadow.bias=-.0008;sun.shadow.normalBias=.4;r.render(scene,cam)};window.ready=true;
+</script>

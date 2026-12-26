@@ -1,0 +1,1 @@
+{ "languageMode": "nonstrict", "lint": { "*": true, "LocalShadow": false, "SameLineStatement": false }, "lintErrors": false }
