@@ -181,6 +181,7 @@ function MainHUD.start()
 		local mode = Modes.byId[State.get("Mode") or "clasico"]
 		clockText.Text = if not testing and phase == "waiting" then "--:--" else Ui.clock(left)
 		phaseText.Text = if testing then "PRUEBA DE MOTO" elseif phase == "playing" then string.upper(if mode then mode.name else "") elseif phase == "countdown" then "EMPIEZA EN" elseif phase == "ready" then "PREPARADOS" elseif phase == "results" then "RESULTADOS" elseif phase == "voting" then "VOTACIÓN" else "ESPERANDO"
+		stack.Visible = phase ~= "results" and phase ~= "voting" -- que no tape la clasificación final
 		clockText.TextColor3 = if phase == "playing" and left < 30 then C.red else C.cream
 		local second = math.ceil(left)
 		if not testing and second ~= lastSecond then

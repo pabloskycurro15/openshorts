@@ -23,6 +23,11 @@ type Rig = {
 	legX: number,
 	bike: Model?,
 	bikeParts: { [string]: BasePart }?,
+	riding: boolean,
+	moveAt: number, -- cuándo empezó a subir o bajar
+	side: number,
+	shift: Vector3,
+	seen: CFrame, -- última posición sobre la moto
 }
 
 local rigs: { [Model]: Rig } = {}
@@ -40,7 +45,7 @@ local function add(instance: Instance)
 	local rig: Rig = {
 		model = instance, root = root, humanoid = instance:FindFirstChildOfClass("Humanoid"), joints = {}, current = {}, phase = 0,
 		last = root.Position, speed = 0, anim = nil, animAt = 0, offset = (root.Position.X * 7.3 + root.Position.Z * 3.1) % 10, armX = 0.98, legX = 0.42,
-		bike = nil, bikeParts = nil,
+		bike = nil, bikeParts = nil, riding = false, moveAt = -10, side = 1, shift = Vector3.zero, seen = root.CFrame,
 	}
 	local function joint(j: Instance)
 		if j:IsA("Motor6D") or j:IsA("AnimationConstraint") then
@@ -103,6 +108,20 @@ local function ridePose(rig: Rig, t: number): Poses.Pose
 	}, rig.armX, rig.legX)
 end
 
+-- Subir y bajar de la moto: la pelvis recorre el hueco en arco y una pierna pasa por encima del asiento
+local HOP = 0.5
+local function hop(rig: Rig, pose: Poses.Pose, now: number)
+	local k = (now - rig.moveAt) / HOP
+	if k >= 1 or rig.shift == Vector3.zero then
+		return
+	end
+	local ease = k * k * (3 - 2 * k)
+	local arc = math.sin(k * math.pi)
+	pose.Root = CFrame.new(rig.shift * (1 - ease) + Vector3.new(0, arc * 0.5, 0)) * CFrame.Angles(0, 0, -rig.side * arc * 0.2) * (pose.Root or CFrame.identity)
+	local leg = if rig.side > 0 then "LeftHip" else "RightHip"
+	pose[leg] = CFrame.Angles(0, 0, -rig.side * arc * 1.1) * (pose[leg] or CFrame.identity)
+end
+
 function RigAnimator.pose(rig: Rig, now: number, dt: number): (Poses.Pose, number)
 	local t = now + rig.offset
 	local model = rig.model
@@ -113,7 +132,23 @@ function RigAnimator.pose(rig: Rig, now: number, dt: number): (Poses.Pose, numbe
 		RigAnimator.setBike(model, bike :: Model?)
 	end
 	if rig.bike and rig.bikeParts then
-		return ridePose(rig, t), 30
+		if not rig.riding then
+			-- Se sube por el lado por el que llegó
+			local from = rig.root.CFrame:PointToObjectSpace(rig.last)
+			rig.riding, rig.moveAt = true, now
+			rig.side = if from.X < 0 then -1 else 1
+			rig.shift = if rig.humanoid and from.Magnitude < 16 then Vector3.new(2.3 * rig.side, -0.4, 0) else Vector3.zero
+		end
+		rig.seen = rig.root.CFrame
+		local pose = ridePose(rig, t)
+		hop(rig, pose, now)
+		return pose, 30
+	elseif rig.riding then
+		-- Baja desde el asiento hasta donde lo ha dejado el servidor; si lo han llevado lejos, sin transición
+		local from = rig.root.CFrame:PointToObjectSpace(rig.seen.Position)
+		rig.riding, rig.moveAt = false, now
+		rig.side = if from.X < 0 then 1 else -1
+		rig.shift = if rig.humanoid and from.Magnitude < 9 then from else Vector3.zero
 	end
 	local anim = model:GetAttribute("Anim")
 	if anim ~= rig.anim then
@@ -141,6 +176,7 @@ function RigAnimator.pose(rig: Rig, now: number, dt: number): (Poses.Pose, numbe
 	if model:GetAttribute("Carry") and (not anim or anim == "") then
 		pose = Poses.carry(pose)
 	end
+	hop(rig, pose, now)
 	return pose, 14
 end
 
@@ -157,7 +193,7 @@ function RigAnimator.step(now: number, dt: number)
 				local goal = pose[name]
 				if goal then
 					-- La pelvis en moto no se suaviza: iría por detrás del asiento
-					local value = if name == "Root" and rig.bike then goal else (rig.current[name] or goal):Lerp(goal, a)
+					local value = if name == "Root" and (rig.bike or now - rig.moveAt < HOP) then goal else (rig.current[name] or goal):Lerp(goal, a)
 					rig.current[name] = value
 					j.Transform = value
 				end

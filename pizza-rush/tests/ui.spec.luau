@@ -14,7 +14,7 @@ local function key(name)
 	emu.context = ana.context
 	ana.require("InputController").action:fire(name)
 	emu.context = prev
-	emu.run(0.3)
+	emu.run(0.15, 1 / 60)
 end
 
 T.test("primera vez: pregunta chico o chica y luego el aspecto", function()
@@ -81,6 +81,21 @@ T.test("probar moto: un minuto por la ciudad sin pedidos y vuelta al garaje", fu
 	T.eq(ana.require("BikeController").myBike():GetAttribute("BikeId"), "electric_x")
 	T.ok(ana.texts("MainHUD"):find("PRUEBA DE MOTO", 1, true))
 	T.eq(State.get("Phase"), "waiting", "la prueba arranca una partida")
+	-- Subir y bajar tienen movimiento: la pelvis va del suelo al asiento, y al revés
+	local pelvis = me.Character:FindFirstChild("Root", true)
+	local function offset() return pelvis.Transform.Position.Magnitude end
+	emu.run(1)
+	T.ok(offset() < 0.6)
+	key("mount")
+	T.eq(me:GetAttribute("Mounted"), true)
+	local rising = pelvis.Transform
+	emu.run(1, 1 / 60)
+	local seated = pelvis.Transform
+	T.ok((rising.Position - seated.Position).Magnitude > 0.8, "se teletransporta al asiento")
+	key("mount")
+	emu.run(1, 1 / 60)
+	T.eq(me:GetAttribute("Mounted"), false)
+	T.ok(offset() < 0.6, "queda descolocado al bajar")
 	T.eq(#emu.srv("PlayerManager").cityPlayers(), 0)
 	emu.run(61, 1 / 10)
 	T.eq(me:GetAttribute("Activity"), "menu")

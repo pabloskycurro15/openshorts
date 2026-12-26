@@ -254,3 +254,27 @@ T.test("un modelo definitivo en BikeAssets sustituye a las piezas provisionales 
 	T.eq(Factory.build("scooter_classic", Catalog.defaultLoadout("scooter_classic")).Body:FindFirstChild("Mesh", true), nil)
 	m:Destroy()
 end)
+
+T.test("a 10, 15 y 30 fotogramas por segundo no rebota ni se hunde (móviles lentos)", function()
+	for _, fps in { 10, 15, 30, 60 } do
+		local state = Dyn.newState(0)
+		local pos, vel, dt = V.new(0, 3.5, 0), V.zero, 1 / fps
+		local low, high = 99, 0
+		for i = 1, fps * 8 do
+			local function hit()
+				local d = pos.Y
+				return d > 0 and d < Dyn.RAY_LENGTH - Dyn.RAY_UP and { dist = d, normal = V.yAxis, grip = 1 } or nil
+			end
+			local out = Dyn.step(state, { throttle = 1, steer = 0, drift = false }, vel, hit(), hit(), stats, 1, dt)
+			if out.setVelocity then vel = out.setVelocity end
+			-- El motor de Roblox integra a 240 Hz con la fuerza fija durante el fotograma
+			for _ = 1, 240 / fps do
+				vel += (out.accel - V.yAxis * Dyn.GRAVITY) / 240
+				pos += vel / 240
+			end
+			if i > fps * 3 then low, high = math.min(low, pos.Y), math.max(high, pos.Y) end
+		end
+		T.ok(high - low < 0.5 and math.abs(pos.Y - Dyn.RIDE_HEIGHT) < 0.5, `{fps} fps: altura entre {low} y {high}`)
+		T.ok(vel.Magnitude > stats.topSpeed * 0.85 and vel.Magnitude < stats.topSpeed * 1.1, `{fps} fps: punta {vel.Magnitude}`)
+	end
+end)
