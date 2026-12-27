@@ -164,6 +164,70 @@ function Kit.sign(self: Kit, x: number, y: number, z: number, w: number, h: numb
 	return p
 end
 
+------------------------------------------------------------------ mallas detalladas (ver MeshController)
+-- La pieza `p` se verá como la malla `key` ("conjunto/ranura"), con el origen de la malla en `origin` (mundo).
+function Kit.wear(p: BasePart, key: string, origin: CFrame, scale: Vector3?)
+	p:SetAttribute("Mesh", key)
+	p:SetAttribute("MeshAt", p.CFrame:ToObjectSpace(origin))
+	if scale then
+		p:SetAttribute("MeshScale", scale)
+	end
+end
+
+-- Malla sin pieza provisional: solo se ve si este dispositivo puede crear mallas.
+-- `props` admite además MeshAlpha, MeshLive, MeshThin, MeshShadow y MeshScale.
+function Kit.mesh(self: Kit, key: string, cf: CFrame, color: Color3, material: Enum.Material?, props: { [string]: any }?): Part
+	local p = Instance.new("Part")
+	p.Size = Vector3.new(0.2, 0.2, 0.2)
+	p.CFrame = self.cf * cf
+	p.Transparency = 1
+	finish(p, color, material or M.SmoothPlastic, Kit.DECO)
+	p:SetAttribute("Mesh", key)
+	for name, value in props or {} do
+		if string.sub(name, 1, 4) == "Mesh" then
+			p:SetAttribute(name, value)
+		else
+			(p :: any)[name] = value
+		end
+	end
+	p.Parent = self.parent
+	return p
+end
+
+-- Conjunto entero en una sola pieza invisible: cada ranura guarda su color y material en un atributo.
+-- slots = { ranura = { color, material, { alpha, reflect, thin, shadow } } }
+export type Slots = { [string]: { any } }
+function Kit.meshSet(self: Kit, set: string, cf: CFrame, slots: Slots, scale: Vector3?): Part
+	local p = Instance.new("Part")
+	p.Size = Vector3.new(0.2, 0.2, 0.2)
+	p.CFrame = self.cf * cf
+	p.Transparency = 1
+	finish(p, rgb(255, 255, 255), M.SmoothPlastic, Kit.DECO)
+	p:SetAttribute("MeshSet", set)
+	if scale then
+		p:SetAttribute("MeshScale", scale)
+	end
+	for slot, s in slots do
+		local c: Color3, o = s[1], s[3] or {}
+		p:SetAttribute("Slot_" .. slot, string.format("%d,%d,%d,%s,%g,%g,%s%s", math.round(c.R * 255), math.round(c.G * 255), math.round(c.B * 255), (s[2] or M.SmoothPlastic).Name, o.alpha or 0, o.reflect or 0, if o.thin then "t" else "", if o.shadow then "s" else ""))
+	end
+	p.Parent = self.parent
+	return p
+end
+
+-- Marca el modelo para que cada cliente lo vista. Atómico: llega entero o no llega.
+function Kit.detailed(model: Model)
+	local n = 0
+	for _, d in model:GetDescendants() do
+		if d:GetAttribute("Mesh") or d:GetAttribute("MeshSet") then
+			n += 1
+		end
+	end
+	model:SetAttribute("MeshParts", n)
+	model.ModelStreamingMode = Enum.ModelStreamingMode.Atomic
+	model:AddTag("MeshModel")
+end
+
 -- Punto de luz. Se etiqueta para que el cliente la encienda de noche y según calidad gráfica.
 function Kit.light(self: Kit, part: BasePart, range: number, brightness: number, color: Color3, tag: string?): PointLight
 	local l = Instance.new("PointLight")

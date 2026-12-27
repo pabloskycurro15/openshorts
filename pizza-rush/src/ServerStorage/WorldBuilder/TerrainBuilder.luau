@@ -115,8 +115,8 @@ function TerrainBuilder.build()
 	terrain.WaterTransparency = 0.6
 	terrain.WaterWaveSize = 0.22
 	terrain.WaterWaveSpeed = 9
-	terrain:SetMaterialColor(M.Grass, Color3.fromRGB(92, 138, 68))
-	terrain:SetMaterialColor(M.Sand, Color3.fromRGB(228, 206, 158))
+	terrain:SetMaterialColor(M.Grass, Color3.fromRGB(88, 114, 60))
+	terrain:SetMaterialColor(M.Sand, Color3.fromRGB(216, 196, 154))
 	terrain:SetMaterialColor(M.Rock, Color3.fromRGB(112, 108, 102))
 
 	local field = TerrainField.new(RoadNetwork.get(), CityPlan.get().pads)

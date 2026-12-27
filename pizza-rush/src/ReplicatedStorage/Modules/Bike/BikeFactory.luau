@@ -13,14 +13,22 @@ local rgb = Color3.fromRGB
 type K = Kit.Kit
 
 -- Geometría de cada carrocería: radios, batalla, asiento y altura de manillar
-local SHAPES = {
-	scooter = { r = 0.98, front = -2.35, rear = 1.95, seatY = 2.95, seatZ = 0.95, barY = 4.05, barZ = -1.35, tire = 0.55 },
-	sport = { r = 1.18, front = -2.55, rear = 2.15, seatY = 3.05, seatZ = 0.75, barY = 3.75, barZ = -1.35, tire = 0.7 },
-	electric = { r = 1.16, front = -2.6, rear = 2.2, seatY = 3, seatZ = 0.8, barY = 3.8, barZ = -1.35, tire = 0.7 },
-	trail = { r = 1.3, front = -2.65, rear = 2.15, seatY = 3.4, seatZ = 0.7, barY = 4.4, barZ = -1.3, tire = 0.58 },
-	cruiser = { r = 1.18, front = -3, rear = 2.2, seatY = 2.6, seatZ = 0.95, barY = 3.95, barZ = -1.1, tire = 0.9 },
-}
+local SHAPES = require(script.Parent.Parent.Mesh.Bikes).SHAPES
 BikeFactory.SHAPES = SHAPES
+-- Pegatina: altura, posición a lo largo y separación del centro
+local STICKER = { scooter = { 1.5, 1.45, 0.72 }, sport = { 1.16, -0.35, 0.7 }, electric = { 1.95, -0.2, 0.62 }, trail = { 2.62, 1.45, 0.5 }, cruiser = { 2.6, -0.5, 0.63 } }
+
+-- Color y material de cada ranura de las mallas
+local function dress(k: K, set: string, slots: { [string]: { any } }, cf: CFrame?)
+	for slot, s in slots do
+		k:mesh(set .. "/" .. slot, cf or CFrame.new(), s[1], s[2], s[3])
+	end
+end
+local BLACK = { rgb(30, 31, 35), M.SmoothPlastic }
+local STEEL = { rgb(188, 192, 200), M.Metal, { Reflectance = 0.22 } }
+local GLASS = { rgb(36, 46, 56), M.Glass, { MeshAlpha = 0.45, MeshShadow = false } }
+local MIRROR = { rgb(170, 190, 206), M.Glass, { Reflectance = 0.45, MeshShadow = false } }
+local AMBER = { rgb(255, 140, 30), M.Glass, { MeshShadow = false } }
 
 local function joint(name: string, a: BasePart, b: BasePart, at: CFrame): Motor6D
 	local j = Instance.new("Motor6D")
@@ -48,6 +56,15 @@ local function wheel(model: Model, name: string, cf: CFrame, r: number, width: n
 	if rims.neon then
 		k:rod(CFrame.new(), r * 0.76, width + 0.07, rims.neon, M.Neon, Kit.DECO)
 		k:rod(CFrame.new(), r * 0.69, width + 0.09, rgb(24, 24, 28), M.Metal, Kit.DECO)
+	end
+	local set = string.format("wheel_%.3g_%.3g_%d", r, width, rims.spokes)
+	Kit.wear(tire, set .. "/tire", cf)
+	dress(k, set, {
+		rim = { rims.color, M.Metal, { Reflectance = 0.18 } },
+		disc = { brake:Lerp(rgb(170, 174, 180), 0.55), M.Metal, { Reflectance = 0.1, MeshShadow = false } },
+	})
+	if rims.neon then
+		dress(k, set, { neon = { rims.neon, M.Neon, { MeshShadow = false } } })
 	end
 	holder.PrimaryPart = tire
 	holder.Parent = model
@@ -124,7 +141,7 @@ function BikeFactory.build(bikeId: string, loadout: BikeCatalog.Loadout, parent:
 		trim(CFrame.new(0, 2.78, 0.95), Vector3.new(0.95, 0.3, 1.3), seatColor, M.Leather)
 		trim(CFrame.new(0, 1.35, 0), Vector3.new(1.1, 1, 1.7), engineColor)
 		for _, sx in { -1, 1 } do
-			painted(CFrame.new(sx * 0.72, 1.5, -0.3) * CFrame.Angles(0.28, 0, 0), Vector3.new(0.14, 1.3, 2.3))
+			painted(CFrame.new(sx * 0.63, 1.5, -0.3) * CFrame.Angles(0.28, 0, 0), Vector3.new(0.14, 1.3, 2.3))
 		end
 		sideY, sideZ = 1.7, -0.4
 	elseif kind == "electric" then
@@ -189,7 +206,7 @@ function BikeFactory.build(bikeId: string, loadout: BikeCatalog.Loadout, parent:
 	-- Vinilos (a los dos lados)
 	local vinyl = look("vinyl")
 	for _, sx in { -1, 1 } do
-		local x = sx * (if kind == "scooter" then 0.7 elseif kind == "sport" then 0.81 elseif kind == "trail" then 0.5 else 0.64)
+		local x = sx * (if kind == "scooter" then 0.7 elseif kind == "sport" then 0.72 elseif kind == "trail" then 0.5 else 0.64)
 		if vinyl.kind == "racing" then
 			for _, o in { 0.12, -0.12 } do
 				trim(CFrame.new(x, sideY + o, sideZ), Vector3.new(0.05, 0.12, 1.7), vinyl.color, M.SmoothPlastic)
@@ -211,8 +228,10 @@ function BikeFactory.build(bikeId: string, loadout: BikeCatalog.Loadout, parent:
 	local sticker = look("sticker")
 	if sticker.text then
 		for _, sx in { -1, 1 } do
-			local s = b:sign(sx * (if kind == "sport" then 0.83 else 0.72), sideY - 0.62, sideZ + 0.1, 1.3, 0.36, sticker.text, { color = sticker.color, back = paint:Lerp(rgb(0, 0, 0), 0.35), yaw = sx * -90, depth = 0.05 })
+			local at = (STICKER :: any)[kind]
+			local s = b:sign(sx * at[3], at[1], at[2], 1, 0.28, sticker.text, { color = sticker.color, back = paint:Lerp(rgb(0, 0, 0), 0.35), yaw = sx * -90, depth = 0.04 })
 			s.Name = "Sticker"
+			s:SetAttribute("MeshKeep", true)
 		end
 	end
 	-- LED bajo el chasis
@@ -221,6 +240,7 @@ function BikeFactory.build(bikeId: string, loadout: BikeCatalog.Loadout, parent:
 		for _, sx in { -1, 1 } do
 			local strip = trim(CFrame.new(sx * 0.5, 0.98, 0), Vector3.new(0.08, 0.08, 2.8), led.color, M.Neon)
 			strip.Name = "LedStrip"
+			strip:SetAttribute("MeshKeep", true)
 			strip:SetAttribute("Rainbow", led.rainbow == true)
 		end
 		local l = Instance.new("PointLight")
@@ -246,9 +266,9 @@ function BikeFactory.build(bikeId: string, loadout: BikeCatalog.Loadout, parent:
 		b:boxAt(CFrame.new(0, by + 0.85, bz), Vector3.new(2, 1.6, 1.9), box.color, M.SmoothPlastic, { CanCollide = false, CanQuery = false })
 		b:boxAt(CFrame.new(0, by + 1.68, bz), Vector3.new(2.1, 0.16, 2), box.trim, M.SmoothPlastic, Kit.DECO)
 		for _, sx in { -1, 1 } do
-			b:sign(sx * 1.02, by + 0.4, bz, 1.7, 0.9, "PIZZA\nRUSH", { color = box.trim, back = box.color, yaw = sx * -90, depth = 0.05, font = Enum.Font.LuckiestGuy })
+			b:sign(sx * 1, by + 0.42, bz, 1.4, 0.8, "PIZZA\nRUSH", { color = box.trim, back = box.color, yaw = sx * -90, depth = 0.03, font = Enum.Font.LuckiestGuy }):SetAttribute("MeshKeep", true)
 		end
-		b:sign(0, by + 0.4, bz + 0.97, 1.8, 0.9, "PIZZA RUSH", { color = box.trim, back = box.color, yaw = 180, depth = 0.05, font = Enum.Font.LuckiestGuy })
+		b:sign(0, by + 0.42, bz + 0.95, 1.5, 0.8, "PIZZA RUSH", { color = box.trim, back = box.color, yaw = 180, depth = 0.03, font = Enum.Font.LuckiestGuy }):SetAttribute("MeshKeep", true)
 	end
 
 	-- Dirección: horquilla, manillar, faro, espejos y rueda delantera
@@ -275,7 +295,9 @@ function BikeFactory.build(bikeId: string, loadout: BikeCatalog.Loadout, parent:
 		f:boxAt(CFrame.new(sx * 0.95 * bar.width, barY + 0.2, barZ - 0.06), Vector3.new(0.06, 0.4, 0.06), dark, M.Metal, Kit.DECO)
 	end
 	f:boxAt(CFrame.new(0, shape.r * 2 + 0.16, shape.front + 0.1), Vector3.new(shape.tire + 0.3, 0.12, 1.5), paint, paintMat, paintProps) -- guardabarros
-	local lamp = f:rod(CFrame.new(0, shape.barY - 0.35, barZ - (if kind == "sport" or kind == "electric" then 0.95 else 0.5)) * CFrame.Angles(0, math.pi / 2, 0), 0.34, 0.3, rgb(255, 250, 230), M.Glass, Kit.DECO)
+	-- En las carenadas el faro va en el morro y no gira con el manillar
+	local faired = kind == "sport" or kind == "electric"
+	local lamp = (if faired then b else f):rod(CFrame.new(0, shape.barY - (if faired then 0.85 else 0.35), barZ - (if faired then 1 else 0.5)) * CFrame.Angles(0, math.pi / 2, 0), 0.34, 0.3, rgb(255, 250, 230), M.Glass, Kit.DECO)
 	lamp.Name = "HeadLight"
 	local spot = Instance.new("SpotLight")
 	spot.Face = Enum.NormalId.Right -- el eje X del cilindro girado 90° mira a -Z
@@ -288,6 +310,54 @@ function BikeFactory.build(bikeId: string, loadout: BikeCatalog.Loadout, parent:
 	spot.Parent = lamp
 
 	local rims, tires, brakes = look("rims"), look("tires"), look("brakes")
+	-- Mallas detalladas
+	local coat = { paint, paintMat, { Reflectance = if paintLook.chrome then 0.4 else 0.16 } }
+	local metal = { engineColor, M.Metal, { Reflectance = 0.08 } }
+	local spring = { look("suspension").color, M.Metal, { Reflectance = 0.1 } }
+	local calipers = { brakes.color, M.Metal }
+	dress(b, "bike_" .. kind, {
+		paint = coat, black = BLACK, steel = STEEL, metal = metal, sus = spring, seat = { seatColor, M.Leather },
+		amber = AMBER, plate = { rgb(240, 240, 234), M.SmoothPlastic },
+	})
+	if faired then
+		dress(b, "bike_" .. kind, { glass = GLASS, mirror = MIRROR })
+	end
+	if kind == "electric" then
+		dress(b, "bike_electric", { glow = { if bike.id == "neon_phantom" then rgb(200, 90, 255) else rgb(70, 230, 255), M.Neon, { MeshShadow = false } } })
+	end
+	dress(f, "fork_" .. kind, { paint = coat, black = BLACK, steel = STEEL, sus = spring, brake = calipers })
+	dress(f, string.format("bar_%s_%.3g_%.3g", kind, bar.rise, bar.width), { black = BLACK, steel = STEEL, grip = { rgb(26, 26, 28), M.Rubber } })
+	if not faired then
+		dress(f, string.format("bar_%s_%.3g_%.3g", kind, bar.rise, bar.width), { mirror = MIRROR })
+	end
+	if kind == "trail" then
+		dress(f, string.format("bar_%s_%.3g_%.3g", kind, bar.rise, bar.width), { paint = coat })
+	end
+	if bike.engine ~= "electric" then
+		for i = 1, ex.pipes do
+			dress(b, `pipe_{kind}_{if i == 1 then "R" else "L"}`, { can = { ex.color, M.Metal, { Reflectance = 0.2 } }, steel = STEEL, black = BLACK })
+		end
+	end
+	if vinyl.kind then
+		local c: Color3 = vinyl.color
+		local colors = if vinyl.kind == "flames" then { c, rgb(255, 226, 90) } elseif vinyl.kind == "checker" then { c, rgb(248, 248, 246) } elseif vinyl.kind == "tricolor" then { rgb(34, 138, 78), rgb(250, 250, 246), rgb(206, 40, 34) } else { c }
+		for i, slot in { "a", "b", "c" } do
+			if colors[i] then
+				dress(b, `vinyl_{kind}_{vinyl.kind}`, { [slot] = { colors[i], M.SmoothPlastic, { Reflectance = 0.08, MeshShadow = false } } })
+			end
+		end
+	end
+	local boxAt = CFrame.new(0, by, bz)
+	if box.slice then
+		dress(b, "case_slice", { case = { box.color, M.SmoothPlastic }, crust = { rgb(206, 140, 72), M.Sandstone }, trim = { box.trim, M.SmoothPlastic } }, boxAt)
+	else
+		dress(b, "case_case", { case = { box.color, M.SmoothPlastic, { Reflectance = 0.06 } }, trim = { box.trim, M.SmoothPlastic }, black = BLACK, steel = STEEL }, boxAt)
+	end
+	for part, key in { [tail] = "bike_" .. kind .. "/tail", [lamp] = (if faired then "bike_" else "fork_") .. kind .. "/head" } :: any do
+		Kit.wear(part, key, pivot)
+		part:SetAttribute("MeshLive", true)
+		part:SetAttribute("MeshShadow", false)
+	end
 	local width = shape.tire * tires.width
 	local fw = wheel(model, "FrontWheel", CFrame.new(0, shape.r, shape.front), shape.r, width, rims, brakes.color)
 	local rw = wheel(model, "RearWheel", CFrame.new(0, shape.r, shape.rear), shape.r, if kind == "cruiser" then width * 1.35 else width, rims, brakes.color)
@@ -318,6 +388,7 @@ function BikeFactory.build(bikeId: string, loadout: BikeCatalog.Loadout, parent:
 			for _, d in group:GetDescendants() do
 				if d:IsA("BasePart") then
 					d.Transparency = 1
+					d:SetAttribute("Mesh", nil)
 				elseif d:IsA("SurfaceGui") then
 					d.Enabled = false
 				end
@@ -327,6 +398,7 @@ function BikeFactory.build(bikeId: string, loadout: BikeCatalog.Loadout, parent:
 			for _, d in c:GetDescendants() do
 				if d:IsA("BasePart") then
 					d.CanQuery, d.CanTouch = false, false
+					d:SetAttribute("MeshKeep", true)
 					if d:GetAttribute("Paint") then
 						d.Color = paint
 					end
@@ -352,6 +424,7 @@ function BikeFactory.build(bikeId: string, loadout: BikeCatalog.Loadout, parent:
 			p.Massless = p ~= chassis
 		end
 	end
+	Kit.detailed(model)
 	if parent then
 		model.Parent = parent
 	end

@@ -7,7 +7,7 @@ const srv = http.createServer((q, s) => { const f = path.join(root, decodeURICom
 const views = JSON.parse(fs.readFileSync(process.argv[2])); const [w, h] = (process.argv[3] || '1280x720').split('x').map(Number);
 const b = await chromium.launch({ args: ['--use-gl=swiftshader', '--enable-webgl', '--ignore-gpu-blocklist', '--enable-unsafe-swiftshader'] });
 for (const night of [0, 1]) { const list = views.filter(v => (v.night ? 1 : 0) === night); if (!list.length) continue;
-  const p = await b.newPage({ viewport: { width: w, height: h } }); p.on('pageerror', e => console.log('ERR', e.message));
-  await p.goto(`http://localhost:${srv.address().port}/viewer.html?night=${night}&scene=${process.argv[4] || './out/scene.json'}`); await p.waitForFunction('window.ready', null, { timeout: 180000 });
+  const p = await b.newPage({ viewport: { width: w, height: h } }); p.on('pageerror', e => { console.log('ERR', e.message); process.exit(1) }); p.on('console', m => { if (m.type() === 'error') console.log(m.text().slice(0, 900)) });
+  await p.goto(`http://localhost:${srv.address().port}/viewer.html?night=${night}&studio=${process.argv[5] || 0}&scene=${process.argv[4] || './out/scene.json'}`); await p.waitForFunction('window.ready', null, { timeout: 60000 });
   for (const v of list) { await p.evaluate(v => shot(v.eye, v.at, v.fov), v); await p.screenshot({ path: path.join(root, 'out', v.name + '.png'), timeout: 180000 }); console.log(v.name) } await p.close() }
 await b.close(); srv.close();

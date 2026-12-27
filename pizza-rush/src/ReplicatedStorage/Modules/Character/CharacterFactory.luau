@@ -19,7 +19,7 @@ export type Bones = { [string]: BasePart }
 
 -- hueso, padre, articulación, C0 (posición en el padre), C1 (posición en el hueso)
 local function skeleton(w: number): { { any } }
-	local arm, leg = 0.98 * w, 0.42 * w
+	local arm, leg = 0.76 * w, 0.27 * w
 	return {
 		{ "LowerTorso", "HumanoidRootPart", "Root", Vector3.new(0, -0.3, 0), Vector3.zero },
 		{ "UpperTorso", "LowerTorso", "Waist", Vector3.new(0, 0.25, 0), Vector3.new(0, -0.75, 0) },
@@ -69,6 +69,7 @@ local function resolve(a: { [string]: any }): { [string]: any }
 	out.chef = a.chef == true
 	out.width = (a.width or 1) * (if out.female then 0.92 else 1.04)
 	out.height = a.height or 1
+	out.ids = { helmet = a.helmet, hair = a.hair, accessory = a.accessory, backpack = a.backpack }
 	return out
 end
 
@@ -235,6 +236,163 @@ local function backpackOn(k: Kit.Kit, b: { [string]: any })
 	end
 end
 
+------------------------------------------------------------------ mallas detalladas
+local HEAD_SCALE = 0.62 / 0.75
+local EYES = { rgb(92, 58, 34), rgb(66, 44, 30), rgb(70, 110, 140), rgb(86, 116, 74), rgb(110, 78, 44) }
+
+local function detail(model: Model, o: { [string]: any }, bones: Bones, frames: { [string]: CFrame })
+	local w: number = o.width
+	local wide = Vector3.new(w, 1, math.sqrt(w))
+	local sex = if o.female then "f" else "m"
+	local kits: { [string]: Kit.Kit } = {}
+	local function put(bone: string, set: string, slots: { [string]: { any } }, scale: Vector3?)
+		local k = kits[bone]
+		if not k then
+			local g = Instance.new("Model")
+			g.Name = "Outfit_" .. bone
+			g:SetAttribute("Bone", bone)
+			g.Parent = model
+			k = Kit.new(frames[bone], g)
+			kits[bone] = k
+		end
+		for slot, s in slots do
+			local p = k:mesh(set .. "/" .. slot, CFrame.new(), s[1], s[2], s[3])
+			if scale then
+				p:SetAttribute("MeshScale", scale)
+			end
+		end
+	end
+	-- Un modelo propio (CharacterAssets) sustituye a la malla de esa ranura
+	local function taken(slot: string, id: any): boolean
+		for _, folder in { "CharacterAssets", "CustomerAssets" } do
+			local f = ReplicatedStorage:FindFirstChild(folder)
+			if f and f:FindFirstChild(`{slot}_{tostring(id)}`) then
+				return true
+			end
+		end
+		return false
+	end
+	local cloth = if o.top.shiny then M.Metal elseif (o.top :: any).zip then M.Leather else M.Fabric
+	local gloss = { Reflectance = if o.top.shiny then 0.25 else 0 }
+	local top, sleeve, trim = { o.top.color, cloth, gloss }, { o.top.sleeve or o.top.color, cloth, gloss }, { o.top.trim or o.top.color, M.Fabric }
+	local skin = { o.skin, M.SmoothPlastic }
+	local pants, dark = { o.pants.color, M.Fabric }, { rgb(34, 33, 36), M.SmoothPlastic }
+	local hair = { o.hairColor, M.SmoothPlastic }
+	local steel = { rgb(196, 200, 208), M.Metal, { Reflectance = 0.25 } }
+	local belt = { rgb(50, 38, 32), M.Leather }
+
+	-- Cabeza
+	local seed = math.floor(o.skin.R * 255 + o.hairColor.G * 255 + w * 100)
+	put("Head", "head_" .. sex, {
+		skin = skin, eye = { rgb(244, 243, 240), M.SmoothPlastic, { Reflectance = 0.05 } }, iris = { EYES[seed % #EYES + 1], M.SmoothPlastic, { Reflectance = 0.08 } },
+		pupil = { rgb(22, 16, 16), M.SmoothPlastic }, lip = { o.skin:Lerp(if o.female then rgb(190, 62, 72) else rgb(160, 74, 66), if o.female then 0.6 else 0.38), M.SmoothPlastic },
+		brow = { o.hairColor:Lerp(rgb(30, 22, 18), if o.older then 0.15 else 0.35), M.Fabric },
+	})
+	local helmet, style = o.helmet.style, o.hairStyle
+	if o.chef then
+		put("Head", "helmet_chef", { shell = { rgb(250, 250, 248), M.Fabric } })
+	elseif helmet and not taken("helmet", o.ids.helmet) then
+		local c: Color3, stripe: Color3 = o.helmet.color, o.helmet.stripe or rgb(250, 240, 220)
+		local shell = { c, if helmet == "cap" then M.Fabric elseif helmet == "crown" then M.Metal else M.SmoothPlastic, { Reflectance = if helmet == "cap" then 0 elseif helmet == "crown" then 0.3 else 0.14 } }
+		local band = { stripe, if o.helmet.neon then M.Neon else M.SmoothPlastic }
+		if helmet == "full" then
+			put("Head", "helmet_full", { shell = shell, stripe = band, black = dark, visor = if o.helmet.neon then { stripe, M.Neon, { MeshAlpha = 0.25 } } else { rgb(18, 22, 30), M.Glass, { MeshAlpha = 0.12, Reflectance = 0.35 } } })
+		elseif helmet == "cap" then
+			put("Head", "helmet_cap", { shell = shell, stripe = band, black = dark })
+		elseif helmet == "crown" then
+			put("Head", "helmet_crown", { shell = shell, stripe = { rgb(206, 30, 56), M.Glass, { Reflectance = 0.3 } } })
+		elseif helmet == "pizza" then
+			put("Head", "helmet_pizza", { shell = shell, stripe = band, black = dark, steel = steel, crust = { rgb(206, 140, 72), M.Sandstone } })
+		else
+			put("Head", "helmet_open", { shell = shell, stripe = band, black = dark, steel = steel })
+		end
+	end
+	if style and not taken("hair", o.ids.hair) then
+		local bare = not o.chef and (not helmet or helmet == "crown")
+		if bare then
+			put("Head", "hair_" .. style, { cap = hair })
+		end
+		if style == "long" or style == "ponytail" or style == "braids" then
+			put("Head", "hair_" .. style, { fall = hair })
+		end
+		if style == "ponytail" or style == "braids" or (style == "bun" and bare) then
+			put("Head", "hair_" .. style, { tie = { trim[1], M.Fabric } })
+		end
+	end
+	if o.beard and helmet ~= "full" then
+		put("Head", "beard_full", { hair = { if o.older then rgb(198, 200, 206) else o.hairColor, M.Fabric } })
+	end
+	local a = o.accessory
+	if a.style and not taken("accessory", o.ids.accessory) then
+		local main = { a.color, M.SmoothPlastic, { Reflectance = 0.06 } }
+		if a.style == "glasses" or a.style == "shades" then
+			put("Head", "accessory_" .. a.style, { frame = main, lens = if a.style == "shades" then { rgb(16, 18, 24), M.Glass, { MeshAlpha = 0.1, Reflectance = 0.3, MeshThin = true } } else { rgb(214, 230, 238), M.Glass, { MeshAlpha = 0.78, MeshThin = true, MeshShadow = false } } })
+		elseif a.style == "headphones" then
+			put("Head", "accessory_headphones", { main = main, black = dark })
+		elseif a.style == "moustache" then
+			put("Head", "accessory_moustache", { hair = { a.color, M.Fabric } })
+		elseif a.style == "scarf" then
+			put("UpperTorso", "accessory_scarf", { main = { a.color, M.Fabric } })
+		elseif a.style == "wings" then
+			put("UpperTorso", "accessory_wings", { main = { a.color, M.SmoothPlastic, { MeshThin = true } } })
+		end
+	end
+
+	-- Torso y ropa
+	put("UpperTorso", "torso_" .. sex, { top = top, trim = trim }, wide)
+	local garment = "garment_" .. sex .. "_"
+	if o.top.stripes then
+		put("UpperTorso", garment .. "stripes", { trim = trim }, wide)
+	end
+	if o.top.zip then
+		put("UpperTorso", garment .. "zip", { top = top, trim = { trim[1], M.Metal }, dark = dark }, wide)
+	end
+	if o.top.buttons then
+		put("UpperTorso", garment .. "buttons", { top = top, trim = { trim[1], M.SmoothPlastic }, dark = { o.top.color:Lerp(rgb(0, 0, 0), 0.35), M.Fabric } }, wide)
+	end
+	if o.top.hood then
+		put("UpperTorso", garment .. "hood", { top = top, trim = trim }, wide)
+	end
+	if o.top.apron then
+		put("UpperTorso", garment .. "apron", { apron = { rgb(250, 246, 236), M.Fabric } }, wide)
+	end
+	if o.backpack.color and not taken("backpack", o.ids.backpack) then
+		local c: Color3 = o.backpack.color
+		local strap = { c:Lerp(rgb(0, 0, 0), 0.45), M.Fabric }
+		if o.backpack.rocket then
+			put("UpperTorso", "pack_rocket", { main = { c, M.Metal, { Reflectance = 0.15 } }, red = { rgb(214, 38, 32), M.SmoothPlastic, { Reflectance = 0.1 } }, dark = dark, flame = { rgb(255, 150, 40), M.Neon } })
+		else
+			put("UpperTorso", "pack_bag", { main = { c, M.Fabric }, dark = strap, steel = steel })
+		end
+	end
+	put("LowerTorso", "pelvis_" .. sex, { pants = pants, belt = belt, buckle = steel }, wide)
+	if o.pants.skirt then
+		put("LowerTorso", "pelvis_skirt", { pants = { o.pants.color, M.Fabric, { MeshThin = true } } }, wide)
+	end
+
+	-- Brazos y piernas
+	local thick = Vector3.new(math.sqrt(w), 1, math.sqrt(w))
+	for _, side in { "Left", "Right" } do
+		local short = o.top.short
+		put(side .. "UpperArm", if short then "limb_armshort" else "limb_arm", if short then { skin = skin, sleeve = sleeve, trim = trim } else { sleeve = sleeve }, thick)
+		put(side .. "LowerArm", if short then "limb_forearmshort" else "limb_forearm", if short then { skin = skin } else { skin = skin, sleeve = sleeve, trim = trim }, thick)
+		local glove = o.gloves.color ~= nil
+		local palm = if glove then { o.gloves.color, if o.gloves.neon then M.Neon else M.Leather } else skin
+		put(side .. "Hand", `hand_{if side == "Left" then "L" else "R"}_{if glove then "glove" else "bare"}`, if glove then { hand = palm, black = dark } else { hand = palm })
+		local thigh = if o.pants.skirt then "limb_thighbare" elseif o.pants.short then "limb_thighshort" else "limb_thigh"
+		put(side .. "UpperLeg", thigh, if o.pants.skirt then { skin = skin } elseif o.pants.short then { skin = skin, pants = pants } else { pants = pants }, thick)
+		if o.pants.skirt or o.pants.short then
+			put(side .. "LowerLeg", "limb_shinbare", { skin = skin, sock = { rgb(240, 240, 240), M.Fabric } }, thick)
+		else
+			put(side .. "LowerLeg", "limb_shin", { pants = pants }, thick)
+		end
+		put(side .. "Foot", if o.shoes.high then "shoe_high" else "shoe_low", {
+			shoe = { o.shoes.color, M.Leather }, sole = { o.shoes.sole, M.Rubber }, lace = if o.shoes.high then steel else { o.shoes.sole:Lerp(rgb(255, 255, 255), 0.5), M.Fabric },
+		})
+	end
+	Kit.detailed(model)
+end
+
 export type Options = { humanoid: boolean?, name: string? }
 
 function CharacterFactory.build(appearance: { [string]: any }, options: Options?): Model
@@ -261,15 +419,15 @@ function CharacterFactory.build(appearance: { [string]: any }, options: Options?
 	local legSkin = o.pants.short or o.pants.skirt
 	local hand: Color3 = o.gloves.color or skin
 	local spec: { [string]: { any } } = {
-		LowerTorso = { "box", Vector3.new(1.5 * w, 0.56, 0.86), pants },
-		UpperTorso = { "box", Vector3.new(1.62 * w, 1.5, 0.92), top.color },
-		Head = { "ball", 0.75, skin },
-		UpperArm = { "cyl", 0.3, 0.95, sleeve },
-		LowerArm = { "cyl", 0.25, 0.92, if top.short then skin else sleeve },
-		Hand = { "ball", 0.29, hand },
-		UpperLeg = { "cyl", 0.36, 1.12, pants },
-		LowerLeg = { "cyl", 0.3, 1.1, if legSkin then skin else pants },
-		Foot = { "box", Vector3.new(0.56, 0.34, 1), o.shoes.color },
+		LowerTorso = { "box", Vector3.new(1.08 * w, 0.56, 0.7), pants },
+		UpperTorso = { "box", Vector3.new(1.24 * w, 1.5, 0.74), top.color },
+		Head = { "ball", 0.62, skin },
+		UpperArm = { "cyl", 0.23, 0.95, sleeve },
+		LowerArm = { "cyl", 0.18, 0.92, if top.short then skin else sleeve },
+		Hand = { "ball", 0.2, hand },
+		UpperLeg = { "cyl", 0.26, 1.12, pants },
+		LowerLeg = { "cyl", 0.2, 1.1, if legSkin then skin else pants },
+		Foot = { "box", Vector3.new(0.42, 0.34, 0.9), o.shoes.color },
 	}
 	for _, s in skeleton(w) do
 		local name, parentName = s[1] :: string, s[2] :: string
@@ -325,49 +483,54 @@ function CharacterFactory.build(appearance: { [string]: any }, options: Options?
 			c:PivotTo(frames[bone])
 			c:SetAttribute("Bone", bone)
 			c.Name = "Outfit_" .. bone
+			for _, p in c:GetDescendants() do
+				if p:IsA("BasePart") then
+					p:SetAttribute("MeshKeep", true)
+				end
+			end
 			c.Parent = model
 			return true
 		end
 		return false
 	end
 	for _, side in { "Left", "Right" } do
-		on(side .. "UpperArm"):ball(0, 0.4, 0, 0.36, sleeve, M.SmoothPlastic, DECO)
-		on(side .. "LowerArm"):ball(0, 0.42, 0, 0.27, sleeve, M.SmoothPlastic, DECO)
-		on(side .. "LowerLeg"):ball(0, 0.5, 0, 0.33, if o.pants.skirt then skin else pants, M.SmoothPlastic, DECO)
-		on(side .. "Foot"):boxAt(CFrame.new(0, -0.14, -0.16), Vector3.new(0.6, 0.1, 1.06), o.shoes.sole, M.Rubber, DECO)
+		on(side .. "UpperArm"):ball(0, 0.4, 0, 0.26, sleeve, M.SmoothPlastic, DECO)
+		on(side .. "LowerArm"):ball(0, 0.42, 0, 0.19, sleeve, M.SmoothPlastic, DECO)
+		on(side .. "LowerLeg"):ball(0, 0.5, 0, 0.21, if o.pants.skirt then skin else pants, M.SmoothPlastic, DECO)
+		on(side .. "Foot"):boxAt(CFrame.new(0, -0.14, -0.16), Vector3.new(0.46, 0.1, 0.96), o.shoes.sole, M.Rubber, DECO)
 		if o.shoes.high then
-			on(side .. "LowerLeg"):rod(CFrame.new(0, -0.25, 0) * UP, 0.36, 0.6, o.shoes.color, M.Leather, DECO)
+			on(side .. "LowerLeg"):rod(CFrame.new(0, -0.25, 0) * UP, 0.23, 0.6, o.shoes.color, M.Leather, DECO)
 		end
 	end
 	local t = on("UpperTorso")
 	local trim: Color3 = top.trim
-	t:rod(CFrame.new(0, 0.78, 0) * UP, 0.3, 0.3, skin, M.SmoothPlastic, DECO)
+	t:rod(CFrame.new(0, 0.78, 0) * UP, 0.2, 0.3, skin, M.SmoothPlastic, DECO)
 	if top.logo then
-		t:sign(0.36 * w, 0.02, -0.48, 0.56, 0.5, "PR", { color = trim, back = top.color, depth = 0.05, font = Enum.Font.LuckiestGuy })
-		t:sign(0, -0.3, 0.48, 1.3, 0.8, "PIZZA\nRUSH", { color = trim, back = top.color, depth = 0.05, yaw = 180, font = Enum.Font.LuckiestGuy })
+		t:sign(0.27 * w, 0.08, -0.4, 0.3, 0.26, "PR", { color = trim, back = top.color, depth = 0.05, font = Enum.Font.LuckiestGuy }):SetAttribute("MeshKeep", true)
+		t:sign(0, -0.24, 0.355, 0.86, 0.56, "PIZZA\nRUSH", { color = trim, back = top.color, depth = 0.05, yaw = 180, font = Enum.Font.LuckiestGuy }):SetAttribute("MeshKeep", true)
 	end
 	if top.stripes then
 		for _, y in { 0.1, -0.3 } do
-			t:deco(0, y, 0, 1.64 * w, 0.16, 0.95, trim)
+			t:deco(0, y, 0, 1.26 * w, 0.16, 0.77, trim)
 		end
 	end
 	if top.zip then
-		t:deco(0, -0.72, -0.47, 0.07, 1.4, 0.04, trim, M.Metal)
+		t:deco(0, -0.72, -0.38, 0.07, 1.4, 0.04, trim, M.Metal)
 	end
 	if top.buttons then
 		for i = 0, 2 do
-			t:ball(0, 0.4 - i * 0.42, -0.48, 0.06, trim, M.SmoothPlastic, DECO)
+			t:ball(0, 0.4 - i * 0.42, -0.38, 0.05, trim, M.SmoothPlastic, DECO)
 		end
 	end
 	if top.hood then
-		t:ball(0, 0.62, 0.42, 0.44, trim, M.Fabric, DECO)
+		t:ball(0, 0.62, 0.34, 0.36, trim, M.Fabric, DECO)
 	end
 	if top.apron then
-		t:deco(0, -1.1, -0.5, 1.2 * w, 1.6, 0.08, rgb(250, 246, 236), M.Fabric)
+		t:deco(0, -1.1, -0.42, 1 * w, 1.6, 0.08, rgb(250, 246, 236), M.Fabric)
 	end
-	on("LowerTorso"):deco(0, 0.18, 0, 1.54 * w, 0.16, 0.9, rgb(44, 36, 34), M.Leather)
+	on("LowerTorso"):deco(0, 0.18, 0, 1.12 * w, 0.16, 0.74, rgb(44, 36, 34), M.Leather)
 	if o.pants.skirt then
-		on("LowerTorso"):boxAt(CFrame.new(0, -0.55, 0), Vector3.new(1.7 * w, 1, 1.15), pants, M.Fabric, DECO)
+		on("LowerTorso"):boxAt(CFrame.new(0, -0.55, 0), Vector3.new(1.3 * w, 1, 0.95), pants, M.Fabric, DECO)
 	end
 	local h = on("Head")
 	faceOn(h, o)
@@ -393,6 +556,20 @@ function CharacterFactory.build(appearance: { [string]: any }, options: Options?
 	if o.backpack.color and not custom("backpack", appearance.backpack, "UpperTorso") then
 		backpackOn(t, o.backpack)
 	end
+
+	-- Los complementos provisionales de la cabeza están dibujados para un radio de 0,75
+	for _, g in model:GetChildren() do
+		if g.Name == "Outfit_Head" then
+			for _, p in g:GetChildren() do
+				if p:IsA("BasePart") then
+					local rel = frames.Head:ToObjectSpace(p.CFrame)
+					p.Size *= HEAD_SCALE
+					p.CFrame = frames.Head * (rel.Rotation + rel.Position * HEAD_SCALE)
+				end
+			end
+		end
+	end
+	detail(model, o, bones, frames)
 
 	for _, g in model:GetChildren() do
 		local bone: any = g:GetAttribute("Bone")

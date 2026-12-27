@@ -25,10 +25,10 @@ local DECO = Kit.DECO
 CityBuilder.FOLDERS = { "City", "Roads", "Buildings", "Traffic", "DeliveryHouses", "Ramps", "Obstacles" }
 
 local GROUND = {
-	paved = { rgb(176, 172, 164), M.Pavement },
-	grass = { rgb(98, 148, 76), M.Grass },
-	concrete = { rgb(148, 146, 140), M.Concrete },
-	sand = { rgb(226, 204, 158), M.Sand },
+	paved = { rgb(150, 145, 135), M.Pavement },
+	grass = { rgb(92, 122, 62), M.Grass },
+	concrete = { rgb(142, 139, 131), M.Concrete },
+	sand = { rgb(216, 196, 154), M.Sand },
 }
 
 local function blocks(folder: Instance, plan: CityPlan.Plan, rng: Rng.Rng)
@@ -36,15 +36,15 @@ local function blocks(folder: Instance, plan: CityPlan.Plan, rng: Rng.Rng)
 	for i, b in plan.blocks do
 		local w, d = b.x1 - b.x0, b.z1 - b.z0
 		local k, _ = Kit.model(`Block_{i}_{b.district}`, CFrame.new((b.x0 + b.x1) / 2, 0, (b.z0 + b.z1) / 2), folder)
-		k:box(0, -1.6, 0, w, 1.6 + curb, d, rgb(188, 184, 176), M.Pavement, { Name = "Sidewalk", CastShadow = false })
+		k:box(0, -1.6, 0, w, 1.6 + curb, d, rgb(152, 148, 139), M.Pavement, { Name = "Sidewalk", CastShadow = false })
 		local g = (GROUND :: any)[b.ground]
 		if w > 24 and d > 24 then
 			k:box(0, curb, 0, w - 20, 0.06, d - 20, g[1], g[2], { Name = "Ground", CastShadow = false })
 		end
 		-- Bordillo
 		for _, s in { -1, 1 } do
-			k:deco(0, 0, s * (d / 2), w + 0.4, curb + 0.04, 0.5, rgb(214, 210, 202), M.Concrete)
-			k:deco(s * (w / 2), 0, 0, 0.5, curb + 0.04, d, rgb(214, 210, 202), M.Concrete)
+			k:deco(0, 0, s * (d / 2), w + 0.4, curb + 0.04, 0.5, rgb(170, 166, 157), M.Concrete)
+			k:deco(s * (w / 2), 0, 0, 0.5, curb + 0.04, d, rgb(170, 166, 157), M.Concrete)
 		end
 		-- Mobiliario en la acera, solo en su franja exterior
 		local palm = b.district == "beach"
@@ -92,7 +92,7 @@ local function riverAndCoast(folder: Instance, plan: CityPlan.Plan, rng: Rng.Rng
 				end
 			end
 			if not blocked then
-				k:box(x + s * 1.5, 0.4, z, 0.4, 3, 19.4, rgb(62, 88, 84), M.Metal, { CastShadow = false })
+				Props.railing(k:at(CFrame.new(x + s * 1.5, 0.4, z) * CFrame.Angles(0, math.pi / 2, 0)), rgb(40, 58, 56))
 				if math.floor(z / 20) % 3 == 0 then
 					Props.streetLight(k:at(CFrame.new(x + s * 5, 0.4, z) * CFrame.Angles(0, s * -math.pi / 2, 0)), 13, 2)
 				elseif math.floor(z / 20) % 3 == 1 then
@@ -126,11 +126,9 @@ local function riverAndCoast(folder: Instance, plan: CityPlan.Plan, rng: Rng.Rng
 			local shade = g:at(CFrame.new(-x, 0, 0) * CFrame.new(0, 0, rng:range(-8, 8)))
 			local tone = rng:pick({ rgb(232, 66, 56), rgb(250, 196, 66), rgb(46, 160, 186), rgb(245, 245, 240), rgb(236, 112, 150) })
 			-- El paseo mira a +Z; la arena queda al este (x negativa en este marco)
-			shade:cyl(0, -3, 0, 0.18, 11, rgb(238, 236, 230), M.Metal, DECO)
-			shade:cyl(0, 7, 0, 4.8, 0.5, tone, M.Fabric, DECO)
-			shade:cyl(0, 7.5, 0, 2.4, 0.8, rgb(250, 250, 246), M.Fabric, DECO)
+			Props.parasol(shade:at(CFrame.new(0, -1.6, 0)), tone)
 			for _, sx in { -3, 3 } do
-				shade:deco(sx, -1.2, 1, 2.4, 0.3, 6, tone, M.Fabric)
+				Props.lounger(shade:at(CFrame.new(sx, -2.1, 1)), tone)
 			end
 		end
 	end
@@ -141,7 +139,7 @@ local function riverAndCoast(folder: Instance, plan: CityPlan.Plan, rng: Rng.Rng
 			h:box(o[1], -2, o[2], 0.6, 9, 0.6, rgb(240, 238, 232), M.Wood)
 		end
 		h:box(0, 7, 0, 9, 0.5, 9, rgb(240, 238, 232), M.WoodPlanks)
-		h:box(0, 7.5, 1, 7, 6, 6, rng:pick({ rgb(232, 66, 56), rgb(250, 196, 66), rgb(46, 160, 186) }), M.WoodPlanks)
+		h:box(0, 7.5, 1, 7, 6, 6, rng:pick({ rgb(178, 72, 60), rgb(208, 166, 92), rgb(76, 134, 148) }), M.WoodPlanks)
 		h:gable(13.5, 9, 9, 3, rgb(250, 250, 246), M.WoodPlanks, 0.5)
 		h:wedge(0, -1, -9, 4, 8, 9, 0, rgb(190, 150, 106), M.WoodPlanks)
 	end
@@ -216,7 +214,10 @@ local function mountain(folder: Instance, plan: CityPlan.Plan, rng: Rng.Rng)
 						local out = p + right * (e.width / 2 + 14)
 						if field.height(out.X, out.Z) < p.Y - 5 and RoadNetwork.clearance(net, out.X, out.Z) > 6 then
 							local at = p + right * (e.width / 2 + 0.6)
-							k:boxAt(CFrame.lookAt(at, at + dir) * CFrame.new(0, 1.9, 0), Vector3.new(0.4, 1.2, 14.6), rgb(196, 200, 206), M.Metal, { CastShadow = false })
+							local cf = CFrame.lookAt(at, at + dir) * CFrame.new(0, 1.9, 0)
+							local g, model = Kit.model("GuardRail", cf, folder)
+							Kit.wear(g:boxAt(CFrame.new(), Vector3.new(0.4, 1.2, 14.6), rgb(178, 182, 186), M.Metal, { CastShadow = false }), "street_guard/steel", cf)
+							Kit.detailed(model)
 							k:boxAt(CFrame.lookAt(at, at + dir) * CFrame.new(side * 0.4, 0.4, 0), Vector3.new(0.4, 3.6, 0.5), rgb(120, 124, 130), M.Metal, DECO)
 						end
 					end
@@ -248,11 +249,22 @@ local function gantries(folder: Instance)
 			local k, _ = Kit.model("Gantry", CFrame.lookAt(p, p + dir), folder)
 			local info = CityLayout.districtById[g[3] :: string]
 			for _, sx in { -1, 1 } do
-				k:box(sx * (e.width / 2 + 2), 0, 0, 1.6, 25, 1.6, rgb(60, 64, 72), M.Metal)
+				k:box(sx * (e.width / 2 + 2), 0, 0, 1.2, 25, 1.2, rgb(134, 138, 140), M.Metal)
+				k:deco(sx * (e.width / 2 + 2), 0, 0, 2.6, 0.7, 2.6, rgb(150, 146, 138), M.Concrete)
 			end
-			k:box(0, 24, 0, e.width + 6, 1.4, 1.4, rgb(60, 64, 72), M.Metal)
+			local span = e.width + 5
+			for _, y in { 19.2, 24 } do
+				for _, z in { -0.7, 0.7 } do
+					k:deco(0, y, z, span, 0.35, 0.35, rgb(134, 138, 140), M.Metal)
+				end
+			end
+			local bays = math.round(span / 5)
+			for i = 0, bays - 1 do -- celosía
+				local tilt = math.atan2(4.6, span / bays) * (if i % 2 == 0 then 1 else -1)
+				k:boxAt(CFrame.new(-span / 2 + (i + 0.5) * span / bays, 21.8, 0) * CFrame.Angles(0, 0, tilt), Vector3.new(math.sqrt((span / bays) ^ 2 + 4.6 ^ 2), 0.24, 0.24), rgb(134, 138, 140), M.Metal, DECO)
+			end
 			for _, yaw in { 0, 180 } do
-				k:sign(if yaw == 0 then -14 else 14, 17.6, if yaw == 0 then -0.9 else 0.9, 26, 6, info.name, { yaw = yaw, back = info.color:Lerp(rgb(0, 0, 0), 0.35), glow = true })
+				k:sign(if yaw == 0 then -14 else 14, 17.6, if yaw == 0 then -0.9 else 0.9, 26, 6, info.name, { yaw = yaw, back = info.color:Lerp(rgb(24, 44, 58), 0.72), glow = true })
 			end
 		end
 	end
@@ -288,11 +300,11 @@ function CityBuilder.build(root: Instance)
 		Entrance.build(folders.DeliveryHouses, a)
 	end
 	for _, spot in plan.parked do
-		CarFactory.build(CarFactory.pickType(Rng.new(spot.seed):range(0, 0.76)), spot.seed, folders.Obstacles, spot.cf)
+		CarFactory.build(CarFactory.pickType(Rng.new(spot.seed):range(0, 0.76)), spot.seed, folders.Obstacles, spot.cf, false, true)
 	end
 	root:SetAttribute("CityVersion", CityBuilder.VERSION)
 end
 
-CityBuilder.VERSION = 1
+CityBuilder.VERSION = 2
 
 return CityBuilder

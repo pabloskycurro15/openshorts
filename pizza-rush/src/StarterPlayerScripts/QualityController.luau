@@ -13,11 +13,12 @@ local QualityController = {}
 
 export type Level = {
 	name: string, cars: number, carBeams: boolean, shadows: boolean, lights: number, lightRange: number, rain: number, effects: boolean, rigs: number, reflections: boolean, arrows: number,
+	detail: number, leaves: number, -- distancia a la que se ven las mallas detalladas y cantidad de hojas
 }
 local LEVELS: { [string]: Level } = {
-	low = { name = "low", cars = 22, carBeams = false, shadows = false, lights = 10, lightRange = 160, rain = 140, effects = false, rigs = 120, reflections = false, arrows = 14 },
-	medium = { name = "medium", cars = 38, carBeams = false, shadows = true, lights = 28, lightRange = 260, rain = 320, effects = true, rigs = 190, reflections = true, arrows = 20 },
-	high = { name = "high", cars = 60, carBeams = true, shadows = true, lights = 60, lightRange = 380, rain = 620, effects = true, rigs = 260, reflections = true, arrows = 26 },
+	low = { name = "low", cars = 22, carBeams = false, shadows = false, lights = 10, lightRange = 160, rain = 140, effects = false, rigs = 120, reflections = false, arrows = 14, detail = 130, leaves = 0.4 },
+	medium = { name = "medium", cars = 38, carBeams = false, shadows = true, lights = 28, lightRange = 260, rain = 320, effects = true, rigs = 190, reflections = true, arrows = 20, detail = 260, leaves = 0.75 },
+	high = { name = "high", cars = 60, carBeams = true, shadows = true, lights = 60, lightRange = 380, rain = 620, effects = true, rigs = 260, reflections = true, arrows = 26, detail = 420, leaves = 1 },
 }
 QualityController.LEVELS = LEVELS
 QualityController.changed = Signal.new()

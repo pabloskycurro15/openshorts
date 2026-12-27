@@ -17,14 +17,14 @@ type K = Kit.Kit
 type Edge = RoadNetwork.Edge
 
 local SURFACE = {
-	highway = { rgb(58, 59, 64), M.Asphalt },
-	skyway = { rgb(82, 84, 90), M.Asphalt },
-	avenue = { rgb(66, 67, 72), M.Asphalt },
-	street = { rgb(80, 80, 82), M.Asphalt },
-	mountain = { rgb(74, 74, 76), M.Asphalt },
+	highway = { rgb(62, 61, 59), M.Asphalt },
+	skyway = { rgb(86, 85, 82), M.Asphalt },
+	avenue = { rgb(70, 69, 66), M.Asphalt },
+	street = { rgb(82, 80, 76), M.Asphalt },
+	mountain = { rgb(76, 74, 71), M.Asphalt },
 	alley = { rgb(120, 112, 104), M.Cobblestone },
 }
-local WHITE, YELLOW = rgb(236, 236, 230), rgb(246, 196, 62)
+local WHITE, YELLOW = rgb(222, 220, 210), rgb(224, 176, 64)
 
 local function road(k: K, cf: CFrame, size: Vector3, class: string): Part
 	local s = (SURFACE :: any)[class]
@@ -104,7 +104,7 @@ function Roads.build(folder: Instance, obstacles: Instance, rampFolder: Instance
 				local free = rampNear(cf.Position, 96)
 				if e.class == "avenue" then
 					k:boxAt(cf * CFrame.new(0, 0.05, 0), Vector3.new(6.4, 0.7, step + 0.4), rgb(188, 184, 176), M.Concrete, { CastShadow = false })
-					k:boxAt(cf * CFrame.new(0, 0.42, 0), Vector3.new(5.2, 0.12, step - 1), rgb(98, 146, 78), M.Grass, DECO)
+					k:boxAt(cf * CFrame.new(0, 0.42, 0), Vector3.new(5.2, 0.12, step - 1), rgb(92, 120, 62), M.Grass, DECO)
 					if not free then
 						local m = k:at(cf)
 						if math.floor(s / step) % 2 == 0 then
@@ -135,6 +135,14 @@ function Roads.build(folder: Instance, obstacles: Instance, rampFolder: Instance
 						end
 					end
 				end
+			end
+		end
+		-- Tapas de registro sobre la rodada
+		if (e.class == "street" or e.class == "avenue") and e.straight then
+			for s = s0 + 47, s1 - 20, 118 do
+				local hole, model = Kit.model("Manhole", frameAt(e, s) * CFrame.new(e.width * 0.17, 0.02, 0), folder)
+				Kit.wear(hole:cyl(0, 0, 0, 1.5, 0.05, rgb(62, 60, 58), M.DiamondPlate, DECO), "street_manhole/metal", hole.cf)
+				Kit.detailed(model)
 			end
 		end
 		-- Farolas de acera en calles y de cuneta en la montaña
@@ -254,7 +262,7 @@ function Roads.build(folder: Instance, obstacles: Instance, rampFolder: Instance
 		local k, _ = Kit.model(`node_{node.id}`, CFrame.new(node.pos), folder)
 		if node.kind == "roundabout" then
 			local R, island = node.radius, RoadNetwork.ROUNDABOUT_ISLAND
-			local disc = k:cyl(0, -1.5, 0, R, 2, rgb(66, 67, 72), M.Asphalt, { CastShadow = false })
+			local disc = k:cyl(0, -1.5, 0, R, 2, rgb(70, 69, 66), M.Asphalt, { CastShadow = false })
 			disc.Name = "Road"
 			disc:AddTag("Road")
 			for i = 1, 24 do
@@ -262,7 +270,7 @@ function Roads.build(folder: Instance, obstacles: Instance, rampFolder: Instance
 				mark(k, CFrame.Angles(0, a, 0) * CFrame.new(0, 0.5, -(island + 11.5)) * CFrame.Angles(0, math.pi / 2, 0), 0.4, 5, WHITE)
 			end
 			k:cyl(0, 0, 0, island, 1.1, rgb(196, 192, 184), M.Concrete)
-			k:cyl(0, 1, 0, island - 1.4, 0.4, rgb(96, 146, 76), M.Grass)
+			k:cyl(0, 1, 0, island - 1.4, 0.4, rgb(92, 120, 62), M.Grass)
 			-- Monumento distinto en cada rotonda
 			local kind = node.id % 3
 			if kind == 0 then
@@ -274,9 +282,7 @@ function Roads.build(folder: Instance, obstacles: Instance, rampFolder: Instance
 					k:cyl(math.cos(a) * 4.6, 32, math.sin(a) * 4.6, 1.3, 0.6, rgb(214, 48, 40), M.Neon, DECO)
 				end
 			elseif kind == 1 then
-				k:cyl(0, 1.2, 0, 11, 2, rgb(206, 200, 190), M.Marble)
-				k:cyl(0, 2.6, 0, 9.8, 0.9, rgb(84, 176, 206), M.Glass, DECO)
-				k:cyl(0, 2, 0, 1.6, 9, rgb(206, 200, 190), M.Marble):AddTag("Fountain")
+				Props.fountain(k:at(CFrame.new(0, 1.2, 0)), 1.2)
 			else
 				for i = 0, 4 do
 					k:boxAt(CFrame.new(0, 5 + i * 5, 0) * CFrame.Angles(0, i * 0.45, 0), Vector3.new(9 - i, 5, 9 - i), rgb(236, 70 + i * 30, 60), M.Metal)
@@ -287,7 +293,7 @@ function Roads.build(folder: Instance, obstacles: Instance, rampFolder: Instance
 				Props.tree(k:at(CFrame.new(math.cos(a) * (island - 6), 1.2, math.sin(a) * (island - 6))), rng, if node.pos.X > 480 and node.pos.Z > 0 then "palm" else "cypress")
 			end
 		elseif node.kind == "joint" then
-			local disc = k:cyl(0, -2.03, 0, node.radius + 3, 2, rgb(74, 74, 76), M.Asphalt, { CastShadow = false })
+			local disc = k:cyl(0, -2.03, 0, node.radius + 3, 2, rgb(76, 74, 71), M.Asphalt, { CastShadow = false })
 			disc.Name = "Road"
 			disc:AddTag("Road")
 		else
@@ -338,7 +344,7 @@ function Roads.build(folder: Instance, obstacles: Instance, rampFolder: Instance
 	for i, r in plan.ramps do
 		local k, model = Kit.model(`Ramp_{i}`, r.cf * CFrame.new(0, if r.kind == "small" or r.kind == "big" then 0.3 else 0, 0), rampFolder)
 		local boost = r.boost ~= nil
-		local color = if boost then rgb(44, 48, 64) elseif r.kind == "landing" then rgb(120, 124, 130) else rgb(224, 92, 48)
+		local color = if boost then rgb(44, 48, 64) elseif r.kind == "landing" then rgb(120, 124, 130) else rgb(190, 104, 62)
 		local w = k:wedge(0, 0, 0, r.w, r.h, r.l, 180, color, if boost then M.DiamondPlate else M.WoodPlanks)
 		w.Name = "Ramp"
 		if r.boost then

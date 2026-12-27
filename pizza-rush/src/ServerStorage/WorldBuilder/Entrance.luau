@@ -6,6 +6,7 @@ local Modules = ReplicatedStorage:WaitForChild("Modules")
 local CityPlan = require(Modules.World.CityPlan)
 local Rng = require(Modules.Util.Rng)
 local Kit = require(Modules.Util.Kit)
+local Props = require(script.Parent.Props)
 
 local Entrance = {}
 local M = Enum.Material
@@ -13,13 +14,13 @@ local rgb = Color3.fromRGB
 
 local STYLES = {
 	mountain = { walls = { rgb(120, 78, 48), rgb(98, 66, 44) }, mat = M.WoodPlanks, trim = rgb(236, 226, 206) },
-	industrial = { walls = { rgb(118, 124, 132), rgb(150, 88, 62) }, mat = M.Metal, trim = rgb(240, 190, 60) },
+	industrial = { walls = { rgb(118, 124, 132), rgb(150, 88, 62) }, mat = M.Metal, trim = rgb(74, 78, 82) },
 	downtown = { walls = { rgb(60, 64, 74), rgb(196, 186, 170), rgb(128, 70, 58) }, mat = M.Marble, trim = rgb(214, 178, 104) },
 	commercial = { walls = { rgb(226, 222, 214), rgb(70, 78, 96), rgb(176, 104, 82) }, mat = M.Concrete, trim = rgb(255, 255, 255) },
-	beach = { walls = { rgb(250, 246, 238), rgb(250, 214, 160), rgb(160, 218, 226) }, mat = M.SmoothPlastic, trim = rgb(255, 255, 255) },
+	beach = { walls = { rgb(250, 246, 238), rgb(236, 208, 164), rgb(172, 206, 210) }, mat = M.Plaster, trim = rgb(248, 246, 240) },
 	residential = { walls = { rgb(240, 226, 204), rgb(214, 226, 232), rgb(236, 200, 178), rgb(206, 220, 192) }, mat = M.Plaster, trim = rgb(255, 255, 255) },
 }
-local DOORS = { rgb(196, 52, 44), rgb(38, 92, 138), rgb(42, 112, 84), rgb(236, 178, 52), rgb(112, 68, 40), rgb(80, 52, 110), rgb(30, 34, 42), rgb(230, 120, 60) }
+local DOORS = { rgb(150, 44, 38), rgb(44, 82, 112), rgb(48, 92, 74), rgb(206, 158, 70), rgb(112, 70, 44), rgb(78, 58, 92), rgb(38, 41, 46), rgb(178, 102, 62) }
 local INNER = { rgb(244, 224, 188), rgb(188, 214, 220), rgb(232, 196, 188), rgb(204, 218, 178), rgb(226, 214, 234) }
 
 function Entrance.build(parent: Instance, a: CityPlan.Address)
@@ -52,9 +53,16 @@ function Entrance.build(parent: Instance, a: CityPlan.Address)
 	k:deco(0, doorH, -0.1, doorW, 0.5, 0.4, trim)
 	for _, sx in { -1, 1 } do
 		if sx == -1 or rng:chance(0.5) then
-			local win = k:deco(sx * (W / 2 - 2.6), 3.2, -0.05, 2.6, 4, 0.3, rgb(255, 214, 140), M.Glass)
+			local at = k.cf * CFrame.new(sx * (W / 2 - 2.1), 3, 0)
+			local _, holder = Kit.model("Window", at, model)
+			local f = Kit.new(at, holder)
+			local win = f:deco(0, 0.2, -0.05, 2, 4, 0.2, rgb(62, 78, 88), M.Glass)
+			win.Reflectance = 0.25
+			win:SetAttribute("MeshKeep", true)
 			win:AddTag("NightWindow")
-			k:deco(sx * (W / 2 - 2.6), 2.8, -0.15, 3.2, 0.4, 0.7, trim)
+			f:deco(0, -0.2, -0.15, 2.5, 0.4, 0.7, trim)
+			f:meshSet("home_window", CFrame.new(0, 0, -0.12), { trim = { trim, M.Wood }, frame = { trim, M.SmoothPlastic }, shade = { rgb(232, 226, 212), M.Fabric } }, Vector3.new(0.42, 0.8, 1))
+			Kit.detailed(holder)
 		end
 	end
 	local canopy = rng:int(1, 4)
@@ -66,7 +74,7 @@ function Entrance.build(parent: Instance, a: CityPlan.Address)
 	elseif canopy == 3 then
 		k:cyl(-3.6, 0, -2.6, 0.35, doorH + 1, trim)
 		k:cyl(3.6, 0, -2.6, 0.35, doorH + 1, trim)
-		k:gable(doorH + 1, 8.6, 6, 1.8, accent, M.Slate, -1.4)
+		k:gable(doorH + 1, 8.6, 6, 1.8, accent:Lerp(rgb(110, 96, 88), 0.5), M.RoofShingles, -1.4)
 	else
 		k:box(0, doorH + 0.8, -1.2, doorW + 1.6, 0.3, 2.4, rgb(180, 214, 224), M.Glass, { Transparency = 0.35 })
 	end
@@ -76,7 +84,7 @@ function Entrance.build(parent: Instance, a: CityPlan.Address)
 	if rng:chance(0.7) then
 		for _, sx in { -1, 1 } do
 			k:cyl(sx * 4.4, 0, -1.6, 0.7, 1.2, rng:pick({ rgb(178, 92, 58), rgb(60, 62, 68), rgb(230, 226, 216) }), M.Concrete, { CastShadow = false })
-			k:ball(sx * 4.4, 2, -1.6, 1.1, rgb(74, 134, 62), M.Grass, Kit.DECO)
+			Props.bush(k, sx * 4.4, 1.7, -1.6, 0.95, rgb(76, 124, 60))
 		end
 	end
 
@@ -104,10 +112,14 @@ function Entrance.build(parent: Instance, a: CityPlan.Address)
 		dk:deco(0, 5.6, 0.4, 1.4, 1.4, 0.45, rgb(190, 224, 232), M.Glass)
 		dk:deco(0, 2.6, 0.4, 2.6, 0.25, 0.5, trim)
 	end
+	dk:meshSet(`leaf_{design}`, CFrame.new(0, 0.05, 0.4), {
+		door = { doorColor, M.Wood, { shadow = true } }, glass = if design == 2 then nil else { rgb(120, 146, 154), M.Glass, { reflect = 0.2 } }, metal = { rgb(196, 164, 92), M.Metal },
+	} :: Kit.Slots)
 	for _, z in { 0.05, 0.75 } do
 		dk:ball(1.8, 3.9, z, 0.22, rgb(222, 184, 90), M.Metal, Kit.DECO)
 	end
 	doorModel.PrimaryPart = hinge
+	Kit.detailed(doorModel)
 	doorModel.Parent = model
 
 	-- Timbre
@@ -116,8 +128,16 @@ function Entrance.build(parent: Instance, a: CityPlan.Address)
 	local bell = k:box(doorW / 2 + 1.3, 4.1, -0.35, 0.45, 0.45, 0.2, rgb(255, 198, 64), M.Neon, pass)
 	bell.Name = "Bell"
 	k:sign(doorW / 2 + 1.3, 5.6, -0.2, 1.8, 1, string.match(a.name, "%d+$") or "1", { back = rgb(28, 58, 112), depth = 0.2 })
-	local lamp = k:deco(-doorW / 2 - 1.2, 6.4, -0.4, 0.6, 1, 0.6, rgb(255, 224, 170), M.Neon)
-	k:light(lamp, 16, 1.1, rgb(255, 214, 160), "NightLight")
+	do
+		local at = k:at(CFrame.new(-doorW / 2 - 1.2, 6.4, 0))
+		local _, holder = Kit.model("WallLamp", at.cf, model)
+		local w = Kit.new(at.cf, holder)
+		local lamp = w:deco(0, -0.3, -0.55, 0.5, 0.8, 0.5, rgb(255, 224, 170), M.Neon)
+		Kit.wear(lamp, "home_lantern/lens", at.cf)
+		k:light(lamp, 16, 1.1, rgb(255, 214, 160), "NightLight")
+		w:mesh("home_lantern/metal", CFrame.new(), rgb(38, 38, 42), M.Metal)
+		Kit.detailed(holder)
+	end
 
 	-- Interior
 	local inner = rng:pick(INNER)
@@ -154,7 +174,7 @@ function Entrance.build(parent: Instance, a: CityPlan.Address)
 		k:box(-5.2, 0.4, D - 3, 3, 1.4, 2.6, c, M.Fabric)
 		k:box(-5.2, 1.8, D - 1.9, 3, 2.2, 0.8, c, M.Fabric)
 		k:cyl(5.6, 0.4, D - 2.4, 0.8, 1.3, rgb(230, 226, 216), M.Concrete)
-		k:ball(5.6, 3.2, D - 2.4, 1.5, rgb(70, 130, 64), M.Grass, Kit.DECO)
+		Props.bush(k, 5.6, 2.9, D - 2.4, 1.4, rgb(70, 118, 60))
 	end
 
 	-- Marcadores de la escena de entrega

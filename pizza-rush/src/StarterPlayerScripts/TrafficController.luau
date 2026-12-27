@@ -7,6 +7,7 @@ local RunService = game:GetService("RunService")
 local Modules = ReplicatedStorage:WaitForChild("Modules")
 local CarFactory = require(Modules.World.CarFactory)
 local Net = require(Modules.Game.Net)
+local MeshLibrary = require(Modules.Mesh.MeshLibrary)
 local Signals = require(Modules.Traffic.Signals)
 local TrafficCodec = require(Modules.Traffic.TrafficCodec)
 local QualityController = require(script.Parent.QualityController)
@@ -28,7 +29,8 @@ local engineAt: { { sound: Sound, id: number } } = {}
 
 local function build(c: TrafficCodec.Packed, s: Sample): View
 	local cf = CFrame.new(s.pos) * CFrame.Angles(0, s.yaw, 0)
-	local model = CarFactory.build(c.type, c.id * 131 + 17, folder, cf)
+	local set = "car_" .. CarFactory.TYPES[c.type].name
+	local model = CarFactory.build(c.type, c.id * 131 + 17, folder, cf, MeshLibrary.get(set) ~= nil)
 	local hull = model.PrimaryPart :: BasePart
 	local v: View = {
 		model = model, hull = hull, type = c.type, a = s, b = s, seen = s.t, pitch = 0, last = s.pos,

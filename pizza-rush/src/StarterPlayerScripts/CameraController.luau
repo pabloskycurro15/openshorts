@@ -44,9 +44,8 @@ end
 local function setHeadHidden(hidden: boolean)
 	local character = player.Character
 	if character then
-		for _, name in { "Head", "Outfit_Head" } do
-			local h = character:FindFirstChild(name)
-			if h then
+		for _, h in character:GetChildren() do
+			if h.Name == "Head" or h.Name == "Outfit_Head" then
 				if h:IsA("BasePart") then
 					h.LocalTransparencyModifier = if hidden then 1 else 0
 				end

@@ -38,7 +38,7 @@ end
 
 local S = script.Parent
 -- BikeVisuals va antes que RigAnimator: el piloto se coloca sobre la moto ya movida
-for _, name in { "SoundController", "QualityController", "InputController", "BikeController", "BikeVisuals", "RigAnimator", "CameraController", "SceneController", "NpcController", "TrafficController", "AmbienceController", "GPSController", "ActionController", "MobileControls" } do
+for _, name in { "SoundController", "QualityController", "InputController", "MeshController", "BikeController", "BikeVisuals", "RigAnimator", "CameraController", "SceneController", "NpcController", "TrafficController", "AmbienceController", "GPSController", "ActionController", "MobileControls" } do
 	Boot.step(name, function()
 		if name == "RigAnimator" then
 			RigAnimator.start()

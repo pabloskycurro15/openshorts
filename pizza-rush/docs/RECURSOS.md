@@ -1,6 +1,17 @@
-# Sustituir los modelos provisionales
+# Los modelos 3D
 
-Motos, personajes, edificios y coches están construidos con piezas por código. Son funcionales y están pensados para poder cambiarlos sin tocar la lógica.
+Motos, personajes, coches, árboles, mobiliario y edificios tienen dos versiones:
+
+- **Detallada**: mallas que crea cada dispositivo al entrar (`EditableMesh`), sin subir nada a Roblox. La geometría está en `src/ReplicatedStorage/Modules/Mesh`: `Cars`, `Bikes`, `People`, `Nature`, `Street` (calle y pizzería) y `Facade` (edificios). `Shape` es la caja de herramientas y `MeshLibrary` las crea poco a poco.
+- **Sencilla**: piezas normales. Dan los choques y se ven de lejos, mientras se crean las mallas o si Roblox no deja crearlas.
+
+`MeshController` viste lo que está cerca de la cámara y lo desviste al alejarse. La distancia (`detail`) y las hojas de los árboles (`leaves`) dependen de la calidad gráfica: están en `QualityController`.
+
+En un juego publicado hay que activar *Experience Settings → Security → Allow Mesh / Image APIs*.
+
+# Sustituirlos por modelos propios
+
+Se pueden cambiar sin tocar la lógica.
 
 ## Motos → `ReplicatedStorage.BikeAssets`
 

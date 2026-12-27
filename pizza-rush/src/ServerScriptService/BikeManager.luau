@@ -9,6 +9,7 @@ local ServerScriptService = game:GetService("ServerScriptService")
 local Modules = ReplicatedStorage:WaitForChild("Modules")
 local BikeDynamics = require(Modules.Bike.BikeDynamics)
 local BikeFactory = require(Modules.Bike.BikeFactory)
+local PizzaBox = require(Modules.Character.PizzaBox)
 local CityLayout = require(Modules.World.CityLayout)
 local Config = require(Modules.Game.Config)
 local Economy = require(Modules.Game.Economy)
@@ -43,13 +44,8 @@ local function onGround(cf: CFrame): CFrame
 end
 
 local function setPizzaBox(player: Player, visible: boolean)
-	local box = player.Character and player.Character:FindFirstChild("PizzaBox")
-	if box then
-		for _, p in box:GetDescendants() do
-			if p:IsA("BasePart") then
-				p.Transparency = if visible then 0 else 1
-			end
-		end
+	if player.Character then
+		PizzaBox.show(player.Character, visible)
 	end
 end
 

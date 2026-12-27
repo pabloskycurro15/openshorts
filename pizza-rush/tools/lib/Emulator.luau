@@ -674,7 +674,7 @@ function Emulator.new(options)
 			for k, v in data(inst).props do
 				data(n).props[k] = v
 			end
-			data(n).attrs = table.clone(data(inst).attrs)
+			data(n).attrs, data(n).mesh = table.clone(data(inst).attrs), data(inst).mesh
 			data(n).tags = table.clone(data(inst).tags)
 			for _, c in data(inst).children do
 				copy(c).Parent = n
@@ -1549,6 +1549,64 @@ function Emulator.new(options)
 		end,
 	}
 	methods.ContentProvider = { PreloadAsync = function() end }
+	-- Mallas creadas en marcha. Apagadas salvo que la prueba las pida, como en un juego publicado sin permiso.
+	local function notAllowed()
+		if not options.meshes then
+			error("EditableMesh is not enabled for this experience")
+		end
+	end
+	methods.AssetService = {
+		CreateEditableMesh = function()
+			notAllowed()
+			local m = { v = {}, n = {}, f = {} }
+			local fixed = {}
+			function m:AddVertex(p)
+				assert(typeOf(p) == "Vector3" and p.Magnitude == p.Magnitude, "vértice no válido")
+				assert(#m.v < 60000, "demasiados vértices")
+				table.insert(m.v, p)
+				return #m.v
+			end
+			function m:AddNormal(p)
+				assert(math.abs(p.Magnitude - 1) < 0.01, "normal sin normalizar")
+				table.insert(m.n, p)
+				return #m.n
+			end
+			function m:AddTriangle(a, b, c)
+				assert(m.v[a] and m.v[b] and m.v[c] and a ~= b and b ~= c and a ~= c, "triángulo no válido")
+				assert(#m.f < 20000, "demasiados triángulos")
+				table.insert(m.f, { a, b, c })
+				return #m.f
+			end
+			function m:SetFaceNormals(f, ids)
+				assert(m.f[f] and m.n[ids[1]] and m.n[ids[2]] and m.n[ids[3]], "normales no válidas")
+				m.f[f].n = ids
+			end
+			function m:RemoveUnused() end
+			function m:Destroy()
+				fixed.gone = true
+			end
+			return m
+		end,
+		CreateMeshPartAsync = function(_, content, _)
+			notAllowed()
+			local mesh = content.Object
+			local ax, ay, az, bx, by, bz = 1e9, 1e9, 1e9, -1e9, -1e9, -1e9
+			for _, p in mesh.v do
+				local x, y, z = p.X, p.Y, p.Z
+				ax, ay, az, bx, by, bz = math.min(ax, x), math.min(ay, y), math.min(az, z), math.max(bx, x), math.max(by, y), math.max(bz, z)
+			end
+			local size = roblox.Vector3.new(bx - ax, by - ay, bz - az)
+			assert(math.abs(ax + bx) + math.abs(ay + by) + math.abs(az + bz) < 0.01, "la malla no está centrada")
+			local part = create("MeshPart")
+			part.Size = size
+			data(part).props.MeshSize = size
+			data(part).mesh = mesh
+			return part
+		end,
+		CreateDataModelContentAsync = function(_, content)
+			return "Enum.CreateContentResult.Success", content
+		end,
+	}
 	methods.PhysicsService = {
 		RegisterCollisionGroup = function() end,
 		CollisionGroupSetCollidable = function() end,
@@ -1803,6 +1861,7 @@ function Emulator.new(options)
 		for _, name in { "Vector3", "Vector2", "CFrame", "Color3", "Enum", "UDim2", "UDim", "BrickColor", "NumberSequence", "NumberSequenceKeypoint", "ColorSequence", "ColorSequenceKeypoint", "NumberRange", "Rect", "Region3", "PhysicalProperties", "Ray", "Font", "Content", "Faces", "Axes" } do
 			env[name] = roblox[name]
 		end
+		env.Content = { fromObject = function(o) return { Object = o } end }
 		env.CFrame = CFrame
 		env.Enum = strictEnum
 		return env

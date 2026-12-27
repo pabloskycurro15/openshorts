@@ -5,6 +5,7 @@
 | Prueba | Comprueba |
 |---|---|
 | `world` | ciudad, conexiones, puertas, direcciones, límites |
+| `mallas` | todas las mallas que pide la ciudad existen, caben en los límites de Roblox y no tienen caras del revés; se visten y desvisten sin dejar rastro; sin permiso se ven los modelos sencillos |
 | `bike` | conducción, saltos, derrape, piezas que cambian el modelo |
 | `traffic` | semáforos, distancias, cruces, atascos |
 | `game` | repartos conduciendo de verdad desde la pizzería hasta la puerta |
@@ -33,11 +34,21 @@ node tools/preview/ui.mjs movil conduciendo garaje_motos     # imágenes en tool
 
 Dispositivos: `pc`, `movil`, `tablet`. Es una aproximación: colores y luces no son los de Roblox.
 
+## Ver los modelos sin Studio
+
+```bash
+PIZZA_PREBUILT=1 lune run tools/show_models motos            # o coches, naturaleza, calle, edificios house shops…
+PIZZA_PREBUILT=1 lune run tools/show_city vistas.json 300    # la ciudad vestida alrededor de cada vista
+node tools/preview/shoot.mjs vistas.json 1100x620 ./out/models.json 1
+```
+
+`vistas.json` es una lista de `{ "name", "eye": [x,y,z], "at": [x,y,z], "fov" }`.
+
 ## Lista de comprobación en Studio
 
 1. Play: creador, portada, garaje, compra, prueba de moto.
 2. Un reparto completo; mira que la puerta gire, el cliente salude y el GPS siga la calle.
 3. Rampas, túnel, puente, agua y botón de recuperar.
 4. 2 clientes a la vez: se ven las motos, la clasificación y la votación.
-5. *Device Emulator* con un teléfono; comprueba los fotogramas por segundo con calidad Baja y Media.
+5. *Device Emulator* con un teléfono; comprueba los fotogramas por segundo con calidad Baja y Media, y que los modelos detallados aparecen sin tirones.
 6. Lugar publicado: gana monedas, sal, vuelve a entrar.

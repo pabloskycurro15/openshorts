@@ -5,7 +5,8 @@ local Fk = require("./lib/Fk")
 local serde = require("@lune/serde")
 local fs = require("@lune/fs")
 local r = require("@lune/roblox")
-local emu = Project.emulator()
+local emu = Project.emulator({ meshes = true })
+SceneJson.data = emu.data
 local M = emu.modules
 local ws = emu.service("Workspace")
 local Kit = emu.require(M.Util.Kit)
@@ -50,7 +51,7 @@ for i, b in BC.BIKES do
 	local seat = bike:FindFirstChild("RiderSeat", true)
 	m.PrimaryPart.CFrame = seat.CFrame * CF.new(0, 1.6, 0)
 	Animator.rigs[m] = nil
-	local rig = { model = m, root = m.PrimaryPart, humanoid = nil, joints = {}, current = {}, armX = 0.98 * 1.04, legX = 0.42 * 1.04, offset = 0, phase = 0, speed = 0, last = V.zero }
+	local rig = { model = m, root = m.PrimaryPart, humanoid = nil, joints = {}, current = {}, armX = 0.76 * 1.04, legX = 0.27 * 1.04, offset = 0, phase = 0, speed = 0, last = V.zero }
 	Animator.rigs[m] = rig
 	Animator.setBike(m, bike)
 	Animator.bikeInfo[bike] = { lean = 0, speed = if i > 4 then 90 else 0, steer = 0 }
@@ -60,5 +61,10 @@ for i, b in BC.BIKES do
 	end
 	Fk.solve(fk)
 end
+local Mesh = emu.require(emu.service("StarterPlayer").StarterPlayerScripts.MeshController)
+Mesh.start()
+emu.run(2)
+local Library = emu.require(M.Mesh.MeshLibrary)
+assert(not Library.failure, Library.failure)
 fs.writeDir("tools/preview/out")
 fs.writeFile("tools/preview/out/characters.json", serde.encode("json", SceneJson.collect(ws)))

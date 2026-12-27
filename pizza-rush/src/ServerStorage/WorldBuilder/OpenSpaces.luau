@@ -28,15 +28,12 @@ Open.ramp = ramp :: any
 
 function Open.park(k, b, rng)
 	local w, d = b.w, b.d
-	k:box(0, 0, 0, w, 0.25, d, rgb(96, 148, 74), M.Grass)
+	k:box(0, 0, 0, w, 0.25, d, rgb(92, 122, 62), M.Grass)
 	k:deco(0, 0.26, 0, 9, 0.12, d, rgb(214, 200, 172), M.Pebble)
 	k:deco(0, 0.26, 0, w, 0.12, 9, rgb(214, 200, 172), M.Pebble)
 	-- Fuente central
 	k:cyl(0, 0.2, 0, 15, 0.3, rgb(214, 200, 172), M.Pebble, DECO)
-	k:cyl(0, 0.3, 0, 9.4, 2.2, rgb(206, 200, 190), M.Marble)
-	k:cyl(0, 2.2, 0, 8.4, 0.5, rgb(84, 176, 206), M.Glass, DECO)
-	k:cyl(0, 2, 0, 1.4, 5, rgb(206, 200, 190), M.Marble)
-	k:cyl(0, 6.6, 0, 3.8, 0.9, rgb(206, 200, 190), M.Marble, DECO):AddTag("Fountain")
+	Props.fountain(k:at(CFrame.new(0, 0.3, 0)), 1)
 	for _ = 1, 22 do
 		local x, z = rng:range(-w / 2 + 8, w / 2 - 8), rng:range(-d / 2 + 8, d / 2 - 8)
 		if math.abs(x) > 10 and math.abs(z) > 10 then
@@ -71,7 +68,7 @@ function Open.parking(k, b, rng)
 			k:deco(x, 0.15, z, 0.4, 0.05, 18, rgb(240, 240, 236))
 			if i < n and rng:chance(0.42) then
 				local cx = x + w / n / 2
-				CarFactory.build(CarFactory.pickType(rng:range(0, 0.72)), rng:int(1, 1e7), k.parent, k.cf * CFrame.new(cx, 0.15, z) * CFrame.Angles(0, if rng:chance(0.5) then 0 else math.pi, 0))
+				CarFactory.build(CarFactory.pickType(rng:range(0, 0.72)), rng:int(1, 1e7), k.parent, k.cf * CFrame.new(cx, 0.15, z) * CFrame.Angles(0, if rng:chance(0.5) then 0 else math.pi, 0), false, true)
 			end
 		end
 	end
@@ -114,8 +111,8 @@ function Open.stuntyard(k, b, rng)
 	ramp(k, half + 16, -d * 0.18, 12, 18.6, 32, 90, rgb(186, 132, 80))
 	-- Segunda línea: triple salto a ras de suelo
 	for i = -1, 1 do
-		ramp(k, i * 58 - 9, d * 0.22, 16, 7, 22, -90, rgb(222, 84, 60))
-		ramp(k, i * 58 + 13, d * 0.22, 16, 7, 22, 90, rgb(222, 84, 60))
+		ramp(k, i * 58 - 9, d * 0.22, 16, 7, 22, -90, rgb(186, 110, 70))
+		ramp(k, i * 58 + 13, d * 0.22, 16, 7, 22, 90, rgb(186, 110, 70))
 	end
 	for i = 1, 5 do
 		Props.container(k:at(CFrame.new(-w / 2 + 16 + (i - 1) * 12, 0, d * 0.42)), 0, rng:pick(CARGO), 0)
@@ -134,26 +131,26 @@ function Open.skatepark(k, b, rng)
 			local r = 26
 			local cx = sx * (18 + math.sin(a) * r)
 			local cy = r - math.cos(a) * r
-			k:boxAt(CFrame.new(cx, cy, -d * 0.24) * CFrame.Angles(0, 0, sx * a), Vector3.new(6.6, 1, 46), if i % 2 == 0 then rgb(236, 120, 72) else rgb(248, 196, 88), M.WoodPlanks).Name = "Ramp"
+			k:boxAt(CFrame.new(cx, cy, -d * 0.24) * CFrame.Angles(0, 0, sx * a), Vector3.new(6.6, 1, 46), if i % 2 == 0 then rgb(188, 146, 98) else rgb(176, 134, 88), M.WoodPlanks).Name = "Ramp"
 		end
 	end
 	-- Rampa curva: sube girando 90 grados
 	for i = 0, 8 do
 		local a = math.rad(i * 11)
 		local r = 34
-		k:boxAt(CFrame.new(-w * 0.3 + math.cos(a) * r, 0.2 + i * 1.35, d * 0.2 - math.sin(a) * r) * CFrame.Angles(0, a, 0) * CFrame.Angles(math.atan2(1.35, 6.6), 0, 0), Vector3.new(14, 1, 9), if i % 2 == 0 then rgb(66, 152, 190) else rgb(52, 126, 170), M.WoodPlanks).Name = "Ramp"
+		k:boxAt(CFrame.new(-w * 0.3 + math.cos(a) * r, 0.2 + i * 1.35, d * 0.2 - math.sin(a) * r) * CFrame.Angles(0, a, 0) * CFrame.Angles(math.atan2(1.35, 6.6), 0, 0), Vector3.new(14, 1, 9), if i % 2 == 0 then rgb(188, 146, 98) else rgb(176, 134, 88), M.WoodPlanks).Name = "Ramp"
 		if i > 0 then
 			k:boxAt(CFrame.new(-w * 0.3 + math.cos(a) * r, (i * 1.35 - 0.6) / 2, d * 0.2 - math.sin(a) * r) * CFrame.Angles(0, a, 0), Vector3.new(12, i * 1.35 - 0.6, 5), rgb(92, 78, 66), M.WoodPlanks, { CastShadow = false })
 		end
 	end
-	ramp(k, w * 0.24, d * 0.08, 16, 9, 30, 0, rgb(222, 84, 60))
-	ramp(k, w * 0.24, d * 0.34, 16, 6, 24, 180, rgb(222, 84, 60))
-	ramp(k, 0, d * 0.36, 20, 5, 18, -90, rgb(110, 96, 190))
+	ramp(k, w * 0.24, d * 0.08, 16, 9, 30, 0, rgb(186, 110, 70))
+	ramp(k, w * 0.24, d * 0.34, 16, 6, 24, 180, rgb(186, 110, 70))
+	ramp(k, 0, d * 0.36, 20, 5, 18, -90, rgb(120, 112, 142))
 	for _, sx in { -1, 1 } do
-		local mural = k:box(sx * (w / 2 - 1), 0, 0, 1.4, 12, d * 0.6, rgb(120, 90, 180), M.Brick)
+		local mural = k:box(sx * (w / 2 - 1), 0, 0, 1.4, 12, d * 0.6, rgb(146, 138, 128), M.Concrete)
 		mural.Name = "Mural"
 		for i = -3, 3 do
-			k:boxAt(CFrame.new(sx * (w / 2 - 1.8), 6, i * d * 0.08) * CFrame.Angles(rng:range(-0.6, 0.6), 0, 0), Vector3.new(0.2, rng:range(4, 8), rng:range(7, 14)), rng:pick({ rgb(250, 80, 110), rgb(60, 210, 200), rgb(255, 210, 60), rgb(130, 240, 110) }), M.SmoothPlastic, DECO)
+			k:boxAt(CFrame.new(sx * (w / 2 - 1.8), 6, i * d * 0.08) * CFrame.Angles(rng:range(-0.6, 0.6), 0, 0), Vector3.new(0.2, rng:range(4, 8), rng:range(7, 14)), rng:pick({ rgb(196, 66, 84), rgb(52, 142, 146), rgb(214, 164, 62), rgb(92, 142, 84) }), M.SmoothPlastic, DECO)
 		end
 		Props.streetLight(k:at(CFrame.new(sx * w * 0.42, 0.3, -d * 0.42)), 22, 6)
 	end

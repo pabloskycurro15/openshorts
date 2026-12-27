@@ -188,9 +188,9 @@ function AmbienceController.start()
 	Lighting.EnvironmentDiffuseScale = 1
 	Lighting.EnvironmentSpecularScale = 1
 	local atmosphere: Atmosphere = effect("Atmosphere", { Offset = 0.1 }, Lighting)
-	local bloom: BloomEffect = effect("BloomEffect", { Intensity = 0.5, Size = 30, Threshold = 1.5 }, Lighting)
+	local bloom: BloomEffect = effect("BloomEffect", { Intensity = 0.4, Size = 28, Threshold = 1.7 }, Lighting)
 	local rays: SunRaysEffect = effect("SunRaysEffect", { Intensity = 0.07, Spread = 0.6 }, Lighting)
-	local grade: ColorCorrectionEffect = effect("ColorCorrectionEffect", { Contrast = 0.08, Saturation = 0.12 }, Lighting)
+	local grade: ColorCorrectionEffect = effect("ColorCorrectionEffect", { Contrast = 0.1, Saturation = 0.04 }, Lighting)
 	local clouds: Clouds = effect("Clouds", { Cover = 0.45, Density = 0.25 }, workspace.Terrain)
 
 	-- Lluvia: un emisor plano que sigue a la cámara
@@ -301,7 +301,7 @@ function AmbienceController.start()
 		atmosphere.Haze = look.haze + current.fog * 5
 		atmosphere.Glare = look.glare * current.dim
 		grade.TintColor = look.tint
-		grade.Saturation = 0.12 - current.rain * 0.14
+		grade.Saturation = 0.04 - current.rain * 0.12
 		clouds.Cover, clouds.Density = current.cloud, current.density
 		local q = QualityController.level()
 		bloom.Enabled, rays.Enabled = q.effects, q.effects
@@ -374,7 +374,12 @@ function AmbienceController.start()
 		streetLights(lampsOn)
 		local t = os.clock()
 		for _, p in CollectionService:GetTagged("Beacon") do
-			(p :: BasePart).Transparency = if t * 0.9 % 1 < 0.5 then 0 else 0.7
+			local alpha = if t * 0.9 % 1 < 0.5 then 0 else 0.7
+			if p:GetAttribute("MeshWorn") then
+				p:SetAttribute("MeshAlpha", alpha)
+			else
+				(p :: BasePart).Transparency = alpha
+			end
 		end
 		for i, p in CollectionService:GetTagged("NeonFlicker") do
 			(p :: BasePart).Transparency = if math.noise(t * 3, i * 7.1) > 0.42 then 0.55 else 0

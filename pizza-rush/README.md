@@ -22,7 +22,8 @@ Para probarlo de verdad: publica el lugar y activa *Game Settings → Security �
 2. En <https://create.roblox.com> → tu experiencia → *Places* → el lugar → *Access*: **Maximum Visitor Count = 12**.
 3. *Settings → Playable devices*: ordenador, teléfono y tableta.
 4. Rellena el cuestionario de madurez y pon la experiencia pública.
-5. Sube el sonido propio: [docs/AUDIO.md](docs/AUDIO.md).
+5. **Activa los modelos detallados** (si no, en el juego publicado se ven los modelos sencillos): en Studio, *Experience Settings → Security → Allow Mesh / Image APIs* (o en la web: tu juego → *Configure → Settings → Enable Mesh / Image APIs*). Dentro de Studio funcionan sin hacer nada.
+6. Sube el sonido propio: [docs/AUDIO.md](docs/AUDIO.md).
 
 ## Controles
 
