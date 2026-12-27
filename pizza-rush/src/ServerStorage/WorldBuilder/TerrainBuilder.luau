@@ -91,17 +91,25 @@ local function region(terrain: Terrain, field: TerrainField.Field, x0: number, x
 end
 
 local function fill(terrain: Terrain, x0: number, x1: number, y0: number, y1: number, z0: number, z1: number, material: Enum.Material)
-	terrain:FillBlock(
-		CFrame.new((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2),
-		Vector3.new(x1 - x0, y1 - y0, z1 - z0),
-		material
-	)
+	-- Por losas alineadas a la rejilla: un único bloque de varios kilómetros puede pasar del límite
+	local TILE = 512
+	for tx = math.floor(x0 / TILE), math.ceil(x1 / TILE) - 1 do
+		for tz = math.floor(z0 / TILE), math.ceil(z1 / TILE) - 1 do
+			local a0, a1 = math.max(x0, tx * TILE), math.min(x1, (tx + 1) * TILE)
+			local b0, b1 = math.max(z0, tz * TILE), math.min(z1, (tz + 1) * TILE)
+			terrain:FillBlock(CFrame.new((a0 + a1) / 2, (y0 + y1) / 2, (b0 + b1) / 2), Vector3.new(a1 - a0, y1 - y0, b1 - b0), material)
+		end
+	end
 end
 
 function TerrainBuilder.build()
 	local terrain = workspace.Terrain
 	terrain:Clear()
-	terrain.Decoration = true
+	-- La hierba decorativa solo la puede activar Studio (Propiedades de Terrain); a un script del
+	-- juego Roblox se lo niega, y sin este pcall se quedaría la ciudad sin suelo
+	pcall(function()
+		terrain.Decoration = true
+	end)
 	terrain.WaterColor = Color3.fromRGB(28, 122, 150)
 	terrain.WaterReflectance = 0.7
 	terrain.WaterTransparency = 0.6

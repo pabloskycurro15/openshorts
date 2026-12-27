@@ -138,7 +138,7 @@ function PlayerManager.refreshAttributes(player: Player)
 	end
 end
 
-function PlayerManager.start(onReady: (Player) -> ())
+function PlayerManager.start()
 	focus = Instance.new("Part")
 	focus.Name = "MenuFocus"
 	focus.Anchored = true
@@ -156,7 +156,6 @@ function PlayerManager.start(onReady: (Player) -> ())
 		if DataManager.open(player) then
 			PlayerManager.refreshAttributes(player)
 			player:SetAttribute("Activity", "menu")
-			onReady(player)
 		end
 	end
 	Players.PlayerAdded:Connect(added)

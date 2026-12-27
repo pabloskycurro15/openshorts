@@ -4,6 +4,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerScriptService = game:GetService("ServerScriptService")
 local ServerStorage = game:GetService("ServerStorage")
 local Modules = ReplicatedStorage:WaitForChild("Modules")
+local Boot = require(Modules.Util.Boot)
 local Net = require(Modules.Game.Net)
 local State = require(Modules.Game.State)
 
@@ -18,19 +19,17 @@ if workspace:GetAttribute("CityVersion") ~= CityBuilder.VERSION then
 	CityBuilder.build(workspace)
 end
 
-require(ServerScriptService.DataManager).start()
-require(ServerScriptService.EconomyManager).start()
-require(ServerScriptService.BikeManager).start()
-require(ServerScriptService.CustomerManager).start()
-require(ServerScriptService.GarageManager).start()
-require(ServerScriptService.DeliveryManager).start()
-require(ServerScriptService.WeatherManager).start()
-require(ServerScriptService.PlayerManager).start(function() end)
-require(ServerScriptService.MatchManager).start()
-require(ServerScriptService.TrafficManager).start()
+-- Un gestor que falle no debe impedir que arranquen los demás
+for _, name in { "DataManager", "EconomyManager", "BikeManager", "CustomerManager", "GarageManager", "DeliveryManager", "WeatherManager", "PlayerManager", "MatchManager", "TrafficManager" } do
+	Boot.step(name, function()
+		(require :: any)(ServerScriptService:WaitForChild(name)).start()
+	end)
+end
 
 -- El relieve tarda unos segundos: se escribe con el servidor ya atendiendo
 task.spawn(function()
-	require(WorldBuilder.TerrainBuilder).build()
+	Boot.step("TerrainBuilder", function()
+		require(WorldBuilder.TerrainBuilder).build()
+	end)
 	State.set("WorldReady", true)
 end)

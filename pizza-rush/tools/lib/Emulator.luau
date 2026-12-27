@@ -9,6 +9,8 @@ local serde = require("@lune/serde")
 
 local Vector3, CFrame, Color3, Enum = roblox.Vector3, roblox.CFrame, roblox.Color3, roblox.Enum
 local db = roblox.getReflectionDatabase()
+-- Miembros que Roblox niega a los scripts del juego (sí a Studio): ver tools/restricted.py
+local Restricted = require("./Restricted")
 
 -- CFrame.lookAt de Lune 0.10 devuelve la rotación invertida; se rehace como en el motor real.
 do
@@ -398,6 +400,9 @@ function Emulator.new(options)
 
 	meta.__newindex = function(self, name, value)
 		local d = rawget(self, "_")
+		if emu.context and not options.plugin and lookup(Restricted, d.class, name) then
+			error(`The current thread cannot write '{name}' of {d.class} (lacking capability Plugin)`, 2)
+		end
 		local setter = lookup(setters, d.class, name)
 		if setter then
 			setter(self, d, value)
@@ -1392,8 +1397,14 @@ function Emulator.new(options)
 	-- DataStore en memoria con fallos inyectables
 	emu.dataStores = {}
 	emu.dataStoreFailures = 0
+	-- emu.dataStoreMode: nil (funciona), "unpublished", "noaccess" (API apagada) o "hang" (no contesta)
 	local function storeCall()
 		task.wait(0.05)
+		if emu.dataStoreMode == "noaccess" then
+			error("403: Cannot write to DataStore from studio if API access is not enabled.")
+		elseif emu.dataStoreMode == "hang" then
+			task.wait(1e6)
+		end
 		if emu.dataStoreFailures > 0 then
 			emu.dataStoreFailures -= 1
 			error("502: API Services rejected request with error. HTTP 503 (Service Unavailable)")
@@ -1412,6 +1423,9 @@ function Emulator.new(options)
 	end
 	methods.DataStoreService = {
 		GetDataStore = function(_, name)
+			if emu.dataStoreMode == "unpublished" then
+				error("You must publish this place to the web to access DataStore.")
+			end
 			emu.dataStores[name] = emu.dataStores[name] or {}
 			local s = create("DataStore")
 			data(s).store = emu.dataStores[name]

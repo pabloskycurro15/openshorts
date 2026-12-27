@@ -13,7 +13,12 @@
 | `data` | DataStore caído, bloqueo de sesión, datos dañados, autoguardado |
 | `events` | 300 eventos: siempre hay ruta a todos los clientes; el GPS esquiva los cortes |
 | `twelve` | 12 jugadores a la vez |
-| `ui`, `uimatch` | se pulsan los botones de las pantallas y se mira el efecto en el servidor |
+| `studio`, `studio_espera` | Play en Studio sin publicar, con la API apagada o sin respuesta: nunca se queda en la carga |
+| `arranque` | si un módulo falla, el resto arranca y se enseña el motivo |
+| `terreno` | el relieve se construye con los permisos de un script normal |
+| `ui`, `uimatch`, `uifinal` | se pulsan los botones de las pantallas y se mira el efecto en el servidor |
+
+El emulador rechaza las propiedades que Roblox reserva a Studio (`tools/lib/Restricted.luau`, generado con `tools/restricted.py`).
 
 **Lo que el emulador no puede comprobar:** la física exacta del motor, el aspecto final de la iluminación, el sonido, el rendimiento en un teléfono y la red real. Eso se prueba en Studio.
 

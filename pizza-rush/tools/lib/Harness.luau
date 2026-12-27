@@ -9,7 +9,11 @@ local GRAVITY = 196.2
 
 function Harness.boot(options)
 	options = options or {}
-	local emu = Project.emulator({ verbose = true, print = options.print })
+	local emu = Project.emulator({ verbose = true, print = options.print, studio = options.studio })
+	emu.dataStoreMode = options.dataStoreMode
+	if options.gameId then
+		emu.data(emu.game).props.GameId = options.gameId
+	end
 	emu.clientContexts = {}
 	emu.touch = options.touch
 	local world = emu.service("Workspace")
@@ -18,6 +22,9 @@ function Harness.boot(options)
 	end
 	if not options.terrain then
 		emu.service("ServerStorage").WorldBuilder.TerrainBuilder.Source = "return { build = function() end }"
+	end
+	if options.before then
+		options.before(emu)
 	end
 	local server = { name = "server" }
 	emu.server = server

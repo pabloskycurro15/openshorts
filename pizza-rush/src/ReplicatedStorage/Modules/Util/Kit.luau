@@ -16,7 +16,10 @@ function Kit.model(name: string, cf: CFrame, parent: Instance, lod: boolean?): (
 	local model = Instance.new("Model")
 	model.Name = name
 	if lod then
-		model.LevelOfDetail = Enum.ModelLevelOfDetail.StreamingMesh
+		-- Solo permitido al hornear la ciudad, no en una partida
+		pcall(function()
+			model.LevelOfDetail = Enum.ModelLevelOfDetail.StreamingMesh
+		end)
 	end
 	model.Parent = parent
 	return Kit.new(cf, model), model

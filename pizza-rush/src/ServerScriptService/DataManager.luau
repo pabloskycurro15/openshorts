@@ -19,7 +19,24 @@ local RETRIES = 5
 type Session = { data: any, temporary: boolean, dirty: boolean, notify: boolean, saving: boolean, closed: boolean }
 local sessions: { [Player]: Session } = {}
 local store: any = nil
-local jobId = if game.JobId ~= "" then game.JobId else `studio-{math.random(1, 1e9)}`
+local STUDIO = RunService:IsStudio()
+local jobId = if game.JobId ~= "" and not STUDIO then game.JobId else `studio-{math.random(1, 1e9)}`
+DataManager.STUDIO_LIMIT = 6 -- en Studio no se espera más que esto por los datos
+
+-- Motivo por el que en Studio no hay datos que esperar; nil si puede haberlos.
+-- Un servidor de verdad siempre tiene GameId y nunca recibe estos errores: allí se reintenta.
+local function hopeless(err: any): string?
+	if not STUDIO then
+		return nil
+	end
+	local text = string.lower(tostring(err))
+	for _, sign in { "publish", "403", "studio access", "studioaccess", "not allowed", "forbidden" } do
+		if string.find(text, sign, 1, true) then
+			return tostring(err)
+		end
+	end
+	return nil
+end
 
 local function getStore(): any
 	if not store then
@@ -41,6 +58,9 @@ local function attempt(fn: () -> any): (boolean, any)
 			return true, result
 		end
 		lastError = result
+		if hopeless(result) then
+			break -- reintentar no arregla un lugar sin publicar ni un permiso apagado
+		end
 		if i < RETRIES then
 			task.wait(delayTime)
 			delayTime = math.min(delayTime * 2, 8)
@@ -49,11 +69,53 @@ local function attempt(fn: () -> any): (boolean, any)
 	return false, lastError
 end
 
+-- Sin DataStore se juega con un perfil temporal que nunca se guarda: jamás se pisan datos reales
+-- con un perfil vacío.
+local function temporary(player: Player, reason: string): any
+	warn(`[Datos] {player.UserId} juega con datos temporales: {reason}`)
+	local session: Session = { data = Profile.reconcile(nil), temporary = true, dirty = false, notify = true, saving = false, closed = false }
+	sessions[player] = session
+	player:SetAttribute("TemporaryData", true)
+	return session.data
+end
+
+local load: (Player) -> any?
+
 -- Abre el perfil. Devuelve nil si el jugador se fue o si otro servidor lo tiene abierto.
 function DataManager.open(player: Player): any?
 	if sessions[player] then
 		return sessions[player].data
 	end
+	if not STUDIO then
+		return load(player)
+	end
+	if game.GameId == 0 then
+		return temporary(player, "el lugar no está publicado")
+	end
+	-- En Studio nunca se deja la pantalla de carga puesta: pasado el límite se sigue con temporales
+	task.spawn(load, player)
+	local limit = os.clock() + DataManager.STUDIO_LIMIT
+	while player.Parent and not sessions[player] and os.clock() < limit do
+		task.wait(0.1)
+	end
+	if player.Parent and not sessions[player] then
+		return temporary(player, "Roblox no contesta")
+	end
+	return DataManager.get(player)
+end
+
+local function unlock(player: Player)
+	attempt(function()
+		return getStore():UpdateAsync(keyOf(player), function(saved: any)
+			if type(saved) == "table" and saved.lock and saved.lock.job == jobId then
+				saved.lock = nil
+			end
+			return saved
+		end)
+	end)
+end
+
+function load(player: Player): any?
 	local deadline = os.clock() + 45
 	local busy = false
 	while player.Parent and os.clock() < deadline do
@@ -62,7 +124,7 @@ function DataManager.open(player: Player): any?
 			return getStore():UpdateAsync(keyOf(player), function(saved: any)
 				saved = if type(saved) == "table" then saved else {}
 				local lock = saved.lock
-				if type(lock) == "table" and lock.job ~= jobId and os.time() - (lock.at or 0) < DataManager.LOCK_SECONDS then
+				if type(lock) == "table" and lock.job ~= jobId and not (STUDIO and string.sub(tostring(lock.job), 1, 7) == "studio-") and os.time() - (lock.at or 0) < DataManager.LOCK_SECONDS then
 					busy = true
 					return nil -- no se escribe nada
 				end
@@ -71,27 +133,15 @@ function DataManager.open(player: Player): any?
 				return saved
 			end)
 		end)
-		if not player.Parent then
+		-- Se fue, o en Studio ya se decidió seguir con datos temporales: se suelta el bloqueo
+		if not player.Parent or sessions[player] then
 			if ok and not busy then
-				attempt(function()
-					return getStore():UpdateAsync(keyOf(player), function(saved: any)
-						if type(saved) == "table" and saved.lock and saved.lock.job == jobId then
-							saved.lock = nil
-						end
-						return saved
-					end)
-				end)
+				unlock(player)
 			end
-			return nil
+			return DataManager.get(player)
 		end
 		if not ok then
-			-- Sin DataStore (Studio sin permisos o caída de Roblox) se juega con un perfil temporal
-			-- que nunca se guarda: jamás se pisan datos reales con un perfil vacío.
-			warn(`[Datos] No se pudo cargar a {player.UserId}: {tostring(result)}`)
-			local session: Session = { data = Profile.reconcile(nil), temporary = true, dirty = false, notify = true, saving = false, closed = false }
-			sessions[player] = session
-			player:SetAttribute("TemporaryData", true)
-			return session.data
+			return temporary(player, tostring(result))
 		end
 		if not busy then
 			local session: Session = { data = Profile.reconcile(result.data), temporary = false, dirty = true, notify = true, saving = false, closed = false }
