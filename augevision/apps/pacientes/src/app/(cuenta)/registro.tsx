@@ -4,7 +4,7 @@ import { useState } from "react";
 import { Pressable, useWindowDimensions, View } from "react-native";
 import { altaPaciente, color, errores, VERSION_PRIVACIDAD } from "@augevision/core";
 import { SIN_CORREO, supabase } from "@/lib/supabase";
-import { Aviso, Boton, CabeceraOjo, Campo, CampoClave, CampoCodigo, Hoja, Icono, Pantalla, T } from "@/ui/base";
+import { Aviso, Boton, CabeceraOjo, Campo, CampoClave, CampoCodigo, Hoja, Icono, Pantalla, T, Titular } from "@/ui/base";
 
 function Opcion({ marcada, onPress, children }: { marcada: boolean; onPress: () => void; children: string }) {
   return (
@@ -64,7 +64,7 @@ export default function Registro() {
     <Pantalla arriba={false} contenido={{ paddingTop: 0, paddingHorizontal: 0, maxWidth: undefined, gap: 0 }}><StatusBar style="light" />
       <CabeceraOjo foto="ojo" alto={196} lado={168} ancho={width} />
       <View style={{ width: "100%", maxWidth: 520, alignSelf: "center", paddingHorizontal: 16, paddingTop: 16, gap: 14 }}>
-        <View style={{ paddingHorizontal: 4 }}><T t="mano">Bienvenida, bienvenido</T><T t="titulo">Crea tu cuenta</T><T c={color.tinta2}>Es un momento. Después, la clínica te asigna los ejercicios.</T></View>
+        <View style={{ paddingHorizontal: 4 }}><T t="mano">Bienvenida, bienvenido</T><Titular grande>Crea tu cuenta</Titular><T c={color.tinta2}>Es un momento. Después, la clínica te asigna los ejercicios.</T></View>
         <Hoja><T t="seccion">Sobre ti</T>
           <Campo icono="perfil" etiqueta="Nombre" value={v.nombre} onChangeText={(nombre) => poner({ nombre })} autoComplete="given-name" textContentType="givenName" maxLength={80} error={err.nombre} />
           <Campo icono="perfil" etiqueta="Apellidos" value={v.apellidos} onChangeText={(apellidos) => poner({ apellidos })} autoComplete="family-name" textContentType="familyName" maxLength={120} error={err.apellidos} /></Hoja>

@@ -16,3 +16,5 @@ apps/pacientes/android/
 
 # La regla «videos/» del repositorio ocultaba la pantalla de vídeos de la PWA.
 !apps/profesionales/app/**/videos/
+# Dos vídeos de muestra, dibujados por ordenador (scripts/videos-ejemplo.mjs)
+!apps/pacientes/public/ejemplos/*.mp4

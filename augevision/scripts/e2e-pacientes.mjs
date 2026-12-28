@@ -62,12 +62,20 @@ try {
     await p.evaluate(() => document.querySelector("video").pause()); assert.equal((await v()).parado, true);
     await p.goBack(); await b(/^Seguimiento circular/).click(); await p.waitForFunction(() => document.querySelector("video")?.currentTime > 1.5);
   });
+  await paso("la práctica cuenta repeticiones y conserva lo contado al volver al vídeo", async () => {
+    await b("Hacer el ejercicio").click(); await b(/^Sumar una repetición. Llevas 0 de 10/).click(); await b("Una más").click(); await b("Una más").click(); await b(/Llevas 3 de 10/).waitFor(); await b("Quitar una").click(); await b(/Llevas 2 de 10/).waitFor(); await foto("app-practica");
+    await b("Ver el vídeo").click(); await b("Hacer el ejercicio").click(); await b(/Llevas 2 de 10/).waitFor(); assert.equal(await b("Guardar como hecho").count(), 0);
+    await b("Ver el vídeo").click(); await b("Marcar como completado").waitFor();
+  });
   await paso("completar es idempotente aunque se pierda la respuesta", async () => {
     // La petición llega al servidor pero la respuesta se pierde: el reintento no puede contar dos veces.
     await p.route("**/rpc/registrar_realizacion", async (r) => { await r.fetch(); await r.abort(); }, { times: 1 });
     await b("Marcar como completado").click(); await ver("No se ha podido guardar"); await b("Marcar como completado").click(); await ver("Ejercicio completado"); await foto("app-completado");
     assert.equal((await sql("select count(*)::int n from realizaciones where paciente_id = $1", [ficha.id]))[0].n, 1);
-    await b(/^Siguiente/).click(); await b("Completar sesión 1 de 2").click(); await ver("Ejercicio completado"); await b(/^Siguiente|Ir al inicio/).click();
+    await b(/^Siguiente/).click(); 
+    // Por tiempo: el cronómetro para en pausa, llega a cero y entonces deja guardar.
+    await b("Hacer el ejercicio").click(); await p.clock.install(); await b("Empezar").click(); await p.clock.runFor(60_000); await ver("4:00"); await b("Pausar").click(); await p.clock.runFor(30_000); await ver("4:00"); await foto("app-cronometro");
+    await b("Seguir").click(); await p.clock.runFor(241_000); await ver("¡Conseguido!"); await b("Guardar como hecho").click(); await p.clock.runFor(2_000); await p.clock.resume(); await ver("Ejercicio completado"); await b(/^Siguiente|Ir al inicio/).click();
   });
   await paso("el profesional ve lo realizado", async () => {
     const { data, error } = await pro.c.from("realizaciones").select("id").eq("paciente_id", ficha.id); assert.equal(error, null); assert.equal(data.length, 2);

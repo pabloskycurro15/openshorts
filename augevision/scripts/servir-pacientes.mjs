@@ -3,7 +3,7 @@ import { createServer } from "node:http";
 import { readFile } from "node:fs/promises";
 import { extname, join, normalize } from "node:path";
 const raiz = new URL("../apps/pacientes/dist/", import.meta.url).pathname, puerto = 8090;
-const TIPO = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".json": "application/json", ".png": "image/png", ".webp": "image/webp", ".ttf": "font/ttf", ".ico": "image/x-icon", ".css": "text/css" };
+const TIPO = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".json": "application/json", ".png": "image/png", ".webp": "image/webp", ".ttf": "font/ttf", ".ico": "image/x-icon", ".css": "text/css", ".jpg": "image/jpeg", ".mp4": "video/mp4" };
 export const servir = () => new Promise((ok) => {
   const s = createServer(async (q, r) => {
     const f = join(raiz, normalize(decodeURIComponent(new URL(q.url, "http://x").pathname)));

@@ -3,6 +3,7 @@ import { Pressable, View } from "react-native";
 import { LinearGradient } from "expo-linear-gradient";
 import { color, describirFrecuencia } from "@augevision/core";
 import type { EjercicioHoy } from "@/lib/sesion";
+import { Girar } from "./vivo";
 import { Boton, DEGRADADO, Estado, Icono, Iris, T } from "./base";
 
 const semilla = (id: string) => [...id].reduce((s, c) => (s * 31 + c.charCodeAt(0)) % 9973, 7);
@@ -38,13 +39,12 @@ export function Siguiente({ e, seguir }: { e: EjercicioHoy; seguir: boolean }) {
   const router = useRouter(), abrir = () => router.push({ pathname: "/ejercicio/[id]", params: { id: e.id } });
   return (
     <View style={{ backgroundColor: color.blanco, borderRadius: 24, overflow: "hidden", boxShadow: "0 18px 40px -18px rgba(15,39,51,0.5)" }}>
-      <Pressable accessible={false} tabIndex={-1} aria-hidden onPress={abrir}><LinearGradient colors={["#2C6B86", "#6A3A7C", color.morado]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ height: 132, overflow: "hidden", alignItems: "center", justifyContent: "center" }}>
-        <View style={{ position: "absolute", top: -64, width: 260, height: 260 }}><Iris lado={260} fibras={170} pupila={0.34} semilla={semilla(e.id)} anillo={false} claro="#CBE6F2" oscuro="#F0B9E9" /></View>
-        <View style={{ width: 62, height: 62, borderRadius: 31, backgroundColor: color.blanco, alignItems: "center", justifyContent: "center", boxShadow: "0 8px 20px -6px rgba(0,0,0,0.5)" }}><Icono n="video" c={color.morado} t={34} /></View>
-        <View style={{ position: "absolute", left: 12, top: 12 }}><Estado s="pendiente" texto={situacion(e)} /></View>
-        <View style={{ position: "absolute", right: 12, top: 12, flexDirection: "row", gap: 5, alignItems: "center", backgroundColor: "rgba(15,39,51,0.72)", borderRadius: 20, paddingVertical: 4, paddingHorizontal: 9 }}><Icono n="reloj" c="#fff" t={14} /><T t="nota" c="#fff" style={{ fontSize: 13, lineHeight: 16 }}>{e.duracion_min} min</T></View>
+      <Pressable accessible={false} tabIndex={-1} aria-hidden onPress={abrir}><LinearGradient colors={["#2C6B86", "#6A3A7C", color.morado]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ height: 136, alignItems: "center", justifyContent: "center" }}>
+        <View style={{ width: 120, height: 120, alignItems: "center", justifyContent: "center" }}>
+          <Girar segundos={40} style={{ position: "absolute", left: 0, top: 0, width: 120, height: 120 }}><Iris lado={120} fibras={130} pupila={0.62} semilla={semilla(e.id)} anillo={false} claro="#CBE6F2" oscuro="#F0B9E9" /></Girar>
+          <View style={{ width: 60, height: 60, borderRadius: 30, backgroundColor: color.blanco, alignItems: "center", justifyContent: "center", boxShadow: "0 8px 20px -6px rgba(0,0,0,0.5)" }}><Icono n="video" c={color.morado} t={34} /></View></View>
       </LinearGradient></Pressable>
-      <View style={{ padding: 16, gap: 12 }}><View><T t="mano">{seguir ? "Ahora toca" : "Empezamos con"}</T><T t="seccion" style={{ fontSize: 22, lineHeight: 27 }}>{e.titulo}</T></View><Boton onPress={abrir}>{seguir ? "Seguir con los ejercicios" : "Empezar"}</Boton></View>
+      <View style={{ padding: 16, gap: 12 }}><View style={{ flexDirection: "row", alignItems: "center", gap: 10, flexWrap: "wrap" }}><Estado s="pendiente" texto={situacion(e)} /><View style={{ flexDirection: "row", gap: 5, alignItems: "center" }}><Icono n="reloj" c={color.tinta2} t={16} /><T t="nota">{e.duracion_min} min</T></View></View><View><T t="mano">{seguir ? "Ahora toca" : "Empezamos con"}</T><T t="seccion" style={{ fontSize: 22, lineHeight: 27 }}>{e.titulo}</T></View><Boton onPress={abrir}>{seguir ? "Seguir con los ejercicios" : "Empezar"}</Boton></View>
     </View>
   );
 }

@@ -31,7 +31,7 @@ Ningún paciente real hasta completar los apartados 1 a 4.
 - [ ] Logotipo oficial en formato vectorial (el actual procede de un vídeo de la clínica, 806 px).
 - [ ] Licencia de las fotografías de archivo y consentimiento de las personas que aparecen.
 - [ ] Revisión clínica de los contenidos y de los dos textos de ortoqueratología en borrador, que se contradicen en los límites de graduación.
-- [ ] Vídeos reales y revisión clínica de los textos. Retirar los seis de muestra, cuyo título termina en «(ejemplo)», y los planes que los usan (los genera `scripts/videos-ejemplo.mjs`).
+- [ ] Vídeos reales y revisión clínica de los textos. Retirar los seis de muestra, cuyo título termina en «(ejemplo)», y los planes que los usan (los genera `scripts/videos-ejemplo.mjs`). Quitar también `EXPO_PUBLIC_EJEMPLOS` y la carpeta `apps/pacientes/public/ejemplos`.
 - [ ] Pruebas en móviles reales: registro, vídeo, pantalla completa, avisos con la app cerrada, sin conexión, letra grande, VoiceOver y TalkBack.
 - [ ] Prueba con pocas personas voluntarias, con seguimiento cercano.
 

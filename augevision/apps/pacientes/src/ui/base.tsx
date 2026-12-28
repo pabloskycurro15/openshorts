@@ -6,6 +6,7 @@ import Svg, { Path, Circle } from "react-native-svg";
 import { color, esFoto, FOTOS, iris, type OpcionesIris } from "@augevision/core";
 import { fotos } from "@augevision/core/fotos";
 import { LOGO } from "@augevision/core/marca";
+import { Correr, Fluir, Girar, Letras } from "./vivo";
 
 export const F = { n: "AtkinsonHyperlegibleNext_400Regular", s: "AtkinsonHyperlegibleNext_600SemiBold", b: "AtkinsonHyperlegibleNext_700Bold", t: "BricolageGrotesque_800ExtraBold", tm: "BricolageGrotesque_700Bold", mano: "Caveat_700Bold" };
 export const DEGRADADO = [color.azul, color.morado] as const;
@@ -20,7 +21,7 @@ export function Boton({ children, onPress, tipo = "lleno", ocupado, desactivado,
   return (
     <Pressable accessibilityRole="button" accessibilityState={{ disabled: !!parado, busy: !!ocupado }} disabled={parado} onPress={onPress}
       style={({ pressed }) => [e.boton, tipo === "suave" && { backgroundColor: color.azul100 }, tipo === "claro" && { backgroundColor: color.blanco }, tipo === "noche" && { backgroundColor: "rgba(255,255,255,0.16)" }, tipo === "peligro" && { backgroundColor: color.errorSuave }, pressed && { transform: [{ scale: 0.98 }], opacity: 0.92 }, desactivado && { opacity: 0.5 }, style]}>
-      {tipo === "lleno" && <LinearGradient colors={DEGRADADO} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0.4 }} style={StyleSheet.absoluteFill} />}
+      {tipo === "lleno" && <Fluir />}
       {ocupado ? <ActivityIndicator color={tinta} /> : <T t="fuerte" c={tinta} style={{ textAlign: "center" }}>{children}</T>}
     </Pressable>
   );
@@ -74,14 +75,34 @@ export function Iris({ children, anillo = true, ...o }: OpcionesIris & { childre
 }
 /** Un ojo con una fotografía por pupila. Todas las medidas son fijas para que ningún navegador lo aplaste ni lo recorte. */
 export function Ojo({ foto, lado, semilla = 11, descrita }: { foto: keyof typeof fotos; lado: number; semilla?: number; descrita?: string }) {
-  const f = Math.round(lado * 0.7), a = Math.round(lado);
+  const a = Math.round(lado), f = Math.round(a * 0.35) * 2, d = (a - f) / 2;
   return (
-    <LinearGradient colors={[color.noche, "#24495C", "#5A1D55"]} style={{ width: a, height: a, minHeight: a, flexShrink: 0, borderRadius: a / 2, alignItems: "center", justifyContent: "center", boxShadow: "0 18px 40px -14px rgba(0,0,0,0.55)" }}>
-      <Iris lado={a} fibras={190} pupila={0.74} semilla={semilla} anillo={false} claro="#A9D0E3" oscuro="#E3A3DB"><View style={{ width: f, height: f, borderRadius: f / 2, overflow: "hidden", borderWidth: 3, borderColor: color.blanco, backgroundColor: color.azul100 }}>
-        <Image source={fotos[foto] as ImageSourcePropType} accessible={!!descrita} accessibilityLabel={descrita} resizeMode="cover" style={{ width: "100%", height: "100%" }} /></View></Iris>
+    <LinearGradient colors={[color.noche, "#24495C", "#5A1D55"]} style={{ width: a, height: a, minHeight: a, flexShrink: 0, borderRadius: a / 2, boxShadow: "0 18px 40px -14px rgba(0,0,0,0.55)" }}>
+      <Girar segundos={50} style={{ width: a, height: a }}><Iris lado={a} fibras={190} pupila={0.74} semilla={semilla} anillo={false} claro="#A9D0E3" oscuro="#E3A3DB" /></Girar>
+      <View style={{ position: "absolute", left: d, top: d, width: f, height: f, borderRadius: f / 2, overflow: "hidden", borderWidth: 3, borderColor: color.blanco, backgroundColor: color.azul100 }}>
+        <Image source={fotos[foto] as ImageSourcePropType} accessible={!!descrita} accessibilityLabel={descrita} resizeMode="cover" style={{ width: "100%", height: "100%" }} /></View>
     </LinearGradient>
   );
 }
+/** El ojo de fuera y el de dentro, con el mismo centro. Giran en sentidos contrarios y nada se dibuja fuera de su hueco. */
+export function OjoDoble({ lado, progreso = 1, hueco = 0.6, girando = true, children }: { lado: number; progreso?: number; hueco?: number; girando?: boolean; children?: ReactNode }) {
+  const a = Math.round(lado / 2) * 2, b = Math.round(a * 0.34) * 2, d = (a - b) / 2;
+  return (
+    <View style={{ width: a, height: a, minHeight: a, flexShrink: 0 }}>
+      <Girar segundos={70} parado={!girando} style={{ width: a, height: a }}><Iris lado={a} fibras={150} pupila={0.76} semilla={4} anillo={false} claro="#7FC4E0" oscuro="#D77BCB" /></Girar>
+      <View style={{ position: "absolute", left: d, top: d, width: b, height: b }}><Iris lado={b} fibras={110} pupila={hueco} progreso={progreso} claro="#A9D0E3" oscuro="#E3A3DB" apagado="#4B7186" anillo={false} /></View>
+      <View style={[StyleSheet.absoluteFill, { alignItems: "center", justifyContent: "center" }]}>{children}</View>
+    </View>
+  );
+}
+/** Ondas azules y moradas al pie de las cabeceras. */
+export function Ondas({ ancho, alto = 56 }: { ancho: number; alto?: number }) {
+  const w = Math.ceil(ancho), onda = (y: number, h: number) => { let d = `M0 ${alto}V${y}`; for (let i = 0; i < 4; i++) d += `q${w / 4} ${i % 2 ? h : -h} ${w / 2} 0`; return `${d}V${alto}Z`; };
+  return <View pointerEvents="none" style={{ position: "absolute", left: 0, bottom: 0, width: w, height: alto, overflow: "hidden" }}>{([[color.azul, 0.75, 22, 26, 16], ["#97468F", 0.55, 32, 22, 11]] as const).map(([c, o, y, h, t], i) =>
+    <Correr key={c} segundos={t} alReves={i > 0} style={{ position: "absolute", left: 0, top: 0, width: w * 2, height: alto }}><Svg width={w * 2} height={alto} accessible={false}><Path d={onda(y, h)} fill={c} fillOpacity={o} /></Svg></Correr>)}</View>;
+}
+/** Título de apartado con el azul y el morado de la clínica recorriendo las letras. */
+export const Titular = ({ grande, claro, style, ...p }: TextProps & { grande?: boolean; claro?: boolean }) => <Letras accessibilityRole="header" claras={claro} {...p} style={[grande ? e.titulo : e.seccion, !grande && { fontSize: 22, lineHeight: 28 }, style]} />;
 /** Cordón de Brock que cruza por detrás: el material con el que se trabaja en la clínica. */
 export function Cordon({ ancho, alto }: { ancho: number; alto: number }) {
   const y = (t: number) => alto * (0.82 - 0.62 * t) + Math.sin(t * Math.PI) * alto * 0.1, B = [[0.07, 13, color.coral], [0.17, 9, color.ambar], [0.86, 10, "#4FB286"], [0.95, 7, color.ambar]] as const;
@@ -97,7 +118,8 @@ export function CabeceraOjo({ foto, alto, lado, ancho, descrita }: { foto: keyof
   const m = useSafeAreaInsets(), h = alto + m.top, g = Math.round(Math.max(ancho, alto) * 1.25);
   return (
     <LinearGradient colors={FONDO_OSCURO} locations={[0, 0.5, 1]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ height: h, minHeight: h, flexShrink: 0, overflow: "hidden", borderBottomLeftRadius: 32, borderBottomRightRadius: 32, alignItems: "center", justifyContent: "center", paddingTop: m.top }}>
-      <View style={{ position: "absolute", left: (ancho - g) / 2, top: (h - g) / 2, opacity: 0.16 }}><Iris lado={g} fibras={150} pupila={0.5} semilla={4} anillo={false} claro="#A9D0E3" oscuro="#D69BD0" /></View>
+      <Girar alReves segundos={120} style={{ position: "absolute", left: (ancho - g) / 2, top: (h + m.top - g) / 2, width: g, height: g, opacity: 0.2 }}><Iris lado={g} fibras={150} pupila={0.5} semilla={4} anillo={false} claro="#7FC4E0" oscuro="#D77BCB" /></Girar>
+      <Ondas ancho={ancho} alto={44} />
       <Cordon ancho={ancho} alto={h} />
       <Ojo foto={foto} lado={lado} descrita={descrita} />
     </LinearGradient>
@@ -143,7 +165,7 @@ export const Icono = ({ n, c = color.tinta, t = 24 }: { n: string; c?: string; t
 const e = StyleSheet.create({
   titulo: { fontFamily: F.t, fontSize: 28, lineHeight: 32, letterSpacing: -0.5, color: color.tinta }, seccion: { fontFamily: F.tm, fontSize: 19, lineHeight: 24, letterSpacing: -0.2, color: color.tinta },
   // Letra de nota a mano, como las que deja la terapeuta: solo para saludos y frases cortas.
-  mano: { fontFamily: F.mano, fontSize: 25, lineHeight: 28, color: color.morado },
+  mano: { fontFamily: F.mano, fontSize: 25, lineHeight: 28, color: color.morado, paddingRight: 6 },
   fuerte: { fontFamily: F.s, fontSize: 16, lineHeight: 21, color: color.tinta }, normal: { fontFamily: F.n, fontSize: 16, lineHeight: 23, color: color.tinta }, nota: { fontFamily: F.n, fontSize: 14, lineHeight: 19, color: color.tinta2 },
   boton: { minHeight: 48, borderRadius: 14, paddingHorizontal: 18, paddingVertical: 10, alignItems: "center", justifyContent: "center", overflow: "hidden" },
   // 16 es el mínimo: por debajo, Safari amplía la página al tocar el campo.

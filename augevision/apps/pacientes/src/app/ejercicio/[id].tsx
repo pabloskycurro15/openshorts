@@ -1,15 +1,14 @@
 import { useEventListener } from "expo";
-import * as Crypto from "expo-crypto";
-import * as Haptics from "expo-haptics";
 import { Stack, useLocalSearchParams, useRouter } from "expo-router";
 import { useVideoPlayer, VideoView } from "expo-video";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ActivityIndicator, Platform, View } from "react-native";
-import { color, describirFrecuencia, uuid } from "@augevision/core";
-import { useHoy, useSesion } from "@/lib/sesion";
+import { ActivityIndicator, View } from "react-native";
+import { color, describirFrecuencia, modoPractica, uuid } from "@augevision/core";
+import { useCompletar } from "@/lib/completar";
+import { useHoy } from "@/lib/sesion";
 import { supabase } from "@/lib/supabase";
-import { Aparecer } from "@/ui/aparecer";
-import { Aviso, Boton, Estado, Hoja, Iris, Pantalla, T } from "@/ui/base";
+import { Aviso, Boton, Estado, Hoja, Pantalla, T } from "@/ui/base";
+import { Terminado } from "@/ui/terminado";
 
 // Punto en el que se quedó cada vídeo, solo en memoria.
 const posiciones = new Map<string, number>();
@@ -41,38 +40,25 @@ function Video({ ruta }: { ruta: string }) {
 }
 
 export default function Ejercicio() {
-  const { id } = useLocalSearchParams<{ id: string }>(), { recargar } = useSesion(), hoy = useHoy(), router = useRouter();
-  const [espera, setEspera] = useState(false), [aviso, setAviso] = useState<string | null>(null), [recien, setRecien] = useState(false);
-  const intento = useRef<string | null>(null);
+  const { id } = useLocalSearchParams<{ id: string }>(), hoy = useHoy(), router = useRouter();
   const e = uuid.safeParse(id).success ? hoy?.vigentes.find((x) => x.id === id) : undefined;
+  const { completar, ocupado, aviso, hecho } = useCompletar(e?.id);
   if (!hoy) return <View style={{ flex: 1, justifyContent: "center" }}><ActivityIndicator color={color.morado} /></View>;
   if (!e) return <Pantalla arriba={false}><T t="titulo">Este ejercicio ya no está en tu plan</T><Boton onPress={() => router.navigate("/ejercicios")}>Ver mis ejercicios</Boton></Pantalla>;
 
-  async function completar() {
-    setEspera(true); setAviso(null);
-    // Mismo identificador en los reintentos: si el primero llegó, no se cuenta dos veces.
-    intento.current ??= Crypto.randomUUID();
-    const { error } = await supabase.rpc("registrar_realizacion", { p_ejercicio: e!.id, p_id: intento.current });
-    if (error) setAviso(error.code === "22023" || error.code === "P0002" ? error.message : "No se ha podido guardar. Comprueba la conexión y vuelve a intentarlo.");
-    else { intento.current = null; if (Platform.OS !== "web") void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success); await recargar(); setRecien(true); }
-    setEspera(false);
-  }
-  const siguiente = hoy.vigentes.find((x) => x.situacion === "pendiente" && x.id !== e.id), pasos = e.instrucciones.split("\n").map((x) => x.trim()).filter(Boolean);
-  if (recien) return (
-    <Pantalla arriba={false} contenido={{ alignItems: "stretch", paddingTop: 24 }}><Stack.Screen options={{ title: "" }} />
-      <View style={{ alignItems: "center", gap: 16 }}><Aparecer escala><Iris lado={176} fibras={150} pupila={0.42} progreso={hoy.total ? hoy.hecho / hoy.total : 1} claro={color.azul} oscuro={color.morado} apagado="#BACCD5"><T t="titulo">{hoy.hecho}/{hoy.total}</T></Iris></Aparecer>
-        <T t="titulo" style={{ textAlign: "center" }} accessibilityLiveRegion="polite">{hoy.hecho >= hoy.total ? "Has terminado por hoy" : "Ejercicio completado"}</T><T style={{ textAlign: "center" }}>La clínica ya puede ver que lo has hecho.</T></View>
-      {siguiente && <Boton onPress={() => router.replace({ pathname: "/ejercicio/[id]", params: { id: siguiente.id } })}>{`Siguiente: ${siguiente.titulo}`}</Boton>}<Boton tipo="suave" onPress={() => router.dismissTo("/")}>Ir al inicio</Boton></Pantalla>
-  );
+  if (hecho) return <Terminado id={e.id} />;
+  const pasos = e.instrucciones.split("\n").map((x) => x.trim()).filter(Boolean), porTiempo = modoPractica(e) === "tiempo", conVideo = !!e.videos && e.plan.estado === "activo";
+  const datos = [porTiempo ? [`${e.duracion_min}`, e.duracion_min === 1 ? "minuto" : "minutos"] : [`${e.repeticiones}`, "repeticiones"], porTiempo ? null : [`${e.duracion_min}`, "min aprox."], [`${e.hecho}/${e.total}`, "hoy"]].filter((x) => !!x);
   return (
     <Pantalla arriba={false}><Stack.Screen options={{ title: "" }} />
-      {e.videos && e.plan.estado === "activo" && <Video key={e.id} ruta={e.videos.ruta} />}
+      {conVideo && <View style={{ gap: 8 }}><T t="mano">Primero, mira cómo se hace</T><Video key={e.id} ruta={e.videos!.ruta} /></View>}
       <View style={{ gap: 6 }}><Estado s={e.situacion} texto={e.situacion === "pendiente" && e.total > 1 ? `Pendiente, ${e.hecho} de ${e.total}` : undefined} /><T t="titulo">{e.titulo}</T>{!!e.descripcion && <T>{e.descripcion}</T>}</View>
-      <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>{[[`${e.duracion_min}`, e.duracion_min === 1 ? "minuto" : "minutos"], [`${e.repeticiones}`, e.repeticiones === 1 ? "repetición" : "repeticiones"], [`${e.hecho}/${e.total}`, "hoy"]].map(([n, l]) => <Hoja key={l} style={{ flexGrow: 1, gap: 0, paddingVertical: 10, paddingHorizontal: 12 }}><T t="titulo" style={{ fontSize: 21, lineHeight: 26 }}>{n}</T><T t="nota">{l}</T></Hoja>)}</View>
+      {e.situacion === "pendiente" && <Boton onPress={() => router.push({ pathname: "/practica/[id]", params: { id: e.id } })}>Hacer el ejercicio</Boton>}
+      <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>{datos.map(([n, l]) => <Hoja key={l} style={{ flexGrow: 1, gap: 0, paddingVertical: 10, paddingHorizontal: 12 }}><T t="titulo" style={{ fontSize: 21, lineHeight: 26 }}>{n}</T><T t="nota">{l}</T></Hoja>)}</View>
       {!!e.indicaciones && <View style={{ backgroundColor: color.morado100, borderRadius: 18, padding: 16, gap: 4 }}><T t="mano">Indicación para ti</T><T>{e.indicaciones}</T></View>}
       {!!pasos.length && <View style={{ gap: 10 }}><T t="seccion">Cómo se hace</T>{pasos.map((x, i) => <View key={i} style={{ flexDirection: "row", gap: 12 }}>{pasos.length > 1 && <View style={{ width: 28, height: 28, borderRadius: 14, backgroundColor: color.azul100, alignItems: "center", justifyContent: "center" }}><T t="fuerte" maxFontSizeMultiplier={1.2}>{i + 1}</T></View>}<T style={{ flex: 1, paddingTop: 3 }}>{x}</T></View>)}</View>}
       <T t="nota">{describirFrecuencia(e.dias_semana, e.veces_dia)}.</T><Aviso>{aviso}</Aviso>
-      {e.situacion === "pendiente" ? <Boton onPress={completar} ocupado={espera}>{e.total > 1 ? `Completar sesión ${e.hecho + 1} de ${e.total}` : "Marcar como completado"}</Boton> : <Aviso bien>{e.situacion === "hecho" ? "Ya lo has completado hoy." : e.plan.estado === "pausado" ? "El tratamiento está en pausa." : "Hoy no toca este ejercicio."}</Aviso>}
+      {e.situacion === "pendiente" ? <Boton tipo="suave" onPress={() => void completar()} ocupado={ocupado}>{e.total > 1 ? `Completar sesión ${e.hecho + 1} de ${e.total}` : "Marcar como completado"}</Boton> : <Aviso bien>{e.situacion === "hecho" ? "Ya lo has completado hoy." : e.plan.estado === "pausado" ? "El tratamiento está en pausa." : "Hoy no toca este ejercicio."}</Aviso>}
     </Pantalla>
   );
 }

@@ -8,13 +8,15 @@ import { color, dias, diaSemana, fechaClinica, fechaLegible, INICIALES, SECCIONE
 import { puedePreguntar, registrarMovil } from "@/lib/avisos";
 import { useHoy, useSesion } from "@/lib/sesion";
 import { Aparecer } from "@/ui/aparecer";
-import { Aviso, Boton, Estado, F, FONDO_OSCURO, Foto, Hoja, Icono, Iris, LeerMas, Lente, T } from "@/ui/base";
+import { Aviso, Boton, Estado, F, FONDO_OSCURO, Foto, Hoja, Icono, LeerMas, Lente, OjoDoble, Ondas, T, Titular } from "@/ui/base";
+import { Ejemplos } from "@/ui/ejemplos";
 import { TarjetaCita } from "@/ui/cita";
 import { CordonDeHoy, Siguiente } from "@/ui/ejercicio";
 
 const DESCUBRE = ["tratamientos", "preguntas", "blog", "equipo", "instalaciones"] as const;
+const MORADO_PUNTO = "#9A2F92";
 export default function Inicio() {
-  const LADO = useWindowDimensions().width < 360 ? 104 : 128;
+  const { width } = useWindowDimensions();
   const { datos, fallo, recargar } = useSesion(), hoy = useHoy(), router = useRouter(), m = useSafeAreaInsets();
   const [tirando, setTirando] = useState(false), [preguntar, setPreguntar] = useState(false);
   useEffect(() => { void puedePreguntar().then(setPreguntar); }, []);
@@ -27,24 +29,22 @@ export default function Inicio() {
   return (
     <ScrollView style={{ backgroundColor: color.azul50 }} contentContainerStyle={{ paddingBottom: 32 }} refreshControl={<RefreshControl tintColor="#fff" refreshing={tirando} onRefresh={() => { setTirando(true); void recargar().finally(() => setTirando(false)); }} />}>
       <StatusBar style="light" />
-      <LinearGradient colors={FONDO_OSCURO} locations={[0, 0.45, 1]} start={{ x: 0, y: 0 }} end={{ x: 0.9, y: 1 }} style={{ paddingTop: m.top + 18, paddingBottom: 84, paddingHorizontal: 18, borderBottomLeftRadius: 34, borderBottomRightRadius: 34, overflow: "hidden" }}>
-        <View style={{ position: "absolute", right: -150, top: -110, width: 460, height: 460, opacity: 0.14 }}><Iris lado={460} fibras={150} pupila={0.42} anillo={false} semilla={4} claro="#A9D0E3" oscuro="#D69BD0" /></View>
-        <View style={{ width: "100%", maxWidth: 604, alignSelf: "center", gap: 18 }}>
-          <View style={{ flexDirection: "row", alignItems: "center", gap: 12, minHeight: LADO }}>
-            <View style={{ flex: 1, gap: 2 }}><T t="mano" c={color.ambar} style={{ fontSize: 29, lineHeight: 32 }}>Hola, {datos.paciente!.nombre}</T><T t="titulo" c="#fff" style={{ fontSize: 30, lineHeight: 33 }}>{mensaje}</T></View>
-            <Aparecer escala style={{ width: LADO, height: LADO, minHeight: LADO, flexShrink: 0 }}>
-              <Iris lado={LADO} fibras={120} pupila={0.46} progreso={total ? hecho / total : 1} claro="#A9D0E3" oscuro="#E3A3DB" apagado="#4B7186">
-                {total ? <View accessible accessibilityLabel={`${hecho} de ${total} completados hoy`} style={{ alignItems: "center" }}><T c="#fff" maxFontSizeMultiplier={1.2} style={{ fontSize: 28, lineHeight: 32, fontFamily: F.t }}>{hecho}/{total}</T></View> : <Icono n="reloj" c={color.ambar} t={34} />}
-              </Iris>
-            </Aparecer>
-          </View>
-          <View style={{ flexDirection: "row", justifyContent: "space-between", backgroundColor: "rgba(255,255,255,0.1)", borderRadius: 18, paddingVertical: 10, paddingHorizontal: 10 }}>
-            {semana.map((d, i) => { const esHoy = d.fecha === datos.hoy, futuro = d.fecha > datos.hoy, hecho_ = d.hechas > 0 && d.hechas >= d.previstas, parte = d.hechas > 0 && !hecho_; return (
-              <View key={d.fecha} accessible accessibilityLabel={`${fechaLegible(d.fecha, datos.hoy)}: ${d.previstas || d.hechas ? `${d.hechas} de ${d.previstas}` : "sin ejercicios"}`} style={{ alignItems: "center", gap: 4 }}>
-                <T t="nota" c={esHoy ? "#fff" : "#C9DCE6"} maxFontSizeMultiplier={1.2} style={{ fontSize: 13, lineHeight: 16, fontFamily: esHoy ? F.b : F.n }}>{INICIALES[i]}</T>
-                <View style={{ width: 32, height: 32, borderRadius: 16, alignItems: "center", justifyContent: "center", backgroundColor: hecho_ ? "#4FB286" : parte ? color.ambar : esHoy ? color.blanco : "rgba(255,255,255,0.1)" }}>
-                  {hecho_ ? <Icono n="hecho" c={color.noche} t={18} /> : <T maxFontSizeMultiplier={1.2} c={parte || esHoy ? color.noche : futuro ? "#9DB9C6" : "#DCE8EE"} style={{ fontSize: 14, lineHeight: 18, fontFamily: F.s }}>{Number(d.fecha.slice(8))}</T>}</View>
-              </View>); })}
+      <LinearGradient colors={FONDO_OSCURO} locations={[0, 0.45, 1]} start={{ x: 0, y: 0 }} end={{ x: 0.9, y: 1 }} style={{ paddingTop: m.top + 14, paddingBottom: 92, paddingHorizontal: 16, borderBottomLeftRadius: 34, borderBottomRightRadius: 34, overflow: "hidden" }}>
+        <Ondas ancho={width} alto={78} />
+        <View style={{ width: "100%", maxWidth: 608, alignSelf: "center", alignItems: "center", gap: 14 }}>
+          <Aparecer escala><OjoDoble lado={width < 360 ? 148 : 168} progreso={total ? hecho / total : 1}>
+            {total ? <View accessible accessibilityLabel={`${hecho} de ${total} completados hoy`}><T c="#fff" maxFontSizeMultiplier={1.1} style={{ fontSize: total > 9 ? 20 : 27, lineHeight: 32, fontFamily: F.t }}>{hecho}/{total}</T></View> : <Icono n="reloj" c={color.ambar} t={34} />}
+          </OjoDoble></Aparecer>
+          <View style={{ alignItems: "center" }}><T t="mano" c={color.ambar} style={{ fontSize: 28, lineHeight: 32, textAlign: "center" }}>Hola, {datos.paciente!.nombre}</T><Titular grande claro style={{ textAlign: "center", fontSize: 27 }}>{mensaje}</Titular></View>
+          <View style={{ alignSelf: "stretch", backgroundColor: color.blanco, borderRadius: 20, paddingTop: 10, paddingBottom: 8, paddingHorizontal: 10, gap: 6 }}>
+            <View style={{ flexDirection: "row", justifyContent: "space-between" }}>{semana.map((d, i) => { const esHoy = d.fecha === datos.hoy, hecho_ = d.hechas > 0 && d.hechas >= d.previstas, toca = d.previstas > 0 && !hecho_; return (
+              <View key={d.fecha} accessible accessibilityLabel={`${fechaLegible(d.fecha, datos.hoy)}: ${d.previstas || d.hechas ? `${d.hechas} de ${d.previstas} sesiones` : "sin ejercicios"}`} style={{ alignItems: "center", gap: 3 }}>
+                <T t="nota" c={esHoy ? color.morado : color.tinta2} maxFontSizeMultiplier={1.2} style={{ fontSize: 13, lineHeight: 16, fontFamily: esHoy ? F.b : F.n }}>{INICIALES[i]}</T>
+                <View style={{ width: 34, height: 34, borderRadius: 17, alignItems: "center", justifyContent: "center", backgroundColor: hecho_ ? color.verde : esHoy ? color.azul900 : color.azul50 }}>
+                  {hecho_ ? <Icono n="hecho" c="#fff" t={18} /> : <T maxFontSizeMultiplier={1.2} c={esHoy ? "#fff" : color.tinta} style={{ fontSize: 15, lineHeight: 19, fontFamily: F.s }}>{Number(d.fecha.slice(8))}</T>}</View>
+                <View style={{ width: 9, height: 9, borderRadius: 5, backgroundColor: toca ? MORADO_PUNTO : "transparent" }} />
+              </View>); })}</View>
+            {semana.some((d) => d.previstas > d.hechas) && <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 6 }}><View style={{ width: 9, height: 9, borderRadius: 5, backgroundColor: MORADO_PUNTO }} /><T t="nota" style={{ fontSize: 13, lineHeight: 17 }}>Día con ejercicios por hacer</T></View>}
           </View>
         </View>
       </LinearGradient>
@@ -57,12 +57,13 @@ export default function Inicio() {
           : <Aparecer orden={1}><Hoja style={{ borderRadius: 24, flexDirection: "row", gap: 14, alignItems: "center" }}><Lente n="ojo" lado={76} /><View style={{ flex: 1, gap: 2 }}><T t="mano">{pausados.length && !activos.length ? "Un respiro" : "Buen trabajo"}</T><T>{pausados.length && !activos.length ? "La clínica te avisará cuando toque seguir." : total ? "Has hecho todo lo de hoy. Descansa la vista." : "Hoy no hay ejercicios. Vuelve mañana."}</T></View></Hoja></Aparecer>}
         {fallo && <Aviso>Sin conexión. Estás viendo la última información cargada.</Aviso>}
         {!!vigentes.filter((e) => e.total).length && <View style={{ gap: 6 }}>
-          <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}><T t="seccion" style={{ fontSize: 22, lineHeight: 27 }}>Para hoy</T><Estado s={pendientes.length ? "pendiente" : "hecho"} texto={pendientes.length ? `${pendientes.length} ${pendientes.length === 1 ? "pendiente" : "pendientes"}` : "Todo hecho"} /></View>
+          <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}><Titular>Para hoy</Titular><Estado s={pendientes.length ? "pendiente" : "hecho"} texto={pendientes.length ? `${pendientes.length} ${pendientes.length === 1 ? "pendiente" : "pendientes"}` : "Todo hecho"} /></View>
           <CordonDeHoy lista={[...pendientes, ...vigentes.filter((e) => e.situacion === "hecho")]} /></View>}
+        <Ejemplos />
         <TarjetaCita citas={datos.citas} soloSiHay />
         {preguntar && <Hoja><T t="seccion">Entérate cuando cambie tu plan</T><T>Te avisaremos solo si la clínica te asigna o modifica ejercicios.</T><Boton tipo="suave" onPress={() => void registrarMovil(true).finally(() => setPreguntar(false))}>Activar avisos</Boton></Hoja>}
         {[...activos, ...pausados].map((p) => <View key={p.id} style={{ backgroundColor: color.morado100, borderRadius: 20, padding: 16, gap: 4 }}><T t="mano">{p.estado === "pausado" ? "Tratamiento en pausa" : "Tu tratamiento"}</T><T t="seccion">{p.titulo}</T>{!!p.indicaciones && <T>{p.indicaciones}</T>}{ultima && titulo && <T t="nota">Último ejercicio: {titulo}, {fechaLegible(fechaClinica(ultima.completado_en), datos.hoy).toLowerCase()}</T>}</View>)}
-        <View style={{ gap: 10 }}><T t="seccion" style={{ fontSize: 22, lineHeight: 27 }}>Descubre tu clínica</T>
+        <View style={{ gap: 10 }}><Titular>Descubre tu clínica</Titular>
           <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginHorizontal: -16 }} contentContainerStyle={{ paddingHorizontal: 16, gap: 12, paddingBottom: 6 }}>{DESCUBRE.map((s) => (
             <Pressable key={s} accessibilityRole="button" accessibilityLabel={`Leer más: ${SECCIONES[s].titulo}`} onPress={() => router.push(`/apartado/${s}`)} style={({ pressed }) => [{ width: 206, height: 190, borderRadius: 22, overflow: "hidden", justifyContent: "flex-end" }, pressed && { opacity: 0.88 }]}>
               <Foto n={SECCIONES[s].foto} style={StyleSheet.absoluteFill} /><LinearGradient colors={["rgba(15,39,51,0)", "rgba(15,39,51,0.92)"]} locations={[0.15, 0.75]} style={StyleSheet.absoluteFill} />

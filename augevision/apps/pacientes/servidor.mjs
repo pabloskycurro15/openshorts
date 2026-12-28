@@ -8,7 +8,7 @@ const raiz = fileURLToPath(new URL("dist", import.meta.url));
 const { headers } = JSON.parse(readFileSync(new URL("vercel.json", import.meta.url), "utf8"));
 const CABECERAS = Object.fromEntries(headers[0].headers.map((h) => [h.key, h.value]));
 const TIPOS = { ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8", ".json": "application/json",
-  ".png": "image/png", ".jpg": "image/jpeg", ".webp": "image/webp", ".svg": "image/svg+xml", ".ico": "image/x-icon", ".ttf": "font/ttf", ".woff2": "font/woff2" };
+  ".png": "image/png", ".jpg": "image/jpeg", ".webp": "image/webp", ".svg": "image/svg+xml", ".ico": "image/x-icon", ".ttf": "font/ttf", ".woff2": "font/woff2", ".mp4": "video/mp4" };
 const archivo = (ruta) => {
   const f = join(raiz, normalize(ruta));
   if (!f.startsWith(raiz + sep)) return null;
@@ -20,10 +20,18 @@ createServer((req, res) => {
   if (req.method !== "GET" && req.method !== "HEAD") { poner(405, { Allow: "GET, HEAD" }); return res.end(); }
   let ruta;
   try { ruta = decodeURIComponent(new URL(req.url, "http://x").pathname); } catch { poner(400); return res.end(); }
-  const pedido = ruta === "/" || ruta.includes("\0") ? null : archivo(ruta), fijo = /^\/(_expo|assets)\//.test(ruta);
+  const pedido = ruta === "/" || ruta.includes("\0") ? null : archivo(ruta), fijo = /^\/(_expo|assets|ejemplos)\//.test(ruta);
   if (!pedido && (fijo || ruta === "/favicon.ico")) { poner(404); return res.end(); }
   const { f, n } = pedido ?? archivo("/index.html");
-  poner(200, { "Content-Type": TIPOS[extname(f)] ?? "application/octet-stream", "Content-Length": n, "Cache-Control": pedido && fijo ? "public, max-age=31536000, immutable" : "no-cache" });
+  const comun = { "Content-Type": TIPOS[extname(f)] ?? "application/octet-stream", "Cache-Control": pedido && fijo ? "public, max-age=31536000, immutable" : "no-cache" };
+  // Safari solo reproduce vídeo si el servidor lo entrega por tramos.
+  const video = extname(f) === ".mp4", t = video && /^bytes=(\d*)-(\d*)$/.exec(req.headers.range ?? "");
+  let desde = 0, hasta = n - 1;
+  if (t && (t[1] || t[2])) {
+    if (t[1]) { desde = Number(t[1]); if (t[2]) hasta = Math.min(hasta, Number(t[2])); } else desde = Math.max(0, n - Number(t[2]));
+    if (desde > hasta) { poner(416, { "Content-Range": `bytes */${n}` }); return res.end(); }
+    poner(206, { ...comun, "Accept-Ranges": "bytes", "Content-Range": `bytes ${desde}-${hasta}/${n}`, "Content-Length": hasta - desde + 1 });
+  } else poner(200, { ...comun, "Content-Length": n, ...(video && { "Accept-Ranges": "bytes" }) });
   if (req.method === "HEAD") return res.end();
-  createReadStream(f).on("error", () => res.destroy()).pipe(res);
+  createReadStream(f, { start: desde, end: hasta }).on("error", () => res.destroy()).pipe(res);
 }).listen(Number(process.env.PORT) || 3000, "0.0.0.0");

@@ -4,7 +4,7 @@ import { ScrollView, useWindowDimensions, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { color } from "@augevision/core";
 import { Aparecer } from "@/ui/aparecer";
-import { Boton, CabeceraOjo, Icono, Marca, T } from "@/ui/base";
+import { Boton, CabeceraOjo, Icono, Marca, T, Titular } from "@/ui/base";
 
 const DENTRO = [["video", "Vídeos paso a paso", color.coral], ["progreso", "Tu progreso diario", "#B87400"], ["cita", "Citas con tu clínica", color.verde]] as const;
 export default function Bienvenida() {
@@ -17,7 +17,7 @@ export default function Bienvenida() {
       <CabeceraOjo foto="cordon-de-brock" alto={alto} lado={lado} ancho={width} descrita="Una terapeuta de Augevisión trabajando con el cordón de Brock" />
       <View style={{ flex: 1, justifyContent: "space-between", gap: 14, width: "100%", maxWidth: 520, alignSelf: "center", paddingHorizontal: 20, paddingTop: 16 }}>
         <Aparecer orden={1}><View style={{ gap: 6 }}><Marca ancho={124} />
-          <T t="titulo" style={{ fontSize: 33, lineHeight: 35, marginTop: 4 }}>Tu terapia visual,{"\n"}en casa</T><T t="mano">a tu ritmo y con tu equipo de siempre</T></View></Aparecer>
+          <Titular grande style={{ fontSize: 33, lineHeight: 37, marginTop: 4 }}>Tu terapia visual,{"\n"}en casa</Titular><T t="mano">a tu ritmo y con tu equipo de siempre</T></View></Aparecer>
         {!bajo && <Aparecer orden={3}><View style={{ flexDirection: "row", gap: 8 }}>{DENTRO.map(([n, t, c]) => <View key={n} style={{ flex: 1, alignItems: "center", gap: 6, backgroundColor: color.azul50, borderRadius: 16, paddingVertical: 10, paddingHorizontal: 4 }}><View style={{ width: 34, height: 34, borderRadius: 17, backgroundColor: c, alignItems: "center", justifyContent: "center" }}><Icono n={n} c="#fff" t={20} /></View><T t="nota" c={color.tinta} style={{ textAlign: "center", lineHeight: 17 }}>{t}</T></View>)}</View></Aparecer>}
         <Aparecer orden={5}><View style={{ gap: 10 }}><Boton onPress={() => router.push("/entrar")}>Iniciar sesión</Boton><Boton tipo="suave" onPress={() => router.push("/registro")}>Crear mi cuenta</Boton></View></Aparecer>
       </View>

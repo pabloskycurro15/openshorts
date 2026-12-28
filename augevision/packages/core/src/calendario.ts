@@ -77,3 +77,8 @@ export function momentoClinica(local: string): Date | null {
   const desfase = (t: number) => { const p = Object.fromEntries(f.formatToParts(t).map((x) => [x.type, x.value])); return Date.parse(`${p.year}-${p.month}-${p.day}T${p.hour}:${p.minute}:00Z`) - t; };
   return new Date(pared - desfase(pared - desfase(pared)));
 }
+
+/** Cómo se practica: con una sola repetición manda el tiempo (cronómetro); con más, se cuentan. */
+export const modoPractica = (e: { repeticiones: number }): "tiempo" | "repeticiones" => (e.repeticiones > 1 ? "repeticiones" : "tiempo");
+/** Segundos como 4:05. */
+export const reloj = (segundos: number) => { const s = Math.max(0, Math.ceil(segundos)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`; };

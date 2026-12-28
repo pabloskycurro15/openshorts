@@ -1,4 +1,5 @@
 // Genera vídeos de ejercicio de EJEMPLO, dibujados por ordenador, para probar la app sin grabaciones reales.
+// Son explicativos: enseñan el movimiento; el paciente lo hace después, con el contador o el cronómetro de la app.
 // Uso: node scripts/videos-ejemplo.mjs [carpeta]. Necesita ffmpeg y Playwright. No sustituyen a los de la clínica.
 import { spawn } from "node:child_process";
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -8,22 +9,22 @@ const SALIDA = process.argv[2] ?? ".salida/videos", FPS = 25, INTRO = 5, PASO = 
 const b64 = (f) => readFileSync(f).toString("base64"), letra = (p) => b64(`node_modules/@expo-google-fonts/${p}.ttf`);
 
 export const VIDEOS = [
-  { id: "cordon-de-brock", titulo: "Cordón de Brock", foto: "cordon-de-brock", categoria: "Vergencias", trabajo: 48, necesitas: "Un cordón con tres bolas de colores",
+  { id: "cordon-de-brock", titulo: "Cordón de Brock", foto: "cordon-de-brock", categoria: "Vergencias", trabajo: 28, necesitas: "Un cordón con tres bolas de colores",
     pasos: ["Sujeta un extremo del cordón en la punta de la nariz", "Ata el otro extremo a la altura de tus ojos", "Mira una bola cada vez, sin mover la cabeza"],
-    avisos: [[0, "Mira la bola roja"], [6, "Verás dos cuerdas que se cruzan en ella"], [12, "Ahora, la amarilla"], [20, "Y la verde, la más lejana"], [28, "Vuelve a la amarilla"], [36, "Y otra vez a la roja"], [43, "Despacio, sin forzar"]] },
-  { id: "seguimiento-en-ocho", titulo: "Seguimiento en ocho", foto: "sala-de-terapia", categoria: "Motricidad ocular", trabajo: 48, necesitas: "Solo la pantalla, a unos 40 cm",
-    pasos: ["Siéntate con la espalda recta", "Deja la cabeza quieta", "Sigue el punto solo con los ojos"],
-    avisos: [[0, "Sigue el punto con los ojos"], [10, "La cabeza no se mueve"], [20, "Parpadea con normalidad"], [28, "Ahora, un poco más rápido"], [40, "Muy bien, sigue así"]] },
-  { id: "saltos-entre-letras", titulo: "Saltos entre letras", foto: "letras", categoria: "Motricidad ocular", trabajo: 48, necesitas: "Solo la pantalla, a unos 40 cm",
-    pasos: ["Coloca la pantalla frente a ti", "Salta con la mirada a la letra encendida", "Dila en voz alta antes del siguiente salto"],
-    avisos: [[0, "Salta a la letra encendida"], [12, "Di la letra en voz alta"], [24, "Un poco más rápido"], [38, "Mueve solo los ojos"]] },
-  { id: "acercamiento-del-lapiz", titulo: "Acercamiento del lápiz", foto: "cuaderno", categoria: "Vergencias", trabajo: 50, necesitas: "Un lápiz",
+    avisos: [[0, "Mira la bola roja"], [6, "Verás dos cuerdas que se cruzan en ella"], [12, "Ahora, la amarilla"], [20, "Y la verde, la más lejana"], [28, "Vuelve a la amarilla"], [36, "Y otra vez a la roja"]] },
+  { id: "seguimiento-en-ocho", titulo: "Seguimiento en ocho", foto: "sala-de-terapia", categoria: "Motricidad ocular", trabajo: 24, necesitas: "Tu dedo pulgar",
+    pasos: ["Siéntate con la espalda recta", "Estira el brazo y dibuja un ocho tumbado con el pulgar", "Sigue el pulgar solo con los ojos"],
+    avisos: [[0, "Dibuja el ocho despacio"], [7, "Sigue el pulgar con los ojos"], [14, "La cabeza no se mueve"], [19, "Parpadea con normalidad"]] },
+  { id: "saltos-entre-letras", titulo: "Saltos entre letras", foto: "letras", categoria: "Motricidad ocular", trabajo: 24, necesitas: "Una hoja con seis letras grandes",
+    pasos: ["Pega la hoja en la pared, a la altura de tus ojos", "Salta con la mirada de una letra a otra", "Di cada letra en voz alta"],
+    avisos: [[0, "Salta de una letra a otra"], [8, "Di la letra en voz alta"], [16, "Mueve solo los ojos"]] },
+  { id: "acercamiento-del-lapiz", titulo: "Acercamiento del lápiz", foto: "cuaderno", categoria: "Vergencias", trabajo: 25, necesitas: "Un lápiz",
     pasos: ["Estira el brazo con el lápiz delante de ti", "Acércalo despacio hacia la nariz", "Si ves dos lápices, para y vuelve a empezar"],
     avisos: [[0, "Acerca el lápiz despacio"], [6, "Mantén una sola imagen"], [10, "Aléjalo otra vez"], [15, "De nuevo, hacia la nariz"], [25, "Aleja y descansa"], [30, "Otra vez"], [40, "La última"]] },
-  { id: "cerca-y-lejos", titulo: "Cerca y lejos", foto: "gafas", categoria: "Acomodación", trabajo: 48, necesitas: "Una tarjeta con letras y una ventana",
-    pasos: ["Sujeta la tarjeta a unos 30 cm", "Elige algo lejano, a más de tres metros", "Cambia la mirada cuando lo diga el vídeo"],
+  { id: "cerca-y-lejos", titulo: "Cerca y lejos", foto: "gafas", categoria: "Acomodación", trabajo: 24, necesitas: "Una tarjeta con letras y una ventana",
+    pasos: ["Sujeta la tarjeta a unos 30 cm", "Elige algo lejano, a más de tres metros", "Cambia la mirada de cerca a lejos, sin prisa"],
     avisos: [[0, "Mira la tarjeta"], [6, "Mira a lo lejos"], [12, "Cerca"], [18, "Lejos"], [24, "Cerca"], [30, "Lejos"], [36, "Cerca"], [42, "Lejos"]] },
-  { id: "parpadeo-y-descanso", titulo: "Parpadeo y descanso", foto: "ojo", categoria: "Otros", trabajo: 48, necesitas: "Nada, solo un sitio tranquilo",
+  { id: "parpadeo-y-descanso", titulo: "Parpadeo y descanso", foto: "ojo", categoria: "Otros", trabajo: 24, necesitas: "Nada, solo un sitio tranquilo",
     pasos: ["Siéntate y relaja los hombros", "Cierra los ojos con suavidad, sin apretar", "Ábrelos despacio y respira"],
     avisos: [[0, "Abre los ojos y coge aire"], [4, "Cierra y suelta el aire"], [8, "Abre"], [12, "Cierra"], [16, "Abre"], [20, "Cierra"], [24, "Abre"], [28, "Cierra"], [32, "Abre"], [36, "Cierra"], [40, "Abre"], [44, "Y descansa"]] },
 ];
@@ -44,11 +45,14 @@ function pintor({ v, FPS, INTRO, PASO, FIN, logo, foto }) {
   const circ = (px, py, r, col) => { x.beginPath(); x.arc(px, py, r, 0, 7); x.fillStyle = col; x.fill(); };
   const fondo = () => { const g = x.createLinearGradient(0, 0, W, H); g.addColorStop(0, C.noche); g.addColorStop(0.55, "#17394A"); g.addColorStop(1, "#5A1D55"); x.fillStyle = g; x.fillRect(0, 0, W, H); };
   let semilla = 7; const azar = () => ((semilla = (semilla * 16807) % 2147483647) / 2147483647), FIB = Array.from({ length: 190 }, () => [azar(), azar(), azar()]);
-  const iris = (px, py, R, pupila, parte = 1, giro = 0) => FIB.forEach(([a, b, d], i) => {
-    const t = (i + a * 0.6) / FIB.length, an = t * Math.PI * 2 - Math.PI / 2 + giro, r0 = R * (pupila + 0.02 + b * 0.1), r1 = R * (0.92 + d * 0.08), k = (1 - Math.cos(t * Math.PI * 2)) / 2;
+  const iris = (px, py, R, pupila, parte = 1, giro = 0, fase = 0) => FIB.forEach(([a, b, d], i) => {
+    const t = (i + a * 0.6) / FIB.length, an = t * Math.PI * 2 - Math.PI / 2 + giro, r0 = R * (pupila + 0.02 + b * 0.1), r1 = R * (0.92 + d * 0.08), k = (1 - Math.cos(t * Math.PI * 2 - fase)) / 2;
     x.strokeStyle = t <= parte ? `rgb(${mix(169, 214, k)},${mix(208, 155, k)},${mix(227, 208, k)})` : "#456A7E"; x.lineWidth = Math.max(1.2, R / 90); x.lineCap = "round";
     x.beginPath(); x.moveTo(px + Math.cos(an) * r0, py + Math.sin(an) * r0); x.quadraticCurveTo(px + Math.cos(an + (a - 0.5) * 0.12) * ((r0 + r1) / 2), py + Math.sin(an + (a - 0.5) * 0.12) * ((r0 + r1) / 2), px + Math.cos(an) * r1, py + Math.sin(an) * r1); x.stroke();
   });
+  // Ondas azules y moradas al pie, y un degradado que recorre las letras: la firma de la clínica en movimiento.
+  const ondas = (t, a = 1) => [["52,101,127", 0.9, 640, 26, 0.0062], ["114,36,108", 0.85, 662, 22, 0.0078], ["151,70,143", 0.55, 684, 16, 0.0101]].forEach(([c, o, y, h, f], i) => { x.fillStyle = `rgba(${c},${o * a})`; x.beginPath(); x.moveTo(0, H); for (let q = 0; q <= W; q += 16) x.lineTo(q, y + Math.sin(q * f + t * (1.1 + i * 0.35) * (i % 2 ? -1 : 1)) * h); x.lineTo(W, H); x.fill(); });
+  const tinta = (t, a, b) => { const g = x.createLinearGradient(a, 0, b, 0); for (let i = 0; i <= 6; i++) { const k = (1 - Math.cos((i / 6) * Math.PI * 2 - t * 1.6)) / 2; g.addColorStop(i / 6, `rgb(${mix(160, 236, k)},${mix(214, 168, k)},${mix(238, 226, k)})`); } return g; };
   const enCirculo = (im, px, py, R) => { x.save(); x.beginPath(); x.arc(px, py, R, 0, 7); x.clip(); const e = Math.max((2 * R) / im.width, (2 * R) / im.height); x.drawImage(im, px - (im.width * e) / 2, py - (im.height * e) / 2, im.width * e, im.height * e); x.restore(); };
   // Dos ojos que miran a (gx, gy), en -1…1. `conv` los junta y `cierre` baja los párpados.
   const ojos = (px, py, s, gx, gy, conv = 0, cierre = 0) => [-1, 1].forEach((l) => {
@@ -103,18 +107,18 @@ function pintor({ v, FPS, INTRO, PASO, FIN, logo, foto }) {
   const pintar = (t) => {
     fondo(); const p0 = INTRO, p1 = p0 + v.pasos.length * PASO, p2 = p1 + v.trabajo;
     if (t < p0) {
-      const e = ease(t / 1.1); x.save(); x.globalAlpha = e; iris(925, 360, 325, 0.72, e, (1 - e) * -0.5); enCirculo(F, 925, 360, 222); x.restore();
+      const e = ease(t / 1.1); ondas(t, e); x.save(); x.globalAlpha = e; iris(925, 325, 290, 0.72, e, (1 - e) * -0.5 + t * 0.05, t * 1.8); enCirculo(F, 925, 325, 199); x.restore();
       caja(70, 62, 232, 122, 20, "#fff"); x.drawImage(L, 88, 76, 196, (196 * L.height) / L.width);
-      texto("Hoy practicamos", 72, 292, 50, { f: "Mano", col: C.ambar, a: e }); const n = texto(v.titulo, 70, 372, 71, { max: 510, a: e, alto: 1.02 }); texto(`Necesitas: ${v.necesitas.toLowerCase()}`, 72, 372 + n * 78, 30, { f: "Texto", col: C.suave, max: 470, a: ease((t - 0.8) / 0.8), alto: 1.3 });
+      texto("Así se hace", 72, 292, 50, { f: "Mano", col: C.ambar, a: e }); const n = texto(v.titulo, 70, 372, 71, { max: 510, a: e, alto: 1.02, col: tinta(t, 70, 580) }); texto(`Necesitas: ${v.necesitas.toLowerCase()}`, 72, 372 + n * 78, 30, { f: "Texto", col: C.suave, max: 470, a: ease((t - 0.8) / 0.8), alto: 1.3 });
     } else if (t < p1) {
       texto("Antes de empezar", 90, 140, 54, { f: "Mano", col: C.ambar }); const k = Math.floor((t - p0) / PASO);
       v.pasos.forEach((s, i) => { const e = ease((t - p0 - i * PASO) / 0.6); if (e <= 0) return; x.save(); x.globalAlpha = e * (i === k ? 1 : 0.5); x.translate((1 - e) * 50, 0); const y = 250 + i * 135; circ(130, y - 12, 40, i === k ? C.ambar : "rgba(255,255,255,.16)"); texto(String(i + 1), 130, y + 5, 46, { al: "center", col: i === k ? C.noche : C.blanco }); texto(s, 205, y, 40, { f: "Texto", max: 960, alto: 1.2 }); x.restore(); });
     } else if (t < p2) {
-      const q = t - p1; x.save(); x.globalAlpha = ease(q / 0.7); E[v.id](q); const i = tramo(v.avisos, q), e = ease((q - v.avisos[i][0]) / 0.4); letra(42); const w = x.measureText(v.avisos[i][1]).width + 76; caja(640 - w / 2, 622 + (1 - e) * 12, w, 68, 34, "rgba(255,255,255,.95)"); texto(v.avisos[i][1], 640, 670 + (1 - e) * 12, 42, { al: "center", col: C.noche, a: e }); x.restore();
-      const r = Math.max(0, Math.ceil(p2 - t)); texto(`0:${String(r).padStart(2, "0")}`, 44, 66, 38, { col: C.suave });
+      const q = t - p1; x.save(); x.globalAlpha = ease(q / 0.7); E[v.id](q); const av = v.avisos.filter(([a]) => a < v.trabajo - 2), i = tramo(av, q), e = ease((q - av[i][0]) / 0.4); letra(42); const w = x.measureText(av[i][1]).width + 76; caja(640 - w / 2, 622 + (1 - e) * 12, w, 68, 34, "rgba(255,255,255,.95)"); texto(av[i][1], 640, 670 + (1 - e) * 12, 42, { al: "center", col: C.noche, a: e }); x.restore();
+      texto("Mira cómo se hace", 44, 72, 42, { f: "Mano", col: C.ambar });
     } else {
-      const e = ease((t - p2) / 2.4); iris(640, 270, 210, 0.44, e); x.strokeStyle = C.blanco; x.lineWidth = 15; x.lineCap = x.lineJoin = "round"; const h = ease((t - p2 - 1.6) / 0.6); if (h > 0) { x.beginPath(); x.moveTo(598, 272); x.lineTo(mix(598, 630, lim(h * 2)), mix(272, 304, lim(h * 2))); if (h > 0.5) x.lineTo(mix(630, 688, h * 2 - 1), mix(304, 236, h * 2 - 1)); x.stroke(); }
-      texto("Muy bien", 640, 580, 78, { al: "center", a: e }); texto("Descansa la vista y márcalo como completado", 640, 636, 32, { f: "Texto", al: "center", col: C.suave, a: e });
+      const e = ease((t - p2) / 2.4); ondas(t, ease((t - p2) / 1)); iris(640, 250, 195, 0.46, e, t * 0.05, t * 1.8); const h = ease((t - p2 - 1) / 0.6); if (h > 0) { x.fillStyle = C.blanco; x.strokeStyle = C.blanco; x.lineWidth = 12; x.lineJoin = "round"; x.beginPath(); x.moveTo(640 - 24 * h, 250 - 36 * h); x.lineTo(640 + 38 * h, 250); x.lineTo(640 - 24 * h, 250 + 36 * h); x.closePath(); x.fill(); x.stroke(); }
+      texto("Ahora te toca a ti", 640, 534, 78, { al: "center", a: e, col: tinta(t, 300, 980) }); texto("Pulsa «Hacer el ejercicio» y la app lleva la cuenta", 640, 588, 32, { f: "Texto", al: "center", col: C.suave, a: e });
     }
     if (t >= p0) etiqueta(); barra(t);
   };
@@ -127,7 +131,7 @@ function sonido(v, total) {
   const nota = (t, f, vol, dura) => { const a = Math.floor(t * R); for (let i = 0; i < dura * R && a + i < n; i++) { const q = i / R; s[a + i] += vol * Math.min(1, q * 200) * Math.exp(-q * 3.2) * (Math.sin(6.2832 * f * q) + 0.35 * Math.sin(6.2832 * f * 2.01 * q) * Math.exp(-q * 4)); } };
   const ACORDES = [[130.8, 196, 329.6], [110, 164.8, 261.6], [87.3, 174.6, 261.6], [98, 196, 293.7]];
   for (let i = 0; i < n; i++) { const t = i / R, k = Math.floor(t / 6), f = (t % 6) / 6, env = Math.sin(Math.PI * f) ** 0.6; let y = 0; for (const h of ACORDES[k % 4]) y += Math.sin(6.2832 * h * t); s[i] += y * 0.016 * env * Math.min(1, t, total - t); }
-  nota(0.3, 523.3, 0.13, 2); nota(0.55, 784, 0.1, 2); v.pasos.forEach((_, i) => nota(INTRO + i * PASO, 659.3, 0.1, 1.6)); v.avisos.forEach(([t]) => { nota(p1 + t, 587.3, 0.13, 1.8); nota(p1 + t + 0.14, 880, 0.08, 1.8); });
+  nota(0.3, 523.3, 0.13, 2); nota(0.55, 784, 0.1, 2); v.pasos.forEach((_, i) => nota(INTRO + i * PASO, 659.3, 0.1, 1.6)); v.avisos.filter(([t]) => t < v.trabajo - 2).forEach(([t]) => { nota(p1 + t, 587.3, 0.13, 1.8); nota(p1 + t + 0.14, 880, 0.08, 1.8); });
   [523.3, 659.3, 784, 1046.5].forEach((f, i) => nota(p1 + v.trabajo + 0.3 + i * 0.17, f, 0.12, 2.4));
   const b = Buffer.alloc(44 + n * 2); b.write("RIFF", 0); b.writeUInt32LE(36 + n * 2, 4); b.write("WAVEfmt ", 8); b.writeUInt32LE(16, 16); b.writeUInt16LE(1, 20); b.writeUInt16LE(1, 22); b.writeUInt32LE(R, 24); b.writeUInt32LE(R * 2, 28); b.writeUInt16LE(2, 32); b.writeUInt16LE(16, 34); b.write("data", 36); b.writeUInt32LE(n * 2, 40);
   for (let i = 0; i < n; i++) b.writeInt16LE(Math.max(-1, Math.min(1, s[i])) * 32000, 44 + i * 2); return b;

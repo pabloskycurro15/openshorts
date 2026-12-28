@@ -32,6 +32,7 @@ function Rutas() {
       <Stack.Protected guard={dentro} redirectTo="(cuenta)">
         <Stack.Screen name="(tabs)" options={{ headerShown: false, title: "Inicio" }} />
         <Stack.Screen name="ejercicio/[id]" options={{ title: "" }} />
+        <Stack.Screen name="practica/[id]" options={{ title: "", headerTransparent: true, headerTintColor: color.blanco, headerStyle: { backgroundColor: "transparent" } }} />
         <Stack.Screen name="apartado/[seccion]" options={{ title: "" }} />
         <Stack.Screen name="contenido/[seccion]/[slug]" options={{ title: "" }} />
         <Stack.Screen name="pedir-cita" options={{ title: "Pedir cita" }} />

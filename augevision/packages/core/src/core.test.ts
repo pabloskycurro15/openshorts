@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { apartados, aSlug, bloques, coincide, contenido, cuestionario, datosClinica, enlaceTelefono, fragmento, momentoClinica, peticionCita, altaPaciente, cumplimiento, describirFrecuencia, dias, diaSemana, fechaClinica, iris, previstas, situacionHoy, sumarDias, tratamiento, errores, type Pauta, type Plan } from "./index";
+import { apartados, aSlug, bloques, coincide, contenido, cuestionario, datosClinica, enlaceTelefono, fragmento, momentoClinica, peticionCita, reloj, altaPaciente, cumplimiento, describirFrecuencia, dias, diaSemana, fechaClinica, iris, modoPractica, previstas, situacionHoy, sumarDias, tratamiento, errores, type Pauta, type Plan } from "./index";
 
 const plan = (x: Partial<Plan> = {}): Plan => ({ id: "t", estado: "activo", fecha_inicio: "2026-03-02", fecha_fin: null, pausas: [], ...x });
 const pauta = (x: Partial<Pauta> = {}): Pauta => ({ id: "e", tratamiento_id: "t", dias_semana: [1, 3, 5], veces_dia: 2, desde: "2026-03-02", retirado_en: null, ...x });
@@ -89,4 +89,9 @@ test("la hora de una cita es la de la clínica, en verano y en invierno", () => 
   expect(momentoClinica("2026-12-28T10:30")?.toISOString()).toBe("2026-12-28T09:30:00.000Z");
   expect(momentoClinica("2026-03-29T03:15")?.toISOString()).toBe("2026-03-29T01:15:00.000Z");
   expect(momentoClinica("mañana")).toBeNull();
+});
+test("con una repetición se cronometra y con más se cuentan", () => {
+  expect(modoPractica({ repeticiones: 1 })).toBe("tiempo");
+  expect(modoPractica({ repeticiones: 10 })).toBe("repeticiones");
+  expect([reloj(300), reloj(59.2), reloj(5), reloj(-1)]).toEqual(["5:00", "1:00", "0:05", "0:00"]);
 });
