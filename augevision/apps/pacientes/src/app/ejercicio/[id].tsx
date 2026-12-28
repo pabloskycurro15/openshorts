@@ -5,6 +5,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { ActivityIndicator, View } from "react-native";
 import { color, describirFrecuencia, modoPractica, uuid } from "@augevision/core";
 import { useCompletar } from "@/lib/completar";
+import { CON_EJEMPLOS } from "@/lib/ejemplo";
 import { useHoy } from "@/lib/sesion";
 import { supabase } from "@/lib/supabase";
 import { Aviso, Boton, Estado, Hoja, Pantalla, T } from "@/ui/base";
@@ -13,11 +14,12 @@ import { Terminado } from "@/ui/terminado";
 // Punto en el que se quedó cada vídeo, solo en memoria.
 const posiciones = new Map<string, number>();
 
-function Video({ ruta }: { ruta: string }) {
+function Video({ ruta, solo }: { ruta: string; solo: boolean }) {
   const [fallo, setFallo] = useState(false), [listo, setListo] = useState(false), reintentos = useRef(0);
   const jugador = useVideoPlayer(null, (j) => { j.timeUpdateEventInterval = 1; j.staysActiveInBackground = false; });
   const cargar = useCallback(async () => {
     setFallo(false);
+    if (CON_EJEMPLOS && ruta.startsWith("/ejemplos/")) { await jugador.replaceAsync({ uri: ruta }).catch(() => setFallo(true)); return; }
     // El enlace caduca a los 30 minutos y solo se firma si el ejercicio sigue en el plan.
     const { data } = await supabase.storage.from("videos").createSignedUrl(ruta, 1800);
     if (!data) { setFallo(true); return; }
@@ -29,6 +31,8 @@ function Video({ ruta }: { ruta: string }) {
     if (status === "readyToPlay") { setListo(true); const p = posiciones.get(ruta); if (p && jugador.currentTime < 1) jugador.currentTime = p; }
     if (status === "error") { if (reintentos.current++ < 1) void cargar(); else setFallo(true); }
   });
+  // Desde «Ver vídeo» arranca solo, y ya con el reproductor en pantalla: antes, el navegador ignora la orden.
+  useEffect(() => { if (!solo || !listo) return; const t = setTimeout(() => jugador.play(), 150); return () => clearTimeout(t); }, [solo, listo, jugador]);
   useEventListener(jugador, "timeUpdate", ({ currentTime }) => { if (currentTime > 1) posiciones.set(ruta, currentTime); });
   useEventListener(jugador, "playToEnd", () => { posiciones.delete(ruta); });
   return (
@@ -40,7 +44,7 @@ function Video({ ruta }: { ruta: string }) {
 }
 
 export default function Ejercicio() {
-  const { id } = useLocalSearchParams<{ id: string }>(), hoy = useHoy(), router = useRouter();
+  const { id, ver } = useLocalSearchParams<{ id: string; ver?: string }>(), hoy = useHoy(), router = useRouter();
   const e = uuid.safeParse(id).success ? hoy?.vigentes.find((x) => x.id === id) : undefined;
   const { completar, ocupado, aviso, hecho } = useCompletar(e?.id);
   if (!hoy) return <View style={{ flex: 1, justifyContent: "center" }}><ActivityIndicator color={color.morado} /></View>;
@@ -51,7 +55,7 @@ export default function Ejercicio() {
   const datos = [porTiempo ? [`${e.duracion_min}`, e.duracion_min === 1 ? "minuto" : "minutos"] : [`${e.repeticiones}`, "repeticiones"], porTiempo ? null : [`${e.duracion_min}`, "min aprox."], [`${e.hecho}/${e.total}`, "hoy"]].filter((x) => !!x);
   return (
     <Pantalla arriba={false}><Stack.Screen options={{ title: "" }} />
-      {conVideo && <View style={{ gap: 8 }}><T t="mano">Primero, mira cómo se hace</T><Video key={e.id} ruta={e.videos!.ruta} /></View>}
+      {conVideo && <View style={{ gap: 8 }}><T t="mano">Primero, mira cómo se hace</T><Video key={e.id} ruta={e.videos!.ruta} solo={ver === "1"} /></View>}
       <View style={{ gap: 6 }}><Estado s={e.situacion} texto={e.situacion === "pendiente" && e.total > 1 ? `Pendiente, ${e.hecho} de ${e.total}` : undefined} /><T t="titulo">{e.titulo}</T>{!!e.descripcion && <T>{e.descripcion}</T>}</View>
       {e.situacion === "pendiente" && <Boton onPress={() => router.push({ pathname: "/practica/[id]", params: { id: e.id } })}>Hacer el ejercicio</Boton>}
       <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>{datos.map(([n, l]) => <Hoja key={l} style={{ flexGrow: 1, gap: 0, paddingVertical: 10, paddingHorizontal: 12 }}><T t="titulo" style={{ fontSize: 21, lineHeight: 26 }}>{n}</T><T t="nota">{l}</T></Hoja>)}</View>

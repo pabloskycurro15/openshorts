@@ -61,10 +61,10 @@ describe("paciente", () => {
     expect((await ana.c.from("pacientes").select("nombre").single()).data.nombre).toBe("Ana");
   });
   test("no cambia su número, su identificador ni su correo desde la ficha", async () => {
-    for (const cambio of [{ numero: "AV-0000-000" }, { id: randomUUID() }, { correo: "x@x.es" }, { usuario_id: bruno.uid }, { bloqueado_en: null }])
+    for (const cambio of [{ numero: "AV-0000" }, { id: randomUUID() }, { correo: "x@x.es" }, { usuario_id: bruno.uid }, { bloqueado_en: null }])
       expect((await ana.c.from("pacientes").update(cambio).eq("id", ana.ficha.id)).error, JSON.stringify(cambio)).not.toBeNull();
     // Ni siquiera el dueño de la base de datos puede hacerlo por error.
-    await expect(sql("update public.pacientes set numero = 'AV-0000-000' where id = $1", [ana.ficha.id])).rejects.toThrow();
+    await expect(sql("update public.pacientes set numero = 'AV-0000' where id = $1", [ana.ficha.id])).rejects.toThrow();
   });
   test("no crea ni altera tratamientos, ejercicios ni realizaciones directamente", async () => {
     expect((await ana.c.rpc("guardar_tratamiento", { p: tratamiento(ana.ficha.id) })).error).not.toBeNull();
@@ -85,8 +85,8 @@ describe("paciente", () => {
     expect((await ana.c.rpc("mi_perfil_personal")).data).toEqual([]);
   });
   test("los metadatos del registro no conceden permisos", async () => {
-    const x = await nuevoPaciente({ nombre: "Eva", rol: "administrador", role: "service_role", numero: "AV-1111-111" });
-    expect(x.ficha.numero).not.toBe("AV-1111-111");
+    const x = await nuevoPaciente({ nombre: "Eva", rol: "administrador", role: "service_role", numero: "AV-111111" });
+    expect(x.ficha.numero).not.toBe("AV-111111");
     expect((await x.c.from("pacientes").select("id")).data).toHaveLength(1);
     await x.c.auth.updateUser({ data: { origen: "equipo", rol: "administrador" } });
     expect((await x.c.from("personal").select("*")).data).toEqual([]);

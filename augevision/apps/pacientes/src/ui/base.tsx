@@ -16,10 +16,10 @@ type Tono = "titulo" | "seccion" | "mano" | "fuerte" | "normal" | "nota";
 export function T({ t = "normal", c, style, ...p }: TextProps & { t?: Tono; c?: string }) {
   return <Text accessibilityRole={t === "titulo" || t === "seccion" ? "header" : undefined} {...p} style={[e[t], c ? { color: c } : null, style]} />;
 }
-export function Boton({ children, onPress, tipo = "lleno", ocupado, desactivado, style }: { children: string; onPress: () => void; tipo?: "lleno" | "suave" | "claro" | "noche" | "peligro"; ocupado?: boolean; desactivado?: boolean; style?: StyleProp<ViewStyle> }) {
+export function Boton({ children, onPress, tipo = "lleno", ocupado, desactivado, style, etiqueta }: { children: string; etiqueta?: string; onPress: () => void; tipo?: "lleno" | "suave" | "claro" | "noche" | "peligro"; ocupado?: boolean; desactivado?: boolean; style?: StyleProp<ViewStyle> }) {
   const parado = ocupado || desactivado, tinta = tipo === "lleno" || tipo === "noche" ? color.blanco : tipo === "peligro" ? color.error : tipo === "claro" ? color.morado : color.azul900;
   return (
-    <Pressable accessibilityRole="button" accessibilityState={{ disabled: !!parado, busy: !!ocupado }} disabled={parado} onPress={onPress}
+    <Pressable accessibilityRole="button" accessibilityLabel={etiqueta} accessibilityState={{ disabled: !!parado, busy: !!ocupado }} disabled={parado} onPress={onPress}
       style={({ pressed }) => [e.boton, tipo === "suave" && { backgroundColor: color.azul100 }, tipo === "claro" && { backgroundColor: color.blanco }, tipo === "noche" && { backgroundColor: "rgba(255,255,255,0.16)" }, tipo === "peligro" && { backgroundColor: color.errorSuave }, pressed && { transform: [{ scale: 0.98 }], opacity: 0.92 }, desactivado && { opacity: 0.5 }, style]}>
       {tipo === "lleno" && <Fluir />}
       {ocupado ? <ActivityIndicator color={tinta} /> : <T t="fuerte" c={tinta} style={{ textAlign: "center" }}>{children}</T>}
@@ -84,17 +84,11 @@ export function Ojo({ foto, lado, semilla = 11, descrita }: { foto: keyof typeof
     </LinearGradient>
   );
 }
-/** El ojo de fuera y el de dentro, con el mismo centro. Giran en sentidos contrarios y nada se dibuja fuera de su hueco. */
-export function OjoDoble({ lado, progreso = 1, hueco = 0.6, girando = true, children }: { lado: number; progreso?: number; hueco?: number; girando?: boolean; children?: ReactNode }) {
-  const a = Math.round(lado / 2) * 2, b = Math.round(a * 0.34) * 2, d = (a - b) / 2;
-  return (
-    <View style={{ width: a, height: a, minHeight: a, flexShrink: 0 }}>
-      <Girar segundos={70} parado={!girando} style={{ width: a, height: a }}><Iris lado={a} fibras={150} pupila={0.76} semilla={4} anillo={false} claro="#7FC4E0" oscuro="#D77BCB" /></Girar>
-      <View style={{ position: "absolute", left: d, top: d, width: b, height: b }}><Iris lado={b} fibras={110} pupila={hueco} progreso={progreso} claro="#A9D0E3" oscuro="#E3A3DB" apagado="#4B7186" anillo={false} /></View>
-      <View style={[StyleSheet.absoluteFill, { alignItems: "center", justifyContent: "center" }]}>{children}</View>
-    </View>
-  );
-}
+/** Barra de avance en el azul y el morado de la clínica. */
+export const Avance = ({ parte, claro, alto = 10 }: { parte: number; claro?: boolean; alto?: number }) => (
+  <View accessible={false} style={{ alignSelf: "stretch", height: alto, borderRadius: alto / 2, overflow: "hidden", backgroundColor: claro ? "rgba(255,255,255,0.2)" : color.azul100 }}>
+    <LinearGradient colors={claro ? ["#8FD0EA", "#F0B9E9"] : DEGRADADO} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={{ height: alto, borderRadius: alto / 2, width: `${Math.round(Math.max(0, Math.min(1, parte)) * 100)}%` }} /></View>
+);
 /** Ondas azules y moradas al pie de las cabeceras. */
 export function Ondas({ ancho, alto = 56 }: { ancho: number; alto?: number }) {
   const w = Math.ceil(ancho), onda = (y: number, h: number) => { let d = `M0 ${alto}V${y}`; for (let i = 0; i < 4; i++) d += `q${w / 4} ${i % 2 ? h : -h} ${w / 2} 0`; return `${d}V${alto}Z`; };

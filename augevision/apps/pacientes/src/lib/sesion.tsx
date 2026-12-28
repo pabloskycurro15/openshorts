@@ -3,6 +3,7 @@ import { createContext, use, useCallback, useEffect, useMemo, useState, type Rea
 import { AppState } from "react-native";
 import { fechaClinica, situacionHoy, sumarDias, type Plan, type Pauta } from "@augevision/core";
 import { descartarSesionHeredada } from "./almacen";
+import { conEjemplo, olvidarEjemplo } from "./ejemplo";
 import { olvidarMovil, registrarMovil } from "./avisos";
 import { CLAVE_SESION, supabase } from "./supabase";
 
@@ -35,7 +36,7 @@ export function Sesion({ children }: { children: ReactNode }) {
     let baja: (() => void) | undefined, viva = true;
     void descartarSesionHeredada(CLAVE_SESION).catch(() => {}).then(() => {
       if (!viva) return;
-      const { data } = supabase.auth.onAuthStateChange((_, s) => { setSesion(s); setLista(true); if (!s) setDatos(null); });
+      const { data } = supabase.auth.onAuthStateChange((_, s) => { setSesion(s); setLista(true); if (!s) { olvidarEjemplo(); setDatos(null); } });
       baja = () => data.subscription.unsubscribe();
     });
     return () => { viva = false; baja?.(); };
@@ -50,7 +51,7 @@ export function Sesion({ children }: { children: ReactNode }) {
         if (data !== null) await supabase.auth.signOut({ scope: "local" });
         return;
       }
-      setDatos(d); setFallo(false);
+      setDatos(conEjemplo(d)); setFallo(false);
     } catch { setFallo(true); }
   }, []);
 

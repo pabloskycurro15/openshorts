@@ -2,8 +2,6 @@
 import { expect, test } from "vitest";
 import { activarMfa, CLAVE, cliente, codigoCorreo, correoNuevo, nuevoPaciente, nuevoPersonal, registrar, sql, totp, tratamiento } from "../../scripts/lib/local.mjs";
 
-const luhn = (n) => [...n.replace(/\D/g, "")].reduce((s, c, i) => { let d = +c; if (i % 2) { d *= 2; if (d > 9) d -= 9; } return s + d; }, 0) % 10 === 0;
-
 test("la ficha y el número se crean solos, y solo al verificar el correo", async () => {
   const correo = correoNuevo();
   const c = cliente();
@@ -13,10 +11,19 @@ test("la ficha y el número se crean solos, y solo al verificar el correo", asyn
   expect((await c.auth.verifyOtp({ email: correo, token: await codigoCorreo(correo), type: "signup" })).error).toBeNull();
   const { data } = await c.from("pacientes").select("*").single();
   expect(data).toMatchObject({ nombre: "Lucía", apellidos: "Prueba", correo });
-  expect(data.numero).toMatch(/^AV-\d{4}-\d{3}$/);
-  expect(luhn(data.numero)).toBe(true);
+  expect(data.numero).toMatch(/^AV-\d{4,}$/);
   expect((await c.from("consentimientos").select("tipo, valor").order("id")).data).toEqual([
     { tipo: "privacidad", valor: null }, { tipo: "tratamiento_datos_salud", valor: null }, { tipo: "declaracion_titular", valor: "representante" }]);
+});
+
+test("el número sigue el orden de registro, sin repetirse en altas simultáneas", async () => {
+  const antes = (await sql("select ultimo from privado.contador_pacientes"))[0].ultimo;
+  const altas = await Promise.all(Array.from({ length: 6 }, () => nuevoPaciente())), n = altas.map((x) => Number(x.ficha.numero.slice(3)));
+  expect(new Set(n).size).toBe(6);
+  expect(Math.min(...n)).toBeGreaterThan(antes);
+  const siguiente = await nuevoPaciente();
+  expect(Number(siguiente.ficha.numero.slice(3))).toBeGreaterThan(Math.max(...n));
+  expect((await siguiente.c.schema("privado").from("contador_pacientes").select("*")).error).not.toBeNull();
 });
 
 test("se rechazan contraseñas débiles", async () => {

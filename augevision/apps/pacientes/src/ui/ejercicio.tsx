@@ -1,12 +1,10 @@
 import { useRouter } from "expo-router";
-import { Pressable, View } from "react-native";
+import { Image, Pressable, StyleSheet, View } from "react-native";
 import { LinearGradient } from "expo-linear-gradient";
-import { color, describirFrecuencia } from "@augevision/core";
+import { color, describirFrecuencia, modoPractica } from "@augevision/core";
 import type { EjercicioHoy } from "@/lib/sesion";
-import { Girar } from "./vivo";
-import { Boton, DEGRADADO, Estado, Icono, Iris, T } from "./base";
+import { Boton, DEGRADADO, Estado, Icono, T } from "./base";
 
-const semilla = (id: string) => [...id].reduce((s, c) => (s * 31 + c.charCodeAt(0)) % 9973, 7);
 const situacion = (e: EjercicioHoy) => (e.situacion === "pendiente" && e.total > 1 ? `Pendiente, ${e.hecho} de ${e.total}` : undefined);
 
 export function FilaEjercicio({ e }: { e: EjercicioHoy }) {
@@ -22,29 +20,25 @@ export function FilaEjercicio({ e }: { e: EjercicioHoy }) {
     </Pressable>
   );
 }
-/** Lo de hoy, ensartado en un cordón de Brock: ámbar lo pendiente, verde lo hecho. */
-export function CordonDeHoy({ lista }: { lista: EjercicioHoy[] }) {
-  return <View>{lista.map((e, i) => { const hecho = e.situacion === "hecho"; return (
-    <View key={e.id} style={{ flexDirection: "row", gap: 10 }}>
-      <View style={{ width: 20, alignItems: "center" }}>
-        <View style={{ width: 3, flex: 1, backgroundColor: i ? "#B9CBD5" : "transparent" }} />
-        <View style={{ width: 20, height: 20, borderRadius: 10, backgroundColor: hecho ? color.verde : color.ambar, alignItems: "center", justifyContent: "center" }}>{hecho ? <Icono n="hecho" c="#fff" t={14} /> : <View style={{ width: 6, height: 6, marginRight: 5, marginBottom: 5, borderRadius: 3, backgroundColor: "#fff" }} />}</View>
-        <View style={{ width: 3, flex: 1, backgroundColor: i < lista.length - 1 ? "#B9CBD5" : "transparent" }} />
-      </View>
-      <View style={{ flex: 1, paddingVertical: 5 }}><FilaEjercicio e={e} /></View>
-    </View>); })}</View>;
-}
-/** El siguiente ejercicio, en grande. */
-export function Siguiente({ e, seguir }: { e: EjercicioHoy; seguir: boolean }) {
-  const router = useRouter(), abrir = () => router.push({ pathname: "/ejercicio/[id]", params: { id: e.id } });
+/** Un ejercicio del tratamiento, con sus dos pasos a la vista: ver el vídeo y hacerlo. */
+export function TarjetaEjercicio({ e, n }: { e: EjercicioHoy; n: number }) {
+  const router = useRouter(), hecho = e.situacion === "hecho", porTiempo = modoPractica(e) === "tiempo", conVideo = !!e.videos && e.plan.estado === "activo", min = `${e.duracion_min} ${e.duracion_min === 1 ? "minuto" : "minutos"}`;
+  const ver = () => router.push({ pathname: "/ejercicio/[id]", params: conVideo ? { id: e.id, ver: "1" } : { id: e.id } }), muestra = e.videos?.ruta.startsWith("/ejemplos/") ? e.videos.ruta.replace(/mp4$/, "jpg") : null;
   return (
-    <View style={{ backgroundColor: color.blanco, borderRadius: 24, overflow: "hidden", boxShadow: "0 18px 40px -18px rgba(15,39,51,0.5)" }}>
-      <Pressable accessible={false} tabIndex={-1} aria-hidden onPress={abrir}><LinearGradient colors={["#2C6B86", "#6A3A7C", color.morado]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ height: 136, alignItems: "center", justifyContent: "center" }}>
-        <View style={{ width: 120, height: 120, alignItems: "center", justifyContent: "center" }}>
-          <Girar segundos={40} style={{ position: "absolute", left: 0, top: 0, width: 120, height: 120 }}><Iris lado={120} fibras={130} pupila={0.62} semilla={semilla(e.id)} anillo={false} claro="#CBE6F2" oscuro="#F0B9E9" /></Girar>
-          <View style={{ width: 60, height: 60, borderRadius: 30, backgroundColor: color.blanco, alignItems: "center", justifyContent: "center", boxShadow: "0 8px 20px -6px rgba(0,0,0,0.5)" }}><Icono n="video" c={color.morado} t={34} /></View></View>
-      </LinearGradient></Pressable>
-      <View style={{ padding: 16, gap: 12 }}><View style={{ flexDirection: "row", alignItems: "center", gap: 10, flexWrap: "wrap" }}><Estado s="pendiente" texto={situacion(e)} /><View style={{ flexDirection: "row", gap: 5, alignItems: "center" }}><Icono n="reloj" c={color.tinta2} t={16} /><T t="nota">{e.duracion_min} min</T></View></View><View><T t="mano">{seguir ? "Ahora toca" : "Empezamos con"}</T><T t="seccion" style={{ fontSize: 22, lineHeight: 27 }}>{e.titulo}</T></View><Boton onPress={abrir}>{seguir ? "Seguir con los ejercicios" : "Empezar"}</Boton></View>
+    <View style={{ backgroundColor: color.blanco, borderRadius: 22, padding: 12, gap: 12, boxShadow: "0 12px 28px -18px rgba(15,39,51,0.45)" }}>
+      <View style={{ flexDirection: "row", gap: 12, alignItems: "center" }}>
+        <Pressable accessible={false} tabIndex={-1} aria-hidden onPress={ver} style={{ width: 112, height: 72, borderRadius: 14, overflow: "hidden", alignItems: "center", justifyContent: "center" }}>
+          <LinearGradient colors={["#2C6B86", "#6A3A7C", color.morado]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={StyleSheet.absoluteFill} />
+          {muestra && <Image source={{ uri: muestra }} resizeMode="cover" style={[StyleSheet.absoluteFill, { width: "100%", height: "100%" }]} />}
+          {conVideo ? <View style={{ width: 34, height: 34, borderRadius: 17, backgroundColor: "rgba(255,255,255,0.94)", alignItems: "center", justifyContent: "center" }}><Icono n="video" c={color.morado} t={22} /></View> : <T t="titulo" c="#fff">{n}</T>}
+        </Pressable>
+        <View style={{ flex: 1, gap: 4 }}><T t="seccion" style={{ fontSize: 18, lineHeight: 22 }}>{e.titulo}</T><T t="nota">{porTiempo ? min : `${e.repeticiones} repeticiones, ${min}`}</T><Estado s={e.situacion} texto={situacion(e)} /></View>
+      </View>
+      <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
+        <Boton tipo="suave" etiqueta={`${conVideo ? "Ver vídeo" : "Ver los pasos"}: ${e.titulo}`} style={{ flexGrow: 1, paddingHorizontal: 12 }} onPress={ver}>{conVideo ? "Ver vídeo" : "Ver los pasos"}</Boton>
+        {e.situacion === "pendiente" && <Boton etiqueta={`Hacer: ${e.titulo}`} style={{ flexGrow: 2, paddingHorizontal: 12 }} onPress={() => router.push({ pathname: "/practica/[id]", params: { id: e.id } })}>{porTiempo ? "Usar cronómetro" : `Hacer ${e.repeticiones} repeticiones`}</Boton>}
+        {hecho && <View style={{ flexGrow: 2, minHeight: 48, borderRadius: 14, flexDirection: "row", gap: 6, alignItems: "center", justifyContent: "center", backgroundColor: color.verdeSuave }}><Icono n="hecho" c="#1B5539" t={18} /><T t="fuerte" c="#1B5539">Hecho</T></View>}
+      </View>
     </View>
   );
 }

@@ -2,7 +2,6 @@ import { View } from "react-native";
 import { color } from "@augevision/core";
 import { useHoy } from "@/lib/sesion";
 import { F, Hoja, Pantalla, T, Titular } from "@/ui/base";
-import { Ejemplos } from "@/ui/ejemplos";
 import { FilaEjercicio } from "@/ui/ejercicio";
 export default function Ejercicios() {
   const hoy = useHoy();
@@ -15,7 +14,6 @@ export default function Ejercicios() {
       {!hoy.vigentes.length && <Hoja><T>Cuando la clínica te asigne un tratamiento, tus ejercicios aparecerán aquí.</T></Hoja>}
       {!!hoy.pausados.length && <Hoja><T>{hoy.activos.length ? `«${hoy.pausados[0]!.titulo}» está en pausa.` : "Tu tratamiento está en pausa. No tienes que hacer ejercicios hasta que la clínica lo reanude."}</T></Hoja>}
       {grupos.map(([titulo, s]) => { const l = hoy.vigentes.filter((e) => e.situacion === s); return l.length ? <View key={s} style={{ gap: 10 }}><T t="seccion">{titulo}</T>{l.map((e) => <FilaEjercicio key={e.id} e={e} />)}</View> : null; })}
-      {!hoy.vigentes.length && <Ejemplos />}
     </Pantalla>
   );
 }

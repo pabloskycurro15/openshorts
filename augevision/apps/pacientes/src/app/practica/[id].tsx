@@ -9,7 +9,8 @@ import { color, modoPractica, reloj, uuid } from "@augevision/core";
 import { fin, preparar, toque } from "@/lib/campana";
 import { useCompletar } from "@/lib/completar";
 import { useHoy, type EjercicioHoy } from "@/lib/sesion";
-import { Aviso, Boton, F, FONDO_OSCURO, OjoDoble, Pantalla, T, Titular } from "@/ui/base";
+import { Avance, Aviso, Boton, F, FONDO_OSCURO, Pantalla, T, Titular } from "@/ui/base";
+import { OjoReal } from "@/ui/ojo-real";
 import { Terminado } from "@/ui/terminado";
 
 // Lo contado se guarda en memoria: si se vuelve atrás a mirar el vídeo, no se pierde.
@@ -33,17 +34,16 @@ function Practica({ e, id }: { e: EjercicioHoy; id: string }) {
   if (hecho) return <Terminado id={id} />;
 
   const sumar = () => { preparar(); if (!lleno) { poner(valor + 1); if (valor + 1 < meta) toque(); } }, alternar = () => { preparar(); if (!lleno) setCorre(!corre); };
-  const lado = Math.round(Math.min(width - 48, height * 0.4, 330)), guardar = () => { setCorre(false); contado.delete(clave); void completar(); };
+  const ancho = Math.round(Math.min(width * 0.46, height * 0.25, 190)), guardar = () => { setCorre(false); contado.delete(clave); void completar(); };
   const frase = lleno ? "¡Conseguido!" : modo === "repeticiones" ? (valor ? "Muy bien, sigue así" : "Toca el ojo cada vez que lo hagas") : corre ? "Sigue, sin prisa" : valor ? "En pausa" : "Cuando quieras, empieza";
   return (
     <LinearGradient colors={FONDO_OSCURO} locations={[0, 0.5, 1]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ flex: 1 }}><StatusBar style="light" />
       <ScrollView contentContainerStyle={{ flexGrow: 1, width: "100%", maxWidth: 520, alignSelf: "center", justifyContent: "space-between", alignItems: "center", gap: 14, paddingTop: m.top + 56, paddingBottom: m.bottom + 22, paddingHorizontal: 20 }}>
         <View style={{ alignItems: "center" }}><T t="mano" c={color.ambar}>Ahora te toca a ti</T><Titular grande claro style={{ textAlign: "center" }}>{e.titulo}</Titular></View>
-        <Pressable accessibilityRole="button" accessibilityLabel={modo === "repeticiones" ? `Sumar una repetición. Llevas ${valor} de ${meta}` : `${corre ? "Pausar" : "Empezar"} el cronómetro. Quedan ${reloj(meta - valor)}`} onPress={modo === "repeticiones" ? sumar : alternar} style={({ pressed }) => ({ width: lado, height: lado, flexShrink: 0, transform: [{ scale: pressed ? 0.96 : 1 }] })}>
-          <OjoDoble lado={lado} hueco={0.7} progreso={valor / meta} girando={modo === "repeticiones" || corre}>
-            <T c="#fff" maxFontSizeMultiplier={1} style={{ fontFamily: F.t, fontSize: Math.round(lado * (modo === "tiempo" ? 0.15 : meta > 99 ? 0.17 : 0.21)), lineHeight: Math.round(lado * 0.23), fontVariant: ["tabular-nums"] }}>{modo === "tiempo" ? reloj(meta - valor) : valor}</T>
-            <T c="#C9DCE6" maxFontSizeMultiplier={1} style={{ fontFamily: F.s, fontSize: 15, lineHeight: 19 }}>{modo === "tiempo" ? (lleno ? "terminado" : "te queda") : `de ${meta}`}</T>
-          </OjoDoble>
+        <Pressable accessibilityRole="button" accessibilityLabel={modo === "repeticiones" ? `Sumar una repetición. Llevas ${valor} de ${meta}` : `${corre ? "Pausar" : "Empezar"} el cronómetro. Quedan ${reloj(meta - valor)}`} onPress={modo === "repeticiones" ? sumar : alternar} style={({ pressed }) => ({ alignSelf: "stretch", alignItems: "center", gap: 14, paddingVertical: 8, transform: [{ scale: pressed ? 0.97 : 1 }] })}>
+          <OjoReal ancho={ancho} />
+          <View style={{ flexDirection: "row", alignItems: "baseline", gap: 8 }}><T c="#fff" maxFontSizeMultiplier={1} style={{ fontFamily: F.t, fontSize: 76, lineHeight: 84, fontVariant: ["tabular-nums"] }}>{modo === "tiempo" ? reloj(meta - valor) : valor}</T>{modo === "repeticiones" && <T c="#C9DCE6" maxFontSizeMultiplier={1.2} style={{ fontFamily: F.s, fontSize: 21, lineHeight: 27 }}>de {meta}</T>}</View>
+          <Avance claro parte={valor / meta} alto={12} />
         </Pressable>
         <T t="mano" c={lleno ? color.ambar : "#F0D3EC"} accessibilityLiveRegion="polite" style={{ textAlign: "center", paddingLeft: 6 }}>{frase}</T>
         <View style={{ alignSelf: "stretch", gap: 10 }}><Aviso>{aviso}</Aviso>

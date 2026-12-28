@@ -38,7 +38,7 @@ try {
     await campo("Código de 6 cifras").fill(await codigoCorreo(correo)); await b("Verificar").click();
     await ver("Tu plan está en camino"); await foto("app-sin-plan");
     [ficha] = await sql("select * from pacientes where correo = $1", [correo]);
-    assert.match(ficha.numero, /^AV-\d{4}-\d{3}$/); await ver(new RegExp(ficha.numero));
+    assert.match(ficha.numero, /^AV-\d{4,}$/); await ver(new RegExp(ficha.numero));
   });
   await paso("la sesión no se guarda en el navegador", async () => {
     assert.equal(await p.evaluate(() => JSON.stringify(localStorage).includes("access_token") || document.cookie.length > 0), false);
