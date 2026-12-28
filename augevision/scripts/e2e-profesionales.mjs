@@ -69,7 +69,7 @@ try {
   });
   await paso("la ficha muestra el seguimiento y su consulta queda registrada", async () => {
     await p.goto(`${URL_PRO}/pacientes?q=lucia`); await p.getByRole("link", { name: /Lucía Ferrán/ }).click(); await p.getByText("Últimas 4 semanas").waitFor(); await foto("pro-ficha");
-    assert.ok((await sql("select 1 from auditoria a join pacientes p on p.id = a.paciente_id where p.nombre = 'Lucía' and a.accion = 'consultar'")).length);
+    assert.ok((await sql("select 1 from auditoria a join pacientes p on p.id = a.paciente_id where p.correo = 'lucia@ejemplo.test' and a.accion = 'consultar'")).length);
   });
   await paso("sube, valida, reproduce, edita y elimina un vídeo", async () => {
     await p.goto(`${URL_PRO}/videos`); await foto("pro-videos");
@@ -109,7 +109,7 @@ try {
   });
   await paso("móvil sin desbordes", async () => {
     await p.setViewportSize({ width: 390, height: 844 });
-    const [{ id }] = await sql("select id from pacientes where nombre = 'Lucía'"), [{ id: t }] = await sql("select id from tratamientos where paciente_id = $1", [id]);
+    const [{ id }] = await sql("select id from pacientes where correo = 'lucia@ejemplo.test'"), [{ id: t }] = await sql("select id from tratamientos where paciente_id = $1", [id]);
     for (const r of ["/", "/pacientes", `/pacientes/${id}`, "/tratamientos", `/tratamientos/${t}`, "/videos", "/equipo", "/registro", "/privacidad", "/cuenta"]) { await p.goto(URL_PRO + r); await sinDesbordar(r); if (r === "/" || r === `/pacientes/${id}`) await foto(`pro-movil${r === "/" ? "-panel" : "-ficha"}`); }
   });
   await paso("cerrar sesión la invalida", async () => {

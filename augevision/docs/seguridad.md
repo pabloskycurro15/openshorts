@@ -3,6 +3,9 @@
 Este documento no declara el sistema seguro. Recoge controles, la prueba de cada uno y los huecos.
 Las pruebas son del propio equipo de desarrollo y en local; **no sustituyen a la auditoría independiente**.
 
+Última ejecución completa (28-12-2026, base de datos recreada desde cero): 55 pruebas de seguridad, 11 recorridos de la PWA,
+13 de la app en su versión web y la prueba de restauración, sin fallos. La app también compila para iOS y Android, pero no se ha ejecutado en ellos.
+
 ## Cómo se protege un dato clínico
 
 1. La app y la PWA hablan con Supabase con la identidad de la persona. No hay clave de servicio en ninguna de las dos.
