@@ -4,7 +4,8 @@ import { beforeAll, describe, expect, test } from "vitest";
 import { cliente, ejercicio, estado, nuevoPaciente, nuevoPersonal, sql, tratamiento } from "../../scripts/lib/local.mjs";
 
 const TABLAS = ["personal", "pacientes", "consentimientos", "equipo_paciente", "categorias", "videos", "tratamientos",
-  "observaciones", "ejercicios", "realizaciones", "dispositivos", "solicitudes_privacidad", "auditoria", "resumen_pacientes"];
+  "observaciones", "ejercicios", "realizaciones", "dispositivos", "solicitudes_privacidad", "auditoria", "resumen_pacientes",
+  "contenidos", "clinica", "cuestionarios", "solicitudes_cita"];
 let ana, bruno, pro, otro, admin, tA, ejA;
 
 beforeAll(async () => {

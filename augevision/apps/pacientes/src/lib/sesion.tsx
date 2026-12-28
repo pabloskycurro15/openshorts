@@ -8,14 +8,16 @@ import { CLAVE_SESION, supabase } from "./supabase";
 
 async function cargar() {
   const hoy = fechaClinica();
-  const [p, t, e, r] = await Promise.all([
+  const [p, t, e, r, q, c] = await Promise.all([
     supabase.from("pacientes").select("*").maybeSingle(),
     supabase.from("tratamientos").select("id, titulo, indicaciones, estado, fecha_inicio, fecha_fin, pausas").order("fecha_inicio", { ascending: false }),
     supabase.from("ejercicios").select("*, videos(ruta, duracion_s)").order("orden"),
     supabase.from("realizaciones").select("id, ejercicio_id, fecha, completado_en").gte("fecha", sumarDias(hoy, -60)).order("completado_en", { ascending: false }).limit(500),
+    supabase.from("cuestionarios").select("id, contenido_id, titulo, marcados, total, origen, creado_en").order("creado_en", { ascending: false }).limit(50),
+    supabase.from("solicitudes_cita").select("*").order("creada_en", { ascending: false }).limit(10),
   ]);
-  if (p.error || t.error || e.error || r.error) throw new Error("red");
-  return { hoy, paciente: p.data, planes: t.data as unknown as (Plan & { titulo: string; indicaciones: string })[], ejercicios: e.data as (Pauta & (typeof e.data)[number])[], hechas: r.data };
+  if (p.error || t.error || e.error || r.error || q.error || c.error) throw new Error("red");
+  return { hoy, paciente: p.data, planes: t.data as unknown as (Plan & { titulo: string; indicaciones: string })[], ejercicios: e.data as (Pauta & (typeof e.data)[number])[], hechas: r.data, cuestionarios: q.data, citas: c.data };
 }
 export type Datos = Awaited<ReturnType<typeof cargar>>;
 type Valor = { lista: boolean; sesion: Session | null; datos: Datos | null; fallo: boolean; recargar: () => Promise<void>; salir: () => Promise<void> };

@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { describirFrecuencia, fechaClinica, fechaLegible, INICIALES, diaSemana, uuid } from "@augevision/core";
+import { describirFrecuencia, ESTADO_CITA, fechaClinica, fechaLegible, INICIALES, MOTIVO_CITA, diaSemana, uuid } from "@augevision/core";
 import { exigirPersonal } from "@/lib/sesion";
 import { hora, NOMBRE_ESTADO, seguimiento } from "@/lib/datos";
 import { IrisDato } from "@/components/iris";
@@ -17,8 +17,10 @@ export default async function Ficha({ params }: PageProps<"/pacientes/[id]">) {
   if (!p) notFound();
   const acceso = p.lo_atiendo || admin;
   if (acceso) await bd.rpc("anotar_consulta_ficha", { p_paciente: id });
-  const [seg, tratamientos] = acceso ? await Promise.all([seguimiento(28, id),
-    bd.from("tratamientos").select("*, ejercicios(id, titulo, dias_semana, veces_dia, duracion_min, retirado_en, orden)").eq("paciente_id", id).order("creado_en", { ascending: false })]) : [null, null];
+  const { data: citas } = await bd.from("solicitudes_cita").select("*").eq("paciente_id", id).order("creada_en", { ascending: false }).limit(5);
+  const [seg, tratamientos, tests] = acceso ? await Promise.all([seguimiento(28, id),
+    bd.from("tratamientos").select("*, ejercicios(id, titulo, dias_semana, veces_dia, duracion_min, retirado_en, orden)").eq("paciente_id", id).order("creado_en", { ascending: false }),
+    bd.from("cuestionarios").select("*, personal(nombre, apellidos)").eq("paciente_id", id).order("creado_en", { ascending: false }).limit(30)]) : [null, null, null];
   const s = seg?.get(id), hoy = fechaClinica(), titulos = new Map(s?.pautas.map((e) => [e.id, e.titulo]));
   const semanas = s?.dias ?? [];
   const lineas = (h: NonNullable<typeof s>["hechas"]) => <ul className="lista">{h.map((r, i) => <li key={i}><div><b>{titulos.get(r.ejercicio_id)}</b><small>{fechaLegible(r.fecha)}, {hora(r.completado_en)}</small></div></li>)}</ul>;
@@ -35,6 +37,7 @@ export default async function Ficha({ params }: PageProps<"/pacientes/[id]">) {
       </header>
       {p.bloqueado_en && <p className="aviso">Cuenta cerrada. Los datos están bloqueados y se conservan solo durante el plazo legal.</p>}
       {!p.lo_atiendo && !p.bloqueado_en && <section className="hoja llamada"><div><h2>Todavía no atiendes a esta persona</h2><p>Para ver su historial y asignarle ejercicios, incorpórala a tus pacientes. El acceso queda registrado.</p></div><BotonAccion accion={atender} datos={{ id }} clase="boton">Atender a {p.nombre}</BotonAccion></section>}
+      {!!citas?.length && <section className="hoja"><h2>Citas pedidas</h2><ul className="lista">{citas.map((c) => <li key={c.id}><div><span><b>{MOTIVO_CITA[c.motivo as keyof typeof MOTIVO_CITA]}</b><small>{c.cita_en ? `${fechaLegible(fechaClinica(c.cita_en))}, ${hora(c.cita_en)}` : `Pedida ${fechaLegible(fechaClinica(c.creada_en)).toLowerCase()}`}</small></span>{c.estado === "pendiente" ? <Link href="/citas">Responder</Link> : <small>{ESTADO_CITA[c.estado]}</small>}</div></li>)}</ul></section>}
       {acceso && <>
         {s && <section className="hoja"><h2>Últimas 4 semanas</h2>
           <ol className="semanas">{semanas.map((d, i) => { const est = d.previstas === 0 ? (d.hechas ? "todo" : "nada") : d.hechas >= d.previstas ? "todo" : d.hechas ? "parte" : d.fecha === hoy ? "hoy" : "falta"; return (
@@ -57,7 +60,10 @@ export default async function Ficha({ params }: PageProps<"/pacientes/[id]">) {
         <section className="hoja"><h2>Historial</h2>
           {s?.hechas.length ? <>{lineas(s.hechas.slice(0, 8))}{s.hechas.length > 8 && <details><summary>Ver las {s.hechas.length} sesiones</summary>{lineas(s.hechas.slice(8))}</details>}</> : <p className="vacio">Sin ejercicios completados en las últimas 4 semanas.</p>}
         </section>
-        {admin && !p.bloqueado_en && <section className="hoja llamada"><div><h2>Cerrar la cuenta</h2><p>Retira el acceso del paciente. Si tuvo tratamientos, su ficha queda bloqueada y solo la ve administración; si no, se elimina.</p></div><BotonAccion accion={cerrarCuenta} datos={{ id }} clase="boton peligro" confirmar="Esta acción no se puede deshacer. ¿Cerrar la cuenta?">Cerrar cuenta</BotonAccion></section>}
+        <section className="hoja" id="cuestionarios"><header className="cabecera"><h2>Cuestionarios de signos</h2>{p.lo_atiendo && !p.bloqueado_en && <Link className="boton suave" href={`/clinica/cuestionarios?paciente=${id}`}>Rellenar uno</Link>}</header>
+          {tests?.data?.length ? <div className="respuestas">{tests.data.map((t) => <details key={t.id}><summary><span><b>{t.titulo}</b><small>{fechaLegible(fechaClinica(t.creado_en))}. {t.origen === "paciente" ? "Respondido en la app" : `Rellenado por ${t.personal?.nombre} ${t.personal?.apellidos}`}</small></span><b className="num">{t.marcados.length} de {t.total}</b></summary>
+            {t.marcados.length ? <ul className="signos">{t.marcados.map((m) => <li key={m}>{m}</li>)}</ul> : <p className="vacio">No marcó ningún signo.</p>}</details>)}</div> : <p className="vacio">Todavía no ha respondido ninguno.</p>}</section>
+        {admin && !p.bloqueado_en && <section className="hoja llamada"><div><h2>Cerrar la cuenta</h2><p>Retira el acceso del paciente. Si tuvo tratamientos o cuestionarios, su ficha queda bloqueada y solo la ve administración; si no, se elimina.</p></div><BotonAccion accion={cerrarCuenta} datos={{ id }} clase="boton peligro" confirmar="Esta acción no se puede deshacer. ¿Cerrar la cuenta?">Cerrar cuenta</BotonAccion></section>}
       </>}
     </>
   );

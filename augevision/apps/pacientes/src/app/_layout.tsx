@@ -10,6 +10,7 @@ import { useEffect } from "react";
 import { Platform } from "react-native";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { color } from "@augevision/core";
+import { Clinica } from "@/lib/clinica";
 import { Sesion, useSesion } from "@/lib/sesion";
 import { F } from "@/ui/base";
 
@@ -28,6 +29,10 @@ function Rutas() {
       <Stack.Protected guard={dentro} redirectTo="(cuenta)">
         <Stack.Screen name="(tabs)" options={{ headerShown: false, title: "Inicio" }} />
         <Stack.Screen name="ejercicio/[id]" options={{ title: "" }} />
+        <Stack.Screen name="apartado/[seccion]" options={{ title: "" }} />
+        <Stack.Screen name="contenido/[seccion]/[slug]" options={{ title: "" }} />
+        <Stack.Screen name="pedir-cita" options={{ title: "Pedir cita" }} />
+        <Stack.Screen name="contacto" options={{ title: "Contacto" }} />
         <Stack.Screen name="cambiar-clave" options={{ title: "Cambiar contraseña" }} />
         <Stack.Screen name="mis-datos" options={{ title: "Privacidad y datos" }} />
       </Stack.Protected>
@@ -45,5 +50,5 @@ function Contenido() {
   return preparado ? <Rutas /> : null;
 }
 export default function Raiz() {
-  return <SafeAreaProvider><Sesion><StatusBar style="auto" /><Contenido /></Sesion></SafeAreaProvider>;
+  return <SafeAreaProvider><Sesion><Clinica><StatusBar style="auto" /><Contenido /></Clinica></Sesion></SafeAreaProvider>;
 }

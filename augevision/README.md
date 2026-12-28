@@ -6,7 +6,7 @@ Plataforma de terapia visual con dos aplicaciones y un único backend:
 |---|---|
 | `apps/profesionales` | PWA privada de la clínica (Next.js) |
 | `apps/pacientes` | App para iOS y Android (Expo / React Native) |
-| `packages/core` | Marca, iris generativo, calendario clínico y validación, compartidos |
+| `packages/core` | Logotipo, fotografías, colores, iris generativo, calendario clínico y validación, compartidos |
 | `supabase` | Base de datos, permisos (RLS), funciones y pruebas de seguridad |
 
 **No está lista para datos reales.** Lo que falta está en [docs/antes-de-publicar.md](docs/antes-de-publicar.md).
@@ -42,12 +42,18 @@ npm run test:e2e            # con la PWA compilada en :3000 y la app exportada a
 `test:e2e` necesita Playwright y, antes: `npm run build -w @augevision/profesionales && npm run start -w @augevision/profesionales`
 y, en `apps/pacientes`, `npx expo export -p web --output-dir dist`.
 
-## Poner el logotipo oficial
+## Información de la clínica
 
-No se ha dibujado ninguno: hasta tenerlo aparece el nombre en texto.
-1. Guarda el archivo sin modificar en `apps/profesionales/public/marca/` y rellena `LOGO` en `apps/profesionales/lib/marca.ts`.
-2. Sustituye los iconos de `apps/pacientes/assets/` y `apps/profesionales/public/iconos/`, que son provisionales.
-3. En la app, cambia el nombre en texto de `src/app/(cuenta)/bienvenida.tsx`.
+El apartado «La clínica» recoge lo que Augevisión publica en su web: optometría, problemas y síntomas, tratamientos, cuestionarios de signos, preguntas, blog, equipo, instalaciones y contacto.
+Sale de la base de datos (`20260101000006_contenido_inicial.sql` es la carga inicial): administración lo crea, edita, publica o guarda en borrador desde la PWA, y los pacientes ven solo lo publicado.
+El texto admite `##`, `###`, listas con `-` y avisos con `>`. Se pinta siempre como texto, nunca como HTML.
+
+Los cuestionarios los responde el paciente en su app o el equipo desde la ficha. Las citas las pide el paciente y las responde el equipo.
+
+## Logotipo
+
+`packages/core/marca/` contiene el logotipo oficial, extraído del material de la clínica (806 px de ancho), y el símbolo recortado de él. Va siempre sobre blanco, sin deformar ni recolorear; la única excepción es la silueta blanca que Android exige para los avisos.
+Para usar el archivo vectorial cuando la clínica lo facilite, sustituye esas dos imágenes, ajusta sus medidas en `index.ts` y ejecuta `node scripts/iconos.mjs`, que regenera todos los iconos.
 
 ## Decisiones que conviene conocer
 

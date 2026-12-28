@@ -1,16 +1,16 @@
 "use client";
 import Link from "next/link";
-import { useActionState } from "react";
-import { Aviso, Campo, Enviar } from "@/components/formulario";
+import { useActionState, useState } from "react";
+import { Aviso, Campo, CampoClave, Enviar } from "@/components/formulario";
 import { entrar } from "../acciones";
 export function Entrar() {
-  const [e, accion] = useActionState(entrar, {});
+  const [e, accion] = useActionState(entrar, {}), [correo, setCorreo] = useState("");
   return (
     <form action={accion} noValidate>
-      <Campo etiqueta="Correo electrónico" name="correo" type="email" autoComplete="username" autoFocus error={e.errores?.correo} />
-      <Campo etiqueta="Contraseña" name="clave" type="password" autoComplete="current-password" error={e.errores?.clave} />
+      <Campo etiqueta="Correo electrónico" icono="correo" name="correo" type="email" inputMode="email" autoCapitalize="none" autoComplete="username" autoFocus value={correo} onChange={(x) => setCorreo(x.target.value)} error={e.errores?.correo} />
+      <CampoClave name="clave" autoComplete="current-password" error={e.errores?.clave} />
       <Aviso estado={e} />
-      <Enviar>Entrar</Enviar>
+      <Enviar clase="boton grande" esperando="Comprobando…">Entrar</Enviar>
       <Link href="/recuperar">He olvidado la contraseña</Link>
     </form>
   );

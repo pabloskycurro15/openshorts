@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { altaPaciente, cumplimiento, describirFrecuencia, dias, diaSemana, fechaClinica, iris, previstas, situacionHoy, sumarDias, tratamiento, errores, type Pauta, type Plan } from "./index";
+import { apartados, aSlug, bloques, coincide, contenido, cuestionario, datosClinica, enlaceTelefono, fragmento, momentoClinica, peticionCita, altaPaciente, cumplimiento, describirFrecuencia, dias, diaSemana, fechaClinica, iris, previstas, situacionHoy, sumarDias, tratamiento, errores, type Pauta, type Plan } from "./index";
 
 const plan = (x: Partial<Plan> = {}): Plan => ({ id: "t", estado: "activo", fecha_inicio: "2026-03-02", fecha_fin: null, pausas: [], ...x });
 const pauta = (x: Partial<Pauta> = {}): Pauta => ({ id: "e", tratamiento_id: "t", dias_semana: [1, 3, 5], veces_dia: 2, desde: "2026-03-02", retirado_en: null, ...x });
@@ -59,4 +59,34 @@ test("valida el alta y el tratamiento", () => {
   expect(altaPaciente.safeParse({ ...alta, clave: "corta1" }).success).toBe(false);
   const r = tratamiento.safeParse({ paciente_id: crypto.randomUUID(), titulo: "x", fecha_inicio: "2026-02-02", fecha_fin: "2026-02-01", asignar: false, ejercicios: [] });
   expect(errores(r.error!)).toHaveProperty("ejercicios");
+});
+test("lee el marcado de los contenidos sin interpretar HTML", () => {
+  const b = bloques("Hola\n\n## Tipos\r\n- Uno\n- Dos\n> Ojo\n### Detalle\n<script>alert(1)</script>");
+  expect(b).toEqual([{ t: "texto", x: "Hola" }, { t: "titulo", x: "Tipos" }, { t: "lista", items: ["Uno", "Dos"] }, { t: "aviso", x: "Ojo" }, { t: "subtitulo", x: "Detalle" }, { t: "texto", x: "<script>alert(1)</script>" }]);
+  expect(apartados("Intro\n## A\nx\n## B").map((a) => a.titulo)).toEqual([null, "A", "B"]);
+  expect(cuestionario("> Consulta\n## Lejos\n- Borroso\n## Cerca\n- Dolor\n- Doble")).toEqual({ grupos: [{ titulo: "Lejos", opciones: ["Borroso"] }, { titulo: "Cerca", opciones: ["Dolor", "Doble"] }], orientacion: "Consulta", total: 3 });
+});
+test("busca sin acentos y muestra dónde aparece", () => {
+  expect(coincide("Ambliopía u ojo vago", "OJO ambliopia")).toBe(true);
+  expect(coincide("Ambliopía", "estrabismo")).toBe(false);
+  expect(fragmento(`${"a ".repeat(60)}La visión binocular mejora. ${"b ".repeat(90)}`, "vision")).toMatch(/^…a.*visión binocular.*…$/);
+  expect(aSlug("¿Qué es la miopía?")).toBe("que-es-la-miopia");
+});
+test("valida contenidos, contacto y citas", () => {
+  const c = { seccion: "blog", titulo: "x", resumen: "", cuerpo: "", imagen: "", orden: "10", publicado: true };
+  expect(contenido.parse(c)).toMatchObject({ imagen: null, orden: 10 });
+  expect(contenido.safeParse({ ...c, imagen: "../../etc/passwd" }).success).toBe(false);
+  expect(contenido.safeParse({ ...c, seccion: "cuestionarios" }).success).toBe(false);
+  expect(contenido.safeParse({ ...c, seccion: "cuestionarios", cuerpo: "- a\n- a" }).success).toBe(false);
+  const d = { direccion: "Calle 1", telefono: "951 00 00 00", movil: "", correo: "a@b.es", web: "", facebook: "", instagram: "", mapa: "" };
+  expect(datosClinica.parse(d).movil).toBeNull();
+  expect(datosClinica.safeParse({ ...d, web: "javascript:alert(1)" }).success).toBe(false);
+  expect(peticionCita.safeParse({ motivo: "examen", franja: "tarde", telefono: "600", comentario: "" }).success).toBe(false);
+  expect(enlaceTelefono("+34 951 35 19 64")).toBe("tel:+34951351964");
+});
+test("la hora de una cita es la de la clínica, en verano y en invierno", () => {
+  expect(momentoClinica("2026-07-01T10:30")?.toISOString()).toBe("2026-07-01T08:30:00.000Z");
+  expect(momentoClinica("2026-12-28T10:30")?.toISOString()).toBe("2026-12-28T09:30:00.000Z");
+  expect(momentoClinica("2026-03-29T03:15")?.toISOString()).toBe("2026-03-29T01:15:00.000Z");
+  expect(momentoClinica("mañana")).toBeNull();
 });

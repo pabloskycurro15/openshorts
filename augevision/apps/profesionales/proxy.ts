@@ -2,7 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { createServerClient } from "@supabase/ssr";
 import { entorno, OPCIONES_COOKIE } from "@/lib/entorno";
 
-const PUBLICAS = ["/acceso", "/recuperar", "/invitacion"];
+const PUBLICAS = ["/bienvenida", "/acceso", "/recuperar", "/invitacion"];
 
 // Aquí solo se renueva la sesión y se redirige por comodidad. La autorización real
 // está en lib/sesion.ts y, por debajo, en las políticas de la base de datos.
@@ -38,7 +38,7 @@ export async function proxy(req: NextRequest) {
   const { data } = await supabase.auth.getClaims();
   const ruta = req.nextUrl.pathname;
   if (!data?.claims && req.method === "GET" && !PUBLICAS.some((p) => ruta.startsWith(p))) {
-    const destino = NextResponse.redirect(new URL("/acceso", req.url));
+    const destino = NextResponse.redirect(new URL(ruta === "/" ? "/bienvenida" : "/acceso", req.url));
     res.cookies.getAll().forEach((c) => destino.cookies.set(c));
     return destino;
   }

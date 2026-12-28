@@ -3,7 +3,7 @@ import { useState } from "react";
 import { Pressable, View } from "react-native";
 import { altaPaciente, color, errores, VERSION_PRIVACIDAD } from "@augevision/core";
 import { supabase } from "@/lib/supabase";
-import { Aviso, Boton, Campo, CampoCodigo, Icono, Pantalla, T } from "@/ui/base";
+import { Aviso, Boton, Campo, CampoClave, CampoCodigo, Icono, Pantalla, T } from "@/ui/base";
 
 function Opcion({ marcada, onPress, children, radio }: { marcada: boolean; onPress: () => void; children: string; radio?: boolean }) {
   return (
@@ -43,17 +43,17 @@ export default function Registro() {
     setAviso("Si el correo es correcto, recibirás otro código.");
   }
   if (paso === "codigo") return (
-    <Pantalla arriba={false}><T t="titulo">Revisa tu correo</T><T>Hemos enviado un código a {v.correo.trim()}. Si ya tenías cuenta con ese correo, no llegará ninguno: entra con tu contraseña.</T>
+    <Pantalla blanco arriba={false}><T t="titulo">Revisa tu correo</T><T>Hemos enviado un código a {v.correo.trim()}. Si ya tenías cuenta con ese correo, no llegará ninguno: entra con tu contraseña.</T>
       <CampoCodigo valor={codigo} cambiar={setCodigo} /><Aviso>{aviso}</Aviso>
       <Boton onPress={verificar} ocupado={espera} desactivado={codigo.length !== 6}>Verificar</Boton><Boton tipo="suave" onPress={reenviar}>Enviar otro código</Boton></Pantalla>
   );
   return (
-    <Pantalla arriba={false}>
+    <Pantalla blanco arriba={false}>
       <T t="titulo">Crea tu cuenta</T>
       <Campo etiqueta="Nombre" value={v.nombre} onChangeText={(nombre) => poner({ nombre })} autoComplete="given-name" textContentType="givenName" maxLength={80} error={err.nombre} />
       <Campo etiqueta="Apellidos" value={v.apellidos} onChangeText={(apellidos) => poner({ apellidos })} autoComplete="family-name" textContentType="familyName" maxLength={120} error={err.apellidos} />
       <Campo etiqueta="Correo electrónico" value={v.correo} onChangeText={(correo) => poner({ correo })} keyboardType="email-address" autoCapitalize="none" autoCorrect={false} autoComplete="email" textContentType="username" error={err.correo} />
-      <Campo etiqueta="Contraseña" value={v.clave} onChangeText={(clave) => poner({ clave })} secureTextEntry autoCapitalize="none" autoComplete="new-password" textContentType="newPassword" error={err.clave} ayuda="Al menos 12 caracteres, con letras y números." />
+      <CampoClave value={v.clave} onChangeText={(clave) => poner({ clave })} autoComplete="new-password" textContentType="newPassword" error={err.clave} ayuda="Al menos 12 caracteres, con letras y números." />
       <View accessibilityRole="radiogroup"><T t="fuerte">¿Quién crea la cuenta?</T>
         <Opcion radio marcada={v.titular === "adulto"} onPress={() => poner({ titular: "adulto" })}>Es para mí y soy mayor de 18 años</Opcion>
         <Opcion radio marcada={v.titular === "representante"} onPress={() => poner({ titular: "representante" })}>Es para un menor o persona a mi cargo</Opcion>

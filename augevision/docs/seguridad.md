@@ -3,8 +3,8 @@
 Este documento no declara el sistema seguro. Recoge controles, la prueba de cada uno y los huecos.
 Las pruebas son del propio equipo de desarrollo y en local; **no sustituyen a la auditoría independiente**.
 
-Última ejecución completa (28-12-2026, base de datos recreada desde cero): 55 pruebas de seguridad, 11 recorridos de la PWA,
-13 de la app en su versión web y la prueba de restauración, sin fallos. La app también compila para iOS y Android, pero no se ha ejecutado en ellos.
+Última ejecución completa (28-12-2026, base de datos recreada desde cero): 68 pruebas de seguridad, 19 recorridos de la PWA,
+16 de la app en su versión web y la prueba de restauración, sin fallos. La app también compila para iOS y Android, pero no se ha ejecutado en ellos.
 
 ## Cómo se protege un dato clínico
 
@@ -19,6 +19,8 @@ Las pruebas son del propio equipo de desarrollo y en local; **no sustituyen a la
 | Área | Control | Prueba automática |
 |---|---|---|
 | Control de acceso | RLS en todas las tablas; paciente aislado; profesional limitado a quien atiende | `aislamiento.test.mjs` |
+| Cuestionarios y citas | Cada paciente ve y crea solo lo suyo; un cuestionario solo admite signos que existan y con límite diario; una sola petición pendiente; solo el equipo confirma | `clinica.test.mjs`, ambos `e2e` |
+| Contenidos | Solo administración los cambia; los borradores no llegan al paciente; texto sin HTML y enlaces solo `https` | `clinica.test.mjs`, `e2e-profesionales` |
 | Autenticación | Contraseña de 12+, correo verificado, TOTP obligatorio para el equipo | `cuentas.test.mjs`, `e2e-profesionales` |
 | Fuerza bruta | 5 fallos en 15 min bloquean contraseña o segundo factor | `cuentas.test.mjs` |
 | Enumeración | Registro, acceso y bloqueo devuelven la misma respuesta exista o no la cuenta (el tiempo de respuesta sí difiere: ver huecos) | `cuentas.test.mjs` |

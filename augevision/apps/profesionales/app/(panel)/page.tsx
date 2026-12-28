@@ -9,12 +9,13 @@ export default async function Inicio() {
   const contar = { count: "exact" as const, head: true };
   const ahora = new Date();
   const hace7 = new Date(ahora.getTime() - 7 * 864e5).toISOString();
-  const [total, activos, videos, nuevos, numNuevos, seg, actividad] = await Promise.all([
+  const [total, activos, videos, nuevos, numNuevos, seg, actividad, citas] = await Promise.all([
     bd.from("pacientes").select("id", contar), bd.from("tratamientos").select("id", contar).eq("estado", "activo"),
     bd.from("videos").select("id", contar).eq("estado", "listo"),
     bd.from("resumen_pacientes").select("*").order("creado_en", { ascending: false }).limit(5),
     bd.from("pacientes").select("id", contar).gte("creado_en", hace7), seguimiento(7),
     bd.from("realizaciones").select("id, completado_en, fecha, ejercicios(titulo), paciente_id").order("completado_en", { ascending: false }).limit(7),
+    bd.from("solicitudes_cita").select("id", contar).eq("estado", "pendiente"),
   ]);
   const enPlan = [...seg.values()].filter((s) => s.planes.some((p) => p.estado === "activo") && s.cumplimiento !== null);
   const media = enPlan.length ? Math.round(enPlan.reduce((a, s) => a + s.cumplimiento!, 0) / enPlan.length) : null;
@@ -39,6 +40,7 @@ export default async function Inicio() {
           {media !== null && <text x="260" y="284" textAnchor="middle" className="iris-cifra">{media}%</text>}
         </Iris>
       </section>
+      {!!citas.count && <section className="hoja llamada"><div><h2>{citas.count === 1 ? "Hay una petición de cita" : `Hay ${citas.count} peticiones de cita`} por responder</h2><p>El paciente verá la respuesta en su app.</p></div><Link className="boton" href="/citas">Ver peticiones</Link></section>}
       <div className="columnas">
         <section className="hoja">
           <h2>Necesitan atención</h2>

@@ -33,6 +33,20 @@ export type Database = {
                   Relationships: [
                     
                   ]
+                },"clinica": {
+                  Row: {
+                    "actualizado_en": string,"correo": string,"direccion": string,"facebook": string | null,"id": number,"instagram": string | null,"mapa": string | null,"movil": string | null,"telefono": string,"web": string | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "actualizado_en"?: string,"correo": string,"direccion": string,"facebook"?: string | null,"id"?: number,"instagram"?: string | null,"mapa"?: string | null,"movil"?: string | null,"telefono": string,"web"?: string | null
+                  }
+                  Update: {
+                    "actualizado_en"?: string,"correo"?: string,"direccion"?: string,"facebook"?: string | null,"id"?: number,"instagram"?: string | null,"mapa"?: string | null,"movil"?: string | null,"telefono"?: string,"web"?: string | null
+                  }
+                  Relationships: [
+                    
+                  ]
                 },"consentimientos": {
                   Row: {
                     "aceptado_en": string,"id": number,"paciente_id": string,"retirado_en": string | null,"tipo": Database["public"]['Enums']["tipo_consentimiento"],"valor": string | null,"version": string
@@ -53,6 +67,64 @@ isOneToOne: false
       referencedColumns: ["id"]
     },{
       foreignKeyName: "consentimientos_paciente_id_fkey"
+      columns: ["paciente_id"]
+isOneToOne: false
+      referencedRelation: "resumen_pacientes"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"contenidos": {
+                  Row: {
+                    "actualizado_en": string,"actualizado_por": string | null,"creado_en": string,"cuerpo": string,"id": string,"imagen": string | null,"orden": number,"publicado": boolean,"resumen": string,"seccion": Database["public"]['Enums']["seccion_contenido"],"slug": string,"titulo": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "actualizado_en"?: string,"actualizado_por"?: string | null,"creado_en"?: string,"cuerpo"?: string,"id"?: string,"imagen"?: string | null,"orden"?: number,"publicado"?: boolean,"resumen"?: string,"seccion": Database["public"]['Enums']["seccion_contenido"],"slug": string,"titulo": string
+                  }
+                  Update: {
+                    "actualizado_en"?: string,"actualizado_por"?: string | null,"creado_en"?: string,"cuerpo"?: string,"id"?: string,"imagen"?: string | null,"orden"?: number,"publicado"?: boolean,"resumen"?: string,"seccion"?: Database["public"]['Enums']["seccion_contenido"],"slug"?: string,"titulo"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "contenidos_actualizado_por_fkey"
+      columns: ["actualizado_por"]
+isOneToOne: false
+      referencedRelation: "personal"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"cuestionarios": {
+                  Row: {
+                    "contenido_id": string | null,"creado_en": string,"creado_por": string | null,"id": string,"marcados": (string)[],"origen": string,"paciente_id": string,"titulo": string,"total": number
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "contenido_id"?: string | null,"creado_en"?: string,"creado_por"?: string | null,"id"?: string,"marcados": (string)[],"origen": string,"paciente_id": string,"titulo": string,"total": number
+                  }
+                  Update: {
+                    "contenido_id"?: string | null,"creado_en"?: string,"creado_por"?: string | null,"id"?: string,"marcados"?: (string)[],"origen"?: string,"paciente_id"?: string,"titulo"?: string,"total"?: number
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "cuestionarios_contenido_id_fkey"
+      columns: ["contenido_id"]
+isOneToOne: false
+      referencedRelation: "contenidos"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "cuestionarios_creado_por_fkey"
+      columns: ["creado_por"]
+isOneToOne: false
+      referencedRelation: "personal"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "cuestionarios_paciente_id_fkey"
+      columns: ["paciente_id"]
+isOneToOne: false
+      referencedRelation: "pacientes"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "cuestionarios_paciente_id_fkey"
       columns: ["paciente_id"]
 isOneToOne: false
       referencedRelation: "resumen_pacientes"
@@ -205,6 +277,38 @@ isOneToOne: false
       referencedColumns: ["id","paciente_id"]
     }
                   ]
+                },"solicitudes_cita": {
+                  Row: {
+                    "cita_en": string | null,"comentario": string,"creada_en": string,"estado": Database["public"]['Enums']["estado_cita"],"franja": string,"id": string,"motivo": string,"paciente_id": string,"respuesta": string,"resuelta_en": string | null,"resuelta_por": string | null,"telefono": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "cita_en"?: string | null,"comentario"?: string,"creada_en"?: string,"estado"?: Database["public"]['Enums']["estado_cita"],"franja": string,"id"?: string,"motivo": string,"paciente_id": string,"respuesta"?: string,"resuelta_en"?: string | null,"resuelta_por"?: string | null,"telefono": string
+                  }
+                  Update: {
+                    "cita_en"?: string | null,"comentario"?: string,"creada_en"?: string,"estado"?: Database["public"]['Enums']["estado_cita"],"franja"?: string,"id"?: string,"motivo"?: string,"paciente_id"?: string,"respuesta"?: string,"resuelta_en"?: string | null,"resuelta_por"?: string | null,"telefono"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "solicitudes_cita_paciente_id_fkey"
+      columns: ["paciente_id"]
+isOneToOne: false
+      referencedRelation: "pacientes"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "solicitudes_cita_paciente_id_fkey"
+      columns: ["paciente_id"]
+isOneToOne: false
+      referencedRelation: "resumen_pacientes"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "solicitudes_cita_resuelta_por_fkey"
+      columns: ["resuelta_por"]
+isOneToOne: false
+      referencedRelation: "personal"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"solicitudes_privacidad": {
                   Row: {
                     "creada_en": string,"detalle": string,"estado": Database["public"]['Enums']["estado_solicitud"],"id": string,"paciente_id": string,"respuesta": string | null,"resuelta_en": string | null,"resuelta_por": string | null,"tipo": Database["public"]['Enums']["tipo_solicitud"]
@@ -321,6 +425,9 @@ isOneToOne: false
 "anotar_consulta_ficha":
 { Args: { "p_paciente": string }; Returns: undefined
                            },
+"anular_cita":
+{ Args: { "p_id": string }; Returns: undefined
+                           },
 "anular_invitacion":
 { Args: { "p_id": string }; Returns: undefined
                            },
@@ -383,6 +490,9 @@ isOneToOne: false
 "pertenezco_al_equipo":
 { Args: Record<PropertyKey, never>; Returns: boolean
                            },
+"registrar_cuestionario":
+{ Args: { "p_contenido": string,"p_marcados": (string)[],"p_paciente"?: string }; Returns: string
+                           },
 "registrar_dispositivo":
 { Args: { "p_plataforma": string,"p_token": string }; Returns: undefined
                            },
@@ -411,6 +521,9 @@ isOneToOne: false
 "resolver_solicitud":
 { Args: { "p_estado": Database["public"]['Enums']["estado_solicitud"],"p_id": string,"p_respuesta": string }; Returns: undefined
                            },
+"responder_cita":
+{ Args: { "p_confirmar": boolean,"p_cuando"?: string,"p_id": string,"p_respuesta"?: string }; Returns: undefined
+                           },
 "revocar_sesiones":
 { Args: { "p_id": string }; Returns: undefined
                            },
@@ -421,7 +534,7 @@ isOneToOne: false
                            }
           }
           Enums: {
-            "estado_solicitud": "recibida"|"en_curso"|"resuelta"|"denegada","estado_tratamiento": "borrador"|"activo"|"pausado"|"finalizado","estado_video": "pendiente"|"listo"|"rechazado","rol_personal": "administrador"|"profesional","tipo_aviso": "tratamiento_nuevo"|"tratamiento_modificado","tipo_consentimiento": "privacidad"|"tratamiento_datos_salud"|"declaracion_titular","tipo_solicitud": "acceso"|"rectificacion"|"supresion"|"limitacion"|"portabilidad"|"oposicion"
+            "estado_cita": "pendiente"|"confirmada"|"descartada"|"anulada","estado_solicitud": "recibida"|"en_curso"|"resuelta"|"denegada","estado_tratamiento": "borrador"|"activo"|"pausado"|"finalizado","estado_video": "pendiente"|"listo"|"rechazado","rol_personal": "administrador"|"profesional","seccion_contenido": "optometria"|"problemas"|"tratamientos"|"cuestionarios"|"blog"|"preguntas"|"equipo"|"instalaciones","tipo_aviso": "tratamiento_nuevo"|"tratamiento_modificado","tipo_consentimiento": "privacidad"|"tratamiento_datos_salud"|"declaracion_titular","tipo_solicitud": "acceso"|"rectificacion"|"supresion"|"limitacion"|"portabilidad"|"oposicion"
           }
           CompositeTypes: {
             [_ in never]: never
@@ -537,7 +650,7 @@ export type CompositeTypes<
 export const Constants = {
   "public": {
           Enums: {
-            "estado_solicitud": ["recibida", "en_curso", "resuelta", "denegada"],"estado_tratamiento": ["borrador", "activo", "pausado", "finalizado"],"estado_video": ["pendiente", "listo", "rechazado"],"rol_personal": ["administrador", "profesional"],"tipo_aviso": ["tratamiento_nuevo", "tratamiento_modificado"],"tipo_consentimiento": ["privacidad", "tratamiento_datos_salud", "declaracion_titular"],"tipo_solicitud": ["acceso", "rectificacion", "supresion", "limitacion", "portabilidad", "oposicion"]
+            "estado_cita": ["pendiente", "confirmada", "descartada", "anulada"],"estado_solicitud": ["recibida", "en_curso", "resuelta", "denegada"],"estado_tratamiento": ["borrador", "activo", "pausado", "finalizado"],"estado_video": ["pendiente", "listo", "rechazado"],"rol_personal": ["administrador", "profesional"],"seccion_contenido": ["optometria", "problemas", "tratamientos", "cuestionarios", "blog", "preguntas", "equipo", "instalaciones"],"tipo_aviso": ["tratamiento_nuevo", "tratamiento_modificado"],"tipo_consentimiento": ["privacidad", "tratamiento_datos_salud", "declaracion_titular"],"tipo_solicitud": ["acceso", "rectificacion", "supresion", "limitacion", "portabilidad", "oposicion"]
           }
         }
 } as const

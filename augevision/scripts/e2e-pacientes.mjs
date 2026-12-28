@@ -24,8 +24,8 @@ let ficha;
 
 try {
   await paso("sin sesión se ve la bienvenida, también al abrir una ruta interna", async () => {
-    await p.goto(URL); await ver("Tu terapia visual, en casa"); await foto("app-bienvenida");
-    await p.goto(`${URL}/perfil`); await ver("Tu terapia visual, en casa");
+    await p.goto(URL); await ver(/Tu terapia visual,\s*en casa/); await foto("app-bienvenida");
+    await p.goto(`${URL}/perfil`); await ver(/Tu terapia visual,\s*en casa/);
   });
   await paso("el registro valida, exige consentimiento y verifica el correo", async () => {
     await b("Crear mi cuenta").click(); await b("Crear cuenta").click();
@@ -72,6 +72,31 @@ try {
   await paso("el profesional ve lo realizado", async () => {
     const { data, error } = await pro.c.from("realizaciones").select("id").eq("paciente_id", ficha.id); assert.equal(error, null); assert.equal(data.length, 2);
   });
+  await paso("la clínica: apartados, búsqueda, preguntas y contacto; los borradores no llegan", async () => {
+    await pestana("Clínica"); await ver("Tu clínica"); await p.getByText("Cuestionarios", { exact: true }).waitFor(); await foto("app-clinica");
+    for (const [boton, titulo] of [["Optometría.", "Visión y vista"], ["Problemas y síntomas.", "Estrabismo"], ["Nuestros tratamientos.", "Fototerapia de luces"], ["Blog.", "Higiene visual"], ["Nuestro equipo.", "Sagrario Ortigosa"], ["Nuestras instalaciones.", "Sala acristalada"]]) {
+      await p.getByRole("button", { name: boton }).filter({ visible: true }).click(); await ver(titulo); assert.equal(await p.evaluate(() => document.documentElement.scrollWidth > innerWidth), false, titulo);
+      if (boton === "Nuestros tratamientos.") { await foto("app-tratamientos"); await b(/^Fototerapia de luces/).click(); await ver("Para qué se utiliza"); await foto("app-articulo"); await p.goBack(); }
+      if (boton === "Blog.") assert.equal(await p.getByText("corrige tu visión mientras duermes").count(), 0);
+      if (boton === "Nuestro equipo.") await foto("app-equipo");
+      await p.goBack(); await ver("Tu clínica");
+    }
+    await b(/^Preguntas frecuentes/).click(); await b("¿Qué es la miopía?").click(); await foto("app-preguntas"); await p.goBack();
+    await campo("Buscar").fill("ambliopia vago"); await ver(/resultados?$/); await b(/^Ambliopía/).waitFor(); await campo("Buscar").fill("");
+    await b(/^Dónde estamos/).click(); await ver("citas@augevision.es"); await foto("app-contacto"); await p.goBack();
+  });
+  await paso("responde un cuestionario y la clínica lo recibe", async () => {
+    await b(/^Cuestionarios de signos/).click(); await b(/^Después de un traumatismo/).click(); await p.getByRole("checkbox", { name: "Mareos" }).click(); await p.getByRole("checkbox", { name: "Visión doble" }).click(); await foto("app-cuestionario");
+    await b("Enviar 2 signos").click(); await ver("Has marcado 2 de 12 signos."); await foto("app-cuestionario-enviado");
+    const { data } = await pro.c.from("cuestionarios").select("marcados, origen").eq("paciente_id", ficha.id); assert.deepEqual(data, [{ marcados: ["Mareos", "Visión doble"], origen: "paciente" }]);
+  });
+  await paso("pide cita, la clínica responde y aparece en el inicio", async () => {
+    await b("Pedir cita").click(); await b("Enviar petición").click(); await ver("Elige un motivo"); await ver("Escribe un teléfono válido");
+    await p.getByRole("radio", { name: "Examen optométrico" }).click(); await p.getByRole("radio", { name: "Por la tarde" }).click(); await campo("Teléfono").fill("600 000 000"); await foto("app-pedir-cita");
+    await b("Enviar petición").click(); await ver("Cita pedida");
+    const [{ id }] = await sql("select id from solicitudes_cita where paciente_id = $1", [ficha.id]), { error } = await pro.c.rpc("responder_cita", { p_id: id, p_confirmar: true, p_cuando: new Date(Date.now() + 2 * 864e5).toISOString(), p_respuesta: "Trae tus gafas" }); assert.equal(error, null);
+    await b("Volver a la clínica").click(); await pestana("Inicio"); await p.evaluate(() => document.dispatchEvent(new Event("visibilitychange"))); await ver("Tu próxima cita"); await ver("Trae tus gafas"); await foto("app-cita");
+  });
   await paso("progreso, perfil y avisos", async () => {
     await pestana("Progreso"); await ver("Historial"); await pestana("Perfil"); await ver(ficha.numero); await foto("app-perfil");
     await b("Editar mis datos").click(); await campo("Nombre").fill("Irene María"); await b("Guardar").click(); await ver("Irene María Ejemplo Prueba");
@@ -84,7 +109,7 @@ try {
   await paso("cambia la contraseña, cierra sesión y la recupera con un código", async () => {
     await b("Cambiar contraseña").click(); await campo("Contraseña actual").fill("no-es-esta-123"); await campo("Contraseña nueva").fill("otra-clave-larga-77"); await b("Cambiar contraseña").click(); await ver("No es correcta");
     await campo("Contraseña actual").fill(CLAVE); await b("Cambiar contraseña").click(); await ver("Contraseña cambiada"); await p.goBack();
-    await b("Cerrar sesión").click(); await ver("Tu terapia visual, en casa"); await b("Ya tengo cuenta").click(); await foto("app-entrar");
+    await b("Cerrar sesión").click(); await ver(/Tu terapia visual,\s*en casa/); await b("Iniciar sesión").click(); await foto("app-entrar"); await campo("Contraseña").fill("visible-123"); await b("Mostrar contraseña").click(); assert.notEqual(await campo("Contraseña").getAttribute("type"), "password"); await b("Ocultar contraseña").click(); assert.equal(await campo("Contraseña").getAttribute("type"), "password");
     await campo("Correo electrónico").fill(correo); await campo("Contraseña").fill(CLAVE); await b("Entrar").click(); await ver("no son correctos");
     await b("He olvidado la contraseña").click(); await b("Enviar código").waitFor(); await campo("Correo electrónico").fill(correo); await b("Enviar código").click(); await campo("Código de 6 cifras").waitFor();
     await campo("Código de 6 cifras").fill(await codigoCorreo(correo, "contraseña")); await campo("Contraseña nueva").fill("tercera-clave-larga-88"); await b("Cambiar y entrar").click(); await ver("Hola, Irene María");
@@ -95,12 +120,12 @@ try {
     await pestana("Perfil"); await b("Cerrar sesión").click();
   });
   await paso("una cuenta del equipo no entra en la app de pacientes", async () => {
-    await b("Ya tengo cuenta").click(); await campo("Correo electrónico").fill(demo.diego.correo); await campo("Contraseña").fill(demo.clave); await b("Entrar").click(); await ver("área de profesionales");
+    await b("Iniciar sesión").click(); await campo("Correo electrónico").fill(demo.diego.correo); await campo("Contraseña").fill(demo.clave); await b("Entrar").click(); await ver("área de profesionales");
   });
   await paso("paciente con historial", async () => {
     await campo("Correo electrónico").fill(demo.paciente); await campo("Contraseña").fill(demo.clave); await b("Entrar").click(); await ver("Hola, Lucía"); await foto("app-inicio");
     await pestana("Progreso"); await ver("Historial"); await foto("app-progreso");
-    for (const w of [320, 768]) { await p.setViewportSize({ width: w, height: 700 }); for (const t of ["Inicio", "Ejercicios", "Progreso", "Perfil"]) { await pestana(t); assert.equal(await p.evaluate(() => document.documentElement.scrollWidth > innerWidth), false, `${t} ${w}`); } }
+    for (const w of [320, 768]) { await p.setViewportSize({ width: w, height: 700 }); for (const t of ["Inicio", "Ejercicios", "Progreso", "Clínica", "Perfil"]) { await pestana(t); assert.equal(await p.evaluate(() => document.documentElement.scrollWidth > innerWidth), false, `${t} ${w}`); } }
   });
   const graves = problemas.filter((x) => !/status of 4\d\d|ERR_FAILED/.test(x)); assert.deepEqual(graves, []); console.log("Sin errores de consola");
 } catch (e) { await foto("fallo").catch(() => {}); console.error(p.url(), problemas.slice(-5)); throw e; } finally { await nav.close(); servidor.close(); await bd.end(); }

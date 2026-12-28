@@ -2,7 +2,7 @@ import { useState } from "react";
 import { claveNueva } from "@augevision/core";
 import { useSesion } from "@/lib/sesion";
 import { supabase } from "@/lib/supabase";
-import { Aviso, Boton, Campo, Pantalla } from "@/ui/base";
+import { Aviso, Boton, CampoClave, Pantalla } from "@/ui/base";
 export default function CambiarClave() {
   const { datos } = useSesion();
   const [actual, setActual] = useState(""), [nueva, setNueva] = useState(""), [err, setErr] = useState<{ actual?: string; nueva?: string }>({}), [res, setRes] = useState<{ bien: boolean; t: string } | null>(null), [espera, setEspera] = useState(false);
@@ -17,5 +17,5 @@ export default function CambiarClave() {
     else { await supabase.auth.signOut({ scope: "others" }); setActual(""); setNueva(""); setRes({ bien: true, t: "Contraseña cambiada. Hemos cerrado tu sesión en otros dispositivos." }); }
     setEspera(false);
   }
-  return <Pantalla arriba={false}><Campo etiqueta="Contraseña actual" value={actual} onChangeText={setActual} secureTextEntry autoCapitalize="none" autoComplete="current-password" error={err.actual} /><Campo etiqueta="Contraseña nueva" value={nueva} onChangeText={setNueva} secureTextEntry autoCapitalize="none" autoComplete="new-password" ayuda="Al menos 12 caracteres, con letras y números." error={err.nueva} /><Aviso bien={res?.bien}>{res?.t}</Aviso><Boton onPress={cambiar} ocupado={espera} desactivado={!actual || !nueva}>Cambiar contraseña</Boton></Pantalla>;
+  return <Pantalla arriba={false}><CampoClave etiqueta="Contraseña actual" value={actual} onChangeText={setActual} autoComplete="current-password" error={err.actual} /><CampoClave etiqueta="Contraseña nueva" value={nueva} onChangeText={setNueva} autoComplete="new-password" ayuda="Al menos 12 caracteres, con letras y números." error={err.nueva} /><Aviso bien={res?.bien}>{res?.t}</Aviso><Boton onPress={cambiar} ocupado={espera} desactivado={!actual || !nueva}>Cambiar contraseña</Boton></Pantalla>;
 }

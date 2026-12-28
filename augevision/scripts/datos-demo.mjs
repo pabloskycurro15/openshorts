@@ -60,6 +60,13 @@ for (const [i, [, , plan, constancia, pro]] of GENTE.entries()) {
     }
   }
 }
+// Cuestionarios y citas ficticios
+const TEST = async (p, slug, n) => { const [{ id, cuerpo }] = await sql("select id, cuerpo from contenidos where seccion = 'cuestionarios' and slug = $1", [slug]); const o = cuerpo.split("\n").filter((l) => l.startsWith("- ")).map((l) => l.slice(2)); must(await p.c.rpc("registrar_cuestionario", { p_contenido: id, p_marcados: o.filter((_, i) => i % 2 === 0).slice(0, n) })); };
+await Promise.all([TEST(personas[0], "signos-visuales", 5), TEST(personas[1], "postura", 3), TEST(personas[7], "traumatismo", 4)]);
+const CITA = async (p, motivo, franja, comentario = "") => must(await p.c.from("solicitudes_cita").insert({ paciente_id: p.ficha.id, motivo, franja, telefono: "600 000 000", comentario }).select("id").single()).id;
+await CITA(personas[7], "examen", "tarde", "Me cuesta enfocar al leer en el ordenador."); await CITA(personas[8], "procesamiento", "manana");
+{ const id = await CITA(personas[0], "revision", "tarde"), d = new Date(Date.now() + 6 * 864e5); d.setUTCDate(d.getUTCDate() + (d.getUTCDay() === 0 ? 1 : d.getUTCDay() === 6 ? 2 : 0)); d.setUTCHours(16, 30, 0, 0);
+  must(await marta.c.rpc("responder_cita", { p_id: id, p_confirmar: true, p_cuando: d.toISOString(), p_respuesta: "Trae tus gafas de cerca." })); }
 must(await personas[5].c.from("solicitudes_privacidad").insert({ paciente_id: personas[5].ficha.id, tipo: "portabilidad", detalle: "Me gustaría recibir mi historial de ejercicios." }));
 await sql("update privado.avisos set enviado_en = now() where enviado_en is null");
 writeFileSync(".salida/demo.json", JSON.stringify({ clave: CLAVE, marta: { correo: marta.correo, secreto: marta.secreto }, diego: { correo: diego.correo, secreto: diego.secreto }, paciente: "lucia@ejemplo.test" }, null, 2));

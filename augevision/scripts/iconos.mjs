@@ -1,8 +1,19 @@
-// Genera los iconos PROVISIONALES a partir del iris. Sustituir por el icono oficial de la clínica.
+// Genera los iconos a partir del símbolo oficial (packages/core/marca/simbolo.png), sin alterarlo:
+// solo se centra y se escala sobre blanco. Repetir si se sustituye por el original vectorial.
 import sharp from "sharp";
-import { iris } from "../packages/core/src/iris.ts";
-const svg = (fondo, escala = 0.8) => { const l = 1024, m = (l * (1 - escala)) / 2; return Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${l} ${l}"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#17394A"/><stop offset=".5" stop-color="#34657F"/><stop offset="1" stop-color="#72246C"/></linearGradient></defs>${fondo ? `<rect width="${l}" height="${l}" fill="url(#g)"/>` : ""}<g transform="translate(${m} ${m})">${iris({ lado: l * escala, fibras: 96, pupila: 0.36, claro: "#CDE9F6", oscuro: "#EBC2E7" }).map((t) => `<path d="${t.d}" stroke="${t.color}" stroke-width="11" stroke-linecap="round" fill="none"/>`).join("")}</g></svg>`); };
-const png = (b, t, f, opaco) => { const s = sharp(b).resize(t, t); return (opaco ? s.flatten({ background: "#34657F" }) : s).png({ compressionLevel: 9 }).toFile(f); };
+const simbolo = "packages/core/marca/simbolo.png", logo = "packages/core/marca/logo.png", blanco = "#FFFFFF";
+const sobre = async (origen, lado, ancho, f, fondo = blanco) => {
+  const input = await sharp(origen).resize({ width: Math.round(lado * ancho), kernel: "lanczos3" }).toBuffer();
+  await sharp({ create: { width: lado, height: lado, channels: 4, background: fondo } }).composite([{ input }]).flatten({ background: blanco }).png({ compressionLevel: 9 }).toFile(f);
+};
+// Android exige que el icono de aviso sea una silueta blanca sobre transparente.
+const silueta = async (lado, f) => {
+  const { data, info } = await sharp(simbolo).resize({ width: Math.round(lado * 0.92) }).greyscale().negate().normalise().toColourspace("b-w").raw().toBuffer({ resolveWithObject: true });
+  const rgba = Buffer.alloc(info.width * info.height * 4, 255);
+  for (let i = 0; i < info.width * info.height; i++) rgba[i * 4 + 3] = data[i * info.channels];
+  const input = await sharp(rgba, { raw: { width: info.width, height: info.height, channels: 4 } }).png().toBuffer();
+  await sharp({ create: { width: lado, height: lado, channels: 4, background: { r: 0, g: 0, b: 0, alpha: 0 } } }).composite([{ input }]).png({ compressionLevel: 9 }).toFile(f);
+};
 const pro = "apps/profesionales/public/iconos/", pac = "apps/pacientes/assets/";
-await Promise.all([png(svg(true), 192, `${pro}icono-192.png`), png(svg(true), 512, `${pro}icono-512.png`), png(svg(true), 180, `${pro}apple-180.png`, true),
-  png(svg(true), 1024, `${pac}icono.png`, true), png(svg(false, 0.56), 1024, `${pac}icono-android.png`), png(svg(false, 1), 512, `${pac}arranque.png`), png(svg(false, 0.9), 96, `${pac}aviso.png`)]);
+await Promise.all([sobre(simbolo, 192, 0.74, `${pro}icono-192.png`), sobre(simbolo, 512, 0.74, `${pro}icono-512.png`), sobre(simbolo, 512, 0.6, `${pro}adaptable-512.png`), sobre(simbolo, 180, 0.74, `${pro}apple-180.png`),
+  sobre(simbolo, 1024, 0.72, `${pac}icono.png`), sobre(simbolo, 1024, 0.5, `${pac}icono-android.png`), sobre(logo, 800, 0.96, `${pac}arranque.png`), silueta(96, `${pac}aviso.png`)]);

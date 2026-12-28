@@ -15,7 +15,7 @@
     "android": {
       "package": "com.augevision.pacientes",
       "allowBackup": false,
-      "adaptiveIcon": { "foregroundImage": "./assets/icono-android.png", "backgroundColor": "#34657F" },
+      "adaptiveIcon": { "foregroundImage": "./assets/icono-android.png", "backgroundColor": "#FFFFFF" },
       "blockedPermissions": ["android.permission.RECORD_AUDIO", "android.permission.SYSTEM_ALERT_WINDOW", "android.permission.READ_EXTERNAL_STORAGE", "android.permission.WRITE_EXTERNAL_STORAGE"]
     },
     "web": { "output": "single", "bundler": "metro" },
@@ -24,7 +24,7 @@
       "expo-font",
       "expo-status-bar",
       ["expo-secure-store", { "configureAndroidBackup": true, "faceIDPermission": false }],
-      ["expo-splash-screen", { "backgroundColor": "#0F2733", "image": "./assets/arranque.png", "imageWidth": 180 }],
+      ["expo-splash-screen", { "backgroundColor": "#FFFFFF", "image": "./assets/arranque.png", "imageWidth": 240 }],
       ["expo-video", { "supportsBackgroundPlayback": false, "supportsPictureInPicture": false }],
       ["expo-notifications", { "icon": "./assets/aviso.png", "color": "#72246C", "defaultChannel": "plan" }],
       ["expo-build-properties", { "android": { "usesCleartextTraffic": false } }]

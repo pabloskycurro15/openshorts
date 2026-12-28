@@ -1,7 +1,7 @@
 import { useRef, useState } from "react";
 import { claveNueva, correo as esquema } from "@augevision/core";
 import { clienteAislado, supabase } from "@/lib/supabase";
-import { Aviso, Boton, Campo, CampoCodigo, Pantalla, T } from "@/ui/base";
+import { Aviso, Boton, Campo, CampoClave, CampoCodigo, Marca, Pantalla, T } from "@/ui/base";
 export default function Recuperar() {
   const [correo, setCorreo] = useState(""), [enviado, setEnviado] = useState(false), [codigo, setCodigo] = useState(""), [clave, setClave] = useState("");
   const [err, setErr] = useState<string>(), [aviso, setAviso] = useState<string | null>(null), [espera, setEspera] = useState(false);
@@ -25,10 +25,10 @@ export default function Recuperar() {
     if (r.error) setAviso("Contraseña cambiada. Vuelve atrás y entra con ella."); setEspera(false);
   }
   return (
-    <Pantalla arriba={false}><T t="titulo">Cambia tu contraseña</T>
+    <Pantalla blanco arriba={false}><Marca /><T t="titulo">Cambia tu contraseña</T>
       {!enviado ? <><T>Te enviaremos un código a tu correo.</T><Campo etiqueta="Correo electrónico" value={correo} onChangeText={setCorreo} keyboardType="email-address" autoCapitalize="none" autoCorrect={false} autoComplete="email" error={err} /><Boton onPress={pedir} ocupado={espera}>Enviar código</Boton></>
         : <><T>Si hay una cuenta con ese correo, ya tienes un código en {correo}.</T><CampoCodigo valor={codigo} cambiar={setCodigo} />
-          <Campo etiqueta="Contraseña nueva" value={clave} onChangeText={setClave} secureTextEntry autoCapitalize="none" autoComplete="new-password" textContentType="newPassword" ayuda="Al menos 12 caracteres, con letras y números." error={err} />
+          <CampoClave etiqueta="Contraseña nueva" value={clave} onChangeText={setClave} autoComplete="new-password" textContentType="newPassword" ayuda="Al menos 12 caracteres, con letras y números." error={err} />
           <Aviso>{aviso}</Aviso><Boton onPress={cambiar} ocupado={espera} desactivado={codigo.length !== 6 || !clave}>Cambiar y entrar</Boton></>}</Pantalla>
   );
 }

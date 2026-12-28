@@ -2,7 +2,7 @@ import { Tabs } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { color } from "@augevision/core";
 import { F, Icono } from "@/ui/base";
-const P = [["index", "Inicio", "inicio"], ["ejercicios", "Ejercicios", "ejercicios"], ["progreso", "Progreso", "progreso"], ["perfil", "Perfil", "perfil"]] as const;
+const P = [["index", "Inicio", "inicio"], ["ejercicios", "Ejercicios", "ejercicios"], ["progreso", "Progreso", "progreso"], ["clinica", "Clínica", "clinica"], ["perfil", "Perfil", "perfil"]] as const;
 export default function Pestanas() {
   const { bottom } = useSafeAreaInsets();
   return (

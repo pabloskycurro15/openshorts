@@ -67,3 +67,13 @@ export function fechaLegible(fecha: string, hoy = fechaClinica()): string {
   if (fecha === sumarDias(hoy, -1)) return "Ayer";
   return new Intl.DateTimeFormat("es-ES", { day: "numeric", month: "long", ...(fecha.slice(0, 4) !== hoy.slice(0, 4) && { year: "numeric" }), timeZone: "UTC" }).format(new Date(`${fecha}T12:00:00Z`));
 }
+
+/** Convierte la hora de pared de la clínica («2026-07-01T10:30») en un instante, con cambio de hora incluido. */
+export function momentoClinica(local: string): Date | null {
+  if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(local)) return null;
+  const pared = Date.parse(`${local}:00Z`);
+  if (Number.isNaN(pared)) return null;
+  const f = new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Madrid", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
+  const desfase = (t: number) => { const p = Object.fromEntries(f.formatToParts(t).map((x) => [x.type, x.value])); return Date.parse(`${p.year}-${p.month}-${p.day}T${p.hour}:${p.minute}:00Z`) - t; };
+  return new Date(pared - desfase(pared - desfase(pared)));
+}

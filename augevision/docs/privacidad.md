@@ -10,10 +10,12 @@ Borrador de trabajo. No es asesoramiento jurídico. **La clínica debe aprobar e
 | Tratamiento, ejercicios, indicaciones | Terapia (**dato de salud**) | Paciente, quien lo atiende y administración |
 | Observaciones internas | Trabajo clínico (**dato de salud**) | Quien lo atiende y administración |
 | Fecha y hora de cada ejercicio | Seguimiento (**dato de salud**) | Paciente, quien lo atiende y administración |
+| Respuestas a cuestionarios de signos | Orientar la evaluación (**dato de salud**) | Paciente, quien lo atiende y administración |
+| Peticiones de cita: motivo, franja, teléfono y comentario | Dar cita (**el motivo y el comentario pueden ser dato de salud**) | Paciente y todo el equipo |
 | Identificador push del móvil | Avisar de cambios | Solo el sistema |
 | Auditoría | Responsabilidad proactiva | Administración |
 
-No se recogen teléfono, dirección, fecha de nacimiento, ubicación ni analítica de uso.
+El teléfono solo se recoge al pedir una cita. No se recogen dirección, fecha de nacimiento, ubicación ni analítica de uso.
 
 ## Resuelto en el código
 
@@ -34,4 +36,5 @@ La respuesta a una solicitud de acceso o portabilidad se prepara a mano: **no ha
 5. **Delegado de protección de datos** y registro de actividades.
 6. **Encargados** (art. 28): contrato con Supabase, alojamiento de la PWA, correo, Expo, Apple y Google. Revisar región (UE) y transferencias internacionales.
 7. **Textos**: `apps/pacientes/src/app/aviso-privacidad.tsx` está en borrador y la app lo avisa. Al aprobarlo, cambiar `VERSION_PRIVACIDAD` en `packages/core/src/esquemas.ts`.
-8. **Quién ve qué**: ¿es correcto que administración vea lo clínico?
+8. **Quién ve qué**: ¿es correcto que administración vea lo clínico? ¿Y que todo el equipo vea el motivo y el comentario de cada petición de cita?
+9. **Imagen del equipo**: consentimiento para usar nombres, currículos y fotografías en la app, y qué hacer cuando alguien deje la clínica.

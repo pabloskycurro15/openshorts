@@ -9,6 +9,7 @@ import { puedePreguntar, registrarMovil } from "@/lib/avisos";
 import { useHoy, useSesion } from "@/lib/sesion";
 import { Aparecer } from "@/ui/aparecer";
 import { Aviso, Boton, FONDO_OSCURO, Hoja, Iris, T } from "@/ui/base";
+import { TarjetaCita } from "@/ui/cita";
 import { FilaEjercicio } from "@/ui/ejercicio";
 
 export default function Inicio() {
@@ -34,6 +35,7 @@ export default function Inicio() {
       </LinearGradient>
       <View style={{ padding: 20, gap: 24, width: "100%", maxWidth: 640, alignSelf: "center" }}>
         {fallo && <Aviso>Sin conexión. Estás viendo la última información cargada.</Aviso>}
+        <TarjetaCita citas={datos.citas} soloSiHay />
         {preguntar && <Hoja><T t="seccion">Entérate cuando cambie tu plan</T><T>Te avisaremos solo si la clínica te asigna o modifica ejercicios.</T><Boton tipo="suave" onPress={() => void registrarMovil(true).finally(() => setPreguntar(false))}>Activar avisos</Boton></Hoja>}
         {!!vigentes.filter((e) => e.total).length && <View style={{ gap: 12 }}><T t="seccion">Para hoy</T>{[...pendientes, ...vigentes.filter((e) => e.situacion === "hecho")].map((e, i) => <Aparecer key={e.id} orden={i}><FilaEjercicio e={e} /></Aparecer>)}</View>}
         {!activos.length && !pausados.length && <Hoja><T t="seccion">Todavía no tienes ejercicios</T><T>La clínica ya puede ver tu cuenta. Dales tu número de paciente si te lo piden: {datos.paciente!.numero}.</T></Hoja>}

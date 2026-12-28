@@ -1,3 +1,5 @@
+"use client";
+// Se dibuja en el cliente y en el servidor con la misma semilla: así viajan cuatro números y no cientos de trazos.
 import { iris, type OpcionesIris } from "@augevision/core";
 
 export function Iris({ clase, etiqueta, children, ...o }: Partial<OpcionesIris> & { clase?: string; etiqueta?: string; children?: React.ReactNode }) {

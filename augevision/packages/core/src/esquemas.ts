@@ -1,6 +1,9 @@
 import { z } from "zod";
 
-export const VERSION_PRIVACIDAD = "borrador-2026-12";
+// Sin compilación en caliente: usaría `new Function`, que la CSP de la PWA prohíbe.
+z.config({ jitless: true });
+
+export const VERSION_PRIVACIDAD = "borrador-2026-12-2";
 const texto = (max: number, falta: string) => z.string().trim().min(1, falta).max(max, `Máximo ${max} caracteres`);
 const libre = (max: number) => z.string().trim().max(max, `Máximo ${max} caracteres`).default("");
 const fecha = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Elige una fecha");

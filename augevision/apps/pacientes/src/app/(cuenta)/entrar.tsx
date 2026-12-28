@@ -1,7 +1,7 @@
 import { useRouter } from "expo-router";
 import { useState } from "react";
 import { clienteAislado, supabase } from "@/lib/supabase";
-import { Aviso, Boton, Campo, Pantalla, T } from "@/ui/base";
+import { Aviso, Boton, Campo, CampoClave, Marca, Pantalla, T } from "@/ui/base";
 export default function Entrar() {
   const router = useRouter();
   const [correo, setCorreo] = useState(""), [clave, setClave] = useState(""), [aviso, setAviso] = useState<string | null>(null), [espera, setEspera] = useState(false);
@@ -18,9 +18,9 @@ export default function Entrar() {
     setEspera(false);
   }
   return (
-    <Pantalla arriba={false}><T t="titulo">Hola de nuevo</T>
+    <Pantalla blanco arriba={false}><Marca ancho={200} /><T t="titulo">Hola de nuevo</T>
       <Campo etiqueta="Correo electrónico" value={correo} onChangeText={setCorreo} keyboardType="email-address" autoCapitalize="none" autoCorrect={false} autoComplete="email" textContentType="username" />
-      <Campo etiqueta="Contraseña" value={clave} onChangeText={setClave} secureTextEntry autoCapitalize="none" autoComplete="current-password" textContentType="password" onSubmitEditing={entrar} />
+      <CampoClave value={clave} onChangeText={setClave} autoComplete="current-password" textContentType="password" onSubmitEditing={entrar} />
       <Aviso>{aviso}</Aviso><Boton onPress={entrar} ocupado={espera} desactivado={!correo || !clave}>Entrar</Boton><Boton tipo="suave" onPress={() => router.push("/recuperar")}>He olvidado la contraseña</Boton></Pantalla>
   );
 }

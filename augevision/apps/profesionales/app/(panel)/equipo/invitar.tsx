@@ -1,6 +1,6 @@
 "use client";
 import { useActionState, useState } from "react";
-import { Aviso, Campo, Enviar } from "@/components/formulario";
+import { Aviso, Campo, Confirmar, Enviar } from "@/components/formulario";
 import type { Estado } from "@/lib/resultado";
 type A = (e: Estado & { enlace?: string }, f: FormData) => Promise<Estado & { enlace?: string }>;
 function Enlace({ url }: { url: string }) {
@@ -21,6 +21,6 @@ export function Invitar({ accion }: { accion: A }) {
 }
 export function ConEnlace({ accion, id, nombre, activo }: { accion: A; id: string; nombre: string; activo: boolean }) {
   const [e, enviar] = useActionState(accion, {});
-  return <form action={enviar} className="en-linea" onSubmit={(x) => { if (!window.confirm(`${nombre} tendrá que volver a configurar su segundo factor con una invitación nueva. ¿Continuar?`)) x.preventDefault(); }}><input type="hidden" name="id" value={id} />
-    <Enviar clase="boton suave">{activo ? "Reiniciar acceso" : "Volver a dar acceso"}</Enviar><Aviso estado={e} />{e.enlace && <Enlace url={e.enlace} />}</form>;
+  return <form action={enviar} className="en-linea"><input type="hidden" name="id" value={id} />
+    <Confirmar clase="boton suave" texto={`${nombre} tendrá que volver a configurar su segundo factor con una invitación nueva. ¿Continuar?`}>{activo ? "Reiniciar acceso" : "Volver a dar acceso"}</Confirmar><Aviso estado={e} />{e.enlace && <Enlace url={e.enlace} />}</form>;
 }

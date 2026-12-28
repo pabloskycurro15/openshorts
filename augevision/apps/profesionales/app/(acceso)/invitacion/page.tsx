@@ -1,7 +1,8 @@
 "use client";
 /* eslint-disable @next/next/no-img-element */
 import { useActionState, useEffect, useState } from "react";
-import { Aviso, Campo, Enviar } from "@/components/formulario";
+import { Aviso, Campo, CampoClave, conservar, Enviar } from "@/components/formulario";
+import { Marca } from "@/components/marca";
 import type { Estado } from "@/lib/resultado";
 import { invitacionAceptar, invitacionCorreo, invitacionCuenta, invitacionEntrar, nuevoFactor } from "../acciones";
 
@@ -32,29 +33,29 @@ export default function Invitacion() {
   const campoCorreo = <Campo etiqueta="Correo al que llegó la invitación" name="correo" type="email" autoComplete="username" value={correo} onChange={(e) => setCorreo(e.target.value)} error={e1.errores?.correo} />;
 
   if (token === null) return null;
-  if (!token) return <><h1>Falta la invitación</h1><p>Abre el enlace completo que te ha enviado administración.</p></>;
+  if (!token) return <><Marca /><h1>Falta la invitación</h1><p>Abre el enlace completo que te ha enviado administración.</p></>;
   if (paso === "cuenta") return (
-    <><h1>Únete al equipo</h1>
-      <form action={crear} noValidate>
+    <><Marca /><h1>Únete al equipo</h1>
+      <form action={crear} onReset={conservar} noValidate>
         <div className="dos"><Campo etiqueta="Nombre" name="nombre" autoComplete="given-name" error={e1.errores?.nombre} /><Campo etiqueta="Apellidos" name="apellidos" autoComplete="family-name" error={e1.errores?.apellidos} /></div>
         {campoCorreo}
-        <Campo etiqueta="Contraseña" name="clave" type="password" autoComplete="new-password" ayuda="Al menos 12 caracteres, con letras y números." error={e1.errores?.clave} />
+        <CampoClave name="clave" autoComplete="new-password" ayuda="Al menos 12 caracteres, con letras y números." error={e1.errores?.clave} />
         <Aviso estado={e1} /><Enviar>Continuar</Enviar>
       </form>
       <button className="enlace" onClick={() => setPaso("entrar")}>Ya tenía cuenta en el equipo</button></>
   );
   if (paso === "entrar") return (
-    <><h1>Recupera tu acceso</h1>
-      <form action={entrar} noValidate>{campoCorreo}<Campo etiqueta="Contraseña" name="clave" type="password" autoComplete="current-password" /><Aviso estado={e2} /><Enviar>Continuar</Enviar></form></>
+    <><Marca /><h1>Recupera tu acceso</h1>
+      <form action={entrar} noValidate>{campoCorreo}<CampoClave name="clave" autoComplete="current-password" /><Aviso estado={e2} /><Enviar>Continuar</Enviar></form></>
   );
   if (paso === "correo") return (
-    <><h1>Verifica tu correo</h1><p>Hemos enviado un código a {correo}.</p>
+    <><Marca /><h1>Verifica tu correo</h1><p>Hemos enviado un código a {correo}.</p>
       <form action={verificar} noValidate><input type="hidden" name="correo" value={correo} />
         <Campo etiqueta="Código de 6 cifras" name="codigo" className="codigo" inputMode="numeric" autoComplete="one-time-code" maxLength={6} error={e3.errores?.codigo} />
         <Aviso estado={e3} /><Enviar>Verificar</Enviar></form></>
   );
   return (
-    <><h1>Activa el segundo factor</h1>
+    <><Marca /><h1>Activa el segundo factor</h1>
       {!factor ? <p className="aviso" role="alert">No se ha podido preparar. Recarga el enlace de la invitación.</p> : <>
         <p>Escanea el código con Google Authenticator, 1Password o similar. Lo necesitarás cada vez que entres.</p>
         <img className="qr" src={factor.qr} alt="Código QR para la aplicación de autenticación" width={184} height={184} />
