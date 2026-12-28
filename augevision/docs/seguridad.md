@@ -43,6 +43,11 @@ Las pruebas son del propio equipo de desarrollo y en local; **no sustituyen a la
 | Privacidad | Sin analítica, publicidad ni rastreadores |
 | Resistencia | Sin detección de root/jailbreak ni ofuscación específica: decisión pendiente según el análisis de riesgos |
 
+## Carga
+
+Medida en local el 28-12-2026, con 2.000 pacientes ficticios y 336.000 ejercicios registrados. 500 personas a la vez, cada una abriendo su inicio (6 consultas) cada 10 s y marcando ejercicios: unas 310 peticiones por segundo, sin fallos, con el 95 % de las pantallas en 10 ms; igual con la base limitada a 1 CPU y 512 MB. El panel de administración tarda 1,4 s con ese volumen.
+No incluye internet, vídeo, 500 inicios de sesión simultáneos ni el servidor de producción: hay que repetirla allí.
+
 ## Huecos conocidos
 
 - **Antivirus**: se comprueba que el archivo es un vídeo de verdad, pero no se analiza en busca de malware. Los sube solo el equipo.
@@ -56,4 +61,4 @@ Las pruebas son del propio equipo de desarrollo y en local; **no sustituyen a la
 
 ## Qué no se ha hecho
 
-Auditoría o pentest externo, pruebas en iOS y Android reales, envío push real, pruebas de carga, revisión de una configuración de producción (no existe todavía) y verificación completa requisito a requisito de ASVS y MASVS.
+Auditoría o pentest externo, pruebas en iOS y Android reales, envío push real, prueba de carga en el servidor de producción, revisión de una configuración de producción (no existe todavía) y verificación completa requisito a requisito de ASVS y MASVS.
