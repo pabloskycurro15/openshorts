@@ -21,7 +21,7 @@ Las pruebas son del propio equipo de desarrollo y en local; **no sustituyen a la
 | Control de acceso | RLS en todas las tablas; paciente aislado; profesional limitado a quien atiende | `aislamiento.test.mjs` |
 | Cuestionarios y citas | Cada paciente ve y crea solo lo suyo; un cuestionario solo admite signos que existan y con límite diario; una sola petición pendiente; solo el equipo confirma | `clinica.test.mjs`, ambos `e2e` |
 | Contenidos | Solo administración los cambia; los borradores no llegan al paciente; texto sin HTML y enlaces solo `https` | `clinica.test.mjs`, `e2e-profesionales` |
-| Autenticación | Contraseña de 12+, correo verificado, TOTP obligatorio para el equipo | `cuentas.test.mjs`, `e2e-profesionales` |
+| Autenticación | Contraseña de 8+ con letras y cifras, correo verificado, TOTP obligatorio para el equipo | `cuentas.test.mjs`, `e2e-profesionales` |
 | Fuerza bruta | 5 fallos en 15 min bloquean contraseña o segundo factor | `cuentas.test.mjs` |
 | Enumeración | Registro, acceso y bloqueo devuelven la misma respuesta exista o no la cuenta (el tiempo de respuesta sí difiere: ver huecos) | `cuentas.test.mjs` |
 | Sesiones | Revocación inmediata, 12 h máximo, cierre por inactividad, cookies `HttpOnly` y `SameSite=Lax` | `cuentas.test.mjs`, `e2e-profesionales` |

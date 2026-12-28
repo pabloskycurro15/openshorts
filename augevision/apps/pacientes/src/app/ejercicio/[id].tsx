@@ -33,7 +33,7 @@ function Video({ ruta }: { ruta: string }) {
   useEventListener(jugador, "timeUpdate", ({ currentTime }) => { if (currentTime > 1) posiciones.set(ruta, currentTime); });
   useEventListener(jugador, "playToEnd", () => { posiciones.delete(ruta); });
   return (
-    <View style={{ aspectRatio: 16 / 9, borderRadius: 22, overflow: "hidden", backgroundColor: color.noche }}>
+    <View style={{ aspectRatio: 16 / 9, borderRadius: 16, overflow: "hidden", backgroundColor: color.noche }}>
       <VideoView player={jugador} nativeControls contentFit="contain" fullscreenOptions={{ enable: true }} allowsPictureInPicture={false} accessibilityLabel="Vídeo del ejercicio" style={{ width: "100%", height: "100%" }} />
       {(!listo || fallo) && <View style={{ position: "absolute", inset: 0, alignItems: "center", justifyContent: "center", backgroundColor: color.noche, gap: 12, padding: 16 }}>{fallo ? <><T c="#fff">No se ha podido cargar el vídeo.</T><Boton tipo="claro" onPress={() => { reintentos.current = 0; void cargar(); }}>Reintentar</Boton></> : <ActivityIndicator color="#fff" />}</View>}
     </View>
@@ -59,8 +59,8 @@ export default function Ejercicio() {
   }
   const siguiente = hoy.vigentes.find((x) => x.situacion === "pendiente" && x.id !== e.id), pasos = e.instrucciones.split("\n").map((x) => x.trim()).filter(Boolean);
   if (recien) return (
-    <Pantalla arriba={false} contenido={{ alignItems: "stretch", paddingTop: 40 }}><Stack.Screen options={{ title: "" }} />
-      <View style={{ alignItems: "center", gap: 22 }}><Aparecer escala><Iris lado={260} fibras={190} pupila={0.42} progreso={hoy.total ? hoy.hecho / hoy.total : 1} claro={color.azul} oscuro={color.morado} apagado="#BACCD5"><T t="titulo">{hoy.hecho}/{hoy.total}</T></Iris></Aparecer>
+    <Pantalla arriba={false} contenido={{ alignItems: "stretch", paddingTop: 24 }}><Stack.Screen options={{ title: "" }} />
+      <View style={{ alignItems: "center", gap: 16 }}><Aparecer escala><Iris lado={176} fibras={150} pupila={0.42} progreso={hoy.total ? hoy.hecho / hoy.total : 1} claro={color.azul} oscuro={color.morado} apagado="#BACCD5"><T t="titulo">{hoy.hecho}/{hoy.total}</T></Iris></Aparecer>
         <T t="titulo" style={{ textAlign: "center" }} accessibilityLiveRegion="polite">{hoy.hecho >= hoy.total ? "Has terminado por hoy" : "Ejercicio completado"}</T><T style={{ textAlign: "center" }}>La clínica ya puede ver que lo has hecho.</T></View>
       {siguiente && <Boton onPress={() => router.replace({ pathname: "/ejercicio/[id]", params: { id: siguiente.id } })}>{`Siguiente: ${siguiente.titulo}`}</Boton>}<Boton tipo="suave" onPress={() => router.dismissTo("/")}>Ir al inicio</Boton></Pantalla>
   );
@@ -68,9 +68,9 @@ export default function Ejercicio() {
     <Pantalla arriba={false}><Stack.Screen options={{ title: "" }} />
       {e.videos && e.plan.estado === "activo" && <Video key={e.id} ruta={e.videos.ruta} />}
       <View style={{ gap: 6 }}><T t="titulo">{e.titulo}</T>{!!e.descripcion && <T>{e.descripcion}</T>}</View>
-      <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 10 }}>{[[`${e.duracion_min}`, e.duracion_min === 1 ? "minuto" : "minutos"], [`${e.repeticiones}`, e.repeticiones === 1 ? "repetición" : "repeticiones"], [`${e.hecho}/${e.total}`, "hoy"]].map(([n, l]) => <Hoja key={l} style={{ flexGrow: 1, gap: 0, padding: 14 }}><T t="titulo" style={{ fontSize: 28 }}>{n}</T><T t="nota">{l}</T></Hoja>)}</View>
-      {!!e.indicaciones && <View style={{ backgroundColor: color.morado100, borderRadius: 22, padding: 20, gap: 6 }}><T t="fuerte" c={color.morado}>Indicación para ti</T><T>{e.indicaciones}</T></View>}
-      {!!pasos.length && <View style={{ gap: 14 }}><T t="seccion">Cómo se hace</T>{pasos.map((x, i) => <View key={i} style={{ flexDirection: "row", gap: 14 }}>{pasos.length > 1 && <View style={{ width: 32, height: 32, borderRadius: 16, backgroundColor: color.azul100, alignItems: "center", justifyContent: "center" }}><T t="fuerte" maxFontSizeMultiplier={1.2}>{i + 1}</T></View>}<T style={{ flex: 1, paddingTop: 3 }}>{x}</T></View>)}</View>}
+      <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>{[[`${e.duracion_min}`, e.duracion_min === 1 ? "minuto" : "minutos"], [`${e.repeticiones}`, e.repeticiones === 1 ? "repetición" : "repeticiones"], [`${e.hecho}/${e.total}`, "hoy"]].map(([n, l]) => <Hoja key={l} style={{ flexGrow: 1, gap: 0, paddingVertical: 10, paddingHorizontal: 12 }}><T t="titulo" style={{ fontSize: 21, lineHeight: 26 }}>{n}</T><T t="nota">{l}</T></Hoja>)}</View>
+      {!!e.indicaciones && <View style={{ backgroundColor: color.morado100, borderRadius: 18, padding: 16, gap: 4 }}><T t="fuerte" c={color.morado}>Indicación para ti</T><T>{e.indicaciones}</T></View>}
+      {!!pasos.length && <View style={{ gap: 10 }}><T t="seccion">Cómo se hace</T>{pasos.map((x, i) => <View key={i} style={{ flexDirection: "row", gap: 12 }}>{pasos.length > 1 && <View style={{ width: 28, height: 28, borderRadius: 14, backgroundColor: color.azul100, alignItems: "center", justifyContent: "center" }}><T t="fuerte" maxFontSizeMultiplier={1.2}>{i + 1}</T></View>}<T style={{ flex: 1, paddingTop: 3 }}>{x}</T></View>)}</View>}
       <T t="nota">{describirFrecuencia(e.dias_semana, e.veces_dia)}.</T><Aviso>{aviso}</Aviso>
       {e.situacion === "pendiente" ? <Boton onPress={completar} ocupado={espera}>{e.total > 1 ? `Completar sesión ${e.hecho + 1} de ${e.total}` : "Marcar como completado"}</Boton> : <Aviso bien>{e.situacion === "hecho" ? "Ya lo has completado hoy." : e.plan.estado === "pausado" ? "El tratamiento está en pausa." : "Hoy no toca este ejercicio."}</Aviso>}
     </Pantalla>

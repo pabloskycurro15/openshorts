@@ -9,6 +9,9 @@ if (!__DEV__ && !url.startsWith("https://") && Platform.OS !== "web") throw new 
 
 export const CLAVE_SESION = "sesion";
 export const supabase = createClient<Database>(url, clave, { auth: { storage: almacen, storageKey: CLAVE_SESION, autoRefreshToken: true, persistSession: true, detectSessionInUrl: false } });
+/** Mientras no haya un servicio de correo: ni códigos por correo ni recuperación de la contraseña. */
+export const SIN_CORREO = process.env.EXPO_PUBLIC_SIN_CORREO === "1";
+
 /** Cliente de usar y tirar: recuperar la contraseña no debe abrir sesión en la app. */
 export const clienteAislado = () => createClient<Database>(url, clave, { auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false, storageKey: "aislado" } });
 

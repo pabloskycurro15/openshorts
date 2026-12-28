@@ -3,7 +3,7 @@ import Link from "next/link";
 import { useActionState, useState } from "react";
 import { Aviso, Campo, CampoClave, Enviar } from "@/components/formulario";
 import { entrar } from "../acciones";
-export function Entrar() {
+export function Entrar({ sinCorreo }: { sinCorreo: boolean }) {
   const [e, accion] = useActionState(entrar, {}), [correo, setCorreo] = useState("");
   return (
     <form action={accion} noValidate>
@@ -11,7 +11,7 @@ export function Entrar() {
       <CampoClave name="clave" autoComplete="current-password" error={e.errores?.clave} />
       <Aviso estado={e} />
       <Enviar clase="boton grande" esperando="Comprobando…">Entrar</Enviar>
-      <Link href="/recuperar">He olvidado la contraseña</Link>
+      {!sinCorreo && <Link href="/recuperar">He olvidado la contraseña</Link>}
     </form>
   );
 }

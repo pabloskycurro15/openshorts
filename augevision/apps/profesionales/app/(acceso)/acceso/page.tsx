@@ -11,7 +11,7 @@ export default async function Pagina({ searchParams }: PageProps<"/acceso">) {
       <h1>Área de profesionales</h1>
       {clave === "cambiada" && <p className="aviso bien" role="status">Contraseña cambiada. Entra con la nueva.</p>}
       {motivo === "inactividad" && <p className="aviso bien" role="status">Hemos cerrado la sesión tras 15 minutos sin actividad.</p>}
-      <Entrar />
+      <Entrar sinCorreo={process.env.SIN_CORREO === "1"} />
     </>
   );
 }

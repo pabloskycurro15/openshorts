@@ -20,6 +20,7 @@ Ningún paciente real hasta completar los apartados 1 a 4.
 ## 3. Seguridad
 
 - [ ] Auditoría independiente de backend y PWA (ASVS 5.0) y de la app (MASVS), con hallazgos corregidos.
+- [ ] **Volver a activar el correo** si se probó sin él: «Confirm email» en Supabase y `SIN_CORREO`/`EXPO_PUBLIC_SIN_CORREO` vacías. Sin confirmarlo, cualquiera puede crear una cuenta con el correo de otra persona y nadie puede recuperar su contraseña.
 - [ ] Integrar CAPTCHA en registro, acceso y recuperación (**falta en el código**) y decidir si se contrata el plan Team de Supabase para el bloqueo por cuenta.
 - [ ] Decidir análisis antivirus de los vídeos.
 - [ ] Restauración probada con la configuración de producción.

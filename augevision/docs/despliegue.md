@@ -19,7 +19,7 @@ No reutilices cuentas, claves, bases de datos ni servidores de instalaciones ant
 | Ajuste | Producción |
 |---|---|
 | Confirmar correo | Sí |
-| Longitud mínima, letras y cifras | 12 |
+| Longitud mínima, letras y cifras | 8 |
 | Contraseñas filtradas | Rechazar (plan Pro) |
 | Duración del token | 900 s |
 | Código OTP | 6 cifras, 900 s |

@@ -29,7 +29,7 @@ try {
   });
   await paso("el registro valida, exige consentimiento y verifica el correo", async () => {
     await b("Crear mi cuenta").click(); await b("Crear cuenta").click();
-    await ver("Al menos 12 caracteres"); await foto("app-registro");
+    await ver("Al menos 8 caracteres"); await foto("app-registro");
     assert.equal((await sql("select 1 from auth.users where email = $1", [correo])).length, 0);
     await campo("Nombre").fill("Irene"); await campo("Apellidos").fill("Ejemplo Prueba"); await campo("Correo electrónico").fill(correo); await campo("Contraseña").fill(CLAVE);
     await p.getByRole("radio", { name: "Es para mí" }).click(); await p.getByRole("checkbox").click(); await b("Crear cuenta").click();

@@ -7,6 +7,6 @@ export function Clave() {
   return <form action={accion} noValidate>
     <CampoClave etiqueta="Contraseña actual" name="actual" autoComplete="current-password" error={e.errores?.actual} />
     <Campo etiqueta="Código del autenticador" name="codigo" className="codigo" inputMode="numeric" maxLength={6} autoComplete="one-time-code" error={e.errores?.codigo} />
-    <CampoClave etiqueta="Contraseña nueva" name="nueva" autoComplete="new-password" ayuda="Al menos 12 caracteres, con letras y números." error={e.errores?.nueva} />
+    <CampoClave etiqueta="Contraseña nueva" name="nueva" autoComplete="new-password" ayuda="Al menos 8 caracteres, con letras y números." error={e.errores?.nueva} />
     <Aviso estado={e} /><Enviar>Cambiar contraseña</Enviar></form>;
 }

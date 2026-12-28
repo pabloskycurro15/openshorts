@@ -31,7 +31,7 @@ export function Campo({ etiqueta, error, ayuda, style, dentro, ...p }: TextInput
     <View style={{ gap: 6 }}>
       <T t="fuerte" nativeID={id}>{etiqueta}</T>
       <View><TextInput accessibilityLabel={etiqueta} accessibilityHint={error ?? ayuda} placeholderTextColor={color.tinta2} maxFontSizeMultiplier={1.6} {...p}
-        onFocus={() => setFoco(true)} onBlur={() => setFoco(false)} style={[e.campo, foco && { borderColor: color.morado, borderWidth: 2, paddingHorizontal: 15 }, !!error && { borderColor: color.error }, !!dentro && { paddingRight: 58 }, style]} />{dentro}</View>
+        onFocus={() => setFoco(true)} onBlur={() => setFoco(false)} style={[e.campo, foco && { borderColor: color.morado, borderWidth: 2, paddingHorizontal: 13 }, !!error && { borderColor: color.error }, !!dentro && { paddingRight: 50 }, style]} />{dentro}</View>
       {(error ?? ayuda) ? <T t="nota" c={error ? color.error : undefined} accessibilityLiveRegion="polite">{error ?? ayuda}</T> : null}
     </View>
   );
@@ -40,11 +40,11 @@ export function Campo({ etiqueta, error, ayuda, style, dentro, ...p }: TextInput
 export function CampoClave({ etiqueta = "Contraseña", ...p }: Omit<React.ComponentProps<typeof Campo>, "etiqueta" | "dentro" | "secureTextEntry"> & { etiqueta?: string }) {
   const [visible, setVisible] = useState(false);
   return <Campo etiqueta={etiqueta} secureTextEntry={!visible} autoCapitalize="none" autoCorrect={false} spellCheck={false} {...p} dentro={
-    <Pressable accessibilityRole="button" accessibilityLabel={visible ? "Ocultar contraseña" : "Mostrar contraseña"} onPress={() => setVisible(!visible)} style={{ position: "absolute", right: 3, top: 3, width: 48, height: 48, alignItems: "center", justifyContent: "center" }}><Icono n={visible ? "ocultar" : "ver"} c={color.tinta2} /></Pressable>} />;
+    <Pressable accessibilityRole="button" accessibilityLabel={visible ? "Ocultar contraseña" : "Mostrar contraseña"} onPress={() => setVisible(!visible)} style={{ position: "absolute", right: 2, top: 2, width: 44, height: 44, alignItems: "center", justifyContent: "center" }}><Icono n={visible ? "ocultar" : "ver"} c={color.tinta2} t={22} /></Pressable>} />;
 }
 export const CampoCodigo = (p: { valor: string; cambiar: (v: string) => void; error?: string }) => (
   <Campo etiqueta="Código de 6 cifras" value={p.valor} onChangeText={(v) => p.cambiar(v.replace(/\D/g, "").slice(0, 6))} keyboardType="number-pad" textContentType="oneTimeCode" autoComplete="one-time-code" error={p.error}
-    style={{ fontSize: 28, letterSpacing: 10, fontFamily: F.s, minHeight: 64 }} />
+    style={{ fontSize: 24, letterSpacing: 8, fontFamily: F.s, minHeight: 54 }} />
 );
 export const Aviso = ({ children, bien }: { children?: string | null; bien?: boolean }) => children ? (
   <View accessibilityRole="alert" accessibilityLiveRegion="polite" style={[e.aviso, bien && { backgroundColor: color.azul100 }]}><T c={bien ? color.azul900 : "#7F1A13"}>{children}</T></View>) : null;
@@ -54,7 +54,7 @@ export function Pantalla({ children, arriba = true, contenido, blanco, ...p }: {
   const m = useSafeAreaInsets();
   return (
     <KeyboardAvoidingView style={{ flex: 1, backgroundColor: blanco ? color.blanco : color.azul50 }} behavior={Platform.OS === "ios" ? "padding" : undefined}>
-      <ScrollView keyboardShouldPersistTaps="handled" {...p} contentContainerStyle={[{ paddingTop: arriba ? m.top + 20 : 20, paddingBottom: m.bottom + 32, paddingHorizontal: 20, gap: 20, width: "100%", maxWidth: 640, alignSelf: "center" }, contenido]}>{children}</ScrollView>
+      <ScrollView keyboardShouldPersistTaps="handled" {...p} contentContainerStyle={[{ paddingTop: arriba ? m.top + 16 : 12, paddingBottom: m.bottom + 24, paddingHorizontal: 16, gap: 16, width: "100%", maxWidth: 640, alignSelf: "center" }, contenido]}>{children}</ScrollView>
     </KeyboardAvoidingView>
   );
 }
@@ -100,10 +100,11 @@ const TRAZOS: Record<string, string> = {
 export const Icono = ({ n, c = color.tinta, t = 24 }: { n: string; c?: string; t?: number }) => <Svg width={t} height={t} viewBox="0 0 24 24" accessible={false}><Path d={TRAZOS[n]!} stroke={c} strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" fill="none" /></Svg>;
 
 const e = StyleSheet.create({
-  titulo: { fontFamily: F.b, fontSize: 32, lineHeight: 36, letterSpacing: -0.6, color: color.tinta }, seccion: { fontFamily: F.s, fontSize: 20, lineHeight: 26, letterSpacing: -0.2, color: color.tinta },
-  fuerte: { fontFamily: F.s, fontSize: 17, lineHeight: 23, color: color.tinta }, normal: { fontFamily: F.n, fontSize: 17, lineHeight: 25, color: color.tinta }, nota: { fontFamily: F.n, fontSize: 15, lineHeight: 21, color: color.tinta2 },
-  boton: { minHeight: 54, borderRadius: 16, paddingHorizontal: 22, paddingVertical: 12, alignItems: "center", justifyContent: "center", overflow: "hidden" },
-  campo: { minHeight: 54, borderRadius: 14, borderWidth: 1.5, borderColor: "#9FB5C0", backgroundColor: color.blanco, paddingHorizontal: 15.5, paddingVertical: 10, fontFamily: F.n, fontSize: 18, color: color.tinta, outlineWidth: 0 } as object,
-  aviso: { backgroundColor: color.errorSuave, borderRadius: 14, padding: 14 },
-  hoja: { backgroundColor: color.blanco, borderRadius: 22, padding: 20, gap: 12, boxShadow: "0 10 26 -16 rgba(15,39,51,0.28)" },
+  titulo: { fontFamily: F.b, fontSize: 25, lineHeight: 30, letterSpacing: -0.4, color: color.tinta }, seccion: { fontFamily: F.s, fontSize: 18, lineHeight: 23, letterSpacing: -0.1, color: color.tinta },
+  fuerte: { fontFamily: F.s, fontSize: 16, lineHeight: 21, color: color.tinta }, normal: { fontFamily: F.n, fontSize: 16, lineHeight: 23, color: color.tinta }, nota: { fontFamily: F.n, fontSize: 14, lineHeight: 19, color: color.tinta2 },
+  boton: { minHeight: 48, borderRadius: 14, paddingHorizontal: 18, paddingVertical: 10, alignItems: "center", justifyContent: "center", overflow: "hidden" },
+  // 16 es el mínimo: por debajo, Safari amplía la página al tocar el campo.
+  campo: { minHeight: 48, borderRadius: 12, borderWidth: 1.5, borderColor: "#9FB5C0", backgroundColor: color.blanco, paddingHorizontal: 13.5, paddingVertical: 8, fontFamily: F.n, fontSize: 16, color: color.tinta, outlineWidth: 0 } as object,
+  aviso: { backgroundColor: color.errorSuave, borderRadius: 12, padding: 12 },
+  hoja: { backgroundColor: color.blanco, borderRadius: 18, padding: 16, gap: 10, boxShadow: "0 10 26 -16 rgba(15,39,51,0.28)" },
 });

@@ -21,10 +21,10 @@ export default function Perfil() {
     if (v && Platform.OS !== "web") setMovil(await registrarMovil(true));
     await supabase.from("pacientes").update({ notificaciones: v }).eq("id", p!.id); await recargar();
   }
-  const Fila = ({ t, href }: { t: string; href: "/cambiar-clave" | "/mis-datos" | "/aviso-privacidad" }) => <Pressable accessibilityRole="button" onPress={() => router.push(href)} style={{ flexDirection: "row", minHeight: 52, alignItems: "center", justifyContent: "space-between" }}><T t="fuerte">{t}</T><Icono n="ir" c={color.tinta2} t={20} /></Pressable>;
+  const Fila = ({ t, href }: { t: string; href: "/cambiar-clave" | "/mis-datos" | "/aviso-privacidad" }) => <Pressable accessibilityRole="button" onPress={() => router.push(href)} style={{ flexDirection: "row", minHeight: 48, alignItems: "center", justifyContent: "space-between" }}><T t="fuerte">{t}</T><Icono n="ir" c={color.tinta2} t={18} /></Pressable>;
   return (
     <Pantalla><T t="titulo">{p.nombre} {p.apellidos}</T>
-      <Hoja><T t="nota">Número de paciente</T><T selectable t="seccion" style={{ fontSize: 28, lineHeight: 34, letterSpacing: 0.5 }}>{p.numero}</T><T t="nota">Correo electrónico</T><T selectable>{p.correo}</T>
+      <Hoja><T t="nota">Número de paciente</T><T selectable t="seccion" style={{ fontSize: 22, lineHeight: 27, letterSpacing: 0.5 }}>{p.numero}</T><T t="nota">Correo electrónico</T><T selectable>{p.correo}</T>
         {edita ? <><Campo etiqueta="Nombre" value={n} onChangeText={setN} maxLength={80} /><Campo etiqueta="Apellidos" value={a} onChangeText={setA} maxLength={120} /><Aviso>{aviso}</Aviso><Boton onPress={guardar} ocupado={espera}>Guardar</Boton></>
           : <Boton tipo="suave" onPress={() => { setN(p.nombre); setA(p.apellidos); setEdita(true); }}>Editar mis datos</Boton>}</Hoja>
       <Hoja><View style={{ flexDirection: "row", alignItems: "center", gap: 14 }}><View style={{ flex: 1 }}><T t="fuerte">Avisos</T><T t="nota">Cuando cambie tu plan de ejercicios</T></View><Switch accessibilityLabel="Avisos" value={p.notificaciones} onValueChange={(v) => void avisos(v)} trackColor={{ true: color.morado, false: "#9FB5C0" }} thumbColor="#fff" {...(Platform.OS === "web" ? { activeThumbColor: "#fff" } : {})} /></View>

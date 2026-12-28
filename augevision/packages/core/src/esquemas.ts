@@ -9,7 +9,7 @@ const libre = (max: number) => z.string().trim().max(max, `Máximo ${max} caract
 const fecha = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Elige una fecha");
 
 export const correo = z.string().trim().toLowerCase().pipe(z.email("Escribe un correo válido").max(254));
-export const claveNueva = z.string().min(12, "Usa al menos 12 caracteres").max(72, "Máximo 72 caracteres")
+export const claveNueva = z.string().min(8, "Usa al menos 8 caracteres").max(72, "Máximo 72 caracteres")
   .regex(/\p{L}/u, "Incluye alguna letra").regex(/\d/, "Incluye algún número");
 export const codigo = z.string().trim().regex(/^\d{6}$/, "Son 6 cifras");
 export const uuid = z.uuid();

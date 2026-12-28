@@ -20,8 +20,9 @@ test("la ficha y el número se crean solos, y solo al verificar el correo", asyn
 });
 
 test("se rechazan contraseñas débiles", async () => {
-  for (const password of ["corta1", "solamenteletras", "123456789012"])
+  for (const password of ["corta12", "solamenteletras", "123456789012"])
     expect((await cliente().auth.signUp({ email: correoNuevo(), password })).error, password).not.toBeNull();
+  expect((await cliente().auth.signUp({ email: correoNuevo(), password: "ocho1234" })).error).toBeNull();
 });
 
 test("el registro no revela si un correo ya tiene cuenta", async () => {

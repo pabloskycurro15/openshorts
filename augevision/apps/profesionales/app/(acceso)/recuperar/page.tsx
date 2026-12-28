@@ -24,7 +24,7 @@ export default function Recuperar() {
           <input type="hidden" name="correo" value={correo} />
           <Campo etiqueta="Código del correo" name="codigo" className="codigo" inputMode="numeric" autoComplete="one-time-code" maxLength={6} error={b.errores?.codigo} />
           <Campo etiqueta="Código del autenticador" name="factor" className="codigo" inputMode="numeric" autoComplete="off" maxLength={6} error={b.errores?.factor} />
-          <CampoClave etiqueta="Contraseña nueva" name="clave" autoComplete="new-password" ayuda="Al menos 12 caracteres, con letras y números." error={b.errores?.clave} />
+          <CampoClave etiqueta="Contraseña nueva" name="clave" autoComplete="new-password" ayuda="Al menos 8 caracteres, con letras y números." error={b.errores?.clave} />
           <Aviso estado={b} />
           <Enviar>Cambiar contraseña</Enviar>
         </form>

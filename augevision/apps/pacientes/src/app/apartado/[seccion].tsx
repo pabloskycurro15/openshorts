@@ -26,11 +26,11 @@ export default function Apartado() {
       <View style={{ gap: 6 }}><T t="titulo">{s.titulo}</T><T c={color.tinta2}>{s.texto}</T></View>
       {!lista.length ? <Hoja><T>Este apartado todavía no tiene contenido.</T></Hoja>
         : seccion === "preguntas" ? <View style={{ gap: 10 }}>{lista.map((x) => <Pregunta key={x.id} x={x} />)}</View>
-        : seccion === "cuestionarios" ? <View style={{ gap: 10 }}>{lista.map((x, i) => <Enlace key={x.id} icono={<Lente n={x.imagen} lado={64} semilla={i * 7 + 3} />} titulo={x.titulo} nota={`${x.resumen} ${cuestionario(x.cuerpo).total} signos.`} onPress={() => abrir(x)} />)}</View>
+        : seccion === "cuestionarios" ? <View style={{ gap: 10 }}>{lista.map((x, i) => <Enlace key={x.id} icono={<Lente n={x.imagen} lado={52} semilla={i * 7 + 3} />} titulo={x.titulo} nota={`${x.resumen} ${cuestionario(x.cuerpo).total} signos.`} onPress={() => abrir(x)} />)}</View>
         : <View style={{ flexDirection: "row", flexWrap: "wrap", marginHorizontal: -7, rowGap: 14 }}>{lista.map((x, i) => (
           <View key={x.id} style={{ width: seccion === "equipo" || dos ? "50%" : "100%", paddingHorizontal: 7 }}><Aparecer orden={Math.min(i, 6)}><Pressable accessibilityRole="button" accessibilityLabel={x.resumen ? `${x.titulo}. ${x.resumen}` : x.titulo} onPress={() => abrir(x)} style={({ pressed }) => pressed && { transform: [{ scale: 0.98 }] }}>
             <Hoja style={{ padding: 0, gap: 0, overflow: "hidden" }}><Foto n={x.imagen} semilla={i * 5 + 2} lado={170} style={{ width: "100%", aspectRatio: seccion === "equipo" ? 0.82 : 16 / 9 }} />
-              <View style={{ padding: 16, gap: 4 }}><T t="seccion">{x.titulo}</T>{!!x.resumen && <T t="nota" numberOfLines={3}>{x.resumen}</T>}</View></Hoja></Pressable></Aparecer></View>))}</View>}
+              <View style={{ padding: 12, gap: 2 }}><T t="seccion">{x.titulo}</T>{!!x.resumen && <T t="nota" numberOfLines={3}>{x.resumen}</T>}</View></Hoja></Pressable></Aparecer></View>))}</View>}
     </Pantalla>
   );
 }

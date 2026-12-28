@@ -10,8 +10,8 @@ import { TarjetaCita } from "@/ui/cita";
 function Opciones<K extends string>({ titulo, opciones, valor, elegir, error }: { titulo: string; opciones: Record<K, string>; valor: K | null; elegir: (k: K) => void; error?: string }) {
   return (
     <View accessibilityRole="radiogroup" accessibilityLabel={titulo} style={{ gap: 8 }}><T t="fuerte">{titulo}</T>{(Object.keys(opciones) as K[]).map((k) => { const si = valor === k; return (
-      <Pressable key={k} accessibilityRole="radio" accessibilityState={{ checked: si }} aria-checked={si} accessibilityLabel={opciones[k]} onPress={() => elegir(k)} style={{ flexDirection: "row", alignItems: "center", gap: 14, minHeight: 54, paddingVertical: 10, paddingHorizontal: 16, borderRadius: 16, borderWidth: 1.5, borderColor: si ? color.morado : color.linea, backgroundColor: si ? "#F2E6F1" : color.blanco }}>
-        <View style={{ width: 24, height: 24, borderRadius: 12, borderWidth: si ? 7 : 2, borderColor: si ? color.morado : "#7F98A5", backgroundColor: color.blanco }} /><T style={{ flex: 1 }}>{opciones[k]}</T></Pressable>); })}
+      <Pressable key={k} accessibilityRole="radio" accessibilityState={{ checked: si }} aria-checked={si} accessibilityLabel={opciones[k]} onPress={() => elegir(k)} style={{ flexDirection: "row", alignItems: "center", gap: 12, minHeight: 48, paddingVertical: 8, paddingHorizontal: 14, borderRadius: 14, borderWidth: 1.5, borderColor: si ? color.morado : color.linea, backgroundColor: si ? "#F2E6F1" : color.blanco }}>
+        <View style={{ width: 22, height: 22, borderRadius: 11, borderWidth: si ? 7 : 2, borderColor: si ? color.morado : "#7F98A5", backgroundColor: color.blanco }} /><T style={{ flex: 1 }}>{opciones[k]}</T></Pressable>); })}
       {!!error && <T t="nota" c={color.error} accessibilityLiveRegion="polite">{error}</T>}</View>
   );
 }
@@ -35,7 +35,7 @@ export default function PedirCita() {
       <Opciones titulo="Motivo" opciones={MOTIVO_CITA} valor={motivo} elegir={setMotivo} error={err.motivo} />
       <Opciones titulo="¿Cuándo te viene mejor?" opciones={FRANJA_CITA} valor={franja} elegir={setFranja} error={err.franja} />
       <Campo etiqueta="Teléfono" value={telefono} onChangeText={setTelefono} keyboardType="phone-pad" autoComplete="tel" textContentType="telephoneNumber" maxLength={20} error={err.telefono} ayuda="Solo lo usaremos para esta cita." />
-      <Campo etiqueta="Algo que debamos saber (opcional)" value={comentario} onChangeText={setComentario} multiline maxLength={500} error={err.comentario} style={{ minHeight: 110, textAlignVertical: "top" }} />
+      <Campo etiqueta="Algo que debamos saber (opcional)" value={comentario} onChangeText={setComentario} multiline maxLength={500} error={err.comentario} style={{ minHeight: 90, textAlignVertical: "top" }} />
       <Aviso>{aviso}</Aviso><Boton onPress={pedir} ocupado={espera}>Enviar petición</Boton>
     </Pantalla>
   );

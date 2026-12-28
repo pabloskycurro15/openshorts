@@ -1,4 +1,4 @@
-export type Estado = { ok?: boolean; mensaje?: string; errores?: Record<string, string> };
+export type Estado = { ok?: boolean; dentro?: boolean; mensaje?: string; errores?: Record<string, string> };
 
 /** Los códigos 22023 y P0002 llevan mensajes escritos por nosotros; el resto no se enseña. */
 export function fallo(e: { code?: string; message: string } | null, generico = "No se ha podido guardar. Inténtalo de nuevo."): Estado {

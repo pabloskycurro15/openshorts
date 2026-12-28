@@ -18,7 +18,7 @@
     "enable_signup": true,
     "enable_anonymous_sign_ins": false,
     "enable_manual_linking": false,
-    "minimum_password_length": 12,
+    "minimum_password_length": 8,
     "password_requirements": "letters_digits",
     // Valores de DESARROLLO, holgados para las pruebas. Los de producción están en docs/despliegue.md.
     "rate_limit": { "email_sent": 1000, "token_refresh": 1000, "sign_in_sign_ups": 1000, "token_verifications": 1000 },

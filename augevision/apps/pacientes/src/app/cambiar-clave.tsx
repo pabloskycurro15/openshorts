@@ -17,5 +17,5 @@ export default function CambiarClave() {
     else { await supabase.auth.signOut({ scope: "others" }); setActual(""); setNueva(""); setRes({ bien: true, t: "Contraseña cambiada. Hemos cerrado tu sesión en otros dispositivos." }); }
     setEspera(false);
   }
-  return <Pantalla arriba={false}><CampoClave etiqueta="Contraseña actual" value={actual} onChangeText={setActual} autoComplete="current-password" error={err.actual} /><CampoClave etiqueta="Contraseña nueva" value={nueva} onChangeText={setNueva} autoComplete="new-password" ayuda="Al menos 12 caracteres, con letras y números." error={err.nueva} /><Aviso bien={res?.bien}>{res?.t}</Aviso><Boton onPress={cambiar} ocupado={espera} desactivado={!actual || !nueva}>Cambiar contraseña</Boton></Pantalla>;
+  return <Pantalla arriba={false}><CampoClave etiqueta="Contraseña actual" value={actual} onChangeText={setActual} autoComplete="current-password" error={err.actual} /><CampoClave etiqueta="Contraseña nueva" value={nueva} onChangeText={setNueva} autoComplete="new-password" ayuda="Al menos 8 caracteres, con letras y números." error={err.nueva} /><Aviso bien={res?.bien}>{res?.t}</Aviso><Boton onPress={cambiar} ocupado={espera} desactivado={!actual || !nueva}>Cambiar contraseña</Boton></Pantalla>;
 }

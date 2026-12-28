@@ -23,7 +23,8 @@ export default function Invitacion() {
 
   const seguir = (accion: (e: Estado, f: FormData) => Promise<Estado>, a: Paso) => async (e: Estado, f: FormData) => {
     const r = await accion(e, f);
-    if (r.ok) { if (a === "factor") setFactor(await nuevoFactor()); setPaso(a); }
+    // Si el servidor no pide confirmar el correo, ya hay sesión y se salta ese paso.
+    if (r.ok) { const b = r.dentro ? "factor" : a; if (b === "factor") setFactor(await nuevoFactor()); setPaso(b); }
     return r;
   };
   const [e1, crear] = useActionState(seguir(invitacionCuenta, "correo"), {});
@@ -39,7 +40,7 @@ export default function Invitacion() {
       <form action={crear} onReset={conservar} noValidate>
         <div className="dos"><Campo etiqueta="Nombre" name="nombre" autoComplete="given-name" error={e1.errores?.nombre} /><Campo etiqueta="Apellidos" name="apellidos" autoComplete="family-name" error={e1.errores?.apellidos} /></div>
         {campoCorreo}
-        <CampoClave name="clave" autoComplete="new-password" ayuda="Al menos 12 caracteres, con letras y números." error={e1.errores?.clave} />
+        <CampoClave name="clave" autoComplete="new-password" ayuda="Al menos 8 caracteres, con letras y números." error={e1.errores?.clave} />
         <Aviso estado={e1} /><Enviar>Continuar</Enviar>
       </form>
       <button className="enlace" onClick={() => setPaso("entrar")}>Ya tenía cuenta en el equipo</button></>

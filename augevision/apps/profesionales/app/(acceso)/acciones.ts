@@ -69,9 +69,9 @@ export async function invitacionCuenta(_: Estado, f: FormData): Promise<Estado> 
   const d = z.object({ nombre, apellidos, correo: esquemaCorreo, clave: claveNueva })
     .safeParse(Object.fromEntries(["nombre", "apellidos", "correo", "clave"].map((k) => [k, campo(f, k)])));
   if (!d.success) return { errores: errores(d.error) };
-  const { error } = await (await clienteServidor()).auth.signUp({ email: d.data.correo, password: d.data.clave,
+  const { data, error } = await (await clienteServidor()).auth.signUp({ email: d.data.correo, password: d.data.clave,
     options: { data: { nombre: d.data.nombre, apellidos: d.data.apellidos, origen: "equipo" } } });
-  return error ? { mensaje: "No se ha podido crear la cuenta. Espera un momento y vuelve a intentarlo." } : { ok: true };
+  return error ? { mensaje: "No se ha podido crear la cuenta. Espera un momento y vuelve a intentarlo." } : { ok: true, dentro: !!data.session };
 }
 export async function invitacionEntrar(_: Estado, f: FormData): Promise<Estado> {
   const c = esquemaCorreo.safeParse(campo(f, "correo"));
