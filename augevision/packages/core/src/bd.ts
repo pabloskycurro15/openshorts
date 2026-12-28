@@ -435,7 +435,7 @@ isOneToOne: false
 { Args: { "p_paciente": string }; Returns: undefined
                            },
 "buscar_pacientes":
-{ Args: { "p_filtro"?: string,"p_texto"?: string }; Returns: {
+{ Args: { "p_filtro"?: string,"p_limite"?: number,"p_salto"?: number,"p_texto"?: string }; Returns: {
               "apellidos": string,
 "bloqueado_en": string | null,
 "correo": string,
@@ -523,6 +523,14 @@ isOneToOne: false
                            },
 "responder_cita":
 { Args: { "p_confirmar": boolean,"p_cuando"?: string,"p_id": string,"p_respuesta"?: string }; Returns: undefined
+                           },
+"cumplimiento_pacientes":
+{ Args: { "p_desde": string,"p_ids": string[] }; Returns: {
+              "cumplimiento": number | null,"paciente_id": string
+            }[]
+                           },
+"panel_semana":
+{ Args: { "p_desde": string }; Returns: Json
                            },
 "revocar_sesiones":
 { Args: { "p_id": string }; Returns: undefined

@@ -18,5 +18,7 @@ export async function seguimiento(numDias: number, paciente?: string) {
   }
   return mapa;
 }
+/** Lo que enseña el panel, ya calculado en la base: con miles de pacientes no se traen sus datos. */
+export type PanelSemana = { media: number | null; atencion: { paciente_id: string; cumplimiento: number; con_actividad: boolean }[] };
 export const NOMBRE_ESTADO = { borrador: "Borrador", activo: "Activo", pausado: "En pausa", finalizado: "Finalizado" } as const;
 export const hora = (f: string) => new Intl.DateTimeFormat("es-ES", { hour: "2-digit", minute: "2-digit", timeZone: "Europe/Madrid" }).format(new Date(f));

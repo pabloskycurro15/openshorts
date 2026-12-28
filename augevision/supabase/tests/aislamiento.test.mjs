@@ -1,7 +1,8 @@
 // Aislamiento entre pacientes y control por rol, contra Auth, API y Storage reales.
 import { randomUUID } from "node:crypto";
 import { beforeAll, describe, expect, test } from "vitest";
-import { cliente, ejercicio, estado, nuevoPaciente, nuevoPersonal, sql, tratamiento } from "../../scripts/lib/local.mjs";
+import { cumplimiento, dias, fechaClinica, sumarDias } from "../../packages/core/src/calendario.ts";
+import { bd, cliente, ejercicio, estado, nuevoPaciente, nuevoPersonal, sql, tratamiento } from "../../scripts/lib/local.mjs";
 
 const TABLAS = ["personal", "pacientes", "consentimientos", "equipo_paciente", "categorias", "videos", "tratamientos",
   "observaciones", "ejercicios", "realizaciones", "dispositivos", "solicitudes_privacidad", "auditoria", "resumen_pacientes",
@@ -167,4 +168,40 @@ test("el seguimiento solo devuelve los pacientes que se atienden", async () => {
   expect(await ver(ana)).toEqual([ana.ficha.id]);
   expect(await ver(otro)).toEqual([]);
   expect(await ver(bruno)).toEqual([]);
+});
+
+test("el cumplimiento que calcula la base coincide con el de las apps", async () => {
+  const hoy = fechaClinica(), desde = sumarDias(hoy, -6), casos = [
+    {}, { dias_semana: [1, 3, 5], veces: 2 }, { inicio: -3 }, { fin: -2 }, { retirado: -2 }, { pausas: [{ desde: sumarDias(hoy, -4), hasta: sumarDias(hoy, -1) }] },
+    { pausas: [{ desde: sumarDias(hoy, -2), hasta: null }], estado: "pausado" }, { estado: "finalizado" }, { extra: true }, { nada: true }];
+  const gente = await Promise.all(casos.map(() => nuevoPaciente())), ids = gente.map((g) => g.ficha.id);
+  await Promise.all(ids.map((id) => pro.c.rpc("atender_paciente", { p_paciente: id })));
+  // Los datos pasados se cargan sin disparadores, solo en esta conexión: otras pruebas corren a la vez.
+  const con = await bd.connect(), poner = async (q, v) => (await con.query(q, v)).rows;
+  try {
+    await con.query("set session_replication_role = replica");
+    for (const [i, c] of casos.entries()) {
+      const [t] = await poner("insert into public.tratamientos (paciente_id, titulo, estado, fecha_inicio, fecha_fin, pausas) values ($1,'Caso',$2,$3,$4,$5) returning id",
+        [ids[i], c.estado ?? "activo", sumarDias(hoy, c.inicio ?? -30), c.fin ? sumarDias(hoy, c.fin) : null, JSON.stringify(c.pausas ?? [])]);
+      for (let n = 0; n < 3; n++) {
+        const [e] = await poner("insert into public.ejercicios (tratamiento_id, paciente_id, titulo, duracion_min, veces_dia, dias_semana, desde, retirado_en) values ($1,$2,'E',5,$3,$4,$5,$6) returning id",
+          [t.id, ids[i], c.veces ?? 1, c.dias_semana ?? [1, 2, 3, 4, 5, 6, 7], sumarDias(hoy, -30), c.retirado && n ? `${sumarDias(hoy, c.retirado)}T10:00:00Z` : null]);
+        for (let d = 0; d < 7 && !c.nada; d++) if (c.extra || (d * 3 + n + i) % 4) for (let k = 0; k < (c.extra && d === 1 ? 4 : 1); k++)
+          await poner("insert into public.realizaciones (id, ejercicio_id, paciente_id, fecha, completado_en) values ($1,$2,$3,$4,now())", [randomUUID(), e.id, ids[i], sumarDias(hoy, -d)]);
+      }
+    }
+  } finally { await con.query("reset session_replication_role"); con.release(); }
+  const filas = (await pro.c.rpc("seguimiento", { p_desde: desde })).data.filter((f) => ids.includes(f.paciente_id));
+  const esperado = Object.fromEntries(filas.map((f) => [f.paciente_id, cumplimiento(dias(f.pautas, f.planes, f.hechas, desde, hoy).map((d) => d.fecha === hoy ? { ...d, previstas: Math.min(d.previstas, d.hechas) } : d))]));
+  const r = await pro.c.rpc("cumplimiento_pacientes", { p_ids: ids, p_desde: desde });
+  expect(r.error).toBeNull(); expect(r.data).toHaveLength(casos.length);
+  expect(Object.fromEntries(r.data.map((x) => [x.paciente_id, x.cumplimiento]))).toEqual(esperado);
+  expect(new Set(Object.values(esperado)).size).toBeGreaterThan(3);
+  // Quien no atiende, y el propio paciente, no obtienen nada ni pidiendo por identificador.
+  for (const q of [otro, ana]) {
+    expect((await q.c.rpc("cumplimiento_pacientes", { p_ids: ids, p_desde: desde })).data).toEqual([]);
+    expect((await q.c.rpc("panel_semana", { p_desde: desde })).data).toEqual({ media: null, atencion: [] });
+  }
+  expect((await pro.c.rpc("panel_semana", { p_desde: desde })).data.atencion.map((x) => x.paciente_id)).toContain(ids[9]);
+  expect((await cliente().rpc("panel_semana", { p_desde: desde })).error).not.toBeNull();
 });

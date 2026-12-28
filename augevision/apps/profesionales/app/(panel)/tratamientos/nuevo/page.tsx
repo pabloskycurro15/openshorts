@@ -7,7 +7,7 @@ export const metadata: Metadata = { title: "Nuevo tratamiento" };
 export default async function Nuevo({ searchParams }: PageProps<"/tratamientos/nuevo">) {
   const { bd } = await exigirPersonal();
   const id = uuid.safeParse((await searchParams).paciente);
-  const { data: mios } = await bd.rpc("buscar_pacientes", { p_filtro: "mios" }).limit(500);
+  const { data: mios } = await bd.rpc("buscar_pacientes", { p_filtro: "mios" });
   const p = mios?.find((x) => x.id === id.data) ?? (id.success ? (await bd.from("resumen_pacientes").select("*").eq("id", id.data).maybeSingle()).data : null);
   if (!p) return (
     <><header className="cabecera"><h1>¿Para quién es el tratamiento?</h1></header>

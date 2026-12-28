@@ -3,7 +3,7 @@
 Este documento no declara el sistema seguro. Recoge controles, la prueba de cada uno y los huecos.
 Las pruebas son del propio equipo de desarrollo y en local; **no sustituyen a la auditoría independiente**.
 
-Última ejecución completa (28-12-2026, base de datos recreada desde cero): 68 pruebas de seguridad, 19 recorridos de la PWA,
+Última ejecución completa (28-12-2026, base de datos recreada desde cero): 69 pruebas de seguridad, 19 recorridos de la PWA,
 16 de la app en su versión web y la prueba de restauración, sin fallos. La app también compila para iOS y Android, pero no se ha ejecutado en ellos.
 
 ## Cómo se protege un dato clínico
@@ -45,8 +45,14 @@ Las pruebas son del propio equipo de desarrollo y en local; **no sustituyen a la
 
 ## Carga
 
-Medida en local el 28-12-2026, con 2.000 pacientes ficticios y 336.000 ejercicios registrados. 500 personas a la vez, cada una abriendo su inicio (6 consultas) cada 10 s y marcando ejercicios: unas 310 peticiones por segundo, sin fallos, con el 95 % de las pantallas en 10 ms; igual con la base limitada a 1 CPU y 512 MB. El panel de administración tarda 1,4 s con ese volumen.
-No incluye internet, vídeo, 500 inicios de sesión simultáneos ni el servidor de producción: hay que repetirla allí.
+Medida en local el 28-12-2026, con 10.000 pacientes ficticios, 1,68 millones de ejercicios registrados y la base limitada a 2 CPU y 1 GB:
+
+- 500 personas a la vez, abriendo su inicio (6 consultas) cada 10 s y marcando ejercicios: 320 peticiones por segundo, sin fallos, con el 95 % de las pantallas en 17 ms.
+- 1.500 a la vez: sin fallos, pero el 95 % sube a 2,4 s. Es el momento de ampliar la base.
+- Panel y listado de pacientes de administración: unos 0,5 s; tratamientos, 1 s. Antes de la migración 8 fallaban con este volumen.
+- El historial ocupa unos 230 bytes por ejercicio registrado: unos 2,4 GB al año si 10.000 pacientes hacen 4 al día al 70 %.
+
+No incluye internet, vídeo, inicios de sesión simultáneos ni el servidor de producción: hay que repetirla allí.
 
 ## Huecos conocidos
 

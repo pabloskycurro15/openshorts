@@ -1,7 +1,7 @@
 import Link from "next/link";
-import { fechaClinica, fechaLegible } from "@augevision/core";
+import { fechaClinica, fechaLegible, sumarDias } from "@augevision/core";
 import { exigirPersonal } from "@/lib/sesion";
-import { hora, seguimiento } from "@/lib/datos";
+import { hora, type PanelSemana } from "@/lib/datos";
 import { Iris, IrisDato } from "@/components/iris";
 
 export default async function Inicio() {
@@ -9,17 +9,16 @@ export default async function Inicio() {
   const contar = { count: "exact" as const, head: true };
   const ahora = new Date();
   const hace7 = new Date(ahora.getTime() - 7 * 864e5).toISOString();
-  const [total, activos, videos, nuevos, numNuevos, seg, actividad, citas] = await Promise.all([
+  const [total, activos, videos, nuevos, numNuevos, semana, actividad, citas] = await Promise.all([
     bd.from("pacientes").select("id", contar), bd.from("tratamientos").select("id", contar).eq("estado", "activo"),
     bd.from("videos").select("id", contar).eq("estado", "listo"),
     bd.from("resumen_pacientes").select("*").order("creado_en", { ascending: false }).limit(5),
-    bd.from("pacientes").select("id", contar).gte("creado_en", hace7), seguimiento(7),
+    bd.from("pacientes").select("id", contar).gte("creado_en", hace7), bd.rpc("panel_semana", { p_desde: sumarDias(fechaClinica(ahora), -6) }),
     bd.from("realizaciones").select("id, completado_en, fecha, ejercicios(titulo), paciente_id").order("completado_en", { ascending: false }).limit(7),
     bd.from("solicitudes_cita").select("id", contar).eq("estado", "pendiente"),
   ]);
-  const enPlan = [...seg.values()].filter((s) => s.planes.some((p) => p.estado === "activo") && s.cumplimiento !== null);
-  const media = enPlan.length ? Math.round(enPlan.reduce((a, s) => a + s.cumplimiento!, 0) / enPlan.length) : null;
-  const atencion = enPlan.filter((s) => s.cumplimiento! < 60).sort((a, b) => a.cumplimiento! - b.cumplimiento!).slice(0, 5);
+  if (semana.error) throw new Error("No se ha podido cargar el seguimiento");
+  const { media, atencion } = semana.data as unknown as PanelSemana;
   const ids = [...new Set([...atencion.map((s) => s.paciente_id), ...(actividad.data ?? []).map((a) => a.paciente_id)])];
   const { data: gente } = ids.length ? await bd.from("pacientes").select("id, nombre, apellidos, numero").in("id", ids) : { data: [] };
   const quien = new Map(gente?.map((p) => [p.id, p]));
@@ -45,7 +44,7 @@ export default async function Inicio() {
         <section className="hoja">
           <h2>Necesitan atención</h2>
           {atencion.length ? <ul className="lista">{atencion.map((s) => { const p = quien.get(s.paciente_id); return p && (
-            <li key={p.id}><Link href={`/pacientes/${p.id}`}><span><b>{p.nombre} {p.apellidos}</b><small>{s.dias.some((d) => d.hechas) ? "Ha hecho menos de lo previsto" : "Sin actividad en 7 días"}</small></span><IrisDato valor={s.cumplimiento} /></Link></li>); })}</ul>
+            <li key={p.id}><Link href={`/pacientes/${p.id}`}><span><b>{p.nombre} {p.apellidos}</b><small>{s.con_actividad ? "Ha hecho menos de lo previsto" : "Sin actividad en 7 días"}</small></span><IrisDato valor={s.cumplimiento} /></Link></li>); })}</ul>
             : <p className="vacio">Nadie por debajo del 60 % esta semana.</p>}
         </section>
         <section className="hoja">

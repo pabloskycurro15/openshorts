@@ -1,9 +1,8 @@
 import type { Metadata } from "next";
 import Form from "next/form";
 import Link from "next/link";
-import { fechaClinica, fechaLegible } from "@augevision/core";
+import { fechaClinica, fechaLegible, sumarDias } from "@augevision/core";
 import { exigirPersonal } from "@/lib/sesion";
-import { seguimiento } from "@/lib/datos";
 import { IrisDato } from "@/components/iris";
 import { Icono } from "@/components/iconos";
 export const metadata: Metadata = { title: "Pacientes" };
@@ -11,10 +10,14 @@ export const metadata: Metadata = { title: "Pacientes" };
 const FILTROS = { todos: "Todos", mios: "Los que atiendo", nuevos: "Nuevos", sin_plan: "Sin tratamiento" };
 const POR_PAGINA = 40;
 export default async function Pacientes({ searchParams }: PageProps<"/pacientes">) {
-  const s = await searchParams, q = String(s.q ?? "").slice(0, 100), filtro = String(s.filtro ?? "todos"), pagina = Math.max(0, Number(s.pagina) || 0);
+  const s = await searchParams, q = String(s.q ?? "").slice(0, 100), filtro = String(s.filtro ?? "todos"), pagina = Math.min(1e6, Math.max(0, Math.trunc(Number(s.pagina)) || 0));
   const { bd } = await exigirPersonal();
-  const [{ data, error }, seg] = await Promise.all([bd.rpc("buscar_pacientes", { p_texto: q, p_filtro: filtro }).range(pagina * POR_PAGINA, (pagina + 1) * POR_PAGINA), seguimiento(7)]);
+  // Uno de más, para saber si hay página siguiente.
+  const { data, error } = await bd.rpc("buscar_pacientes", { p_texto: q, p_filtro: filtro, p_limite: POR_PAGINA + 1, p_salto: pagina * POR_PAGINA });
   if (error) throw new Error("No se han podido cargar los pacientes");
+  const seg = await bd.rpc("cumplimiento_pacientes", { p_ids: data.map((p) => p.id!), p_desde: sumarDias(fechaClinica(), -6) });
+  if (seg.error) throw new Error("No se ha podido cargar el seguimiento");
+  const semana = new Map(seg.data.map((x) => [x.paciente_id, x.cumplimiento]));
   const url = (x: object) => `/pacientes?${new URLSearchParams({ ...(q && { q }), filtro, ...x })}`;
   return (
     <>
@@ -29,10 +32,10 @@ export default async function Pacientes({ searchParams }: PageProps<"/pacientes"
             <tr key={p.id}>
               <td data-l="Paciente"><Link className="fila" href={`/pacientes/${p.id}`}><b>{p.nombre} {p.apellidos}</b><small>{p.correo}</small></Link></td>
               <td data-l="Número" className="num">{p.numero}</td>
-              {p.bloqueado_en ? <td colSpan={3}>Cuenta cerrada, datos bloqueados</td> : p.lo_atiendo || seg.has(p.id!) ? <>
+              {p.bloqueado_en ? <td colSpan={3}>Cuenta cerrada, datos bloqueados</td> : p.lo_atiendo || semana.has(p.id!) ? <>
                 <td data-l="Tratamientos">{p.tratamientos_activos ? `${p.tratamientos_activos} activo${p.tratamientos_activos > 1 ? "s" : ""}` : "Ninguno"}</td>
                 <td data-l="Última actividad">{p.ultima_actividad ? fechaLegible(fechaClinica(p.ultima_actividad)) : "Sin actividad"}</td>
-                <td data-l="Últimos 7 días"><IrisDato valor={seg.get(p.id!)?.cumplimiento ?? null} /></td></>
+                <td data-l="Últimos 7 días"><IrisDato valor={semana.get(p.id!) ?? null} /></td></>
                 : <td colSpan={3} className="tenue">No lo atiendes</td>}
             </tr>))}</tbody>
         </table></div>
