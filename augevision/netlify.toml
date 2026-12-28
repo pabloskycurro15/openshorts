@@ -1,0 +1,11 @@
+# PWA de profesionales. La app de pacientes tiene el suyo en apps/pacientes/netlify.toml.
+# Las cabeceras de seguridad las pone la propia aplicación (next.config.ts y proxy.ts).
+[build]
+  command = "npm run build -w @augevision/profesionales"
+  publish = "apps/profesionales/.next"
+  [build.environment]
+    NODE_VERSION = "22"
+    NEXT_TELEMETRY_DISABLED = "1"
+
+[[plugins]]
+  package = "@netlify/plugin-nextjs"

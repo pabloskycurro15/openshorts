@@ -13,3 +13,6 @@ supabase/.branches/
 apps/pacientes/ios/
 apps/pacientes/android/
 .salida/
+
+# La regla «videos/» del repositorio ocultaba la pantalla de vídeos de la PWA.
+!apps/profesionales/app/**/videos/
