@@ -7,28 +7,37 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { color, dias, diaSemana, fechaLegible, INICIALES, SECCIONES, sumarDias, type Dia } from "@augevision/core";
 import { puedePreguntar, registrarMovil } from "@/lib/avisos";
 import { esEjemplo } from "@/lib/ejemplo";
-import { useHoy, useSesion, type Datos, type EjercicioHoy } from "@/lib/sesion";
+import { useHoy, useMascota, useSesion, type Datos } from "@/lib/sesion";
 import { Aparecer, Entrar } from "@/ui/aparecer";
 import { Avance, Aviso, Boton, DEGRADADO, F, Foto, Icono, LeerMas, Lente, Marca, OjoEsquina, T, Titular } from "@/ui/base";
 import { ProximaCita } from "@/ui/cita";
-import { TarjetaEjercicio } from "@/ui/ejercicio";
 import { CIELO_CLARO, Fondo } from "@/ui/fondo";
+import { MascotaAsomada } from "@/ui/mascota";
 import { Avatar, Marco } from "@/ui/ojos";
 import { Vaiven } from "@/ui/vivo";
 
 const DESCUBRE = ["tratamientos", "preguntas", "blog", "equipo", "instalaciones"] as const;
 const MORADO_PUNTO = "#9A2F92";
-const ORDEN = { pendiente: 0, hecho: 1, descanso: 2 } as const;
-/** El tratamiento que ha asignado la clínica, con todos sus ejercicios. */
-function Tratamiento({ p, lista }: { p: Datos["planes"][number]; lista: EjercicioHoy[] }) {
+/** Auge se asoma por encima del tratamiento y avisa. Solo sale si queda algo por hacer hoy. */
+function AugeAvisa() {
+  const m = useMascota(), router = useRouter(), ancho = Math.min(useWindowDimensions().width, 640) - 40, estrecho = ancho < 320;
+  if (!m) return null;
   return (
-    <View style={{ gap: 14 }}>
-      <Entrar orden={2}><Marco style={{ gap: 4 }}>
-        <T t="saludo">{p.estado === "pausado" ? "Tratamiento en pausa" : "Tu tratamiento"}</T><Titular grande style={{ fontSize: 24, lineHeight: 29 }}>{p.titulo}</Titular>
-        {!!p.indicaciones && <T>{p.indicaciones}</T>}
-        <T t="nota">{lista.length} {lista.length === 1 ? "ejercicio" : "ejercicios"}{esEjemplo(p.id) ? ". Tratamiento de prueba" : ""}</T></Marco></Entrar>
-      {lista.map((e, i) => <Entrar key={e.id} orden={3 + i}><TarjetaEjercicio e={e} n={i + 1} /></Entrar>)}
-    </View>
+    <Pressable accessibilityRole="button" accessibilityLabel="Auge te avisa: tienes ejercicios pendientes. Ir a mis ejercicios" onPress={() => router.navigate("/ejercicios")} style={({ pressed }) => ({ flexDirection: "row", alignItems: "center", gap: 14, zIndex: 1, paddingRight: 14, opacity: pressed ? 0.85 : 1 })}>
+      <View style={{ flex: 1, flexDirection: "row", alignItems: "center", gap: 6, backgroundColor: color.blanco, borderRadius: 20, paddingVertical: 12, paddingLeft: 16, paddingRight: 8, boxShadow: "0 6px 16px rgba(74,47,99,0.16)" }}>
+        <View style={{ position: "absolute", right: -6, top: "50%", marginTop: -8, width: 16, height: 16, borderRadius: 4, backgroundColor: color.blanco, transform: [{ rotate: "45deg" }] }} />
+        <Titular style={{ flex: 1, fontSize: estrecho ? 16 : 19, lineHeight: estrecho ? 21 : 25 }}>Tienes ejercicios pendientes</Titular>{!estrecho && <Icono n="ir" c={color.morado} t={16} />}</View>
+      <MascotaAsomada nivel={m.etapa} lado={estrecho ? 136 : 164} />
+    </Pressable>
+  );
+}
+/** El tratamiento que ha asignado la clínica. Los ejercicios están en su pestaña. */
+function Tratamiento({ p, ejercicios, avisa }: { p: Datos["planes"][number]; ejercicios: number; avisa: boolean }) {
+  return (
+    <Entrar orden={2}>{avisa && <AugeAvisa />}<Marco style={{ gap: 4 }}>
+      <T t="saludo">{p.estado === "pausado" ? "Tratamiento en pausa" : "Tu tratamiento"}</T><Titular grande style={{ fontSize: 24, lineHeight: 29 }}>{p.titulo}</Titular>
+      {!!p.indicaciones && <T>{p.indicaciones}</T>}
+      <T t="nota">{ejercicios} {ejercicios === 1 ? "ejercicio" : "ejercicios"}{esEjemplo(p.id) ? ". Tratamiento de prueba" : ""}</T></Marco></Entrar>
   );
 }
 /** Los siete días. Entran uno detrás de otro, hoy respira y el punto morado late en los días con ejercicios por hacer. */
@@ -56,7 +65,7 @@ export default function Inicio() {
   useEffect(() => { void puedePreguntar().then(setPreguntar); }, []);
   if (!datos || !hoy) return <View style={{ flex: 1, justifyContent: "center", padding: 24, gap: 16 }}>{fallo ? <><Aviso>No hay conexión. Comprueba tu red y vuelve a intentarlo.</Aviso><Boton onPress={() => void recargar()}>Reintentar</Boton></> : <ActivityIndicator color={color.morado} size="large" />}</View>;
 
-  const { vigentes, total, hecho, activos, pausados } = hoy, planes = [...activos, ...pausados];
+  const { vigentes, total, hecho, activos, pausados } = hoy, planes = [...activos, ...pausados], conPendientes = planes.find((p) => vigentes.some((e) => e.tratamiento_id === p.id && e.situacion === "pendiente"))?.id;
   const lunes = sumarDias(datos.hoy, 1 - diaSemana(datos.hoy)), semana = dias(datos.ejercicios, datos.planes, datos.hechas, lunes, sumarDias(lunes, 6));
   const mensaje = total ? (hecho >= total ? "Has terminado por hoy" : `${total - hecho === 1 ? "Te queda 1 sesión" : `Te quedan ${total - hecho} sesiones`}\u00a0hoy`) : activos.length ? "Hoy toca descansar" : pausados.length ? "Tu plan está en pausa" : "Tu plan está en camino";
   const logo = Math.min(Math.round(width * 0.54), 250);
@@ -74,7 +83,7 @@ export default function Inicio() {
             </Marco></View>
           <Semana dias={semana} hoy={datos.hoy} />
         </View>
-        {planes.length ? planes.map((p) => <Tratamiento key={p.id} p={p} lista={vigentes.filter((e) => e.tratamiento_id === p.id).sort((a, b) => ORDEN[a.situacion] - ORDEN[b.situacion])} />)
+        {planes.length ? planes.map((p) => <Tratamiento key={p.id} p={p} ejercicios={vigentes.filter((e) => e.tratamiento_id === p.id).length} avisa={p.id === conPendientes} />)
           : <Entrar orden={2}><Marco style={{ gap: 12 }}>
             <View style={{ flexDirection: "row", gap: 14, alignItems: "center" }}><Lente n="cordon-de-brock" lado={84} /><View style={{ flex: 1 }}><T t="saludo">Ya casi está</T><Titular>Todavía no tienes ejercicios</Titular></View></View>
             <T>La clínica ya puede ver tu cuenta. En cuanto te asigne tu plan, aparecerá aquí.</T>

@@ -6,15 +6,15 @@ import type { EjercicioHoy } from "@/lib/sesion";
 import { Boton, DEGRADADO, F, Icono, T, Titular } from "./base";
 import { Marco } from "./ojos";
 
-/** Un ejercicio del tratamiento. En el inicio va sin vídeo; en «Ejercicios», con él. */
-export function TarjetaEjercicio({ e, n, video }: { e: EjercicioHoy; n: number; video?: boolean }) {
+/** Un ejercicio del tratamiento, con su vídeo y su botón para hacerlo. */
+export function TarjetaEjercicio({ e, n }: { e: EjercicioHoy; n: number }) {
   const router = useRouter(), hecho = e.situacion === "hecho", pendiente = e.situacion === "pendiente", porTiempo = modoPractica(e) === "tiempo", conVideo = !!e.videos && e.plan.estado === "activo", min = `${e.duracion_min} ${e.duracion_min === 1 ? "minuto" : "minutos"}`;
   const abrir = (ver?: boolean) => router.push({ pathname: "/ejercicio/[id]", params: ver && conVideo ? { id: e.id, ver: "1" } : { id: e.id } }), muestra = e.videos?.ruta.startsWith("/ejemplos/") ? e.videos.ruta.replace(".mp4", ".jpg") : null;
   const nota = `${porTiempo ? min : `${e.repeticiones} repeticiones, ${min}`}${pendiente && e.total > 1 ? `. ${e.hecho} de ${e.total} veces` : ""}`;
   return (
     <Marco radio={22} segundos={9 + (n % 3) * 2} style={{ padding: 14, gap: 12 }}>
       <Pressable accessibilityRole="button" accessibilityLabel={`${e.titulo}. ${nota}. ${hecho ? "Completado hoy" : pendiente ? "Por hacer" : "Hoy no toca"}`} onPress={() => abrir()} style={({ pressed }) => ({ flexDirection: "row", gap: 12, alignItems: "center", opacity: pressed ? 0.8 : 1 })}>
-        {video && conVideo ? <View style={{ width: 112, height: 72, borderRadius: 14, overflow: "hidden", alignItems: "center", justifyContent: "center" }}>
+        {conVideo ? <View style={{ width: 112, height: 72, borderRadius: 14, overflow: "hidden", alignItems: "center", justifyContent: "center" }}>
           <LinearGradient colors={["#2C6B86", "#6A3A7C", color.morado]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={StyleSheet.absoluteFill} />
           {muestra && <Image source={{ uri: muestra }} resizeMode="cover" style={[StyleSheet.absoluteFill, { width: "100%", height: "100%" }]} />}
           <View style={{ width: 34, height: 34, borderRadius: 17, backgroundColor: "rgba(255,255,255,0.94)", alignItems: "center", justifyContent: "center" }}><Icono n="video" c={color.morado} t={22} /></View></View>
@@ -22,9 +22,9 @@ export function TarjetaEjercicio({ e, n, video }: { e: EjercicioHoy; n: number; 
         <View style={{ flex: 1 }}>{!pendiente && <T t="saludo" style={{ fontSize: 17, lineHeight: 21 }}>{hecho ? "Hecho, muy bien" : "Hoy no toca"}</T>}<Titular style={{ fontSize: 20, lineHeight: 25 }}>{e.titulo}</Titular><T t="nota">{pendiente || hecho ? nota : describirFrecuencia(e.dias_semana, e.veces_dia)}</T></View>
         <Icono n="ir" c={color.tinta2} t={18} />
       </Pressable>
-      {(video || pendiente) && <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
-        {video && <Boton tipo="suave" etiqueta={`${conVideo ? "Ver vídeo" : "Ver los pasos"}: ${e.titulo}`} style={{ flexGrow: 1, paddingHorizontal: 12 }} onPress={() => abrir(true)}>{conVideo ? "Ver vídeo" : "Ver los pasos"}</Boton>}
-        {pendiente && <Boton etiqueta={`Hacer: ${e.titulo}`} style={{ flexGrow: 2, paddingHorizontal: 12 }} onPress={() => router.push({ pathname: "/practica/[id]", params: { id: e.id } })}>{porTiempo ? "Usar cronómetro" : `Hacer ${e.repeticiones} repeticiones`}</Boton>}</View>}
+      <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
+        <Boton tipo="suave" etiqueta={`${conVideo ? "Ver vídeo" : "Ver los pasos"}: ${e.titulo}`} style={{ flexGrow: 1, paddingHorizontal: 12 }} onPress={() => abrir(true)}>{conVideo ? "Ver vídeo" : "Ver los pasos"}</Boton>
+        {pendiente && <Boton etiqueta={`Hacer: ${e.titulo}`} style={{ flexGrow: 2, paddingHorizontal: 12 }} onPress={() => router.push({ pathname: "/practica/[id]", params: { id: e.id } })}>{porTiempo ? "Usar cronómetro" : `Hacer ${e.repeticiones} repeticiones`}</Boton>}</View>
     </Marco>
   );
 }
