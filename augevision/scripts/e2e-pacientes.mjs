@@ -98,12 +98,21 @@ try {
     await b("Enviar 2 signos").click(); await ver("Has marcado 2 de 12 signos."); await foto("app-cuestionario-enviado");
     const { data } = await pro.c.from("cuestionarios").select("marcados, origen").eq("paciente_id", ficha.id); assert.deepEqual(data, [{ marcados: ["Mareos", "Visión doble"], origen: "paciente" }]);
   });
-  await paso("pide cita, la clínica responde y aparece en el inicio", async () => {
-    await b("Pedir cita").click(); await b("Enviar petición").click(); await ver("Elige un motivo"); await ver("Escribe un teléfono válido");
-    await p.getByRole("radio", { name: "Examen optométrico" }).click(); await p.getByRole("radio", { name: "Por la tarde" }).click(); await campo("Teléfono").fill("600 000 000"); await foto("app-pedir-cita");
-    await b("Enviar petición").click(); await ver("Cita pedida");
-    const [{ id }] = await sql("select id from solicitudes_cita where paciente_id = $1", [ficha.id]), { error } = await pro.c.rpc("responder_cita", { p_id: id, p_confirmar: true, p_cuando: new Date(Date.now() + 2 * 864e5).toISOString(), p_respuesta: "Trae tus gafas" }); assert.equal(error, null);
-    await b("Volver a la clínica").click(); await pestana("Inicio"); await p.evaluate(() => document.dispatchEvent(new Event("visibilitychange"))); await ver("Tu próxima cita"); await ver("Trae tus gafas"); await foto("app-cita");
+  await paso("la app no deja pedir cita, pero enseña la que confirma la clínica", async () => {
+    await p.goBack(); await p.goBack(); await ver("Tu clínica"); assert.equal(await p.getByText(/pedir cita|pide cita/i).count(), 0);
+    const [{ id }] = await sql("insert into solicitudes_cita (paciente_id, motivo, franja, telefono, comentario) values ($1, 'examen', 'tarde', '600 000 000', '') returning id", [ficha.id]);
+    await pestana("Inicio"); await p.evaluate(() => document.dispatchEvent(new Event("visibilitychange"))); await p.waitForTimeout(600); assert.equal(await p.getByText("Tu próxima cita").count(), 0);
+    const { error } = await pro.c.rpc("responder_cita", { p_id: id, p_confirmar: true, p_cuando: new Date(Date.now() + 2 * 864e5).toISOString(), p_respuesta: "Trae tus gafas" }); assert.equal(error, null);
+    await p.evaluate(() => document.dispatchEvent(new Event("visibilitychange"))); await ver("Tu próxima cita"); await ver("Trae tus gafas"); await foto("app-cita");
+  });
+  await paso("la mascota crece con los días completos y baja una etapa si se salta uno", async () => {
+    await ver("Tu tratamiento"); assert.equal(await p.getByText(/^Pendiente|te ha asignado/).count(), 0); await pestana("Progreso"); await ver(/y Auge se despierta/);
+    // Doce días hechos, uno sin hacer y dos más hechos: de «Con capa» baja a «En forma» y suma dos.
+    const es = await sql("select id, veces_dia from ejercicios where paciente_id = $1 and tratamiento_id = $2", [ficha.id, ficha.plan]);
+    await sql("update tratamientos set fecha_inicio = (now() at time zone 'Europe/Madrid')::date - 15 where id = $1", [ficha.plan]); await sql("update ejercicios set desde = (now() at time zone 'Europe/Madrid')::date - 15, dias_semana = '{1,2,3,4,5,6,7}' where tratamiento_id = $1", [ficha.plan]);
+    for (const e of es) await sql("insert into realizaciones (id, ejercicio_id, paciente_id, fecha, completado_en) select gen_random_uuid(), $1, $2, (now() at time zone 'Europe/Madrid')::date - d, now() - make_interval(days => d) from generate_series(1, 15) d, generate_series(1, $3) where d <> 3", [e.id, ficha.id, e.veces_dia]);
+    await p.evaluate(() => document.dispatchEvent(new Event("visibilitychange"))); await ver("días seguidos"); await ver("Completa 3 días más y Auge estrena la capa"); await foto("app-mascota-progreso");
+    await b(/cómo crece Auge/).click(); await ver("2 días seguidos"); await ver("Así va creciendo"); await p.getByRole("img", { name: "Auge, tu mascota: en forma" }).filter({ visible: true }).first().waitFor(); await foto("app-mascota"); await p.goBack();
   });
   await paso("progreso, perfil y avisos", async () => {
     await pestana("Progreso"); await ver("Historial"); await pestana("Perfil"); await ver(ficha.numero); await foto("app-perfil");

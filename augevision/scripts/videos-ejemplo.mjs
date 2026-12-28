@@ -101,7 +101,7 @@ function pintor({ v, FPS, INTRO, PASO, FIN, logo, foto }) {
     },
   };
   const total = INTRO + v.pasos.length * PASO + v.trabajo + FIN; let L, F;
-  window.preparar = async () => { [L, F] = await Promise.all([cargar(logo), cargar(foto)]); await Promise.all(["Titulo", "Texto", "Mano"].map((f) => document.fonts.load(`40px ${f}`))); return total; };
+  window.preparar = async () => { [L, F] = await Promise.all([cargar(logo), cargar(foto)]); await Promise.all(["Titulo", "Texto", "Saludo"].map((f) => document.fonts.load(`40px ${f}`))); return total; };
   const barra = (t) => { x.fillStyle = "rgba(255,255,255,.14)"; x.fillRect(0, H - 9, W, 9); x.fillStyle = C.cielo; x.fillRect(0, H - 9, (W * t) / total, 9); };
   const etiqueta = () => { caja(W - 236, 30, 204, 42, 21, "rgba(255,255,255,.14)"); texto("Vídeo de ejemplo", W - 134, 58, 22, { f: "Texto", al: "center", col: C.suave }); };
   const pintar = (t) => {
@@ -109,13 +109,13 @@ function pintor({ v, FPS, INTRO, PASO, FIN, logo, foto }) {
     if (t < p0) {
       const e = ease(t / 1.1); ondas(t, e); x.save(); x.globalAlpha = e; iris(925, 325, 290, 0.72, e, (1 - e) * -0.5 + t * 0.05, t * 1.8); enCirculo(F, 925, 325, 199); x.restore();
       caja(70, 62, 232, 122, 20, "#fff"); x.drawImage(L, 88, 76, 196, (196 * L.height) / L.width);
-      texto("Así se hace", 72, 292, 50, { f: "Mano", col: C.cielo, a: e }); const n = texto(v.titulo, 70, 372, 71, { max: 510, a: e, alto: 1.02, col: tinta(t, 70, 580) }); texto(`Necesitas: ${v.necesitas.toLowerCase()}`, 72, 372 + n * 78, 30, { f: "Texto", col: C.suave, max: 470, a: ease((t - 0.8) / 0.8), alto: 1.3 });
+      texto("Así se hace", 72, 292, 50, { f: "Saludo", col: C.cielo, a: e }); const n = texto(v.titulo, 70, 372, 71, { max: 510, a: e, alto: 1.02, col: tinta(t, 70, 580) }); texto(`Necesitas: ${v.necesitas.toLowerCase()}`, 72, 372 + n * 78, 30, { f: "Texto", col: C.suave, max: 470, a: ease((t - 0.8) / 0.8), alto: 1.3 });
     } else if (t < p1) {
-      texto("Antes de empezar", 90, 140, 54, { f: "Mano", col: C.cielo }); const k = Math.floor((t - p0) / PASO);
+      texto("Antes de empezar", 90, 140, 54, { f: "Saludo", col: C.cielo }); const k = Math.floor((t - p0) / PASO);
       v.pasos.forEach((s, i) => { const e = ease((t - p0 - i * PASO) / 0.6); if (e <= 0) return; x.save(); x.globalAlpha = e * (i === k ? 1 : 0.5); x.translate((1 - e) * 50, 0); const y = 250 + i * 135; circ(130, y - 12, 40, i === k ? C.cielo : "rgba(255,255,255,.16)"); texto(String(i + 1), 130, y + 5, 46, { al: "center", col: i === k ? C.noche : C.blanco }); texto(s, 205, y, 40, { f: "Texto", max: 960, alto: 1.2 }); x.restore(); });
     } else if (t < p2) {
       const q = t - p1; x.save(); x.globalAlpha = ease(q / 0.7); E[v.id](q); const av = v.avisos.filter(([a]) => a < v.trabajo - 2), i = tramo(av, q), e = ease((q - av[i][0]) / 0.4); letra(42); const w = x.measureText(av[i][1]).width + 76; caja(640 - w / 2, 622 + (1 - e) * 12, w, 68, 34, "rgba(255,255,255,.95)"); texto(av[i][1], 640, 670 + (1 - e) * 12, 42, { al: "center", col: C.noche, a: e }); x.restore();
-      texto("Mira cómo se hace", 44, 72, 42, { f: "Mano", col: C.cielo });
+      texto("Mira cómo se hace", 44, 72, 42, { f: "Saludo", col: C.cielo });
     } else {
       const e = ease((t - p2) / 2.4); ondas(t, ease((t - p2) / 1)); iris(640, 250, 195, 0.46, e, t * 0.05, t * 1.8); const h = ease((t - p2 - 1) / 0.6); if (h > 0) { x.fillStyle = C.blanco; x.strokeStyle = C.blanco; x.lineWidth = 12; x.lineJoin = "round"; x.beginPath(); x.moveTo(640 - 24 * h, 250 - 36 * h); x.lineTo(640 + 38 * h, 250); x.lineTo(640 - 24 * h, 250 + 36 * h); x.closePath(); x.fill(); x.stroke(); }
       texto("Ahora te toca a ti", 640, 534, 78, { al: "center", a: e, col: tinta(t, 300, 980) }); texto("Pulsa «Hacer el ejercicio» y la app lleva la cuenta", 640, 588, 32, { f: "Texto", al: "center", col: C.suave, a: e });
@@ -139,7 +139,7 @@ function sonido(v, total) {
 
 async function hacer(nav, v, muestra) {
   const p = await nav.newPage({ viewport: { width: 1280, height: 720 } });
-  await p.setContent(`<style>@font-face{font-family:Titulo;src:url(data:font/ttf;base64,${letra("bricolage-grotesque/700Bold/BricolageGrotesque_700Bold")})}@font-face{font-family:Texto;src:url(data:font/ttf;base64,${letra("atkinson-hyperlegible-next/600SemiBold/AtkinsonHyperlegibleNext_600SemiBold")})}@font-face{font-family:Mano;src:url(data:font/ttf;base64,${letra("caveat/700Bold/Caveat_700Bold")})}body{margin:0}</style><canvas width=1280 height=720></canvas>`);
+  await p.setContent(`<style>@font-face{font-family:Titulo;src:url(data:font/ttf;base64,${letra("bricolage-grotesque/700Bold/BricolageGrotesque_700Bold")})}@font-face{font-family:Texto;src:url(data:font/ttf;base64,${letra("atkinson-hyperlegible-next/600SemiBold/AtkinsonHyperlegibleNext_600SemiBold")})}@font-face{font-family:Saludo;src:url(data:font/ttf;base64,${letra("dosis/700Bold/Dosis_700Bold")})}body{margin:0}</style><canvas width=1280 height=720></canvas>`);
   await p.evaluate(pintor, { v, FPS, INTRO, PASO, FIN, logo: `data:image/png;base64,${b64("packages/core/marca/logo.png")}`, foto: `data:image/webp;base64,${b64(`packages/core/fotos/${v.foto}.webp`)}` });
   const total = await p.evaluate(() => window.preparar()), cuadros = Math.round(total * FPS);
   if (muestra) { for (const [i, t] of [3, 12, INTRO + v.pasos.length * PASO + 9.5, total - 2].entries()) writeFileSync(`${SALIDA}/${v.id}-${i}.jpg`, Buffer.from((await p.evaluate((n) => window.lote(n, 1), Math.round(t * FPS)))[0], "base64")); await p.close(); return; }

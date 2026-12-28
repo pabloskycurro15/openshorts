@@ -8,7 +8,6 @@ import { useClinica } from "@/lib/clinica";
 import { useSesion } from "@/lib/sesion";
 import { Aparecer } from "@/ui/aparecer";
 import { Campo, Foto, Hoja, Icono, LeerMas, Marca, Pantalla, T } from "@/ui/base";
-import { TarjetaCita } from "@/ui/cita";
 import { Enlace, Espera } from "@/ui/clinica";
 
 export default function Clinica() {
@@ -21,12 +20,11 @@ export default function Clinica() {
       <View style={{ height: 212, borderRadius: 24, overflow: "hidden", justifyContent: "space-between", padding: 14 }}><Image source={fotos.equipo as ImageSourcePropType} accessible accessibilityLabel="El equipo de Augevisión" resizeMode="cover" style={{ position: "absolute", left: 0, right: 0, top: 0, width: "100%", height: Math.min(width, 640) * 0.92 }} />
         <LinearGradient colors={["rgba(15,39,51,0)", "rgba(15,39,51,0.9)"]} locations={[0.45, 1]} style={StyleSheet.absoluteFill} />
         <View style={{ alignSelf: "flex-end", backgroundColor: color.blanco, borderRadius: 14, padding: 8 }}><Marca ancho={92} /></View>
-        <View><T t="mano" c={color.cielo}>Aquí nos tienes</T><T t="titulo" c="#fff">Tu clínica</T></View></View>
+        <View><T t="saludo" c={color.cielo}>Aquí nos tienes</T><T t="titulo" c="#fff">Tu clínica</T></View></View>
       <Campo etiqueta="Buscar" placeholder="Ambliopía, lentillas…" value={q} onChangeText={setQ} autoCorrect={false} returnKeyType="search" dentro={<View pointerEvents="none" style={{ position: "absolute", right: 13, top: 13 }}><Icono n="buscar" c={color.tinta2} t={22} /></View>} />
       {hallados ? <View style={{ gap: 10 }}><T t="nota" accessibilityLiveRegion="polite">{hallados.length === 1 ? "1 resultado" : `${hallados.length} resultados`}</T>
         {hallados.map((x) => <Enlace key={x.id} titulo={x.titulo} nota={fragmento(`${x.resumen}\n${x.cuerpo}`, q, 110) || SECCIONES[x.seccion].titulo} onPress={() => router.push(`/contenido/${x.seccion}/${x.slug}`)} />)}</View>
         : <>
-          <Aparecer><TarjetaCita citas={datos.citas} /></Aparecer>
           <View style={{ flexDirection: "row", flexWrap: "wrap", marginHorizontal: -5, rowGap: 10 }}>{con.map((s, i) => (
             <View key={s} style={{ width: `${100 / columnas}%`, paddingHorizontal: 5 }}><Aparecer orden={i}><Pressable accessibilityRole="button" accessibilityLabel={`${SECCIONES[s].titulo}. ${SECCIONES[s].texto}`} onPress={() => router.push(`/apartado/${s}`)} style={({ pressed }) => pressed && { transform: [{ scale: 0.97 }] }}>
               <Hoja style={{ padding: 0, gap: 0, overflow: "hidden" }}><Foto n={SECCIONES[s].foto} style={{ width: "100%", height: 96 }} /><View style={{ padding: 12, gap: 10 }}><T t="seccion" numberOfLines={1} adjustsFontSizeToFit style={{ fontSize: 17, lineHeight: 21 }}>{SECCIONES[s].corto}</T><LeerMas /></View></Hoja></Pressable></Aparecer></View>))}</View>

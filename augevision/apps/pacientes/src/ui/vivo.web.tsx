@@ -8,6 +8,7 @@ const e = StyleSheet.create({
   gira: css({ animationKeyframes: { "0%": { transform: "rotate(0deg)" }, "100%": { transform: "rotate(360deg)" } }, animationTimingFunction: "linear", animationIterationCount: "infinite", willChange: "transform" }),
   corre: css({ animationKeyframes: { "0%": { transform: "translateX(0%)" }, "100%": { transform: "translateX(-50%)" } }, animationTimingFunction: "linear", animationIterationCount: "infinite", willChange: "transform" }),
   onda: css({ opacity: 0, animationKeyframes: { "0%": { transform: "scale(1)", opacity: 0.8 }, "100%": { transform: "scale(1.28)", opacity: 0 } }, animationDuration: "700ms", animationTimingFunction: "ease-out" }),
+  parpadeo: css({ opacity: 0, animationKeyframes: { "0%": { opacity: 0 }, "93%": { opacity: 0 }, "94.5%": { opacity: 1 }, "97.5%": { opacity: 1 }, "99%": { opacity: 0 }, "100%": { opacity: 0 } }, animationTimingFunction: "linear", animationIterationCount: "infinite" }),
   fluye: css({ animationKeyframes: { "0%": { backgroundPosition: "0% 50%" }, "100%": { backgroundPosition: "200% 50%" } }, animationDuration: "9s", animationTimingFunction: "linear", animationIterationCount: "infinite", backgroundSize: "200% 100%" }),
 });
 /** Gira sobre su centro. El hueco no cambia de tamaño. */
@@ -30,6 +31,9 @@ export const Vaiven = ({ children, segundos = 6, retraso = 0, x = 0, y = 0, esca
   <View pointerEvents="none" style={[style, !quieto && vaiven(`translate(${x}px,${y}px) scale(${escala}) rotate(${giro}deg)`, brillo), !quieto && css({ animationDuration: `${segundos}s`, animationDelay: `${-retraso}s` })]}>{children}</View>;
 /** Un anillo que se abre y se apaga una sola vez, al montarse. */
 export const Onda = ({ style }: { style?: StyleProp<ViewStyle> }) => quieto ? null : <View pointerEvents="none" style={[style, e.onda]} />;
+/** Cierra los ojos un instante cada pocos segundos. */
+export const Parpadeo = ({ children, segundos = 4, style }: { children: ReactNode; segundos?: number; style?: StyleProp<ViewStyle> }) => quieto ? null :
+  <View pointerEvents="none" style={[style, e.parpadeo, css({ animationDuration: `${segundos}s` })]}>{children}</View>;
 /** Letras recorridas por el azul y el morado de la clínica. */
 export const Letras = ({ claras, style, ...p }: TextProps & { claras?: boolean }) =>
   <Text {...p} style={[style, css({ backgroundImage: claras ? "linear-gradient(90deg,#A9DDF2,#F0B4E6,#A9DDF2)" : `linear-gradient(90deg,${color.azul},#9A2F92,${color.azul})`, backgroundSize: "200% 100%", backgroundClip: "text", WebkitBackgroundClip: "text", color: "transparent" }), !quieto && e.fluye]} />;

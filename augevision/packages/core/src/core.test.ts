@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { mesDe, nombreMes, racha, apartados, aSlug, bloques, coincide, contenido, cuestionario, datosClinica, enlaceTelefono, fragmento, momentoClinica, peticionCita, reloj, altaPaciente, cumplimiento, describirFrecuencia, dias, diaSemana, fechaClinica, iris, modoPractica, previstas, situacionHoy, sumarDias, tratamiento, errores, type Pauta, type Plan } from "./index";
+import { ETAPAS, etapa, fuerza, mascota, mesDe, nombreMes, racha, apartados, aSlug, bloques, coincide, contenido, cuestionario, datosClinica, enlaceTelefono, fragmento, momentoClinica, peticionCita, reloj, altaPaciente, cumplimiento, describirFrecuencia, dias, diaSemana, fechaClinica, iris, modoPractica, previstas, situacionHoy, sumarDias, tratamiento, errores, type Pauta, type Plan } from "./index";
 
 const plan = (x: Partial<Plan> = {}): Plan => ({ id: "t", estado: "activo", fecha_inicio: "2026-03-02", fecha_fin: null, pausas: [], ...x });
 const pauta = (x: Partial<Pauta> = {}): Pauta => ({ id: "e", tratamiento_id: "t", dias_semana: [1, 3, 5], veces_dia: 2, desde: "2026-03-02", retirado_en: null, ...x });
@@ -101,4 +101,15 @@ test("la racha cuenta días completos, salta los de descanso y no castiga el dí
   expect(racha([d(1, 1), d(1, 0), d(1, 1)])).toBe(1);
   expect(racha([d(1, 1), d(1, 0), d(0, 0)])).toBe(0);
   expect([mesDe("2026-12-28"), mesDe("2026-12-31", 1), mesDe("2026-01-15", -1), nombreMes("2026-12-01")]).toEqual(["2026-12-01", "2027-01-01", "2025-12-01", "Diciembre de 2026"]);
+});
+test("la mascota gana fuerza con cada día completo y baja una etapa, no a cero, si se salta uno", () => {
+  const d = (previstas: number, hechas: number) => ({ fecha: "", previstas, hechas }), bien = (n: number) => Array.from({ length: n }, () => d(2, 2)), hoy = d(2, 0);
+  expect([0, 1, 2, 3, 6, 11, 17, 90].map(etapa)).toEqual([0, 1, 1, 2, 3, 4, 5, 5]);
+  expect(fuerza([...bien(4), d(0, 0), d(2, 1), hoy])).toBe(4); // Descanso, a medias y el día en curso no cuentan.
+  expect(fuerza([...bien(12), d(2, 0), hoy])).toBe(ETAPAS[3].dias); // De «Con capa» a «En forma».
+  expect(fuerza([d(1, 1), d(1, 0), d(1, 0), hoy])).toBe(0);
+  expect(mascota([...bien(10), hoy])).toMatchObject({ etapa: 3, racha: 10, faltan: 1, estrena: "estrena la capa", subeHoy: false });
+  expect(mascota(bien(11))).toMatchObject({ etapa: 4, faltan: 6, parte: 0, subeHoy: true });
+  expect(mascota(bien(40))).toMatchObject({ etapa: 5, faltan: 0, parte: 1, subeHoy: false });
+  expect(mascota([])).toMatchObject({ etapa: 0, racha: 0, faltan: 1, subeHoy: false });
 });

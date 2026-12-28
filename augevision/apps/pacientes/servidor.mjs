@@ -23,7 +23,8 @@ createServer((req, res) => {
   const pedido = ruta === "/" || ruta.includes("\0") ? null : archivo(ruta), fijo = /^\/(_expo|assets|ejemplos)\//.test(ruta);
   if (!pedido && (fijo || ruta === "/favicon.ico")) { poner(404); return res.end(); }
   const { f, n } = pedido ?? archivo("/index.html");
-  const comun = { "Content-Type": TIPOS[extname(f)] ?? "application/octet-stream", "Cache-Control": pedido && fijo ? "public, max-age=31536000, immutable" : "no-cache" };
+  const comun = { "Content-Type": TIPOS[extname(f)] ?? "application/octet-stream", // Los vídeos de muestra conservan el nombre al cambiar: no pueden guardarse para siempre.
+    "Cache-Control": !pedido || !fijo ? "no-cache" : ruta.startsWith("/ejemplos/") ? "public, max-age=3600" : "public, max-age=31536000, immutable" };
   // Safari solo reproduce vídeo si el servidor lo entrega por tramos.
   const video = extname(f) === ".mp4", t = video && /^bytes=(\d*)-(\d*)$/.exec(req.headers.range ?? "");
   let desde = 0, hasta = n - 1;

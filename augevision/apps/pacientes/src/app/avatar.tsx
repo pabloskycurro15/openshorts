@@ -21,7 +21,7 @@ export default function ElegirAvatar() {
   return (
     <Pantalla arriba={false}>
       <Marco style={{ alignItems: "center", gap: 8, paddingVertical: 18 }}><Vaiven segundos={2.8} escala={1.05} giro={3}><Avatar id={actual} lado={124} /></Vaiven>
-        <View style={{ alignItems: "center" }}><T t="mano">Elige tu avatar</T><Titular grande accessibilityLiveRegion="polite" style={{ textAlign: "center" }}>{AVATARES[actual]}</Titular></View><T t="nota" style={{ textAlign: "center" }}>Saldrá en tu inicio y sellará cada día completo de tu calendario.</T></Marco>
+        <View style={{ alignItems: "center" }}><T t="saludo">Elige tu avatar</T><Titular grande accessibilityLiveRegion="polite" style={{ textAlign: "center" }}>{AVATARES[actual]}</Titular></View><T t="nota" style={{ textAlign: "center" }}>Saldrá en tu inicio y sellará cada día completo de tu calendario.</T></Marco>
       <Aviso>{fallo ? "No se ha podido guardar. Inténtalo de nuevo." : null}</Aviso>
       <View accessibilityRole="radiogroup" accessibilityLabel="Avatares" style={{ flexDirection: "row", flexWrap: "wrap", marginHorizontal: -5, rowGap: 10 }}>{(Object.keys(AVATARES) as IdAvatar[]).map((id, i) => { const si = id === actual; return (
         <View key={id} style={{ width: "33.33%", paddingHorizontal: 5 }}><Entrar orden={i % 6}><Pressable accessibilityRole="radio" accessibilityState={{ checked: si }} aria-checked={si} accessibilityLabel={AVATARES[id]} onPress={() => void elegir(id)} style={({ pressed }) => ({ alignItems: "center", gap: 6, paddingVertical: 12, paddingHorizontal: 4, borderRadius: 20, backgroundColor: color.blanco, borderWidth: 2.500, borderColor: si ? color.morado : "transparent", transform: [{ scale: pressed ? 0.95 : 1 }] })}>

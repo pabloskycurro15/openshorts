@@ -5,3 +5,4 @@ export * from "./esquemas";
 export * from "./clinica";
 export type { Database } from "./bd";
 export * from "./avatares";
+export * from "./mascota";

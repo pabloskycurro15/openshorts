@@ -3,7 +3,7 @@ import { AtkinsonHyperlegibleNext_600SemiBold } from "@expo-google-fonts/atkinso
 import { AtkinsonHyperlegibleNext_700Bold } from "@expo-google-fonts/atkinson-hyperlegible-next/700Bold";
 import { BricolageGrotesque_700Bold } from "@expo-google-fonts/bricolage-grotesque/700Bold";
 import { BricolageGrotesque_800ExtraBold } from "@expo-google-fonts/bricolage-grotesque/800ExtraBold";
-import { Caveat_700Bold } from "@expo-google-fonts/caveat/700Bold";
+import { Dosis_700Bold } from "@expo-google-fonts/dosis/700Bold";
 import { useFonts } from "expo-font";
 import * as Notifications from "expo-notifications";
 import { Stack, useRouter } from "expo-router";
@@ -37,7 +37,7 @@ function Rutas() {
         <Stack.Screen name="apartado/[seccion]" options={{ title: "" }} />
         <Stack.Screen name="contenido/[seccion]/[slug]" options={{ title: "" }} />
         <Stack.Screen name="avatar" options={{ title: "" }} />
-        <Stack.Screen name="pedir-cita" options={{ title: "Pedir cita" }} />
+        <Stack.Screen name="mascota" options={{ title: "" }} />
         <Stack.Screen name="contacto" options={{ title: "Contacto" }} />
         <Stack.Screen name="cambiar-clave" options={{ title: "Cambiar contraseña" }} />
         <Stack.Screen name="mis-datos" options={{ title: "Privacidad y datos" }} />
@@ -50,7 +50,7 @@ function Rutas() {
   );
 }
 function Contenido() {
-  const [letras, error] = useFonts({ AtkinsonHyperlegibleNext_400Regular, AtkinsonHyperlegibleNext_600SemiBold, AtkinsonHyperlegibleNext_700Bold, BricolageGrotesque_700Bold, BricolageGrotesque_800ExtraBold, Caveat_700Bold });
+  const [letras, error] = useFonts({ AtkinsonHyperlegibleNext_400Regular, AtkinsonHyperlegibleNext_600SemiBold, AtkinsonHyperlegibleNext_700Bold, BricolageGrotesque_700Bold, BricolageGrotesque_800ExtraBold, Dosis_700Bold });
   const { lista } = useSesion(), preparado = lista && (letras || !!error);
   useEffect(() => { if (preparado) SplashScreen.hide(); }, [preparado]);
   return preparado ? <Rutas /> : null;

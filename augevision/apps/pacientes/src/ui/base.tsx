@@ -9,11 +9,11 @@ import { LOGO } from "@augevision/core/marca";
 import { CIELO_CLARO, Fondo } from "./fondo";
 import { Correr, Fluir, Girar, Letras, Vaiven } from "./vivo";
 
-export const F = { n: "AtkinsonHyperlegibleNext_400Regular", s: "AtkinsonHyperlegibleNext_600SemiBold", b: "AtkinsonHyperlegibleNext_700Bold", t: "BricolageGrotesque_800ExtraBold", tm: "BricolageGrotesque_700Bold", mano: "Caveat_700Bold" };
+export const F = { n: "AtkinsonHyperlegibleNext_400Regular", s: "AtkinsonHyperlegibleNext_600SemiBold", b: "AtkinsonHyperlegibleNext_700Bold", t: "BricolageGrotesque_800ExtraBold", tm: "BricolageGrotesque_700Bold", d: "Dosis_700Bold" };
 export const DEGRADADO = [color.azul, color.morado] as const;
 export const FONDO_OSCURO = ["#1F5068", "#37507E", "#74306F"] as const;
 
-type Tono = "titulo" | "seccion" | "mano" | "fuerte" | "normal" | "nota";
+type Tono = "titulo" | "seccion" | "saludo" | "fuerte" | "normal" | "nota";
 export function T({ t = "normal", c, style, ...p }: TextProps & { t?: Tono; c?: string }) {
   return <Text accessibilityRole={t === "titulo" || t === "seccion" ? "header" : undefined} {...p} style={[e[t], c ? { color: c } : null, style]} />;
 }
@@ -86,10 +86,11 @@ export function Ojo({ foto, lado, semilla = 11, descrita }: { foto: keyof typeof
   );
 }
 /** El ojo de la clínica asomando por una esquina, como un sol a medio salir: gira despacio y su pupila respira. */
-export function OjoEsquina({ lado, arriba }: { lado: number; arriba: number }) {
-  const { width } = useWindowDimensions(), a = Math.round(lado / 2) * 2, g = Math.round(a * 1.75), p = Math.round(a * 0.19) * 2, c = { position: "absolute", right: 0, top: 0 } as const;
+export function OjoEsquina({ arriba }: { arriba: number }) {
+  // Su centro queda en el borde: mide según el ancho para no llegar nunca a la placa del logotipo.
+  const { width } = useWindowDimensions(), a = Math.round(Math.min(width * 0.105, 46)) * 2, g = Math.round(a * 1.42), p = Math.round(a * 0.19) * 2, c = { position: "absolute", right: 0, top: 0 } as const;
   return (
-    <View pointerEvents="none" accessible={false} style={{ position: "absolute", right: -a / 2 + 12 - Math.max(0, (width - 640) / 2), top: arriba, width: a, height: a }}>
+    <View pointerEvents="none" accessible={false} style={{ position: "absolute", right: -a / 2 + 3 - Math.max(0, (width - 640) / 2), top: arriba - a / 2, width: a, height: a }}>
       <Girar alReves segundos={90} style={{ position: "absolute", left: (a - g) / 2, top: (a - g) / 2, width: g, height: g, opacity: 0.4 }}><Iris lado={g} fibras={72} pupila={0.62} semilla={4} anillo={false} claro="#5BA3CC" oscuro="#B565AC" /></Girar>
       <LinearGradient colors={["#1F5068", "#4A4A8C", "#8E4589"]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={[c, { width: a, height: a, borderRadius: a / 2, boxShadow: "0 8px 22px -8px rgba(74,47,99,0.6)" }]}><Girar segundos={45} style={{ width: a, height: a }}><Iris lado={a} fibras={120} pupila={0.42} semilla={11} anillo={false} claro="#BDE4F6" oscuro="#F0B4E8" /></Girar></LinearGradient>
       <Vaiven segundos={3.2} escala={1.14} style={{ position: "absolute", left: (a - p) / 2, top: (a - p) / 2, width: p, height: p, borderRadius: p / 2, backgroundColor: "#0B1826" }} />
@@ -132,11 +133,10 @@ export function CabeceraOjo({ foto, alto, lado, ancho, descrita }: { foto: keyof
     </LinearGradient>
   );
 }
-/** Estado de un ejercicio en el día de hoy. */
-export function Estado({ s, texto }: { s: "pendiente" | "hecho" | "descanso"; texto?: string }) {
-  const [t, fondo, tinta] = s === "pendiente" ? ["Pendiente", color.morado100, color.morado] : s === "hecho" ? ["Hecho", color.azul100, color.azul900] : ["Hoy no toca", color.azul100, color.azul900];
-  return <View style={{ alignSelf: "flex-start", flexDirection: "row", alignItems: "center", gap: 6, backgroundColor: fondo, borderRadius: 20, paddingVertical: 3, paddingHorizontal: 9 }}>{s === "hecho" ? <Icono n="hecho" c={tinta} t={14} /> : <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: s === "pendiente" ? "#9A2F92" : color.azul }} />}<Text style={{ fontFamily: F.s, fontSize: 13, lineHeight: 18, color: tinta }}>{texto ?? t}</Text></View>;
-}
+/** Etiqueta de un ejercicio que hoy ya está hecho o no toca. */
+export const Estado = ({ s }: { s: "hecho" | "descanso" }) => (
+  <View style={{ alignSelf: "flex-start", flexDirection: "row", alignItems: "center", gap: 6, backgroundColor: "#CFE0EC", borderRadius: 20, paddingVertical: 3, paddingHorizontal: 9 }}>{s === "hecho" ? <Icono n="hecho" c={color.azul900} t={14} /> : <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: color.azul }} />}<Text style={{ fontFamily: F.s, fontSize: 13, lineHeight: 18, color: color.azul900 }}>{s === "hecho" ? "Hecho" : "Hoy no toca"}</Text></View>
+);
 /** Aspecto de botón dentro de una tarjeta que ya es pulsable entera. */
 export const LeerMas = ({ children = "Leer más", n = "ir", claro }: { children?: string; n?: string; claro?: boolean }) => (
   <View style={{ alignSelf: "flex-start", flexDirection: "row", alignItems: "center", gap: 4, minHeight: 34, borderRadius: 17, paddingLeft: 13, paddingRight: 9, backgroundColor: claro ? color.blanco : color.morado }}><Text style={{ fontFamily: F.s, fontSize: 14, lineHeight: 19, color: claro ? color.morado : color.blanco }}>{children}</Text><Icono n={n} c={claro ? color.morado : color.blanco} t={16} /></View>
@@ -167,14 +167,14 @@ const TRAZOS: Record<string, string> = {
   telefono: "M7.800 3.800 9.800 8 7.700 9.800c1.200 2.800 3.700 5.300 6.500 6.500L16 14.200l4.200 2v3.300c0 .8-.7 1.400-1.500 1.300C10.900 20 4 13.100 3.200 5.300c-.1-.8.5-1.500 1.300-1.500Z", correo: "M6 5.500h12a3 3 0 0 1 3 3V16a3 3 0 0 1-3 3H6a3 3 0 0 1-3-3V8.500a3 3 0 0 1 3-3ZM4 8l8 5.500L20 8",
   mapa: "M12 21s7-6.200 7-11.500a7 7 0 0 0-14 0C5 14.800 12 21 12 21ZM12 7a2.500 2.500 0 1 0 0 5 2.500 2.500 0 0 0 0-5Z", enlace: "M10 5H5v14h14v-5M14 4h6v6M20 4l-9 9", abajo: "m5 9 7 7 7-7", arriba: "m5 15 7-7 7 7", buscar: "M10.500 4a6.500 6.500 0 1 0 0 13 6.500 6.500 0 0 0 0-13ZM15.500 15.500 20 20",
   clave: "M7 10.500h10a2.500 2.500 0 0 1 2.500 2.500v5a2.500 2.500 0 0 1-2.500 2.500H7A2.500 2.500 0 0 1 4.500 18v-5A2.500 2.500 0 0 1 7 10.500ZM8 10.500V8a4 4 0 0 1 8 0v2.500M12 14.500v2.200", reloj: "M12 3.500a8.500 8.500 0 1 0 0 17 8.500 8.500 0 0 0 0-17ZM12 7.500V12l3 2", familia: "M8.500 5a3 3 0 1 0 0 6 3 3 0 0 0 0-6ZM2.800 19.500c.4-3.600 2.500-5.500 5.700-5.500 1.900 0 3.400.7 4.400 2M17 10.500a2.300 2.300 0 1 0 0 4.600 2.300 2.300 0 0 0 0-4.600ZM12.800 20.500c.4-2.200 1.900-3.300 4.200-3.300s3.800 1.100 4.200 3.300",
-  perfil: "M12 4a4 4 0 1 0 0 8 4 4 0 0 0 0-8ZM4.500 20.500c.7-4.200 3.400-6 7.500-6s6.800 1.800 7.500 6", hecho: "m5 12.500 4.500 4.500L19 7", ir: "m9 5 7 7-7 7", volver: "m15 5-7 7 7 7", video: "M9 6.500v11l9-5.500Z",
+  fuerza: "M7 7.500v9M4 9.500v5M17 7.500v9M20 9.500v5M7 12h10", perfil: "M12 4a4 4 0 1 0 0 8 4 4 0 0 0 0-8ZM4.500 20.500c.7-4.200 3.400-6 7.500-6s6.800 1.800 7.500 6", hecho: "m5 12.500 4.500 4.500L19 7", ir: "m9 5 7 7-7 7", volver: "m15 5-7 7 7 7", video: "M9 6.500v11l9-5.500Z",
 };
 export const Icono = ({ n, c = color.tinta, t = 24 }: { n: string; c?: string; t?: number }) => <Svg width={t} height={t} viewBox="0 0 24 24" accessible={false}><Path d={TRAZOS[n]!} stroke={c} strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" fill="none" /></Svg>;
 
 const e = StyleSheet.create({
   titulo: { fontFamily: F.t, fontSize: 28, lineHeight: 32, letterSpacing: -0.5, color: color.tinta }, seccion: { fontFamily: F.tm, fontSize: 19, lineHeight: 24, letterSpacing: -0.2, color: color.tinta },
-  // Letra de nota a mano, como las que deja la terapeuta: solo para saludos y frases cortas.
-  mano: { fontFamily: F.mano, fontSize: 25, lineHeight: 28, color: color.morado, paddingRight: 6 },
+  // Letra redonda, de la misma familia que la del logotipo: solo para saludos y frases cortas.
+  saludo: { fontFamily: F.d, fontSize: 20, lineHeight: 24, letterSpacing: 0.3, color: color.morado },
   fuerte: { fontFamily: F.s, fontSize: 16, lineHeight: 21, color: color.tinta }, normal: { fontFamily: F.n, fontSize: 16, lineHeight: 23, color: color.tinta }, nota: { fontFamily: F.n, fontSize: 14, lineHeight: 19, color: color.tinta2 },
   boton: { minHeight: 48, borderRadius: 14, paddingHorizontal: 18, paddingVertical: 10, alignItems: "center", justifyContent: "center", overflow: "hidden" },
   // 16 es el mínimo: por debajo, Safari amplía la página al tocar el campo.

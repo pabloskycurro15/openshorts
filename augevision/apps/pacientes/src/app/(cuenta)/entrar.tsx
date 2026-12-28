@@ -24,7 +24,7 @@ export default function Entrar() {
     <Pantalla arriba={false} contenido={{ paddingTop: 0, paddingHorizontal: 0, maxWidth: undefined, gap: 0 }}><StatusBar style="light" />
       <CabeceraOjo foto="equipo" alto={232} lado={204} ancho={width} descrita="El equipo de Augevisión" />
       <View style={{ width: "100%", maxWidth: 520, alignSelf: "center", paddingHorizontal: 20, paddingTop: 18, gap: 16 }}>
-        <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}><View style={{ flex: 1 }}><T t="mano">Nos alegra verte</T><Titular grande>Hola de nuevo</Titular></View><Placa ancho={96} /></View>
+        <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}><View style={{ flex: 1 }}><T t="saludo">Nos alegra verte</T><Titular grande>Hola de nuevo</Titular></View><Placa ancho={96} /></View>
         <Campo icono="correo" etiqueta="Correo electrónico" placeholder="nombre@correo.com" value={correo} onChangeText={setCorreo} keyboardType="email-address" autoCapitalize="none" autoCorrect={false} autoComplete="email" textContentType="username" />
         <CampoClave icono="clave" value={clave} onChangeText={setClave} autoComplete="current-password" textContentType="password" onSubmitEditing={entrar} />
         <Aviso>{aviso}</Aviso><Boton onPress={entrar} ocupado={espera} desactivado={!correo || !clave}>Entrar</Boton>

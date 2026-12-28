@@ -55,11 +55,11 @@ export default function Ejercicio() {
   const datos = [porTiempo ? [`${e.duracion_min}`, e.duracion_min === 1 ? "minuto" : "minutos"] : [`${e.repeticiones}`, "repeticiones"], porTiempo ? null : [`${e.duracion_min}`, "min aprox."], [`${e.hecho}/${e.total}`, "hoy"]].filter((x) => !!x);
   return (
     <Pantalla arriba={false}><Stack.Screen options={{ title: "" }} />
-      {conVideo && <View style={{ gap: 8 }}><T t="mano">Primero, mira cómo se hace</T><Video key={e.id} ruta={e.videos!.ruta} solo={ver === "1"} /></View>}
-      <View style={{ gap: 6 }}><Estado s={e.situacion} texto={e.situacion === "pendiente" && e.total > 1 ? `Pendiente, ${e.hecho} de ${e.total}` : undefined} /><T t="titulo">{e.titulo}</T>{!!e.descripcion && <T>{e.descripcion}</T>}</View>
+      {conVideo && <View style={{ gap: 8 }}><T t="saludo">Primero, mira cómo se hace</T><Video key={e.id} ruta={e.videos!.ruta} solo={ver === "1"} /></View>}
+      <View style={{ gap: 6 }}>{e.situacion !== "pendiente" && <Estado s={e.situacion} />}<T t="titulo">{e.titulo}</T>{!!e.descripcion && <T>{e.descripcion}</T>}</View>
       {e.situacion === "pendiente" && <Boton onPress={() => router.push({ pathname: "/practica/[id]", params: { id: e.id } })}>Hacer el ejercicio</Boton>}
       <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>{datos.map(([n, l]) => <Hoja key={l} style={{ flexGrow: 1, gap: 0, paddingVertical: 10, paddingHorizontal: 12 }}><T t="titulo" style={{ fontSize: 21, lineHeight: 26 }}>{n}</T><T t="nota">{l}</T></Hoja>)}</View>
-      {!!e.indicaciones && <View style={{ backgroundColor: color.morado100, borderRadius: 18, padding: 16, gap: 4 }}><T t="mano">Indicación para ti</T><T>{e.indicaciones}</T></View>}
+      {!!e.indicaciones && <View style={{ backgroundColor: color.morado100, borderRadius: 18, padding: 16, gap: 4 }}><T t="saludo">Indicación para ti</T><T>{e.indicaciones}</T></View>}
       {!!pasos.length && <View style={{ gap: 10 }}><T t="seccion">Cómo se hace</T>{pasos.map((x, i) => <View key={i} style={{ flexDirection: "row", gap: 12 }}>{pasos.length > 1 && <View style={{ width: 28, height: 28, borderRadius: 14, backgroundColor: color.azul100, alignItems: "center", justifyContent: "center" }}><T t="fuerte" maxFontSizeMultiplier={1.2}>{i + 1}</T></View>}<T style={{ flex: 1, paddingTop: 3 }}>{x}</T></View>)}</View>}
       <T t="nota">{describirFrecuencia(e.dias_semana, e.veces_dia)}.</T><Aviso>{aviso}</Aviso>
       {e.situacion === "pendiente" ? <Boton tipo="suave" onPress={() => void completar()} ocupado={ocupado}>{e.total > 1 ? `Completar sesión ${e.hecho + 1} de ${e.total}` : "Marcar como completado"}</Boton> : <Aviso bien>{e.situacion === "hecho" ? "Ya lo has completado hoy." : e.plan.estado === "pausado" ? "El tratamiento está en pausa." : "Hoy no toca este ejercicio."}</Aviso>}

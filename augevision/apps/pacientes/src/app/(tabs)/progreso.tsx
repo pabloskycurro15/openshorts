@@ -1,15 +1,28 @@
 import { useMemo, useState } from "react";
-import { Pressable, StyleSheet, View } from "react-native";
+import { Pressable, StyleSheet, useWindowDimensions, View } from "react-native";
+import { useRouter } from "expo-router";
 import { LinearGradient } from "expo-linear-gradient";
 import { color, cumplimiento, dias, diaSemana, fechaLegible, INICIALES, mesDe, nombreMes, previstas, racha, sumarDias } from "@augevision/core";
-import { useHoy, useSesion } from "@/lib/sesion";
-import { Entrar } from "@/ui/aparecer";
-import { Avance, DEGRADADO, F, Hoja, Icono, Pantalla, T, Titular } from "@/ui/base";
+import { useHoy, useMascota, useSesion } from "@/lib/sesion";
+import { Aparecer, Entrar } from "@/ui/aparecer";
+import { Avance, DEGRADADO, F, Hoja, Icono, LeerMas, Pantalla, T, Titular } from "@/ui/base";
 import { Lineas } from "@/ui/fondo";
+import { Mascota } from "@/ui/mascota";
 import { Avatar, Marco } from "@/ui/ojos";
 import { Vaiven } from "@/ui/vivo";
 
 const hora = (f: string) => new Intl.DateTimeFormat("es-ES", { hour: "2-digit", minute: "2-digit", timeZone: "Europe/Madrid" }).format(new Date(f)), PUNTO = "#9A2F92";
+/** El título, con Auge al lado: crece con los días completos y lleva a su pantalla. */
+function Cabecera() {
+  const m = useMascota(), router = useRouter(), ancho = Math.min(useWindowDimensions().width, 640) - 40, estrecho = ancho < 320, lado = Math.min(Math.round(ancho * 0.5), 200);
+  return (
+    <View style={{ flexDirection: "row", alignItems: "flex-end", gap: 6 }}>
+      <View style={{ flex: 1, gap: 8 }}><View><T t="saludo">Así vas</T><Titular grande style={estrecho ? { fontSize: 22, lineHeight: 28 } : undefined}>Mi progreso</Titular></View>
+        {m && <><Avance parte={m.parte} alto={10} /><T t="nota" c={color.tinta}>{m.meta}</T><Pressable accessibilityRole="button" accessibilityLabel="Ver cómo crece Auge, tu mascota" onPress={() => router.push("/mascota")}><LeerMas>Ver a Auge</LeerMas></Pressable></>}</View>
+      {m && <Pressable accessible={false} tabIndex={-1} onPress={() => router.push("/mascota")} style={{ marginTop: m.etapa === 5 ? 0 : -14 }}><Aparecer escala><Mascota nivel={m.etapa} lado={lado} /></Aparecer></Pressable>}
+    </View>
+  );
+}
 export default function Progreso() {
   const { datos } = useSesion(), hoy = useHoy(), [paso, setPaso] = useState(0), [elegido, setElegido] = useState<string | null>(null);
   const v = useMemo(() => {
@@ -25,13 +38,13 @@ export default function Progreso() {
   const mover = (n: number) => { setPaso(paso + n); setElegido(null); };
   const Flecha = ({ n, nombre, puede }: { n: -1 | 1; nombre: string; puede: boolean }) => <Pressable accessibilityRole="button" accessibilityLabel={nombre} accessibilityState={{ disabled: !puede }} disabled={!puede} onPress={() => mover(n)} style={{ width: 44, height: 44, borderRadius: 22, alignItems: "center", justifyContent: "center", backgroundColor: "rgba(255,255,255,0.18)", opacity: puede ? 1 : 0.35 }}><Icono n={n < 0 ? "volver" : "ir"} c="#fff" t={20} /></Pressable>;
   return (
-    <Pantalla><View><T t="mano">Así vas</T><Titular grande>Mi progreso</Titular></View>
+    <Pantalla><Cabecera />
       <View style={{ flexDirection: "row", gap: 8 }}>{([[String(v.racha), v.racha === 1 ? "día seguido" : "días seguidos"], [String(v.completos), v.completos === 1 ? "día completo" : "días completos"], [v.pct === null ? "–" : `${v.pct} %`, "de lo previsto"]] as const).map(([n, t], i) => (
         <Entrar key={i} orden={i} style={{ flex: 1 }}><LinearGradient colors={i === 1 ? ["#4B4B86", color.morado500] : i ? [color.morado500, color.morado] : [color.azul700, "#4B6FA0"]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ borderRadius: 18, paddingVertical: 12, paddingHorizontal: 8, alignItems: "center" }}><T c="#fff" maxFontSizeMultiplier={1.2} style={{ fontFamily: F.t, fontSize: 27, lineHeight: 32 }}>{n}</T><T t="nota" c="#F2E6F1" style={{ fontSize: 13, lineHeight: 16, textAlign: "center" }}>{t}</T></LinearGradient></Entrar>))}</View>
       <Entrar orden={3}><Marco style={{ padding: 0, gap: 0, overflow: "hidden" }}>
         <LinearGradient colors={[color.azul900, "#4B2F63", color.morado]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ paddingVertical: 14, paddingHorizontal: 12, flexDirection: "row", alignItems: "center", gap: 8, overflow: "hidden" }}>
           <Lineas ancho={360} alto={78} claras />
-          <Flecha n={-1} nombre="Mes anterior" puede={paso > -1} /><View style={{ flex: 1, alignItems: "center" }}><T t="mano" c={color.cielo}>Tu calendario</T><Titular claro accessibilityLiveRegion="polite" style={{ textAlign: "center" }}>{nombreMes(v.desde)}</Titular></View><Flecha n={1} nombre="Mes siguiente" puede={paso < 1} /></LinearGradient>
+          <Flecha n={-1} nombre="Mes anterior" puede={paso > -1} /><View style={{ flex: 1, alignItems: "center" }}><T t="saludo" c={color.cielo}>Tu calendario</T><Titular claro accessibilityLiveRegion="polite" style={{ textAlign: "center" }}>{nombreMes(v.desde)}</Titular></View><Flecha n={1} nombre="Mes siguiente" puede={paso < 1} /></LinearGradient>
         <View style={{ padding: 10, gap: 8 }}>
           <View style={{ flexDirection: "row" }}>{INICIALES.map((l) => <T key={l} t="nota" style={{ width: "14.28%", textAlign: "center", fontFamily: F.b }}>{l}</T>)}</View>
           <View key={v.desde} style={{ flexDirection: "row", flexWrap: "wrap", rowGap: 4 }}>
@@ -51,7 +64,7 @@ export default function Progreso() {
           </View>
           {!!v.previstos && <View style={{ gap: 5, paddingHorizontal: 4, paddingBottom: 4 }}><Avance parte={v.completos / v.previstos} /><T t="nota" style={{ textAlign: "center" }}>{v.completos} de {v.previstos} días del mes completos</T></View>}
         </View></Marco></Entrar>
-      {dia && <Hoja style={{ gap: 6 }}><T t="mano">{fechaLegible(dia, datos.hoy)}</T>{tocan.length ? tocan.map(({ e, n, h }) => <View key={e.id} style={{ flexDirection: "row", alignItems: "center", gap: 10, minHeight: 34 }}>
+      {dia && <Hoja style={{ gap: 6 }}><T t="saludo">{fechaLegible(dia, datos.hoy)}</T>{tocan.length ? tocan.map(({ e, n, h }) => <View key={e.id} style={{ flexDirection: "row", alignItems: "center", gap: 10, minHeight: 34 }}>
         <View style={{ width: 24, height: 24, borderRadius: 12, alignItems: "center", justifyContent: "center", backgroundColor: h.length && h.length >= n ? color.morado : color.azul100 }}>{h.length && h.length >= n ? <Icono n="hecho" c="#fff" t={16} /> : <View style={{ width: 7, height: 7, borderRadius: 4, backgroundColor: PUNTO }} />}</View>
         <View style={{ flex: 1 }}><T t="fuerte">{e.titulo}</T><T t="nota">{h.length ? `Hecho a las ${h.map((x) => hora(x.completado_en)).reverse().join(" y ")}` : dia < datos.hoy ? "No se hizo" : "Por hacer"}</T></View></View>) : <T>Día de descanso. No hay ejercicios.</T>}</Hoja>}
       {!!datos.hechas.length && <View style={{ gap: 10 }}><Titular>Historial</Titular><Hoja style={{ gap: 12 }}>{datos.hechas.slice(0, 12).map((h) => <View key={h.id} style={{ flexDirection: "row", alignItems: "center", gap: 10 }}><Avatar id={avatar} lado={30} /><View style={{ flex: 1 }}><T t="fuerte">{titulo.get(h.ejercicio_id) ?? "Ejercicio"}</T><T t="nota">{fechaLegible(h.fecha, datos.hoy)}, {hora(h.completado_en)}</T></View></View>)}</Hoja></View>}

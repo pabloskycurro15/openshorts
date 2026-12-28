@@ -40,13 +40,13 @@ function Practica({ e, id }: { e: EjercicioHoy; id: string }) {
   return (
     <View style={{ flex: 1, backgroundColor: CIELO_CLARO }}><StatusBar style="dark" /><Fondo />
       <ScrollView contentContainerStyle={{ flexGrow: 1, width: "100%", maxWidth: 520, alignSelf: "center", justifyContent: "space-between", alignItems: "center", gap: 14, paddingTop: m.top + 56, paddingBottom: m.bottom + 22, paddingHorizontal: 20 }}>
-        <View style={{ alignItems: "center" }}><T t="mano">Ahora te toca a ti</T><Titular grande style={{ textAlign: "center" }}>{e.titulo}</Titular></View>
+        <View style={{ alignItems: "center" }}><T t="saludo">Ahora te toca a ti</T><Titular grande style={{ textAlign: "center" }}>{e.titulo}</Titular></View>
         <Pressable accessibilityRole="button" accessibilityLabel={modo === "repeticiones" ? `Sumar una repetición. Llevas ${valor} de ${meta}` : `${corre ? "Pausar" : "Empezar"} el cronómetro. Quedan ${reloj(meta - valor)}`} onPress={modo === "repeticiones" ? sumar : alternar} style={({ pressed }) => ({ alignSelf: "stretch", alignItems: "center", gap: 14, paddingVertical: 8, transform: [{ scale: pressed ? 0.97 : 1 }] })}>
           <View style={{ marginVertical: 10 }}>{modo === "repeticiones" && valor > 0 && <Onda key={valor} style={[StyleSheet.absoluteFill, { borderRadius: 30, borderWidth: 4, borderColor: "#C86FBE" }]} />}<Vaiven segundos={corre ? 1 : 2.6} escala={1.03}><Marco radio={30} borde={5} segundos={corre ? 5 : 11} style={{ padding: 18 }}><Marca ancho={ancho} /></Marco></Vaiven></View>
           <View style={{ flexDirection: "row", alignItems: "baseline", gap: 8 }}><T c={color.morado} maxFontSizeMultiplier={1} style={{ fontFamily: F.t, fontSize: 76, lineHeight: 84, fontVariant: ["tabular-nums"] }}>{modo === "tiempo" ? reloj(meta - valor) : valor}</T>{modo === "repeticiones" && <T c={color.tinta2} maxFontSizeMultiplier={1.2} style={{ fontFamily: F.s, fontSize: 21, lineHeight: 27 }}>de {meta}</T>}</View>
           <Avance parte={valor / meta} alto={12} />
         </Pressable>
-        <T t="mano" accessibilityLiveRegion="polite" style={{ textAlign: "center", paddingLeft: 6 }}>{frase}</T>
+        <T t="saludo" accessibilityLiveRegion="polite" style={{ textAlign: "center", paddingLeft: 6 }}>{frase}</T>
         <View style={{ alignSelf: "stretch", gap: 10 }}><Aviso>{aviso}</Aviso>
           {lleno ? <Boton ocupado={ocupado} onPress={guardar}>Guardar como hecho</Boton>
             : modo === "repeticiones" ? <Boton onPress={sumar}>Una más</Boton> : <Boton onPress={alternar}>{corre ? "Pausar" : valor ? "Seguir" : "Empezar"}</Boton>}

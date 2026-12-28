@@ -1,7 +1,7 @@
 import type { Session } from "@supabase/supabase-js";
 import { createContext, use, useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import { AppState } from "react-native";
-import { fechaClinica, situacionHoy, sumarDias, type Plan, type Pauta } from "@augevision/core";
+import { dias, fechaClinica, mascota, situacionHoy, sumarDias, type Plan, type Pauta } from "@augevision/core";
 import { descartarSesionHeredada } from "./almacen";
 import { conEjemplo, olvidarEjemplo } from "./ejemplo";
 import { olvidarMovil, registrarMovil } from "./avisos";
@@ -15,7 +15,7 @@ async function cargar() {
     supabase.from("ejercicios").select("*, videos(ruta, duracion_s)").order("orden"),
     supabase.from("realizaciones").select("id, ejercicio_id, fecha, completado_en").gte("fecha", sumarDias(hoy, -62)).order("completado_en", { ascending: false }).limit(500),
     supabase.from("cuestionarios").select("id, contenido_id, titulo, marcados, total, origen, creado_en").order("creado_en", { ascending: false }).limit(50),
-    supabase.from("solicitudes_cita").select("*").order("creada_en", { ascending: false }).limit(10),
+    supabase.from("solicitudes_cita").select("*").eq("estado", "confirmada").order("cita_en", { ascending: false }).limit(10),
   ]);
   if (p.error || t.error || e.error || r.error || q.error || c.error) throw new Error("red");
   return { hoy, paciente: p.data, planes: t.data as unknown as (Plan & { titulo: string; indicaciones: string })[], ejercicios: e.data as (Pauta & (typeof e.data)[number])[], hechas: r.data, cuestionarios: q.data, citas: c.data };
@@ -68,6 +68,18 @@ export function Sesion({ children }: { children: ReactNode }) {
   return <Contexto value={valor}>{children}</Contexto>;
 }
 
+/** Cómo está Auge según los días completos de las últimas nueve semanas, que son las que se cargan. */
+export function useMascota() {
+  const { datos } = useSesion();
+  return useMemo(() => {
+    if (!datos) return null;
+    const desde = sumarDias(datos.hoy, -62), ds = dias(datos.ejercicios, datos.planes, datos.hechas, desde, datos.hoy), m = mascota(ds), n = m.etapa ? "más" : "";
+    // Si todo lo cargado está completo y el plan viene de antes, la racha es más larga de lo que se ve.
+    const larga = m.racha > 0 && m.racha >= ds.filter((d) => d.previstas && (d.fecha < datos.hoy || d.hechas >= d.previstas)).length && datos.planes.some((p) => p.fecha_inicio < desde);
+    return { ...m, seguidos: m.racha ? `${larga ? "Más de " : ""}${m.racha} ${m.racha === 1 ? "día seguido" : "días seguidos"}` : "Empieza tu racha",
+      meta: m.faltan ? `Completa ${m.faltan} ${m.faltan === 1 ? "día" : "días"}${n && ` ${n}`} y Auge ${m.estrena}` : "Auge está en su mejor forma" };
+  }, [datos]);
+}
 /** Ejercicios vigentes con su situación de hoy. */
 export function useHoy() {
   const { datos } = useSesion();

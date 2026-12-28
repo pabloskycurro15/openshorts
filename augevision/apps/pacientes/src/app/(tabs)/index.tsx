@@ -10,7 +10,7 @@ import { esEjemplo } from "@/lib/ejemplo";
 import { useHoy, useSesion, type Datos, type EjercicioHoy } from "@/lib/sesion";
 import { Aparecer, Entrar } from "@/ui/aparecer";
 import { Avance, Aviso, Boton, DEGRADADO, F, Foto, Icono, LeerMas, Lente, Marca, OjoEsquina, T, Titular } from "@/ui/base";
-import { TarjetaCita } from "@/ui/cita";
+import { ProximaCita } from "@/ui/cita";
 import { TarjetaEjercicio } from "@/ui/ejercicio";
 import { CIELO_CLARO, Fondo } from "@/ui/fondo";
 import { Avatar, Marco } from "@/ui/ojos";
@@ -20,11 +20,11 @@ const DESCUBRE = ["tratamientos", "preguntas", "blog", "equipo", "instalaciones"
 const MORADO_PUNTO = "#9A2F92";
 const ORDEN = { pendiente: 0, hecho: 1, descanso: 2 } as const;
 /** El tratamiento que ha asignado la clínica, con todos sus ejercicios. */
-function Tratamiento({ p, lista, nuevo }: { p: Datos["planes"][number]; lista: EjercicioHoy[]; nuevo: boolean }) {
+function Tratamiento({ p, lista }: { p: Datos["planes"][number]; lista: EjercicioHoy[] }) {
   return (
     <View style={{ gap: 14 }}>
       <Entrar orden={2}><Marco style={{ gap: 4 }}>
-        <T t="mano">{p.estado === "pausado" ? "Tratamiento en pausa" : nuevo ? "La clínica te ha asignado" : "Tu tratamiento"}</T><Titular grande style={{ fontSize: 24, lineHeight: 29 }}>{p.titulo}</Titular>
+        <T t="saludo">{p.estado === "pausado" ? "Tratamiento en pausa" : "Tu tratamiento"}</T><Titular grande style={{ fontSize: 24, lineHeight: 29 }}>{p.titulo}</Titular>
         {!!p.indicaciones && <T>{p.indicaciones}</T>}
         <T t="nota">{lista.length} {lista.length === 1 ? "ejercicio" : "ejercicios"}{esEjemplo(p.id) ? ". Tratamiento de prueba" : ""}</T></Marco></Entrar>
       {lista.map((e, i) => <Entrar key={e.id} orden={3 + i}><TarjetaEjercicio e={e} n={i + 1} /></Entrar>)}
@@ -63,30 +63,30 @@ export default function Inicio() {
   return (
     <View style={{ flex: 1, backgroundColor: CIELO_CLARO }}><StatusBar style="dark" /><Fondo />
       <ScrollView contentContainerStyle={{ paddingTop: m.top + 24, paddingBottom: 32, paddingHorizontal: 20, gap: 24, width: "100%", maxWidth: 640, alignSelf: "center" }} refreshControl={<RefreshControl tintColor={color.morado} refreshing={tirando} onRefresh={() => { setTirando(true); void recargar().finally(() => setTirando(false)); }} />}>
-        <OjoEsquina lado={96} arriba={m.top + 8} />
+        <OjoEsquina arriba={m.top + 8} />
         <View style={{ gap: 20 }}>
           <View style={{ gap: 20 }}><Aparecer escala style={{ alignSelf: "center" }}><Marco radio={24} borde={3} segundos={11} style={{ paddingVertical: 12, paddingHorizontal: 14 }}><Marca ancho={logo} /></Marco></Aparecer>
             <Marco style={{ gap: 12 }}>
               <View style={{ flexDirection: "row", gap: 14, alignItems: "center" }}>
                 <Pressable accessibilityRole="button" accessibilityLabel="Elegir mi avatar" onPress={() => router.push("/avatar")} style={({ pressed }) => ({ alignItems: "center", gap: 3, transform: [{ scale: pressed ? 0.94 : 1 }] })}><Avatar id={datos.paciente!.avatar} lado={68} /><T t="nota" c={color.morado} style={{ fontSize: 13, lineHeight: 17, fontFamily: F.s }}>Mi avatar</T></Pressable>
-                <View style={{ flex: 1 }}><T t="mano" style={{ fontSize: 27, lineHeight: 30 }}>Hola, {datos.paciente!.nombre}</T><Titular grande style={{ fontSize: 23, lineHeight: 27 }}>{mensaje}</Titular><T t="nota">Paciente {datos.paciente!.numero}</T></View></View>
+                <View style={{ flex: 1 }}><T t="saludo" style={{ fontSize: 21, lineHeight: 26 }}>Hola, {datos.paciente!.nombre}</T><Titular grande style={{ fontSize: 23, lineHeight: 27 }}>{mensaje}</Titular><T t="nota">Paciente {datos.paciente!.numero}</T></View></View>
               {!!total && <View style={{ gap: 5 }}><Avance parte={hecho / total} /><T t="nota" style={{ textAlign: "center" }}>{hecho} de {total} hechos hoy</T></View>}
             </Marco></View>
           <Semana dias={semana} hoy={datos.hoy} />
         </View>
-        {planes.length ? planes.map((p) => <Tratamiento key={p.id} p={p} nuevo={(p.fecha_inicio === datos.hoy || esEjemplo(p.id)) && !hecho} lista={vigentes.filter((e) => e.tratamiento_id === p.id).sort((a, b) => ORDEN[a.situacion] - ORDEN[b.situacion])} />)
+        {planes.length ? planes.map((p) => <Tratamiento key={p.id} p={p} lista={vigentes.filter((e) => e.tratamiento_id === p.id).sort((a, b) => ORDEN[a.situacion] - ORDEN[b.situacion])} />)
           : <Entrar orden={2}><Marco style={{ gap: 12 }}>
-            <View style={{ flexDirection: "row", gap: 14, alignItems: "center" }}><Lente n="cordon-de-brock" lado={84} /><View style={{ flex: 1 }}><T t="mano">Ya casi está</T><Titular>Todavía no tienes ejercicios</Titular></View></View>
+            <View style={{ flexDirection: "row", gap: 14, alignItems: "center" }}><Lente n="cordon-de-brock" lado={84} /><View style={{ flex: 1 }}><T t="saludo">Ya casi está</T><Titular>Todavía no tienes ejercicios</Titular></View></View>
             <T>La clínica ya puede ver tu cuenta. En cuanto te asigne tu plan, aparecerá aquí.</T>
-            <View style={{ backgroundColor: color.morado100, borderRadius: 16, padding: 12, alignItems: "center" }}><T t="mano">Tu número de paciente</T><T selectable c={color.morado} style={{ fontFamily: F.t, fontSize: 25, lineHeight: 30 }}>{datos.paciente!.numero}</T></View></Marco></Entrar>}
+            <View style={{ backgroundColor: color.morado100, borderRadius: 16, padding: 12, alignItems: "center" }}><T t="saludo">Tu número de paciente</T><T selectable c={color.morado} style={{ fontFamily: F.t, fontSize: 25, lineHeight: 30 }}>{datos.paciente!.numero}</T></View></Marco></Entrar>}
         {fallo && <Aviso>Sin conexión. Estás viendo la última información cargada.</Aviso>}
-        <TarjetaCita citas={datos.citas} soloSiHay />
-        {preguntar && <Entrar orden={3}><Marco><T t="mano">No te pierdas nada</T><Titular>Entérate cuando cambie tu plan</Titular><T>Te avisaremos solo si la clínica te asigna o modifica ejercicios.</T><Boton tipo="suave" onPress={() => void registrarMovil(true).finally(() => setPreguntar(false))}>Activar avisos</Boton></Marco></Entrar>}
-        <Marco><View><T t="mano">Echa un vistazo</T><Titular>Descubre tu clínica</Titular></View>
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginHorizontal: -16 }} contentContainerStyle={{ paddingHorizontal: 16, gap: 12, paddingBottom: 6 }}>{DESCUBRE.map((s, i) => (
+        <ProximaCita citas={datos.citas} />
+        {preguntar && <Entrar orden={3}><Marco><T t="saludo">No te pierdas nada</T><Titular>Entérate cuando cambie tu plan</Titular><T>Te avisaremos solo si la clínica te asigna o modifica ejercicios.</T><Boton tipo="suave" onPress={() => void registrarMovil(true).finally(() => setPreguntar(false))}>Activar avisos</Boton></Marco></Entrar>}
+        <View style={{ gap: 12 }}><View><T t="saludo">Echa un vistazo</T><Titular>Descubre tu clínica</Titular></View>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginHorizontal: -20 }} contentContainerStyle={{ paddingHorizontal: 20, gap: 12, paddingBottom: 6 }}>{DESCUBRE.map((s, i) => (
             <Entrar key={s} orden={3 + i}><Pressable accessibilityRole="button" accessibilityLabel={`Leer más: ${SECCIONES[s].titulo}`} onPress={() => router.push(`/apartado/${s}`)} style={({ pressed }) => [{ width: 206, height: 190, borderRadius: 22, overflow: "hidden", justifyContent: "flex-end" }, pressed && { opacity: 0.88 }]}>
               <Vaiven segundos={9 + i} escala={1.09} style={StyleSheet.absoluteFill}><Foto n={SECCIONES[s].foto} style={{ width: "100%", height: "100%" }} /></Vaiven><LinearGradient colors={["rgba(15,39,51,0)", "rgba(15,39,51,0.92)"]} locations={[0.15, 0.75]} style={StyleSheet.absoluteFill} />
-              <View style={{ padding: 14, gap: 8 }}><T t="seccion" c="#fff">{SECCIONES[s].titulo}</T><LeerMas claro /></View></Pressable></Entrar>))}</ScrollView></Marco>
+              <View style={{ padding: 14, gap: 8 }}><T t="seccion" c="#fff">{SECCIONES[s].titulo}</T><LeerMas claro /></View></Pressable></Entrar>))}</ScrollView></View>
       </ScrollView>
     </View>
   );

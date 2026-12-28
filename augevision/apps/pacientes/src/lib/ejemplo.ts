@@ -3,6 +3,8 @@ import { Platform } from "react-native";
 import { diaSemana, sumarDias } from "@augevision/core";
 import type { Datos } from "./sesion";
 export const CON_EJEMPLOS = Platform.OS === "web" && process.env.EXPO_PUBLIC_EJEMPLOS === "1";
+// Se sube al cambiar los vídeos de muestra: así ningún móvil sigue enseñando los que tenía guardados.
+const VERSION = 5;
 const PLAN = "00000000-0000-4000-8000-000000000001";
 const hechas: Datos["hechas"] = [], DIAS_ANTES = 19;
 /** Un historial inventado para que el calendario de muestra no salga vacío: casi todo hecho, un día a medias y otro sin hacer. */
@@ -19,6 +21,6 @@ const LISTA = [
 ];
 export function conEjemplo(d: Datos): Datos {
   if (!CON_EJEMPLOS || !d.paciente || d.planes.length) return d;
-  const ejercicios = LISTA.map(({ video, ...e }, i) => ({ ...e, id: `00000000-0000-4000-8000-00000000001${i}`, tratamiento_id: PLAN, paciente_id: d.paciente!.id, video_id: null, veces_dia: 1, orden: i, desde: sumarDias(d.hoy, -DIAS_ANTES), retirado_en: null, videos: { ruta: `/ejemplos/${video}.mp4`, duracion_s: 46 } }));
+  const ejercicios = LISTA.map(({ video, ...e }, i) => ({ ...e, id: `00000000-0000-4000-8000-00000000001${i}`, tratamiento_id: PLAN, paciente_id: d.paciente!.id, video_id: null, veces_dia: 1, orden: i, desde: sumarDias(d.hoy, -DIAS_ANTES), retirado_en: null, videos: { ruta: `/ejemplos/${video}.mp4?v=${VERSION}`, duracion_s: 46 } }));
   return { ...d, planes: [{ id: PLAN, estado: "activo", titulo: "Convergencia y enfoque, fase 1", indicaciones: "Haz los ejercicios con buena luz y sin prisa. Si te mareas, para y descansa.", fecha_inicio: sumarDias(d.hoy, -DIAS_ANTES), fecha_fin: null, pausas: [] }], ejercicios: ejercicios as unknown as Datos["ejercicios"], hechas: [...hechas, ...pasado(d.hoy)] };
 }

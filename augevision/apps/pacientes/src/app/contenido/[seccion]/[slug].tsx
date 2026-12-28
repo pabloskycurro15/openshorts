@@ -21,7 +21,7 @@ function Cuestionario({ x }: { x: Contenido }) {
   }
   if (enviado !== null) return (
     <Hoja style={{ gap: 16 }}><T t="seccion">Enviado a tu clínica</T><T>Has marcado {enviado} de {total} signos.</T>{!!orientacion && <T>{orientacion}</T>}<T t="nota">Esto es una orientación, no un diagnóstico.</T>
-      <Boton onPress={() => router.push("/pedir-cita")}>Pedir cita</Boton><Boton tipo="suave" onPress={() => setEnviado(null)}>Responder otra vez</Boton></Hoja>
+      <Boton tipo="suave" onPress={() => setEnviado(null)}>Responder otra vez</Boton></Hoja>
   );
   return (
     <>
@@ -48,8 +48,7 @@ export default function Pagina() {
       <View style={{ gap: 8 }}><T t="titulo">{x.titulo}</T>{!!x.resumen && <T c={color.tinta2} style={{ fontSize: 17, lineHeight: 24 }}>{x.resumen}</T>}</View>
       {esTest ? <Cuestionario key={x.id} x={x} /> : <>
         {!!x.cuerpo && <View style={{ gap: 12 }}><Cuerpo texto={x.cuerpo} /></View>}
-        {hayTest && <Boton onPress={() => router.push(`/contenido/cuestionarios/${test}`)}>Responder el cuestionario</Boton>}
-        {(x.seccion === "problemas" || x.seccion === "tratamientos") && <Boton tipo="suave" onPress={() => router.push("/pedir-cita")}>Pedir cita</Boton>}</>}
+        {hayTest && <Boton onPress={() => router.push(`/contenido/cuestionarios/${test}`)}>Responder el cuestionario</Boton>}</>}
     </Pantalla>
   );
 }
