@@ -9,7 +9,7 @@ import { color, describirFrecuencia, uuid } from "@augevision/core";
 import { useHoy, useSesion } from "@/lib/sesion";
 import { supabase } from "@/lib/supabase";
 import { Aparecer } from "@/ui/aparecer";
-import { Aviso, Boton, Hoja, Iris, Pantalla, T } from "@/ui/base";
+import { Aviso, Boton, Estado, Hoja, Iris, Pantalla, T } from "@/ui/base";
 
 // Punto en el que se quedó cada vídeo, solo en memoria.
 const posiciones = new Map<string, number>();
@@ -67,9 +67,9 @@ export default function Ejercicio() {
   return (
     <Pantalla arriba={false}><Stack.Screen options={{ title: "" }} />
       {e.videos && e.plan.estado === "activo" && <Video key={e.id} ruta={e.videos.ruta} />}
-      <View style={{ gap: 6 }}><T t="titulo">{e.titulo}</T>{!!e.descripcion && <T>{e.descripcion}</T>}</View>
+      <View style={{ gap: 6 }}><Estado s={e.situacion} texto={e.situacion === "pendiente" && e.total > 1 ? `Pendiente, ${e.hecho} de ${e.total}` : undefined} /><T t="titulo">{e.titulo}</T>{!!e.descripcion && <T>{e.descripcion}</T>}</View>
       <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>{[[`${e.duracion_min}`, e.duracion_min === 1 ? "minuto" : "minutos"], [`${e.repeticiones}`, e.repeticiones === 1 ? "repetición" : "repeticiones"], [`${e.hecho}/${e.total}`, "hoy"]].map(([n, l]) => <Hoja key={l} style={{ flexGrow: 1, gap: 0, paddingVertical: 10, paddingHorizontal: 12 }}><T t="titulo" style={{ fontSize: 21, lineHeight: 26 }}>{n}</T><T t="nota">{l}</T></Hoja>)}</View>
-      {!!e.indicaciones && <View style={{ backgroundColor: color.morado100, borderRadius: 18, padding: 16, gap: 4 }}><T t="fuerte" c={color.morado}>Indicación para ti</T><T>{e.indicaciones}</T></View>}
+      {!!e.indicaciones && <View style={{ backgroundColor: color.morado100, borderRadius: 18, padding: 16, gap: 4 }}><T t="mano">Indicación para ti</T><T>{e.indicaciones}</T></View>}
       {!!pasos.length && <View style={{ gap: 10 }}><T t="seccion">Cómo se hace</T>{pasos.map((x, i) => <View key={i} style={{ flexDirection: "row", gap: 12 }}>{pasos.length > 1 && <View style={{ width: 28, height: 28, borderRadius: 14, backgroundColor: color.azul100, alignItems: "center", justifyContent: "center" }}><T t="fuerte" maxFontSizeMultiplier={1.2}>{i + 1}</T></View>}<T style={{ flex: 1, paddingTop: 3 }}>{x}</T></View>)}</View>}
       <T t="nota">{describirFrecuencia(e.dias_semana, e.veces_dia)}.</T><Aviso>{aviso}</Aviso>
       {e.situacion === "pendiente" ? <Boton onPress={completar} ocupado={espera}>{e.total > 1 ? `Completar sesión ${e.hecho + 1} de ${e.total}` : "Marcar como completado"}</Boton> : <Aviso bien>{e.situacion === "hecho" ? "Ya lo has completado hoy." : e.plan.estado === "pausado" ? "El tratamiento está en pausa." : "Hoy no toca este ejercicio."}</Aviso>}

@@ -13,6 +13,8 @@
   "dependencies": {
     "@augevision/core": "*",
     "@expo-google-fonts/atkinson-hyperlegible-next": "0.4.1",
+    "@expo-google-fonts/bricolage-grotesque": "0.4.2",
+    "@expo-google-fonts/caveat": "0.4.2",
     "@supabase/supabase-js": "2.121.0",
     "expo": "~58.1.5",
     "expo-application": "~58.1.2",

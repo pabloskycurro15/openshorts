@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import { ActivityIndicator, Pressable, View } from "react-native";
 import { apartados, color } from "@augevision/core";
 import { useClinica } from "@/lib/clinica";
-import { Aviso, Boton, Hoja, Icono, Pantalla, T } from "./base";
+import { Aviso, Boton, Hoja, Icono, LeerMas, Pantalla, T } from "./base";
 
 /** Lo que se ve mientras llega la información o si falla la conexión. */
 export function Espera({ arriba = false }: { arriba?: boolean }) {
@@ -20,10 +20,10 @@ export function Cuerpo({ texto }: { texto: string }) {
     </View>
   ));
 }
-export function Enlace({ icono, titulo, nota, onPress, fin = "ir" }: { icono?: ReactNode; titulo: string; nota?: string; onPress: () => void; fin?: string }) {
+export function Enlace({ icono, titulo, nota, onPress, accion = "Leer más" }: { icono?: ReactNode; titulo: string; nota?: string; onPress: () => void; accion?: string }) {
   return (
     <Pressable accessibilityRole="button" accessibilityLabel={nota ? `${titulo}. ${nota}` : titulo} onPress={onPress} style={({ pressed }) => pressed && { opacity: 0.75 }}>
-      <Hoja style={{ flexDirection: "row", alignItems: "center", gap: 12, padding: 12 }}>{icono}<View style={{ flex: 1, gap: 2 }}><T t="fuerte">{titulo}</T>{!!nota && <T t="nota" numberOfLines={3}>{nota}</T>}</View><Icono n={fin} c={color.tinta2} t={18} /></Hoja>
+      <Hoja style={{ flexDirection: "row", alignItems: "center", gap: 12, padding: 12 }}>{icono}<View style={{ flex: 1, gap: 2 }}><T t="fuerte">{titulo}</T>{!!nota && <T t="nota" numberOfLines={3}>{nota}</T>}<View style={{ marginTop: 6 }}><LeerMas>{accion}</LeerMas></View></View></Hoja>
     </Pressable>
   );
 }

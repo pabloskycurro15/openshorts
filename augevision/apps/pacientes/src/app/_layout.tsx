@@ -1,6 +1,9 @@
 import { AtkinsonHyperlegibleNext_400Regular } from "@expo-google-fonts/atkinson-hyperlegible-next/400Regular";
 import { AtkinsonHyperlegibleNext_600SemiBold } from "@expo-google-fonts/atkinson-hyperlegible-next/600SemiBold";
 import { AtkinsonHyperlegibleNext_700Bold } from "@expo-google-fonts/atkinson-hyperlegible-next/700Bold";
+import { BricolageGrotesque_700Bold } from "@expo-google-fonts/bricolage-grotesque/700Bold";
+import { BricolageGrotesque_800ExtraBold } from "@expo-google-fonts/bricolage-grotesque/800ExtraBold";
+import { Caveat_700Bold } from "@expo-google-fonts/caveat/700Bold";
 import { useFonts } from "expo-font";
 import * as Notifications from "expo-notifications";
 import { Stack, useRouter } from "expo-router";
@@ -25,7 +28,7 @@ function Rutas() {
     return () => { llega.remove(); abre.remove(); };
   }, [dentro, recargar, router]);
   return (
-    <Stack screenOptions={{ headerTintColor: color.morado, headerTitleStyle: { fontFamily: F.s }, headerShadowVisible: false, headerStyle: { backgroundColor: color.azul50 }, headerBackTitle: "Volver", contentStyle: { backgroundColor: color.azul50 } }}>
+    <Stack screenOptions={{ headerTintColor: color.morado, headerTitleStyle: { fontFamily: F.tm }, headerShadowVisible: false, headerStyle: { backgroundColor: color.azul50 }, headerBackTitle: "Volver", contentStyle: { backgroundColor: color.azul50 } }}>
       <Stack.Protected guard={dentro} redirectTo="(cuenta)">
         <Stack.Screen name="(tabs)" options={{ headerShown: false, title: "Inicio" }} />
         <Stack.Screen name="ejercicio/[id]" options={{ title: "" }} />
@@ -44,7 +47,7 @@ function Rutas() {
   );
 }
 function Contenido() {
-  const [letras, error] = useFonts({ AtkinsonHyperlegibleNext_400Regular, AtkinsonHyperlegibleNext_600SemiBold, AtkinsonHyperlegibleNext_700Bold });
+  const [letras, error] = useFonts({ AtkinsonHyperlegibleNext_400Regular, AtkinsonHyperlegibleNext_600SemiBold, AtkinsonHyperlegibleNext_700Bold, BricolageGrotesque_700Bold, BricolageGrotesque_800ExtraBold, Caveat_700Bold });
   const { lista } = useSesion(), preparado = lista && (letras || !!error);
   useEffect(() => { if (preparado) SplashScreen.hide(); }, [preparado]);
   return preparado ? <Rutas /> : null;

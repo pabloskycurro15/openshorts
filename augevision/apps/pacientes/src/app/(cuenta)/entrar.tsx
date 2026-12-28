@@ -1,9 +1,12 @@
 import { useRouter } from "expo-router";
+import { StatusBar } from "expo-status-bar";
 import { useState } from "react";
+import { Pressable, useWindowDimensions, View } from "react-native";
+import { color } from "@augevision/core";
 import { clienteAislado, SIN_CORREO, supabase } from "@/lib/supabase";
-import { Aviso, Boton, Campo, CampoClave, Marca, Pantalla, T } from "@/ui/base";
+import { Aviso, Boton, CabeceraOjo, Campo, CampoClave, LeerMas, Lente, Marca, Pantalla, T } from "@/ui/base";
 export default function Entrar() {
-  const router = useRouter();
+  const router = useRouter(), { width } = useWindowDimensions();
   const [correo, setCorreo] = useState(""), [clave, setClave] = useState(""), [aviso, setAviso] = useState<string | null>(null), [espera, setEspera] = useState(false);
   async function entrar() {
     setEspera(true); setAviso(null);
@@ -18,9 +21,17 @@ export default function Entrar() {
     setEspera(false);
   }
   return (
-    <Pantalla blanco arriba={false}><Marca ancho={150} /><T t="titulo">Hola de nuevo</T>
-      <Campo etiqueta="Correo electrónico" value={correo} onChangeText={setCorreo} keyboardType="email-address" autoCapitalize="none" autoCorrect={false} autoComplete="email" textContentType="username" />
-      <CampoClave value={clave} onChangeText={setClave} autoComplete="current-password" textContentType="password" onSubmitEditing={entrar} />
-      <Aviso>{aviso}</Aviso><Boton onPress={entrar} ocupado={espera} desactivado={!correo || !clave}>Entrar</Boton>{!SIN_CORREO && <Boton tipo="suave" onPress={() => router.push("/recuperar")}>He olvidado la contraseña</Boton>}</Pantalla>
+    <Pantalla blanco arriba={false} contenido={{ paddingTop: 0, paddingHorizontal: 0, maxWidth: undefined, gap: 0 }}><StatusBar style="light" />
+      <CabeceraOjo foto="equipo" alto={232} lado={204} ancho={width} descrita="El equipo de Augevisión" />
+      <View style={{ width: "100%", maxWidth: 520, alignSelf: "center", paddingHorizontal: 20, paddingTop: 18, gap: 16 }}>
+        <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}><View style={{ flex: 1 }}><T t="mano">Nos alegra verte</T><T t="titulo">Hola de nuevo</T></View><Marca ancho={96} /></View>
+        <Campo icono="correo" etiqueta="Correo electrónico" placeholder="nombre@correo.com" value={correo} onChangeText={setCorreo} keyboardType="email-address" autoCapitalize="none" autoCorrect={false} autoComplete="email" textContentType="username" />
+        <CampoClave icono="clave" value={clave} onChangeText={setClave} autoComplete="current-password" textContentType="password" onSubmitEditing={entrar} />
+        <Aviso>{aviso}</Aviso><Boton onPress={entrar} ocupado={espera} desactivado={!correo || !clave}>Entrar</Boton>
+        {!SIN_CORREO && <Boton tipo="suave" onPress={() => router.push("/recuperar")}>He olvidado la contraseña</Boton>}
+        <View style={{ flexDirection: "row", alignItems: "center", gap: 14, backgroundColor: color.morado100, borderRadius: 20, padding: 14 }}>
+          <View style={{ flexDirection: "row" }}>{(["sala-de-terapia", "flippers"] as const).map((n, i) => <View key={n} style={{ marginLeft: i ? -18 : 0 }}><Lente n={n} lado={52} /></View>)}</View>
+          <View style={{ flex: 1, gap: 6 }}><T t="fuerte">¿Es tu primera vez?</T><Pressable accessibilityRole="button" onPress={() => router.replace("/registro")} style={{ minHeight: 44, marginVertical: -5, justifyContent: "center" }}><LeerMas>Crear mi cuenta</LeerMas></Pressable></View></View>
+      </View></Pantalla>
   );
 }

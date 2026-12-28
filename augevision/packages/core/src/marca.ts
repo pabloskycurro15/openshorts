@@ -5,6 +5,8 @@ export const color = {
   noche: "#0F2733", azul900: "#17394A", azul700: "#28536A", azul: marca.azul, azul300: "#8DB1C4", azul100: "#DCE8EE", azul50: "#F2F6F8",
   morado900: "#3F103B", morado: marca.morado, morado500: "#97468F", morado300: "#CFA3CB", morado100: "#F2E6F1",
   blanco: "#FFFFFF", tinta: "#122B38", tinta2: "#48616E", linea: "#D3DFE5",
+  // Bolas del cordón de Brock: lo pendiente, lo hecho y un acento.
+  ambar: "#F5B83D", ambarSuave: "#FFEDC2", ambarTinta: "#6B4300", verde: "#2F7D57", verdeSuave: "#DBF1E5", coral: "#E4572E",
   error: "#A3231B", errorSuave: "#FBE9E7",
 } as const;
 
