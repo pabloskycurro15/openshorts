@@ -82,3 +82,22 @@ export function momentoClinica(local: string): Date | null {
 export const modoPractica = (e: { repeticiones: number }): "tiempo" | "repeticiones" => (e.repeticiones > 1 ? "repeticiones" : "tiempo");
 /** Segundos como 4:05. */
 export const reloj = (segundos: number) => { const s = Math.max(0, Math.ceil(segundos)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`; };
+
+/** Días seguidos con todo hecho, contando hacia atrás. Los de descanso ni suman ni cortan, y hoy no corta mientras quede por hacer. */
+export function racha(ds: Dia[]): number {
+  let n = 0;
+  for (let i = ds.length - 1; i >= 0; i--) {
+    const d = ds[i]!;
+    if (!d.previstas) continue;
+    if (d.hechas >= d.previstas) n++;
+    else if (i < ds.length - 1) break;
+  }
+  return n;
+}
+/** Primer día del mes que está a `pasos` meses del de la fecha. */
+export function mesDe(fecha: string, pasos = 0): string {
+  const d = new Date(`${fecha.slice(0, 7)}-01T12:00:00Z`);
+  d.setUTCMonth(d.getUTCMonth() + pasos);
+  return d.toISOString().slice(0, 10);
+}
+export const nombreMes = (fecha: string) => { const t = new Intl.DateTimeFormat("es-ES", { month: "long", year: "numeric", timeZone: "UTC" }).format(new Date(`${fecha}T12:00:00Z`)); return t[0]!.toUpperCase() + t.slice(1); };

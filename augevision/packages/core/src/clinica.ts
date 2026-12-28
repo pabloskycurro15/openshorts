@@ -4,7 +4,7 @@ import { z } from "zod";
 export const SECCIONES = {
   optometria: { foto: "foroptero", titulo: "Optometría", corto: "Optometría", texto: "Qué es la visión, cómo se desarrolla y qué relación tiene con el aprendizaje y la postura." },
   problemas: { foto: "letras", titulo: "Problemas y síntomas", corto: "Síntomas", texto: "Signos que podrían indicar un problema visual y cómo los abordamos." },
-  tratamientos: { foto: "flippers", titulo: "Nuestros tratamientos", corto: "Tratamientos", texto: "Tras un examen optométrico completo, el tratamiento se adapta a cada persona." },
+  tratamientos: { foto: "cordon-de-brock", titulo: "Nuestros tratamientos", corto: "Tratamientos", texto: "Tras un examen optométrico completo, el tratamiento se adapta a cada persona." },
   cuestionarios: { foto: "ojo-medida", titulo: "Cuestionarios de signos", corto: "Cuestionarios", texto: "Listas de signos y síntomas para repasar antes de una evaluación. No son un diagnóstico." },
   preguntas: { foto: "ojo", titulo: "Preguntas frecuentes", corto: "Preguntas", texto: "Las dudas que más nos plantean, con su respuesta." },
   blog: { foto: "lentilla-reflejo", titulo: "Blog", corto: "Blog", texto: "Artículos sobre visión, lentes de contacto e higiene visual." },

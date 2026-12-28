@@ -16,6 +16,7 @@ import { color } from "@augevision/core";
 import { Clinica } from "@/lib/clinica";
 import { Sesion, useSesion } from "@/lib/sesion";
 import { F } from "@/ui/base";
+import { CIELO_CLARO } from "@/ui/fondo";
 
 void SplashScreen.preventAutoHideAsync();
 
@@ -28,13 +29,14 @@ function Rutas() {
     return () => { llega.remove(); abre.remove(); };
   }, [dentro, recargar, router]);
   return (
-    <Stack screenOptions={{ headerTintColor: color.morado, headerTitleStyle: { fontFamily: F.tm }, headerShadowVisible: false, headerStyle: { backgroundColor: color.azul50 }, headerBackTitle: "Volver", contentStyle: { backgroundColor: color.azul50 } }}>
+    <Stack screenOptions={{ headerTintColor: color.morado, headerTitleStyle: { fontFamily: F.tm }, headerShadowVisible: false, headerStyle: { backgroundColor: CIELO_CLARO }, headerBackTitle: "Volver", contentStyle: { backgroundColor: CIELO_CLARO } }}>
       <Stack.Protected guard={dentro} redirectTo="(cuenta)">
         <Stack.Screen name="(tabs)" options={{ headerShown: false, title: "Inicio" }} />
         <Stack.Screen name="ejercicio/[id]" options={{ title: "" }} />
-        <Stack.Screen name="practica/[id]" options={{ title: "", headerTransparent: true, headerTintColor: color.blanco, headerStyle: { backgroundColor: "transparent" } }} />
+        <Stack.Screen name="practica/[id]" options={{ title: "", headerTransparent: true, headerStyle: { backgroundColor: "transparent" } }} />
         <Stack.Screen name="apartado/[seccion]" options={{ title: "" }} />
         <Stack.Screen name="contenido/[seccion]/[slug]" options={{ title: "" }} />
+        <Stack.Screen name="avatar" options={{ title: "" }} />
         <Stack.Screen name="pedir-cita" options={{ title: "Pedir cita" }} />
         <Stack.Screen name="contacto" options={{ title: "Contacto" }} />
         <Stack.Screen name="cambiar-clave" options={{ title: "Cambiar contraseña" }} />

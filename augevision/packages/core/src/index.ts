@@ -4,3 +4,4 @@ export * from "./calendario";
 export * from "./esquemas";
 export * from "./clinica";
 export type { Database } from "./bd";
+export * from "./avatares";

@@ -12,7 +12,7 @@ function Opciones<K extends string>({ titulo, opciones, valor, elegir, error }: 
     <View accessibilityRole="radiogroup" accessibilityLabel={titulo} style={{ gap: 8 }}><T t="fuerte">{titulo}</T>{(Object.keys(opciones) as K[]).map((k) => { const si = valor === k; return (
       <Pressable key={k} accessibilityRole="radio" accessibilityState={{ checked: si }} aria-checked={si} accessibilityLabel={opciones[k]} onPress={() => elegir(k)} style={{ flexDirection: "row", alignItems: "center", gap: 12, minHeight: 48, paddingVertical: 8, paddingHorizontal: 14, borderRadius: 14, borderWidth: 1.5, borderColor: si ? color.morado : color.linea, backgroundColor: si ? "#F2E6F1" : color.blanco }}>
         <View style={{ width: 22, height: 22, borderRadius: 11, borderWidth: si ? 7 : 2, borderColor: si ? color.morado : "#7F98A5", backgroundColor: color.blanco }} /><T style={{ flex: 1 }}>{opciones[k]}</T></Pressable>); })}
-      {!!error && <T t="nota" c={color.error} accessibilityLiveRegion="polite">{error}</T>}</View>
+      {!!error && <T t="nota" c={color.morado900} accessibilityLiveRegion="polite">{error}</T>}</View>
   );
 }
 export default function PedirCita() {

@@ -11,7 +11,7 @@ const b64 = (f) => readFileSync(f).toString("base64"), letra = (p) => b64(`node_
 export const VIDEOS = [
   { id: "cordon-de-brock", titulo: "Cordón de Brock", foto: "cordon-de-brock", categoria: "Vergencias", trabajo: 28, necesitas: "Un cordón con tres bolas de colores",
     pasos: ["Sujeta un extremo del cordón en la punta de la nariz", "Ata el otro extremo a la altura de tus ojos", "Mira una bola cada vez, sin mover la cabeza"],
-    avisos: [[0, "Mira la bola roja"], [6, "Verás dos cuerdas que se cruzan en ella"], [12, "Ahora, la amarilla"], [20, "Y la verde, la más lejana"], [28, "Vuelve a la amarilla"], [36, "Y otra vez a la roja"]] },
+    avisos: [[0, "Mira la bola más cercana"], [6, "Verás dos cuerdas que se cruzan en ella"], [12, "Ahora, la del medio"], [20, "Y la más lejana"], [28, "Vuelve a la del medio"], [36, "Y otra vez a la más cercana"]] },
   { id: "seguimiento-en-ocho", titulo: "Seguimiento en ocho", foto: "sala-de-terapia", categoria: "Motricidad ocular", trabajo: 24, necesitas: "Tu dedo pulgar",
     pasos: ["Siéntate con la espalda recta", "Estira el brazo y dibuja un ocho tumbado con el pulgar", "Sigue el pulgar solo con los ojos"],
     avisos: [[0, "Dibuja el ocho despacio"], [7, "Sigue el pulgar con los ojos"], [14, "La cabeza no se mueve"], [19, "Parpadea con normalidad"]] },
@@ -32,7 +32,7 @@ export const VIDEOS = [
 /** Se ejecuta dentro del navegador: dibuja el instante `t` del vídeo. */
 function pintor({ v, FPS, INTRO, PASO, FIN, logo, foto }) {
   const W = 1280, H = 720, c = document.querySelector("canvas"), x = c.getContext("2d");
-  const C = { noche: "#0F2733", azul: "#34657F", claro: "#A9D0E3", morado: "#72246C", rosa: "#D69BD0", rojo: "#E4572E", ambar: "#F5B83D", verde: "#4FB286", blanco: "#fff", suave: "#C9DCE6" };
+  const C = { noche: "#0F2733", azul: "#34657F", claro: "#A9D0E3", morado: "#72246C", rosa: "#D69BD0", cerca: "#C86FBE", cielo: "#8FD0EA", lejos: "#5B8FC9", blanco: "#fff", suave: "#C9DCE6" };
   const lim = (a, l = 0, h = 1) => Math.min(h, Math.max(l, a)), ease = (a) => { a = lim(a); return a * a * (3 - 2 * a); }, mix = (a, b, t) => a + (b - a) * t;
   const cargar = (s) => new Promise((ok) => { const i = new Image(); i.onload = () => ok(i); i.src = s; });
   const letra = (px, f = "Titulo") => { x.font = `${px}px ${f}`; };
@@ -67,7 +67,7 @@ function pintor({ v, FPS, INTRO, PASO, FIN, logo, foto }) {
 
   const E = {
     "cordon-de-brock": (t) => {
-      const B = [[540, 40, C.rojo], [380, 26, C.ambar], [262, 17, C.verde]], Y = [[0, 0], [12, 1], [20, 2], [28, 1], [36, 0]], i = tramo(Y, t), yf = mix(B[Y[Math.max(0, i - 1)][1]][0], B[Y[i][1]][0], ease((t - Y[i][0]) / 1.4)), off = (y) => (y - yf) * 0.42, a = 210, z = 600;
+      const B = [[540, 40, C.cerca], [380, 26, C.cielo], [262, 17, C.lejos]], Y = [[0, 0], [12, 1], [20, 2], [28, 1], [36, 0]], i = tramo(Y, t), yf = mix(B[Y[Math.max(0, i - 1)][1]][0], B[Y[i][1]][0], ease((t - Y[i][0]) / 1.4)), off = (y) => (y - yf) * 0.42, a = 210, z = 600;
       for (const l of [-1, 1]) { x.strokeStyle = "rgba(255,255,255,.85)"; x.lineWidth = 5; x.beginPath(); x.moveTo(640 + l * off(z), z); x.lineTo(640 + l * off(a), a); x.stroke(); }
       for (const [y, r, col] of [...B].reverse()) { const o = off(y); if (Math.abs(o) < 5) { x.strokeStyle = "rgba(255,255,255,.55)"; x.lineWidth = 3; x.beginPath(); x.arc(640, y, r + 13 + Math.sin(t * 4) * 3, 0, 7); x.stroke(); bola(640, y, r, col); } else for (const l of [-1, 1]) bola(640 + l * o, y, r, col, 0.55); }
       ojos(200, 380, 0.95, 0, mix(0.45, -0.25, (540 - yf) / 280), mix(0.75, 0.1, (540 - yf) / 280));
@@ -76,23 +76,23 @@ function pintor({ v, FPS, INTRO, PASO, FIN, logo, foto }) {
     "seguimiento-en-ocho": (t) => {
       const fase = (q) => (q < 28 ? q * 0.62 : 28 * 0.62 + (q - 28) * 0.95), P = (q) => { const a = fase(q); return [640 + Math.sin(a) * 400, 285 + Math.sin(a * 2) * 135]; };
       x.strokeStyle = "rgba(169,208,227,.2)"; x.lineWidth = 3; x.beginPath(); for (let a = 0; a <= 6.3; a += 0.05) x.lineTo(640 + Math.sin(a) * 400, 285 + Math.sin(a * 2) * 135); x.stroke();
-      for (let k = 22; k > 0; k--) { const [a, b] = P(Math.max(0, t - k * 0.035)); circ(a, b, 17 * (1 - k / 24), `rgba(245,184,61,${0.35 * (1 - k / 23)})`); }
-      const [a, b] = P(t); bola(a, b, 22, C.ambar); ojos(640, 545, 0.72, (a - 640) / 400, (b - 285) / 135);
+      for (let k = 22; k > 0; k--) { const [a, b] = P(Math.max(0, t - k * 0.035)); circ(a, b, 17 * (1 - k / 24), `rgba(143,208,234,${0.35 * (1 - k / 23)})`); }
+      const [a, b] = P(t); bola(a, b, 22, C.cielo); ojos(640, 545, 0.72, (a - 640) / 400, (b - 285) / 135);
     },
     "saltos-entre-letras": (t) => {
       const L = [["A", 190, 190], ["R", 1090, 190], ["M", 640, 150], ["S", 190, 430], ["O", 1090, 430], ["E", 640, 420]], O = [0, 1, 3, 4, 2, 5, 1, 0, 4, 3, 5, 2], r = t < 24 ? 1.6 : 1.1, k = t < 24 ? Math.floor(t / 1.6) : 15 + Math.floor((t - 24) / 1.1), f = (t < 24 ? t : t - 24) % r, on = O[k % 12];
-      L.forEach(([s, a, b], i) => { const si = i === on; if (si) { x.strokeStyle = `rgba(245,184,61,${1 - lim(f / 0.7)})`; x.lineWidth = 5; x.beginPath(); x.arc(a, b, 64 + f * 50, 0, 7); x.stroke(); } circ(a, b, 62, si ? C.ambar : "rgba(255,255,255,.1)"); texto(s, a, b + 25, 72, { al: "center", col: si ? C.noche : "#8FB0C0" }); });
+      L.forEach(([s, a, b], i) => { const si = i === on; if (si) { x.strokeStyle = `rgba(143,208,234,${1 - lim(f / 0.7)})`; x.lineWidth = 5; x.beginPath(); x.arc(a, b, 64 + f * 50, 0, 7); x.stroke(); } circ(a, b, 62, si ? C.cielo : "rgba(255,255,255,.1)"); texto(s, a, b + 25, 72, { al: "center", col: si ? C.noche : "#8FB0C0" }); });
       const [, a, b] = L[on], [, pa, pb] = L[O[(k + 11) % 12]], e = ease(f / 0.12); ojos(640, 570, 0.62, (mix(pa, a, e) - 640) / 450, (mix(pb, b, e) - 300) / 140);
     },
     "acercamiento-del-lapiz": (t) => {
       const K = [[0, 0], [9, 1], [10, 1], [15, 0], [24, 1], [25, 1], [30, 0], [39, 1], [40, 0.95], [41, 0], [49, 1], [50, 1]], i = Math.min(tramo(K, t), K.length - 2), z = mix(K[i][1], K[i + 1][1], ease((t - K[i][0]) / (K[i + 1][0] - K[i][0]))), s = mix(0.45, 1.25, z), py = mix(330, 400, z);
       ojos(640, 210, 1.45, 0, mix(0.1, 0.7, z), z * 0.95);
-      x.save(); x.translate(640, py); x.scale(s, s); caja(-17, 48, 34, 170, 0, C.ambar); x.fillStyle = "#E09F1F"; x.fillRect(6, 48, 11, 170); x.fillStyle = "#F3D9B1"; x.beginPath(); x.moveTo(-17, 48); x.lineTo(0, 0); x.lineTo(17, 48); x.fill(); x.fillStyle = C.noche; x.beginPath(); x.moveTo(-6, 17); x.lineTo(0, 0); x.lineTo(6, 17); x.fill(); x.restore();
+      x.save(); x.translate(640, py); x.scale(s, s); caja(-17, 48, 34, 170, 0, C.cielo); x.fillStyle = "#5FA9C9"; x.fillRect(6, 48, 11, 170); x.fillStyle = "#EBDDF0"; x.beginPath(); x.moveTo(-17, 48); x.lineTo(0, 0); x.lineTo(17, 48); x.fill(); x.fillStyle = C.noche; x.beginPath(); x.moveTo(-6, 17); x.lineTo(0, 0); x.lineTo(6, 17); x.fill(); x.restore();
       caja(960, 330, 210, 96, 26, "rgba(255,255,255,.1)"); texto(`${Math.round(mix(40, 8, z))} cm`, 1065, 394, 46, { al: "center" });
     },
     "cerca-y-lejos": (t) => {
       const i = Math.floor(t / 6), cerca = i % 2 === 0, e = ease((t % 6) / 0.8), k = i === 0 ? 1 : cerca ? e : 1 - e;
-      x.save(); x.filter = `blur(${k * 9}px)`; x.save(); x.beginPath(); x.roundRect(560, 90, 560, 390, 26); x.clip(); const g = x.createLinearGradient(0, 90, 0, 480); g.addColorStop(0, "#8CC4E0"); g.addColorStop(1, "#F6D9B8"); x.fillStyle = g; x.fillRect(540, 70, 600, 430); circ(960, 215, 44, "#FFE7A8"); x.fillStyle = "#5E8CA3"; x.beginPath(); x.moveTo(540, 400); x.lineTo(720, 230); x.lineTo(850, 360); x.lineTo(960, 270); x.lineTo(1140, 420); x.lineTo(1140, 500); x.lineTo(540, 500); x.fill(); x.fillStyle = "#3F7F64"; x.beginPath(); x.ellipse(840, 510, 380, 100, 0, 0, 7); x.fill(); x.fillStyle = "#6B4A36"; x.fillRect(764, 345, 13, 72); circ(770, 325, 40, "#2F6A52"); x.restore(); x.strokeStyle = "#fff"; x.lineWidth = 13; x.beginPath(); x.roundRect(560, 90, 560, 390, 26); x.stroke(); x.beginPath(); x.moveTo(840, 90); x.lineTo(840, 480); x.stroke(); x.restore();
+      x.save(); x.filter = `blur(${k * 9}px)`; x.save(); x.beginPath(); x.roundRect(560, 90, 560, 390, 26); x.clip(); const g = x.createLinearGradient(0, 90, 0, 480); g.addColorStop(0, "#8CC4E0"); g.addColorStop(1, "#E3CBE8"); x.fillStyle = g; x.fillRect(540, 70, 600, 430); circ(960, 215, 44, "#F6EEFB"); x.fillStyle = "#5E8CA3"; x.beginPath(); x.moveTo(540, 400); x.lineTo(720, 230); x.lineTo(850, 360); x.lineTo(960, 270); x.lineTo(1140, 420); x.lineTo(1140, 500); x.lineTo(540, 500); x.fill(); x.fillStyle = "#6D5BB5"; x.beginPath(); x.ellipse(840, 510, 380, 100, 0, 0, 7); x.fill(); x.fillStyle = "#4B2F63"; x.fillRect(764, 345, 13, 72); circ(770, 325, 40, "#97468F"); x.restore(); x.strokeStyle = "#fff"; x.lineWidth = 13; x.beginPath(); x.roundRect(560, 90, 560, 390, 26); x.stroke(); x.beginPath(); x.moveTo(840, 90); x.lineTo(840, 480); x.stroke(); x.restore();
       x.save(); x.filter = `blur(${(1 - k) * 9}px)`; x.translate(360, 330); x.rotate(-0.07); caja(-165, -205, 330, 410, 24, "#fff"); texto("A E O", 0, -92, 74, { al: "center", col: C.noche }); texto("T V H L", 0, 12, 56, { al: "center", col: C.noche }); texto("M R S D N", 0, 92, 40, { al: "center", col: C.noche }); texto("P C U A E L", 0, 156, 28, { al: "center", col: C.noche }); x.restore();
     },
     "parpadeo-y-descanso": (t) => {
@@ -102,20 +102,20 @@ function pintor({ v, FPS, INTRO, PASO, FIN, logo, foto }) {
   };
   const total = INTRO + v.pasos.length * PASO + v.trabajo + FIN; let L, F;
   window.preparar = async () => { [L, F] = await Promise.all([cargar(logo), cargar(foto)]); await Promise.all(["Titulo", "Texto", "Mano"].map((f) => document.fonts.load(`40px ${f}`))); return total; };
-  const barra = (t) => { x.fillStyle = "rgba(255,255,255,.14)"; x.fillRect(0, H - 9, W, 9); x.fillStyle = C.ambar; x.fillRect(0, H - 9, (W * t) / total, 9); };
+  const barra = (t) => { x.fillStyle = "rgba(255,255,255,.14)"; x.fillRect(0, H - 9, W, 9); x.fillStyle = C.cielo; x.fillRect(0, H - 9, (W * t) / total, 9); };
   const etiqueta = () => { caja(W - 236, 30, 204, 42, 21, "rgba(255,255,255,.14)"); texto("Vídeo de ejemplo", W - 134, 58, 22, { f: "Texto", al: "center", col: C.suave }); };
   const pintar = (t) => {
     fondo(); const p0 = INTRO, p1 = p0 + v.pasos.length * PASO, p2 = p1 + v.trabajo;
     if (t < p0) {
       const e = ease(t / 1.1); ondas(t, e); x.save(); x.globalAlpha = e; iris(925, 325, 290, 0.72, e, (1 - e) * -0.5 + t * 0.05, t * 1.8); enCirculo(F, 925, 325, 199); x.restore();
       caja(70, 62, 232, 122, 20, "#fff"); x.drawImage(L, 88, 76, 196, (196 * L.height) / L.width);
-      texto("Así se hace", 72, 292, 50, { f: "Mano", col: C.ambar, a: e }); const n = texto(v.titulo, 70, 372, 71, { max: 510, a: e, alto: 1.02, col: tinta(t, 70, 580) }); texto(`Necesitas: ${v.necesitas.toLowerCase()}`, 72, 372 + n * 78, 30, { f: "Texto", col: C.suave, max: 470, a: ease((t - 0.8) / 0.8), alto: 1.3 });
+      texto("Así se hace", 72, 292, 50, { f: "Mano", col: C.cielo, a: e }); const n = texto(v.titulo, 70, 372, 71, { max: 510, a: e, alto: 1.02, col: tinta(t, 70, 580) }); texto(`Necesitas: ${v.necesitas.toLowerCase()}`, 72, 372 + n * 78, 30, { f: "Texto", col: C.suave, max: 470, a: ease((t - 0.8) / 0.8), alto: 1.3 });
     } else if (t < p1) {
-      texto("Antes de empezar", 90, 140, 54, { f: "Mano", col: C.ambar }); const k = Math.floor((t - p0) / PASO);
-      v.pasos.forEach((s, i) => { const e = ease((t - p0 - i * PASO) / 0.6); if (e <= 0) return; x.save(); x.globalAlpha = e * (i === k ? 1 : 0.5); x.translate((1 - e) * 50, 0); const y = 250 + i * 135; circ(130, y - 12, 40, i === k ? C.ambar : "rgba(255,255,255,.16)"); texto(String(i + 1), 130, y + 5, 46, { al: "center", col: i === k ? C.noche : C.blanco }); texto(s, 205, y, 40, { f: "Texto", max: 960, alto: 1.2 }); x.restore(); });
+      texto("Antes de empezar", 90, 140, 54, { f: "Mano", col: C.cielo }); const k = Math.floor((t - p0) / PASO);
+      v.pasos.forEach((s, i) => { const e = ease((t - p0 - i * PASO) / 0.6); if (e <= 0) return; x.save(); x.globalAlpha = e * (i === k ? 1 : 0.5); x.translate((1 - e) * 50, 0); const y = 250 + i * 135; circ(130, y - 12, 40, i === k ? C.cielo : "rgba(255,255,255,.16)"); texto(String(i + 1), 130, y + 5, 46, { al: "center", col: i === k ? C.noche : C.blanco }); texto(s, 205, y, 40, { f: "Texto", max: 960, alto: 1.2 }); x.restore(); });
     } else if (t < p2) {
       const q = t - p1; x.save(); x.globalAlpha = ease(q / 0.7); E[v.id](q); const av = v.avisos.filter(([a]) => a < v.trabajo - 2), i = tramo(av, q), e = ease((q - av[i][0]) / 0.4); letra(42); const w = x.measureText(av[i][1]).width + 76; caja(640 - w / 2, 622 + (1 - e) * 12, w, 68, 34, "rgba(255,255,255,.95)"); texto(av[i][1], 640, 670 + (1 - e) * 12, 42, { al: "center", col: C.noche, a: e }); x.restore();
-      texto("Mira cómo se hace", 44, 72, 42, { f: "Mano", col: C.ambar });
+      texto("Mira cómo se hace", 44, 72, 42, { f: "Mano", col: C.cielo });
     } else {
       const e = ease((t - p2) / 2.4); ondas(t, ease((t - p2) / 1)); iris(640, 250, 195, 0.46, e, t * 0.05, t * 1.8); const h = ease((t - p2 - 1) / 0.6); if (h > 0) { x.fillStyle = C.blanco; x.strokeStyle = C.blanco; x.lineWidth = 12; x.lineJoin = "round"; x.beginPath(); x.moveTo(640 - 24 * h, 250 - 36 * h); x.lineTo(640 + 38 * h, 250); x.lineTo(640 - 24 * h, 250 + 36 * h); x.closePath(); x.fill(); x.stroke(); }
       texto("Ahora te toca a ti", 640, 534, 78, { al: "center", a: e, col: tinta(t, 300, 980) }); texto("Pulsa «Hacer el ejercicio» y la app lleva la cuenta", 640, 588, 32, { f: "Texto", al: "center", col: C.suave, a: e });
@@ -150,6 +150,6 @@ async function hacer(nav, v, muestra) {
   f.stdin.end(); await fin; rmSync(wav); await p.close(); console.log(`✓ ${v.titulo}, ${total.toFixed(0)} s`);
 }
 if (process.argv[1] === new URL(import.meta.url).pathname) {
-  mkdirSync(SALIDA, { recursive: true }); const nav = await chromium.launch(), cola = [...VIDEOS], muestra = process.argv.includes("--muestra");
+  mkdirSync(SALIDA, { recursive: true }); const nav = await chromium.launch(), solo = process.argv.find((a) => a.startsWith("--solo="))?.slice(7), cola = VIDEOS.filter((v) => !solo || v.id === solo), muestra = process.argv.includes("--muestra");
   await Promise.all([0, 1, 2].map(async () => { for (let v; (v = cola.shift()); ) await hacer(nav, v, muestra); })); await nav.close();
 }

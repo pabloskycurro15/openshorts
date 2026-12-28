@@ -7,6 +7,8 @@ export const color = {
   blanco: "#FFFFFF", tinta: "#122B38", tinta2: "#48616E", linea: "#D3DFE5",
   // Bolas del cordón de Brock: lo pendiente, lo hecho y un acento.
   ambar: "#F5B83D", ambarSuave: "#FFEDC2", ambarTinta: "#6B4300", verde: "#2F7D57", verdeSuave: "#DBF1E5", coral: "#E4572E",
+  // Acento claro de la app de pacientes, para letras sobre fondo oscuro.
+  cielo: "#9BD8F0",
   error: "#A3231B", errorSuave: "#FBE9E7",
 } as const;
 

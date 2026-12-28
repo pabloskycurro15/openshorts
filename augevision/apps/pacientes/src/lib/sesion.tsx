@@ -13,7 +13,7 @@ async function cargar() {
     supabase.from("pacientes").select("*").maybeSingle(),
     supabase.from("tratamientos").select("id, titulo, indicaciones, estado, fecha_inicio, fecha_fin, pausas").order("fecha_inicio", { ascending: false }),
     supabase.from("ejercicios").select("*, videos(ruta, duracion_s)").order("orden"),
-    supabase.from("realizaciones").select("id, ejercicio_id, fecha, completado_en").gte("fecha", sumarDias(hoy, -60)).order("completado_en", { ascending: false }).limit(500),
+    supabase.from("realizaciones").select("id, ejercicio_id, fecha, completado_en").gte("fecha", sumarDias(hoy, -62)).order("completado_en", { ascending: false }).limit(500),
     supabase.from("cuestionarios").select("id, contenido_id, titulo, marcados, total, origen, creado_en").order("creado_en", { ascending: false }).limit(50),
     supabase.from("solicitudes_cita").select("*").order("creada_en", { ascending: false }).limit(10),
   ]);

@@ -6,7 +6,8 @@ import { apellidos as eA, color, nombre as eN } from "@augevision/core";
 import { registrarMovil } from "@/lib/avisos";
 import { useSesion } from "@/lib/sesion";
 import { supabase } from "@/lib/supabase";
-import { Aviso, Boton, Campo, Hoja, Icono, Pantalla, T } from "@/ui/base";
+import { Aviso, Boton, Campo, Hoja, Icono, Pantalla, T, Titular } from "@/ui/base";
+import { Avatar } from "@/ui/ojos";
 
 export default function Perfil() {
   const { datos, recargar, salir } = useSesion(), router = useRouter(), p = datos?.paciente;
@@ -23,7 +24,7 @@ export default function Perfil() {
   }
   const Fila = ({ t, href }: { t: string; href: "/cambiar-clave" | "/mis-datos" | "/aviso-privacidad" }) => <Pressable accessibilityRole="button" onPress={() => router.push(href)} style={{ flexDirection: "row", minHeight: 48, alignItems: "center", justifyContent: "space-between" }}><T t="fuerte">{t}</T><Icono n="ir" c={color.tinta2} t={18} /></Pressable>;
   return (
-    <Pantalla><T t="titulo">{p.nombre} {p.apellidos}</T>
+    <Pantalla><View style={{ flexDirection: "row", alignItems: "center", gap: 14 }}><Avatar id={p.avatar} lado={84} /><View style={{ flex: 1, gap: 8 }}><View><T t="mano">Tu perfil</T><Titular grande style={{ fontSize: 24, lineHeight: 29 }}>{p.nombre} {p.apellidos}</Titular></View><Boton tipo="suave" style={{ alignSelf: "flex-start", minHeight: 44 }} onPress={() => router.push("/avatar")}>Cambiar avatar</Boton></View></View>
       <Hoja><T t="nota">Número de paciente</T><T selectable t="seccion" style={{ fontSize: 22, lineHeight: 27, letterSpacing: 0.5 }}>{p.numero}</T><T t="nota">Correo electrónico</T><T selectable>{p.correo}</T>
         {edita ? <><Campo etiqueta="Nombre" value={n} onChangeText={setN} maxLength={80} /><Campo etiqueta="Apellidos" value={a} onChangeText={setA} maxLength={120} /><Aviso>{aviso}</Aviso><Boton onPress={guardar} ocupado={espera}>Guardar</Boton></>
           : <Boton tipo="suave" onPress={() => { setN(p.nombre); setA(p.apellidos); setEdita(true); }}>Editar mis datos</Boton>}</Hoja>

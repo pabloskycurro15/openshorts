@@ -1,26 +1,27 @@
 import { LinearGradient } from "expo-linear-gradient";
 import { useId, useState, type ReactNode } from "react";
-import { ActivityIndicator, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View, Image, type ImageSourcePropType, type ImageStyle, type StyleProp, type TextInputProps, type TextProps, type ViewStyle } from "react-native";
+import { ActivityIndicator, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, useWindowDimensions, View, Image, type ImageSourcePropType, type ImageStyle, type StyleProp, type TextInputProps, type TextProps, type ViewStyle } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Svg, { Path, Circle } from "react-native-svg";
 import { color, esFoto, FOTOS, iris, type OpcionesIris } from "@augevision/core";
 import { fotos } from "@augevision/core/fotos";
 import { LOGO } from "@augevision/core/marca";
-import { Correr, Fluir, Girar, Letras } from "./vivo";
+import { CIELO_CLARO, Fondo } from "./fondo";
+import { Correr, Fluir, Girar, Letras, Vaiven } from "./vivo";
 
 export const F = { n: "AtkinsonHyperlegibleNext_400Regular", s: "AtkinsonHyperlegibleNext_600SemiBold", b: "AtkinsonHyperlegibleNext_700Bold", t: "BricolageGrotesque_800ExtraBold", tm: "BricolageGrotesque_700Bold", mano: "Caveat_700Bold" };
 export const DEGRADADO = [color.azul, color.morado] as const;
-export const FONDO_OSCURO = [color.noche, color.azul900, "#5A1D55"] as const;
+export const FONDO_OSCURO = ["#1F5068", "#37507E", "#74306F"] as const;
 
 type Tono = "titulo" | "seccion" | "mano" | "fuerte" | "normal" | "nota";
 export function T({ t = "normal", c, style, ...p }: TextProps & { t?: Tono; c?: string }) {
   return <Text accessibilityRole={t === "titulo" || t === "seccion" ? "header" : undefined} {...p} style={[e[t], c ? { color: c } : null, style]} />;
 }
 export function Boton({ children, onPress, tipo = "lleno", ocupado, desactivado, style, etiqueta }: { children: string; etiqueta?: string; onPress: () => void; tipo?: "lleno" | "suave" | "claro" | "noche" | "peligro"; ocupado?: boolean; desactivado?: boolean; style?: StyleProp<ViewStyle> }) {
-  const parado = ocupado || desactivado, tinta = tipo === "lleno" || tipo === "noche" ? color.blanco : tipo === "peligro" ? color.error : tipo === "claro" ? color.morado : color.azul900;
+  const parado = ocupado || desactivado, tinta = tipo === "lleno" || tipo === "noche" ? color.blanco : tipo === "peligro" ? color.morado900 : tipo === "claro" ? color.morado : color.azul900;
   return (
     <Pressable accessibilityRole="button" accessibilityLabel={etiqueta} accessibilityState={{ disabled: !!parado, busy: !!ocupado }} disabled={parado} onPress={onPress}
-      style={({ pressed }) => [e.boton, tipo === "suave" && { backgroundColor: color.azul100 }, tipo === "claro" && { backgroundColor: color.blanco }, tipo === "noche" && { backgroundColor: "rgba(255,255,255,0.16)" }, tipo === "peligro" && { backgroundColor: color.errorSuave }, pressed && { transform: [{ scale: 0.98 }], opacity: 0.92 }, desactivado && { opacity: 0.5 }, style]}>
+      style={({ pressed }) => [e.boton, tipo === "suave" && { backgroundColor: "#CFE0EC" }, tipo === "claro" && { backgroundColor: color.blanco }, tipo === "noche" && { backgroundColor: "#5A3A73" }, tipo === "peligro" && { backgroundColor: "#EBCFE8" }, pressed && { transform: [{ scale: 0.98 }], opacity: 0.92 }, desactivado && { opacity: 0.5 }, style]}>
       {tipo === "lleno" && <Fluir />}
       {ocupado ? <ActivityIndicator color={tinta} /> : <T t="fuerte" c={tinta} style={{ textAlign: "center" }}>{children}</T>}
     </Pressable>
@@ -32,8 +33,8 @@ export function Campo({ etiqueta, error, ayuda, style, dentro, icono, ...p }: Te
     <View style={{ gap: 6 }}>
       <T t="fuerte" nativeID={id}>{etiqueta}</T>
       <View><TextInput accessibilityLabel={etiqueta} accessibilityHint={error ?? ayuda} placeholderTextColor={color.tinta2} maxFontSizeMultiplier={1.6} {...p}
-        onFocus={() => setFoco(true)} onBlur={() => setFoco(false)} style={[e.campo, foco && { borderColor: color.morado, borderWidth: 2, paddingHorizontal: 13 }, !!error && { borderColor: color.error }, !!dentro && { paddingRight: 50 }, !!icono && { paddingLeft: foco ? 43.5 : 44 }, style]} />{!!icono && <View pointerEvents="none" style={{ position: "absolute", left: 13, top: 13 }}><Icono n={icono} c={foco ? color.morado : color.tinta2} t={22} /></View>}{dentro}</View>
-      {(error ?? ayuda) ? <T t="nota" c={error ? color.error : undefined} accessibilityLiveRegion="polite">{error ?? ayuda}</T> : null}
+        onFocus={() => setFoco(true)} onBlur={() => setFoco(false)} style={[e.campo, foco && { borderColor: color.morado, borderWidth: 2, paddingHorizontal: 13 }, !!error && { borderColor: color.morado900 }, !!dentro && { paddingRight: 50 }, !!icono && { paddingLeft: foco ? 43.5 : 44 }, style]} />{!!icono && <View pointerEvents="none" style={{ position: "absolute", left: 13, top: 13 }}><Icono n={icono} c={foco ? color.morado : color.tinta2} t={22} /></View>}{dentro}</View>
+      {(error ?? ayuda) ? <T t="nota" c={error ? color.morado900 : undefined} accessibilityLiveRegion="polite">{error ?? ayuda}</T> : null}
     </View>
   );
 }
@@ -48,14 +49,14 @@ export const CampoCodigo = (p: { valor: string; cambiar: (v: string) => void; er
     style={{ fontSize: 24, letterSpacing: 8, fontFamily: F.s, minHeight: 54 }} />
 );
 export const Aviso = ({ children, bien }: { children?: string | null; bien?: boolean }) => children ? (
-  <View accessibilityRole="alert" accessibilityLiveRegion="polite" style={[e.aviso, bien && { backgroundColor: color.azul100 }]}><T c={bien ? color.azul900 : "#7F1A13"}>{children}</T></View>) : null;
+  <View accessibilityRole="alert" accessibilityLiveRegion="polite" style={[e.aviso, bien && { backgroundColor: color.azul100 }]}><T c={bien ? color.azul900 : color.morado900}>{children}</T></View>) : null;
 
 /** Pantalla con desplazamiento que respeta el teclado y los bordes del móvil. */
-export function Pantalla({ children, arriba = true, contenido, blanco, ...p }: { children: ReactNode; arriba?: boolean; blanco?: boolean; contenido?: StyleProp<ViewStyle> } & Omit<React.ComponentProps<typeof ScrollView>, "children">) {
+export function Pantalla({ children, arriba = true, contenido, ...p }: { children: ReactNode; arriba?: boolean; contenido?: StyleProp<ViewStyle> } & Omit<React.ComponentProps<typeof ScrollView>, "children">) {
   const m = useSafeAreaInsets();
   return (
-    <KeyboardAvoidingView style={{ flex: 1, backgroundColor: blanco ? color.blanco : color.azul50 }} behavior={Platform.OS === "ios" ? "padding" : undefined}>
-      <ScrollView keyboardShouldPersistTaps="handled" {...p} contentContainerStyle={[{ paddingTop: arriba ? m.top + 16 : 12, paddingBottom: m.bottom + 24, paddingHorizontal: 16, gap: 16, width: "100%", maxWidth: 640, alignSelf: "center" }, contenido]}>{children}</ScrollView>
+    <KeyboardAvoidingView style={{ flex: 1, backgroundColor: CIELO_CLARO }} behavior={Platform.OS === "ios" ? "padding" : undefined}><Fondo barra={!arriba} />
+      <ScrollView keyboardShouldPersistTaps="handled" {...p} contentContainerStyle={[{ paddingTop: arriba ? m.top + 16 : 12, paddingBottom: m.bottom + 24, paddingHorizontal: 20, gap: 16, width: "100%", maxWidth: 640, alignSelf: "center" }, contenido]}>{children}</ScrollView>
     </KeyboardAvoidingView>
   );
 }
@@ -84,9 +85,21 @@ export function Ojo({ foto, lado, semilla = 11, descrita }: { foto: keyof typeof
     </LinearGradient>
   );
 }
+/** El ojo de la clínica asomando por una esquina, como un sol a medio salir: gira despacio y su pupila respira. */
+export function OjoEsquina({ lado, arriba }: { lado: number; arriba: number }) {
+  const { width } = useWindowDimensions(), a = Math.round(lado / 2) * 2, g = Math.round(a * 1.75), p = Math.round(a * 0.19) * 2, c = { position: "absolute", right: 0, top: 0 } as const;
+  return (
+    <View pointerEvents="none" accessible={false} style={{ position: "absolute", right: -a / 2 + 12 - Math.max(0, (width - 640) / 2), top: arriba, width: a, height: a }}>
+      <Girar alReves segundos={90} style={{ position: "absolute", left: (a - g) / 2, top: (a - g) / 2, width: g, height: g, opacity: 0.4 }}><Iris lado={g} fibras={72} pupila={0.62} semilla={4} anillo={false} claro="#5BA3CC" oscuro="#B565AC" /></Girar>
+      <LinearGradient colors={["#1F5068", "#4A4A8C", "#8E4589"]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={[c, { width: a, height: a, borderRadius: a / 2, boxShadow: "0 8px 22px -8px rgba(74,47,99,0.6)" }]}><Girar segundos={45} style={{ width: a, height: a }}><Iris lado={a} fibras={120} pupila={0.42} semilla={11} anillo={false} claro="#BDE4F6" oscuro="#F0B4E8" /></Girar></LinearGradient>
+      <Vaiven segundos={3.2} escala={1.14} style={{ position: "absolute", left: (a - p) / 2, top: (a - p) / 2, width: p, height: p, borderRadius: p / 2, backgroundColor: "#0B1826" }} />
+      <View style={{ position: "absolute", left: a * 0.34, top: a * 0.33, width: a * 0.13, height: a * 0.11, borderRadius: a, backgroundColor: "#fff" }} />
+    </View>
+  );
+}
 /** Barra de avance en el azul y el morado de la clínica. */
 export const Avance = ({ parte, claro, alto = 10 }: { parte: number; claro?: boolean; alto?: number }) => (
-  <View accessible={false} style={{ alignSelf: "stretch", height: alto, borderRadius: alto / 2, overflow: "hidden", backgroundColor: claro ? "rgba(255,255,255,0.2)" : color.azul100 }}>
+  <View accessible={false} style={{ alignSelf: "stretch", height: alto, borderRadius: alto / 2, overflow: "hidden", backgroundColor: claro ? "rgba(255,255,255,0.2)" : "#D3E1EC" }}>
     <LinearGradient colors={claro ? ["#8FD0EA", "#F0B9E9"] : DEGRADADO} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={{ height: alto, borderRadius: alto / 2, width: `${Math.round(Math.max(0, Math.min(1, parte)) * 100)}%` }} /></View>
 );
 /** Ondas azules y moradas al pie de las cabeceras. */
@@ -99,7 +112,7 @@ export function Ondas({ ancho, alto = 56 }: { ancho: number; alto?: number }) {
 export const Titular = ({ grande, claro, style, ...p }: TextProps & { grande?: boolean; claro?: boolean }) => <Letras accessibilityRole="header" claras={claro} {...p} style={[grande ? e.titulo : e.seccion, !grande && { fontSize: 22, lineHeight: 28 }, style]} />;
 /** Cordón de Brock que cruza por detrás: el material con el que se trabaja en la clínica. */
 export function Cordon({ ancho, alto }: { ancho: number; alto: number }) {
-  const y = (t: number) => alto * (0.82 - 0.62 * t) + Math.sin(t * Math.PI) * alto * 0.1, B = [[0.07, 13, color.coral], [0.17, 9, color.ambar], [0.86, 10, "#4FB286"], [0.95, 7, color.ambar]] as const;
+  const y = (t: number) => alto * (0.82 - 0.62 * t) + Math.sin(t * Math.PI) * alto * 0.1, B = [[0.07, 13, color.morado500], [0.17, 9, color.cielo], [0.86, 10, "#6FA9D6"], [0.95, 7, color.cielo]] as const;
   return (
     <Svg width={ancho} height={alto} style={StyleSheet.absoluteFill} accessible={false}>
       <Path d={`M-4 ${y(-0.01)}Q${ancho / 2} ${alto * 0.72} ${ancho + 4} ${y(1.01)}`} stroke="#fff" strokeOpacity={0.75} strokeWidth={2.5} fill="none" />
@@ -121,13 +134,15 @@ export function CabeceraOjo({ foto, alto, lado, ancho, descrita }: { foto: keyof
 }
 /** Estado de un ejercicio en el día de hoy. */
 export function Estado({ s, texto }: { s: "pendiente" | "hecho" | "descanso"; texto?: string }) {
-  const [t, fondo, tinta] = s === "pendiente" ? ["Pendiente", color.ambarSuave, color.ambarTinta] : s === "hecho" ? ["Hecho", color.verdeSuave, "#1B5539"] : ["Hoy no toca", color.azul100, color.azul900];
-  return <View style={{ alignSelf: "flex-start", flexDirection: "row", alignItems: "center", gap: 6, backgroundColor: fondo, borderRadius: 20, paddingVertical: 3, paddingHorizontal: 9 }}>{s === "hecho" ? <Icono n="hecho" c={tinta} t={14} /> : <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: s === "pendiente" ? "#C77700" : color.azul }} />}<Text style={{ fontFamily: F.s, fontSize: 13, lineHeight: 18, color: tinta }}>{texto ?? t}</Text></View>;
+  const [t, fondo, tinta] = s === "pendiente" ? ["Pendiente", color.morado100, color.morado] : s === "hecho" ? ["Hecho", color.azul100, color.azul900] : ["Hoy no toca", color.azul100, color.azul900];
+  return <View style={{ alignSelf: "flex-start", flexDirection: "row", alignItems: "center", gap: 6, backgroundColor: fondo, borderRadius: 20, paddingVertical: 3, paddingHorizontal: 9 }}>{s === "hecho" ? <Icono n="hecho" c={tinta} t={14} /> : <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: s === "pendiente" ? "#9A2F92" : color.azul }} />}<Text style={{ fontFamily: F.s, fontSize: 13, lineHeight: 18, color: tinta }}>{texto ?? t}</Text></View>;
 }
 /** Aspecto de botón dentro de una tarjeta que ya es pulsable entera. */
 export const LeerMas = ({ children = "Leer más", n = "ir", claro }: { children?: string; n?: string; claro?: boolean }) => (
   <View style={{ alignSelf: "flex-start", flexDirection: "row", alignItems: "center", gap: 4, minHeight: 34, borderRadius: 17, paddingLeft: 13, paddingRight: 9, backgroundColor: claro ? color.blanco : color.morado }}><Text style={{ fontFamily: F.s, fontSize: 14, lineHeight: 19, color: claro ? color.morado : color.blanco }}>{children}</Text><Icono n={n} c={claro ? color.morado : color.blanco} t={16} /></View>
 );
+/** El logotipo en su placa blanca, para ponerlo sobre los fondos de color. */
+export const Placa = ({ ancho }: { ancho: number }) => <View style={{ alignSelf: "flex-start", backgroundColor: color.blanco, borderRadius: 14, paddingVertical: 8, paddingHorizontal: 10, boxShadow: "0 8px 20px -14px rgba(15,39,51,0.4)" }}><Marca ancho={ancho} /></View>;
 /** Logotipo oficial, siempre sobre blanco y sin deformar. */
 export const Marca = ({ ancho = 180 }: { ancho?: number }) => <Image source={LOGO.archivo as ImageSourcePropType} accessibilityLabel="Augevisión" accessible resizeMode="contain" style={{ width: ancho, height: Math.round((ancho * LOGO.alto) / LOGO.ancho) }} />;
 /** Fotografía de la clínica o, si no tiene, un iris propio de cada contenido. */
@@ -164,6 +179,6 @@ const e = StyleSheet.create({
   boton: { minHeight: 48, borderRadius: 14, paddingHorizontal: 18, paddingVertical: 10, alignItems: "center", justifyContent: "center", overflow: "hidden" },
   // 16 es el mínimo: por debajo, Safari amplía la página al tocar el campo.
   campo: { minHeight: 48, borderRadius: 12, borderWidth: 1.5, borderColor: "#9FB5C0", backgroundColor: color.blanco, paddingHorizontal: 13.5, paddingVertical: 8, fontFamily: F.n, fontSize: 16, color: color.tinta, outlineWidth: 0 } as object,
-  aviso: { backgroundColor: color.errorSuave, borderRadius: 12, padding: 12 },
+  aviso: { backgroundColor: color.morado100, borderRadius: 12, padding: 12 },
   hoja: { backgroundColor: color.blanco, borderRadius: 18, padding: 16, gap: 10, boxShadow: "0 10 26 -16 rgba(15,39,51,0.28)" },
 });

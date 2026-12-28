@@ -2,7 +2,7 @@ import { useRouter } from "expo-router";
 import { LinearGradient } from "expo-linear-gradient";
 import { useState } from "react";
 import { View } from "react-native";
-import { fechaClinica, fechaLegible, MOTIVO_CITA } from "@augevision/core";
+import { color, fechaClinica, fechaLegible, MOTIVO_CITA } from "@augevision/core";
 import { useSesion, type Datos } from "@/lib/sesion";
 import { supabase } from "@/lib/supabase";
 import { Boton, FONDO_OSCURO, Icono, T } from "./base";
@@ -24,7 +24,7 @@ export function TarjetaCita({ citas, soloSiHay }: { citas: Cita[]; soloSiHay?: b
   return (
     <LinearGradient colors={FONDO_OSCURO} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ borderRadius: 18, padding: 16, gap: 12 }}>
       <View style={{ flexDirection: "row", gap: 12, alignItems: "flex-start" }}><Icono n="cita" c="#fff" t={24} /><View style={{ flex: 1, gap: 2 }}>
-        {proxima ? <><T c="#D2E2EA" t="nota">Tu próxima cita</T><T t="seccion" c="#fff">{fechaLegible(fechaClinica(proxima.cita_en!))}, {hora(proxima.cita_en!)}</T><T c="#E3EEF3">{motivo(proxima)}</T>{!!proxima.respuesta && <T c="#E3EEF3">{proxima.respuesta}</T>}</>
+        {proxima ? <><T c={color.cielo} t="mano">Tu próxima cita</T><T t="seccion" c="#fff">{fechaLegible(fechaClinica(proxima.cita_en!))}, {hora(proxima.cita_en!)}</T><T c="#E3EEF3">{motivo(proxima)}</T>{!!proxima.respuesta && <T c="#E3EEF3">{proxima.respuesta}</T>}</>
           : espera_ ? <><T t="seccion" c="#fff">Cita pedida</T><T c="#E3EEF3">{motivo(espera_)}. La clínica te responderá aquí con el día y la hora.</T></>
           : <><T t="seccion" c="#fff">{rechazada ? "No ha podido ser" : "Pide cita"}</T><T c="#E3EEF3">{rechazada ? rechazada.respuesta || "La clínica no tenía hueco para tu petición. Prueba con otro horario o llámanos." : "Dinos qué necesitas y cuándo te viene bien."}</T></>}</View></View>
       {fallo && <T c="#fff" accessibilityLiveRegion="polite">No se ha podido anular. Puede que la clínica ya la haya respondido.</T>}

@@ -55,7 +55,7 @@ export default function Registro() {
     setAviso("Si el correo es correcto, recibirás otro código.");
   }
   if (paso === "codigo") return (
-    <Pantalla blanco arriba={false} contenido={{ paddingTop: 72 }}><T t="titulo">Revisa tu correo</T><T>Hemos enviado un código a {v.correo.trim()}. Si ya tenías cuenta con ese correo, no llegará ninguno: entra con tu contraseña.</T>
+    <Pantalla arriba={false} contenido={{ paddingTop: 72 }}><T t="titulo">Revisa tu correo</T><T>Hemos enviado un código a {v.correo.trim()}. Si ya tenías cuenta con ese correo, no llegará ninguno: entra con tu contraseña.</T>
       <CampoCodigo valor={codigo} cambiar={setCodigo} /><Aviso>{aviso}</Aviso>
       <Boton onPress={verificar} ocupado={espera} desactivado={codigo.length !== 6}>Verificar</Boton><Boton tipo="suave" onPress={reenviar}>Enviar otro código</Boton></Pantalla>
   );
@@ -63,7 +63,7 @@ export default function Registro() {
   return (
     <Pantalla arriba={false} contenido={{ paddingTop: 0, paddingHorizontal: 0, maxWidth: undefined, gap: 0 }}><StatusBar style="light" />
       <CabeceraOjo foto="ojo" alto={196} lado={168} ancho={width} />
-      <View style={{ width: "100%", maxWidth: 520, alignSelf: "center", paddingHorizontal: 16, paddingTop: 16, gap: 14 }}>
+      <View style={{ width: "100%", maxWidth: 520, alignSelf: "center", paddingHorizontal: 20, paddingTop: 16, gap: 14 }}>
         <View style={{ paddingHorizontal: 4 }}><T t="mano">Bienvenida, bienvenido</T><Titular grande>Crea tu cuenta</Titular><T c={color.tinta2}>Es un momento. Después, la clínica te asigna los ejercicios.</T></View>
         <Hoja><T t="seccion">Sobre ti</T>
           <Campo icono="perfil" etiqueta="Nombre" value={v.nombre} onChangeText={(nombre) => poner({ nombre })} autoComplete="given-name" textContentType="givenName" maxLength={80} error={err.nombre} />
@@ -71,14 +71,14 @@ export default function Registro() {
         <Hoja><T t="seccion">Para entrar</T>
           <Campo icono="correo" etiqueta="Correo electrónico" value={v.correo} onChangeText={(correo) => poner({ correo })} keyboardType="email-address" autoCapitalize="none" autoCorrect={false} autoComplete="email" textContentType="username" error={err.correo} />
           <CampoClave icono="clave" value={v.clave} onChangeText={(clave) => poner({ clave })} autoComplete="new-password" textContentType="newPassword" error={err.clave} />
-          <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>{cumple.map(([t, si]) => <View key={t} accessible accessibilityLabel={`${t}: ${si ? "cumplido" : "falta"}`} style={{ flexDirection: "row", alignItems: "center", gap: 5, borderRadius: 14, paddingVertical: 4, paddingHorizontal: 9, backgroundColor: si ? color.verdeSuave : color.azul50 }}>{si ? <Icono n="hecho" c={color.verde} t={14} /> : <View style={{ width: 8, height: 8, borderRadius: 4, borderWidth: 1.5, borderColor: color.tinta2 }} />}<T t="nota" c={si ? "#1B5539" : color.tinta2}>{t}</T></View>)}</View></Hoja>
+          <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>{cumple.map(([t, si]) => <View key={t} accessible accessibilityLabel={`${t}: ${si ? "cumplido" : "falta"}`} style={{ flexDirection: "row", alignItems: "center", gap: 5, borderRadius: 14, paddingVertical: 4, paddingHorizontal: 9, backgroundColor: si ? color.azul100 : color.azul50 }}>{si ? <Icono n="hecho" c={color.azul} t={14} /> : <View style={{ width: 8, height: 8, borderRadius: 4, borderWidth: 1.5, borderColor: color.tinta2 }} />}<T t="nota" c={si ? color.azul900 : color.tinta2}>{t}</T></View>)}</View></Hoja>
         <Hoja><T t="seccion">¿Quién crea la cuenta?</T><View accessibilityRole="radiogroup" accessibilityLabel="¿Quién crea la cuenta?" style={{ flexDirection: "row", gap: 10 }}>
           <Quien icono="perfil" marcada={v.titular === "adulto"} onPress={() => poner({ titular: "adulto" })}>Es para mí y soy mayor de 18 años</Quien>
           <Quien icono="familia" marcada={v.titular === "representante"} onPress={() => poner({ titular: "representante" })}>Es para un menor o persona a mi cargo</Quien></View>
-          {err.titular && <T t="nota" c={color.error}>{err.titular}</T>}</Hoja>
+          {err.titular && <T t="nota" c={color.morado900}>{err.titular}</T>}</Hoja>
         <Hoja><T t="seccion">Tus datos, protegidos</T><Opcion marcada={v.privacidad} onPress={() => poner({ privacidad: !v.privacidad })}>Consiento que la clínica trate mis datos, incluidos los de salud, para mi terapia visual</Opcion>
           <Link href="/aviso-privacidad" style={{ paddingVertical: 8 }}><T c={color.morado} style={{ textDecorationLine: "underline" }}>Leer la información de privacidad</T></Link>
-          {err.privacidad && <T t="nota" c={color.error}>{err.privacidad}</T>}</Hoja>
+          {err.privacidad && <T t="nota" c={color.morado900}>{err.privacidad}</T>}</Hoja>
         <Aviso>{aviso}</Aviso>
         <Boton onPress={crear} ocupado={espera}>Crear cuenta</Boton>
         <Boton tipo="suave" onPress={() => router.replace("/entrar")}>Ya tengo cuenta</Boton>

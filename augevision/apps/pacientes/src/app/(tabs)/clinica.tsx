@@ -21,7 +21,7 @@ export default function Clinica() {
       <View style={{ height: 212, borderRadius: 24, overflow: "hidden", justifyContent: "space-between", padding: 14 }}><Image source={fotos.equipo as ImageSourcePropType} accessible accessibilityLabel="El equipo de Augevisión" resizeMode="cover" style={{ position: "absolute", left: 0, right: 0, top: 0, width: "100%", height: Math.min(width, 640) * 0.92 }} />
         <LinearGradient colors={["rgba(15,39,51,0)", "rgba(15,39,51,0.9)"]} locations={[0.45, 1]} style={StyleSheet.absoluteFill} />
         <View style={{ alignSelf: "flex-end", backgroundColor: color.blanco, borderRadius: 14, padding: 8 }}><Marca ancho={92} /></View>
-        <View><T t="mano" c={color.ambar}>Aquí nos tienes</T><T t="titulo" c="#fff">Tu clínica</T></View></View>
+        <View><T t="mano" c={color.cielo}>Aquí nos tienes</T><T t="titulo" c="#fff">Tu clínica</T></View></View>
       <Campo etiqueta="Buscar" placeholder="Ambliopía, lentillas…" value={q} onChangeText={setQ} autoCorrect={false} returnKeyType="search" dentro={<View pointerEvents="none" style={{ position: "absolute", right: 13, top: 13 }}><Icono n="buscar" c={color.tinta2} t={22} /></View>} />
       {hallados ? <View style={{ gap: 10 }}><T t="nota" accessibilityLiveRegion="polite">{hallados.length === 1 ? "1 resultado" : `${hallados.length} resultados`}</T>
         {hallados.map((x) => <Enlace key={x.id} titulo={x.titulo} nota={fragmento(`${x.resumen}\n${x.cuerpo}`, q, 110) || SECCIONES[x.seccion].titulo} onPress={() => router.push(`/contenido/${x.seccion}/${x.slug}`)} />)}</View>

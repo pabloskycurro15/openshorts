@@ -60,6 +60,13 @@ describe("paciente", () => {
     await bruno.c.from("pacientes").update({ nombre: "Intruso" }).eq("id", id);
     expect((await ana.c.from("pacientes").select("nombre").single()).data.nombre).toBe("Ana");
   });
+  test("elige su avatar entre los de la app, y solo el suyo", async () => {
+    const poner = (c, avatar) => c.from("pacientes").update({ avatar }).eq("id", ana.ficha.id);
+    expect((await poner(ana.c, "gato")).error).toBeNull();
+    for (const malo of ["", "otro", "https://x.es/a.png", null]) expect((await poner(ana.c, malo)).error, String(malo)).not.toBeNull();
+    await poner(bruno.c, "lupa");
+    expect((await ana.c.from("pacientes").select("avatar").single()).data.avatar).toBe("gato");
+  });
   test("no cambia su número, su identificador ni su correo desde la ficha", async () => {
     for (const cambio of [{ numero: "AV-0000" }, { id: randomUUID() }, { correo: "x@x.es" }, { usuario_id: bruno.uid }, { bloqueado_en: null }])
       expect((await ana.c.from("pacientes").update(cambio).eq("id", ana.ficha.id)).error, JSON.stringify(cambio)).not.toBeNull();

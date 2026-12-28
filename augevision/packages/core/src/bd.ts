@@ -231,14 +231,14 @@ isOneToOne: true
                   ]
                 },"pacientes": {
                   Row: {
-                    "apellidos": string,"bloqueado_en": string | null,"correo": string,"creado_en": string,"id": string,"nombre": string,"notificaciones": boolean,"numero": string,"usuario_id": string | null
+                    "apellidos": string,"avatar": string,"bloqueado_en": string | null,"correo": string,"creado_en": string,"id": string,"nombre": string,"notificaciones": boolean,"numero": string,"usuario_id": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "apellidos": string,"bloqueado_en"?: string | null,"correo": string,"creado_en"?: string,"id"?: string,"nombre": string,"notificaciones"?: boolean,"numero": string,"usuario_id"?: string | null
+                    "apellidos": string,"avatar"?: string,"bloqueado_en"?: string | null,"correo": string,"creado_en"?: string,"id"?: string,"nombre": string,"notificaciones"?: boolean,"numero": string,"usuario_id"?: string | null
                   }
                   Update: {
-                    "apellidos"?: string,"bloqueado_en"?: string | null,"correo"?: string,"creado_en"?: string,"id"?: string,"nombre"?: string,"notificaciones"?: boolean,"numero"?: string,"usuario_id"?: string | null
+                    "apellidos"?: string,"avatar"?: string,"bloqueado_en"?: string | null,"correo"?: string,"creado_en"?: string,"id"?: string,"nombre"?: string,"notificaciones"?: boolean,"numero"?: string,"usuario_id"?: string | null
                   }
                   Relationships: [
                     

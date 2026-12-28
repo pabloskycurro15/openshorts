@@ -1,31 +1,60 @@
-import { useMemo } from "react";
-import { View } from "react-native";
+import { useMemo, useState } from "react";
+import { Pressable, StyleSheet, View } from "react-native";
 import { LinearGradient } from "expo-linear-gradient";
-import { color, cumplimiento, dias, diaSemana, fechaLegible, INICIALES, sumarDias } from "@augevision/core";
+import { color, cumplimiento, dias, diaSemana, fechaLegible, INICIALES, mesDe, nombreMes, previstas, racha, sumarDias } from "@augevision/core";
 import { useHoy, useSesion } from "@/lib/sesion";
-import { DEGRADADO, F, Hoja, Pantalla, T } from "@/ui/base";
+import { Entrar } from "@/ui/aparecer";
+import { Avance, DEGRADADO, F, Hoja, Icono, Pantalla, T, Titular } from "@/ui/base";
+import { Lineas } from "@/ui/fondo";
+import { Avatar, Marco } from "@/ui/ojos";
+import { Vaiven } from "@/ui/vivo";
+
+const hora = (f: string) => new Intl.DateTimeFormat("es-ES", { hour: "2-digit", minute: "2-digit", timeZone: "Europe/Madrid" }).format(new Date(f)), PUNTO = "#9A2F92";
 export default function Progreso() {
-  const { datos } = useSesion(), hoy = useHoy();
+  const { datos } = useSesion(), hoy = useHoy(), [paso, setPaso] = useState(0), [elegido, setElegido] = useState<string | null>(null);
   const v = useMemo(() => {
     if (!datos) return null;
-    const inicio = sumarDias(datos.hoy, -27 - (diaSemana(datos.hoy) - 1) + 6), ds = dias(datos.ejercicios, datos.planes, datos.hechas, inicio, datos.hoy);
-    const porDia = Map.groupBy ? Map.groupBy(datos.hechas, (h) => h.fecha) : datos.hechas.reduce((m, h) => m.set(h.fecha, [...(m.get(h.fecha) ?? []), h]), new Map<string, typeof datos.hechas>());
-    return { ds, pct: cumplimiento(ds.map((d) => (d.fecha === datos.hoy ? { ...d, previstas: Math.min(d.previstas, d.hechas) } : d))), porDia: [...porDia].slice(0, 21) };
-  }, [datos]);
+    const desde = mesDe(datos.hoy, paso), hasta = sumarDias(mesDe(datos.hoy, paso + 1), -1), calcular = (a: string, b: string) => dias(datos.ejercicios, datos.planes, datos.hechas, a, b);
+    // Hoy solo cuenta cuando está completo: a media mañana no baja el porcentaje, ni lo sube de más.
+    const ds = calcular(desde, hasta), pasados = ds.filter((d) => d.fecha < datos.hoy || (d.fecha === datos.hoy && d.hechas >= d.previstas));
+    return { desde, ds, pct: cumplimiento(pasados), completos: ds.filter((d) => d.hechas > 0 && d.hechas >= d.previstas).length, previstos: ds.filter((d) => d.previstas > 0 || d.hechas > 0).length, racha: racha(calcular(sumarDias(datos.hoy, -60), datos.hoy)) };
+  }, [datos, paso]);
   if (!datos || !v || !hoy) return null;
-  const titulo = new Map(datos.ejercicios.map((e) => [e.id, e.titulo])), hueco = diaSemana(v.ds[0]!.fecha) - 1;
+  const titulo = new Map(datos.ejercicios.map((e) => [e.id, e.titulo])), plan = new Map(datos.planes.map((p) => [p.id, p])), avatar = datos.paciente?.avatar, dia = elegido && elegido.startsWith(v.desde.slice(0, 7)) ? elegido : paso === 0 ? datos.hoy : null;
+  const tocan = dia ? datos.ejercicios.map((e) => ({ e, n: previstas(e, plan.get(e.tratamiento_id), dia), h: datos.hechas.filter((x) => x.ejercicio_id === e.id && x.fecha === dia) })).filter((x) => x.n || x.h.length) : [];
+  const mover = (n: number) => { setPaso(paso + n); setElegido(null); };
+  const Flecha = ({ n, nombre, puede }: { n: -1 | 1; nombre: string; puede: boolean }) => <Pressable accessibilityRole="button" accessibilityLabel={nombre} accessibilityState={{ disabled: !puede }} disabled={!puede} onPress={() => mover(n)} style={{ width: 44, height: 44, borderRadius: 22, alignItems: "center", justifyContent: "center", backgroundColor: "rgba(255,255,255,0.18)", opacity: puede ? 1 : 0.35 }}><Icono n={n < 0 ? "volver" : "ir"} c="#fff" t={20} /></Pressable>;
   return (
-    <Pantalla><T t="titulo">Mi progreso</T>
-      <Hoja><T t="seccion">{v.pct === null ? "Tu calendario empieza con el primer ejercicio" : `Has hecho el ${v.pct} % de lo previsto`}</T><T t="nota">Últimas semanas. {hoy.total - hoy.hecho > 0 ? `Hoy ${hoy.total - hoy.hecho === 1 ? "te queda 1 sesión" : `te quedan ${hoy.total - hoy.hecho} sesiones`}.` : hoy.total ? "Hoy lo has completado todo." : "Hoy no tienes nada pendiente."}</T>
-        <View style={{ flexDirection: "row", flexWrap: "wrap", rowGap: 6 }}>
-          {INICIALES.map((l) => <View key={l} style={{ width: "14.28%", alignItems: "center" }}><T t="nota">{l}</T></View>)}
-          {Array.from({ length: hueco }, (_, i) => <View key={`h${i}`} style={{ width: "14.28%" }} />)}
-          {v.ds.map((d) => { const todo = d.hechas > 0 && d.hechas >= d.previstas, parte = d.hechas > 0 && !todo, esHoy = d.fecha === datos.hoy, n = String(Number(d.fecha.slice(8))); return (
-            <View key={d.fecha} accessible accessibilityLabel={`${fechaLegible(d.fecha, datos.hoy)}: ${d.previstas || d.hechas ? `${d.hechas} de ${d.previstas}` : "descanso"}`} style={{ width: "14.28%", alignItems: "center" }}>
-              <LinearGradient colors={todo ? DEGRADADO : parte ? ["#D9C3DD", "#D9C3DD"] : [color.blanco, color.blanco]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ width: 34, height: 34, borderRadius: 17, alignItems: "center", justifyContent: "center", borderWidth: todo || parte ? 0 : esHoy ? 2 : d.previstas ? 1.5 : 0, borderColor: esHoy ? color.morado : "#9FB5C0" }}>
-                <T c={todo ? "#fff" : d.previstas || parte ? color.tinta : color.tinta2} maxFontSizeMultiplier={1.2} style={{ fontSize: 14, lineHeight: 18, fontFamily: todo || esHoy ? F.b : F.n }}>{n}</T></LinearGradient></View>); })}
-        </View></Hoja>
-      {v.porDia.length ? <View style={{ gap: 10 }}><T t="seccion">Historial</T>{v.porDia.map(([f, l]) => <Hoja key={f} style={{ gap: 4 }}><T t="fuerte">{fechaLegible(f, datos.hoy)}</T>{l.map((h) => <T key={h.id} t="nota">{titulo.get(h.ejercicio_id) ?? "Ejercicio"}, {new Intl.DateTimeFormat("es-ES", { hour: "2-digit", minute: "2-digit", timeZone: "Europe/Madrid" }).format(new Date(h.completado_en))}</T>)}</Hoja>)}</View> : null}
+    <Pantalla><View><T t="mano">Así vas</T><Titular grande>Mi progreso</Titular></View>
+      <View style={{ flexDirection: "row", gap: 8 }}>{([[String(v.racha), v.racha === 1 ? "día seguido" : "días seguidos"], [String(v.completos), v.completos === 1 ? "día completo" : "días completos"], [v.pct === null ? "–" : `${v.pct} %`, "de lo previsto"]] as const).map(([n, t], i) => (
+        <Entrar key={i} orden={i} style={{ flex: 1 }}><LinearGradient colors={i === 1 ? ["#4B4B86", color.morado500] : i ? [color.morado500, color.morado] : [color.azul700, "#4B6FA0"]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ borderRadius: 18, paddingVertical: 12, paddingHorizontal: 8, alignItems: "center" }}><T c="#fff" maxFontSizeMultiplier={1.2} style={{ fontFamily: F.t, fontSize: 27, lineHeight: 32 }}>{n}</T><T t="nota" c="#F2E6F1" style={{ fontSize: 13, lineHeight: 16, textAlign: "center" }}>{t}</T></LinearGradient></Entrar>))}</View>
+      <Entrar orden={3}><Marco style={{ padding: 0, gap: 0, overflow: "hidden" }}>
+        <LinearGradient colors={[color.azul900, "#4B2F63", color.morado]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ paddingVertical: 14, paddingHorizontal: 12, flexDirection: "row", alignItems: "center", gap: 8, overflow: "hidden" }}>
+          <Lineas ancho={360} alto={78} claras />
+          <Flecha n={-1} nombre="Mes anterior" puede={paso > -1} /><View style={{ flex: 1, alignItems: "center" }}><T t="mano" c={color.cielo}>Tu calendario</T><Titular claro accessibilityLiveRegion="polite" style={{ textAlign: "center" }}>{nombreMes(v.desde)}</Titular></View><Flecha n={1} nombre="Mes siguiente" puede={paso < 1} /></LinearGradient>
+        <View style={{ padding: 10, gap: 8 }}>
+          <View style={{ flexDirection: "row" }}>{INICIALES.map((l) => <T key={l} t="nota" style={{ width: "14.28%", textAlign: "center", fontFamily: F.b }}>{l}</T>)}</View>
+          <View key={v.desde} style={{ flexDirection: "row", flexWrap: "wrap", rowGap: 4 }}>
+            {Array.from({ length: diaSemana(v.desde) - 1 }, (_, i) => <View key={`h${i}`} style={{ width: "14.28%" }} />)}
+            {v.ds.map((d, i) => { const todo = d.hechas > 0 && d.hechas >= d.previstas, parte = d.hechas > 0 && !todo, esHoy = d.fecha === datos.hoy, futuro = d.fecha >= datos.hoy, sel = d.fecha === dia; return (
+              <Entrar key={d.fecha} orden={Math.floor(i / 7)} style={{ width: "14.28%", padding: 1.500 }}><Pressable accessibilityRole="button" accessibilityState={{ selected: sel }} accessibilityLabel={`${fechaLegible(d.fecha, datos.hoy)}: ${d.previstas || d.hechas ? `${d.hechas} de ${d.previstas}` : "descanso"}`} onPress={() => setElegido(d.fecha)} style={{ height: 56, borderRadius: 13, alignItems: "center", paddingTop: 4, gap: 2, backgroundColor: esHoy ? color.morado100 : d.previstas || d.hechas ? color.azul50 : "transparent", borderWidth: 2, borderColor: sel ? color.morado : "transparent" }}>
+                <T c={esHoy ? color.morado : d.previstas || d.hechas ? color.tinta : color.tinta2} maxFontSizeMultiplier={1.1} style={{ fontSize: 13, lineHeight: 16, fontFamily: esHoy || todo ? F.b : F.n }}>{Number(d.fecha.slice(8))}</T>
+                <View style={{ height: 28, alignItems: "center", justifyContent: "center" }}>{todo ? <Avatar id={avatar} lado={28} />
+                  : parte ? <View style={{ width: 26, height: 26, borderRadius: 13, overflow: "hidden", backgroundColor: color.morado300, alignItems: "center", justifyContent: "center" }}><LinearGradient colors={DEGRADADO} style={[StyleSheet.absoluteFill, { top: `${100 - Math.round((d.hechas / d.previstas) * 100)}%` }]} /><T c="#fff" maxFontSizeMultiplier={1} style={{ fontSize: 11, lineHeight: 14, fontFamily: F.b }}>{d.hechas}/{d.previstas}</T></View>
+                  : d.previstas ? futuro ? <Vaiven segundos={1.3} retraso={i * 0.2} escala={1.4}><View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: PUNTO }} /></Vaiven> : <View style={{ width: 20, height: 20, borderRadius: 10, borderWidth: 1.5, borderStyle: "dashed", borderColor: "#8DA6B2" }} /> : null}</View>
+              </Pressable></Entrar>); })}
+          </View>
+          <View style={{ flexDirection: "row", flexWrap: "wrap", justifyContent: "center", columnGap: 14, rowGap: 4 }}>
+            <View style={{ flexDirection: "row", alignItems: "center", gap: 5 }}><Avatar id={avatar} lado={18} /><T t="nota" style={{ fontSize: 13 }}>Completo</T></View>
+            <View style={{ flexDirection: "row", alignItems: "center", gap: 5 }}><LinearGradient colors={["#CFA3CB", color.morado]} locations={[0.5, 0.5]} style={{ width: 16, height: 16, borderRadius: 8 }} /><T t="nota" style={{ fontSize: 13 }}>A medias</T></View>
+            <View style={{ flexDirection: "row", alignItems: "center", gap: 5 }}><View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: PUNTO }} /><T t="nota" style={{ fontSize: 13 }}>Por hacer</T></View>
+          </View>
+          {!!v.previstos && <View style={{ gap: 5, paddingHorizontal: 4, paddingBottom: 4 }}><Avance parte={v.completos / v.previstos} /><T t="nota" style={{ textAlign: "center" }}>{v.completos} de {v.previstos} días del mes completos</T></View>}
+        </View></Marco></Entrar>
+      {dia && <Hoja style={{ gap: 6 }}><T t="mano">{fechaLegible(dia, datos.hoy)}</T>{tocan.length ? tocan.map(({ e, n, h }) => <View key={e.id} style={{ flexDirection: "row", alignItems: "center", gap: 10, minHeight: 34 }}>
+        <View style={{ width: 24, height: 24, borderRadius: 12, alignItems: "center", justifyContent: "center", backgroundColor: h.length && h.length >= n ? color.morado : color.azul100 }}>{h.length && h.length >= n ? <Icono n="hecho" c="#fff" t={16} /> : <View style={{ width: 7, height: 7, borderRadius: 4, backgroundColor: PUNTO }} />}</View>
+        <View style={{ flex: 1 }}><T t="fuerte">{e.titulo}</T><T t="nota">{h.length ? `Hecho a las ${h.map((x) => hora(x.completado_en)).reverse().join(" y ")}` : dia < datos.hoy ? "No se hizo" : "Por hacer"}</T></View></View>) : <T>Día de descanso. No hay ejercicios.</T>}</Hoja>}
+      {!!datos.hechas.length && <View style={{ gap: 10 }}><Titular>Historial</Titular><Hoja style={{ gap: 12 }}>{datos.hechas.slice(0, 12).map((h) => <View key={h.id} style={{ flexDirection: "row", alignItems: "center", gap: 10 }}><Avatar id={avatar} lado={30} /><View style={{ flex: 1 }}><T t="fuerte">{titulo.get(h.ejercicio_id) ?? "Ejercicio"}</T><T t="nota">{fechaLegible(h.fecha, datos.hoy)}, {hora(h.completado_en)}</T></View></View>)}</Hoja></View>}
     </Pantalla>
   );
 }

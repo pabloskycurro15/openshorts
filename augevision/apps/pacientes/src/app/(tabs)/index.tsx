@@ -4,15 +4,17 @@ import { StatusBar } from "expo-status-bar";
 import { useEffect, useState } from "react";
 import { ActivityIndicator, Pressable, RefreshControl, ScrollView, StyleSheet, useWindowDimensions, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { color, dias, diaSemana, fechaLegible, INICIALES, SECCIONES, sumarDias } from "@augevision/core";
+import { color, dias, diaSemana, fechaLegible, INICIALES, SECCIONES, sumarDias, type Dia } from "@augevision/core";
 import { puedePreguntar, registrarMovil } from "@/lib/avisos";
 import { esEjemplo } from "@/lib/ejemplo";
 import { useHoy, useSesion, type Datos, type EjercicioHoy } from "@/lib/sesion";
-import { Aparecer } from "@/ui/aparecer";
-import { Avance, Aviso, Boton, F, FONDO_OSCURO, Foto, Hoja, Icono, LeerMas, Lente, Ondas, T, Titular } from "@/ui/base";
+import { Aparecer, Entrar } from "@/ui/aparecer";
+import { Avance, Aviso, Boton, DEGRADADO, F, Foto, Icono, LeerMas, Lente, Marca, OjoEsquina, T, Titular } from "@/ui/base";
 import { TarjetaCita } from "@/ui/cita";
 import { TarjetaEjercicio } from "@/ui/ejercicio";
-import { OjoReal } from "@/ui/ojo-real";
+import { CIELO_CLARO, Fondo } from "@/ui/fondo";
+import { Avatar, Marco } from "@/ui/ojos";
+import { Vaiven } from "@/ui/vivo";
 
 const DESCUBRE = ["tratamientos", "preguntas", "blog", "equipo", "instalaciones"] as const;
 const MORADO_PUNTO = "#9A2F92";
@@ -20,13 +22,31 @@ const ORDEN = { pendiente: 0, hecho: 1, descanso: 2 } as const;
 /** El tratamiento que ha asignado la clínica, con todos sus ejercicios. */
 function Tratamiento({ p, lista, nuevo }: { p: Datos["planes"][number]; lista: EjercicioHoy[]; nuevo: boolean }) {
   return (
-    <Aparecer orden={1}><View style={{ gap: 12 }}>
-      <Hoja style={{ borderRadius: 24, gap: 6 }}>
+    <View style={{ gap: 14 }}>
+      <Entrar orden={2}><Marco style={{ gap: 4 }}>
         <T t="mano">{p.estado === "pausado" ? "Tratamiento en pausa" : nuevo ? "La clínica te ha asignado" : "Tu tratamiento"}</T><Titular grande style={{ fontSize: 24, lineHeight: 29 }}>{p.titulo}</Titular>
         {!!p.indicaciones && <T>{p.indicaciones}</T>}
-        <T t="nota">{lista.length} {lista.length === 1 ? "ejercicio" : "ejercicios"}{esEjemplo(p.id) ? ". Tratamiento de prueba" : ""}</T></Hoja>
-      {lista.map((e, i) => <TarjetaEjercicio key={e.id} e={e} n={i + 1} />)}
-    </View></Aparecer>
+        <T t="nota">{lista.length} {lista.length === 1 ? "ejercicio" : "ejercicios"}{esEjemplo(p.id) ? ". Tratamiento de prueba" : ""}</T></Marco></Entrar>
+      {lista.map((e, i) => <Entrar key={e.id} orden={3 + i}><TarjetaEjercicio e={e} n={i + 1} /></Entrar>)}
+    </View>
+  );
+}
+/** Los siete días. Entran uno detrás de otro, hoy respira y el punto morado late en los días con ejercicios por hacer. */
+function Semana({ dias: ds, hoy }: { dias: Dia[]; hoy: string }) {
+  const porHacer = (d: Dia) => d.previstas > d.hechas && d.fecha >= hoy;
+  return (
+    <Marco radio={22} style={{ paddingTop: 12, paddingBottom: 10, paddingHorizontal: 8, gap: 6 }}>
+      <View style={{ flexDirection: "row" }}>{ds.map((d, i) => { const esHoy = d.fecha === hoy, hecho = d.hechas > 0 && d.hechas >= d.previstas; return (
+        <Entrar key={d.fecha} orden={i} style={{ flex: 1 }}><View accessible accessibilityLabel={`${fechaLegible(d.fecha, hoy)}: ${d.previstas || d.hechas ? `${d.hechas} de ${d.previstas} sesiones` : "sin ejercicios"}`} style={{ alignItems: "center", gap: 4 }}>
+          <T t="nota" c={esHoy ? color.morado : color.tinta2} maxFontSizeMultiplier={1.2} style={{ fontSize: 13, lineHeight: 16, fontFamily: esHoy ? F.b : F.n }}>{INICIALES[i]}</T>
+          <View style={{ width: 36, height: 36, alignItems: "center", justifyContent: "center" }}>
+            {esHoy && <Vaiven segundos={1.5} escala={1.2} brillo={0.15} style={{ position: "absolute", left: 0, top: 0, width: 36, height: 36, borderRadius: 18, backgroundColor: color.morado300 }} />}
+            <LinearGradient colors={hecho || esHoy ? DEGRADADO : [color.azul50, color.azul50]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ width: 34, height: 34, borderRadius: 17, alignItems: "center", justifyContent: "center" }}>
+              {hecho ? <Icono n="hecho" c="#fff" t={19} /> : <T maxFontSizeMultiplier={1.2} c={esHoy ? "#fff" : color.tinta} style={{ fontSize: 15, lineHeight: 19, fontFamily: F.s }}>{Number(d.fecha.slice(8))}</T>}</LinearGradient></View>
+          {porHacer(d) ? <Vaiven segundos={1.1} retraso={i * 0.25} escala={1.45} style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: MORADO_PUNTO }} /> : <View style={{ height: 8 }} />}
+        </View></Entrar>); })}</View>
+      {ds.some(porHacer) && <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 6 }}><View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: MORADO_PUNTO }} /><T t="nota" style={{ fontSize: 13, lineHeight: 17 }}>Día con ejercicios por hacer</T></View>}
+    </Marco>
   );
 }
 export default function Inicio() {
@@ -38,43 +58,36 @@ export default function Inicio() {
 
   const { vigentes, total, hecho, activos, pausados } = hoy, planes = [...activos, ...pausados];
   const lunes = sumarDias(datos.hoy, 1 - diaSemana(datos.hoy)), semana = dias(datos.ejercicios, datos.planes, datos.hechas, lunes, sumarDias(lunes, 6));
-  const mensaje = total ? (hecho >= total ? "Has terminado por hoy" : `${total - hecho === 1 ? "Te queda 1 sesión" : `Te quedan ${total - hecho} sesiones`} hoy`) : activos.length ? "Hoy toca descansar" : pausados.length ? "Tu plan está en pausa" : "Tu plan está en camino";
+  const mensaje = total ? (hecho >= total ? "Has terminado por hoy" : `${total - hecho === 1 ? "Te queda 1 sesión" : `Te quedan ${total - hecho} sesiones`}\u00a0hoy`) : activos.length ? "Hoy toca descansar" : pausados.length ? "Tu plan está en pausa" : "Tu plan está en camino";
+  const logo = Math.min(Math.round(width * 0.54), 250);
   return (
-    <ScrollView style={{ backgroundColor: color.azul50 }} contentContainerStyle={{ paddingBottom: 32 }} refreshControl={<RefreshControl tintColor="#fff" refreshing={tirando} onRefresh={() => { setTirando(true); void recargar().finally(() => setTirando(false)); }} />}>
-      <StatusBar style="light" />
-      <LinearGradient colors={FONDO_OSCURO} locations={[0, 0.45, 1]} start={{ x: 0, y: 0 }} end={{ x: 0.9, y: 1 }} style={{ paddingTop: m.top + 14, paddingBottom: 92, paddingHorizontal: 16, borderBottomLeftRadius: 34, borderBottomRightRadius: 34, overflow: "hidden" }}>
-        <Ondas ancho={width} alto={78} />
-        <View style={{ width: "100%", maxWidth: 608, alignSelf: "center", alignItems: "center", gap: 14 }}>
-          <OjoReal ancho={104} />
-          <View style={{ alignItems: "center", alignSelf: "stretch" }}><T t="mano" c={color.ambar} style={{ fontSize: 28, lineHeight: 32, textAlign: "center" }}>Hola, {datos.paciente!.nombre}</T><Titular grande claro style={{ textAlign: "center", fontSize: 27 }}>{mensaje}</Titular><T t="nota" c="#C9DCE6" style={{ textAlign: "center" }}>Paciente {datos.paciente!.numero}</T></View>
-          {!!total && <View style={{ alignSelf: "stretch", gap: 6 }}><Avance claro parte={hecho / total} /><T t="nota" c="#E3EEF3" style={{ textAlign: "center" }}>{hecho} de {total} hechos hoy</T></View>}
-          <View style={{ alignSelf: "stretch", backgroundColor: color.blanco, borderRadius: 20, paddingTop: 10, paddingBottom: 8, paddingHorizontal: 10, gap: 6 }}>
-            <View style={{ flexDirection: "row", justifyContent: "space-between" }}>{semana.map((d, i) => { const esHoy = d.fecha === datos.hoy, hecho_ = d.hechas > 0 && d.hechas >= d.previstas, toca = d.previstas > 0 && !hecho_; return (
-              <View key={d.fecha} accessible accessibilityLabel={`${fechaLegible(d.fecha, datos.hoy)}: ${d.previstas || d.hechas ? `${d.hechas} de ${d.previstas} sesiones` : "sin ejercicios"}`} style={{ alignItems: "center", gap: 3 }}>
-                <T t="nota" c={esHoy ? color.morado : color.tinta2} maxFontSizeMultiplier={1.2} style={{ fontSize: 13, lineHeight: 16, fontFamily: esHoy ? F.b : F.n }}>{INICIALES[i]}</T>
-                <View style={{ width: 34, height: 34, borderRadius: 17, alignItems: "center", justifyContent: "center", backgroundColor: hecho_ ? color.verde : esHoy ? color.azul900 : color.azul50 }}>
-                  {hecho_ ? <Icono n="hecho" c="#fff" t={18} /> : <T maxFontSizeMultiplier={1.2} c={esHoy ? "#fff" : color.tinta} style={{ fontSize: 15, lineHeight: 19, fontFamily: F.s }}>{Number(d.fecha.slice(8))}</T>}</View>
-                <View style={{ width: 9, height: 9, borderRadius: 5, backgroundColor: toca ? MORADO_PUNTO : "transparent" }} />
-              </View>); })}</View>
-            {semana.some((d) => d.previstas > d.hechas) && <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 6 }}><View style={{ width: 9, height: 9, borderRadius: 5, backgroundColor: MORADO_PUNTO }} /><T t="nota" style={{ fontSize: 13, lineHeight: 17 }}>Día con ejercicios por hacer</T></View>}
-          </View>
+    <View style={{ flex: 1, backgroundColor: CIELO_CLARO }}><StatusBar style="dark" /><Fondo />
+      <ScrollView contentContainerStyle={{ paddingTop: m.top + 24, paddingBottom: 32, paddingHorizontal: 20, gap: 24, width: "100%", maxWidth: 640, alignSelf: "center" }} refreshControl={<RefreshControl tintColor={color.morado} refreshing={tirando} onRefresh={() => { setTirando(true); void recargar().finally(() => setTirando(false)); }} />}>
+        <OjoEsquina lado={96} arriba={m.top + 8} />
+        <View style={{ gap: 20 }}>
+          <View style={{ gap: 20 }}><Aparecer escala style={{ alignSelf: "center" }}><Marco radio={24} borde={3} segundos={11} style={{ paddingVertical: 12, paddingHorizontal: 14 }}><Marca ancho={logo} /></Marco></Aparecer>
+            <Marco style={{ gap: 12 }}>
+              <View style={{ flexDirection: "row", gap: 14, alignItems: "center" }}>
+                <Pressable accessibilityRole="button" accessibilityLabel="Elegir mi avatar" onPress={() => router.push("/avatar")} style={({ pressed }) => ({ alignItems: "center", gap: 3, transform: [{ scale: pressed ? 0.94 : 1 }] })}><Avatar id={datos.paciente!.avatar} lado={68} /><T t="nota" c={color.morado} style={{ fontSize: 13, lineHeight: 17, fontFamily: F.s }}>Mi avatar</T></Pressable>
+                <View style={{ flex: 1 }}><T t="mano" style={{ fontSize: 27, lineHeight: 30 }}>Hola, {datos.paciente!.nombre}</T><Titular grande style={{ fontSize: 23, lineHeight: 27 }}>{mensaje}</Titular><T t="nota">Paciente {datos.paciente!.numero}</T></View></View>
+              {!!total && <View style={{ gap: 5 }}><Avance parte={hecho / total} /><T t="nota" style={{ textAlign: "center" }}>{hecho} de {total} hechos hoy</T></View>}
+            </Marco></View>
+          <Semana dias={semana} hoy={datos.hoy} />
         </View>
-      </LinearGradient>
-      <View style={{ paddingHorizontal: 16, marginTop: -64, gap: 22, width: "100%", maxWidth: 640, alignSelf: "center" }}>
-        {planes.length ? planes.map((p) => <Tratamiento key={p.id} p={p} nuevo={p.fecha_inicio === datos.hoy && !hecho} lista={[...vigentes].filter((e) => e.tratamiento_id === p.id).sort((a, b) => ORDEN[a.situacion] - ORDEN[b.situacion])} />)
-          : <Aparecer orden={1}><Hoja style={{ borderRadius: 24, gap: 12 }}>
-            <View style={{ flexDirection: "row", gap: 14, alignItems: "center" }}><Lente n="cordon-de-brock" lado={84} /><View style={{ flex: 1 }}><T t="mano">Ya casi está</T><T t="seccion">Todavía no tienes ejercicios</T></View></View>
+        {planes.length ? planes.map((p) => <Tratamiento key={p.id} p={p} nuevo={(p.fecha_inicio === datos.hoy || esEjemplo(p.id)) && !hecho} lista={vigentes.filter((e) => e.tratamiento_id === p.id).sort((a, b) => ORDEN[a.situacion] - ORDEN[b.situacion])} />)
+          : <Entrar orden={2}><Marco style={{ gap: 12 }}>
+            <View style={{ flexDirection: "row", gap: 14, alignItems: "center" }}><Lente n="cordon-de-brock" lado={84} /><View style={{ flex: 1 }}><T t="mano">Ya casi está</T><Titular>Todavía no tienes ejercicios</Titular></View></View>
             <T>La clínica ya puede ver tu cuenta. En cuanto te asigne tu plan, aparecerá aquí.</T>
-            <View style={{ backgroundColor: color.ambarSuave, borderRadius: 16, padding: 12, alignItems: "center" }}><T t="nota" c={color.ambarTinta}>Tu número de paciente</T><T selectable c={color.ambarTinta} style={{ fontFamily: F.t, fontSize: 25, lineHeight: 30 }}>{datos.paciente!.numero}</T></View></Hoja></Aparecer>}
+            <View style={{ backgroundColor: color.morado100, borderRadius: 16, padding: 12, alignItems: "center" }}><T t="mano">Tu número de paciente</T><T selectable c={color.morado} style={{ fontFamily: F.t, fontSize: 25, lineHeight: 30 }}>{datos.paciente!.numero}</T></View></Marco></Entrar>}
         {fallo && <Aviso>Sin conexión. Estás viendo la última información cargada.</Aviso>}
         <TarjetaCita citas={datos.citas} soloSiHay />
-        {preguntar && <Hoja><T t="seccion">Entérate cuando cambie tu plan</T><T>Te avisaremos solo si la clínica te asigna o modifica ejercicios.</T><Boton tipo="suave" onPress={() => void registrarMovil(true).finally(() => setPreguntar(false))}>Activar avisos</Boton></Hoja>}
-        <View style={{ gap: 10 }}><Titular>Descubre tu clínica</Titular>
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginHorizontal: -16 }} contentContainerStyle={{ paddingHorizontal: 16, gap: 12, paddingBottom: 6 }}>{DESCUBRE.map((s) => (
-            <Pressable key={s} accessibilityRole="button" accessibilityLabel={`Leer más: ${SECCIONES[s].titulo}`} onPress={() => router.push(`/apartado/${s}`)} style={({ pressed }) => [{ width: 206, height: 190, borderRadius: 22, overflow: "hidden", justifyContent: "flex-end" }, pressed && { opacity: 0.88 }]}>
-              <Foto n={SECCIONES[s].foto} style={StyleSheet.absoluteFill} /><LinearGradient colors={["rgba(15,39,51,0)", "rgba(15,39,51,0.92)"]} locations={[0.15, 0.75]} style={StyleSheet.absoluteFill} />
-              <View style={{ padding: 14, gap: 8 }}><T t="seccion" c="#fff">{SECCIONES[s].titulo}</T><LeerMas claro /></View></Pressable>))}</ScrollView></View>
-      </View>
-    </ScrollView>
+        {preguntar && <Entrar orden={3}><Marco><T t="mano">No te pierdas nada</T><Titular>Entérate cuando cambie tu plan</Titular><T>Te avisaremos solo si la clínica te asigna o modifica ejercicios.</T><Boton tipo="suave" onPress={() => void registrarMovil(true).finally(() => setPreguntar(false))}>Activar avisos</Boton></Marco></Entrar>}
+        <Marco><View><T t="mano">Echa un vistazo</T><Titular>Descubre tu clínica</Titular></View>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginHorizontal: -16 }} contentContainerStyle={{ paddingHorizontal: 16, gap: 12, paddingBottom: 6 }}>{DESCUBRE.map((s, i) => (
+            <Entrar key={s} orden={3 + i}><Pressable accessibilityRole="button" accessibilityLabel={`Leer más: ${SECCIONES[s].titulo}`} onPress={() => router.push(`/apartado/${s}`)} style={({ pressed }) => [{ width: 206, height: 190, borderRadius: 22, overflow: "hidden", justifyContent: "flex-end" }, pressed && { opacity: 0.88 }]}>
+              <Vaiven segundos={9 + i} escala={1.09} style={StyleSheet.absoluteFill}><Foto n={SECCIONES[s].foto} style={{ width: "100%", height: "100%" }} /></Vaiven><LinearGradient colors={["rgba(15,39,51,0)", "rgba(15,39,51,0.92)"]} locations={[0.15, 0.75]} style={StyleSheet.absoluteFill} />
+              <View style={{ padding: 14, gap: 8 }}><T t="seccion" c="#fff">{SECCIONES[s].titulo}</T><LeerMas claro /></View></Pressable></Entrar>))}</ScrollView></Marco>
+      </ScrollView>
+    </View>
   );
 }

@@ -2,7 +2,7 @@ import { Redirect } from "expo-router";
 import { useRef, useState } from "react";
 import { claveNueva, correo as esquema } from "@augevision/core";
 import { clienteAislado, SIN_CORREO, supabase } from "@/lib/supabase";
-import { Aviso, Boton, Campo, CampoClave, CampoCodigo, Marca, Pantalla, T } from "@/ui/base";
+import { Aviso, Boton, Campo, CampoClave, CampoCodigo, Placa, Pantalla, T } from "@/ui/base";
 export default function Recuperar() {
   const [correo, setCorreo] = useState(""), [enviado, setEnviado] = useState(false), [codigo, setCodigo] = useState(""), [clave, setClave] = useState("");
   const [err, setErr] = useState<string>(), [aviso, setAviso] = useState<string | null>(null), [espera, setEspera] = useState(false);
@@ -27,7 +27,7 @@ export default function Recuperar() {
   }
   if (SIN_CORREO) return <Redirect href="/entrar" />;
   return (
-    <Pantalla blanco arriba={false}><Marca ancho={150} /><T t="titulo">Cambia tu contraseña</T>
+    <Pantalla arriba={false}><Placa ancho={150} /><T t="titulo">Cambia tu contraseña</T>
       {!enviado ? <><T>Te enviaremos un código a tu correo.</T><Campo etiqueta="Correo electrónico" value={correo} onChangeText={setCorreo} keyboardType="email-address" autoCapitalize="none" autoCorrect={false} autoComplete="email" error={err} /><Boton onPress={pedir} ocupado={espera}>Enviar código</Boton></>
         : <><T>Si hay una cuenta con ese correo, ya tienes un código en {correo}.</T><CampoCodigo valor={codigo} cambiar={setCodigo} />
           <CampoClave etiqueta="Contraseña nueva" value={clave} onChangeText={setClave} autoComplete="new-password" textContentType="newPassword" ayuda="Al menos 8 caracteres, con letras y números." error={err} />
