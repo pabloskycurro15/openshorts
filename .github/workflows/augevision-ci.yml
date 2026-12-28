@@ -1,0 +1,75 @@
+# AUGEVISIÓN · pruebas automáticas. Usa un Supabase local y personas ficticias: sin secretos ni servicios reales.
+name: Augevisión · CI
+
+on:
+  push:
+    paths: ['augevision/**', '.github/workflows/augevision-ci.yml']
+  pull_request:
+    paths: ['augevision/**', '.github/workflows/augevision-ci.yml']
+  schedule:
+    - cron: '17 5 * * 1' # Revisión semanal de dependencias (solo desde la rama por defecto)
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: augevision-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    working-directory: augevision
+
+jobs:
+  codigo:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      EXPO_NO_TELEMETRY: 1
+      EXPO_PUBLIC_SUPABASE_URL: https://ejemplo.invalid
+      EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY: publica-de-prueba
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm, cache-dependency-path: augevision/package-lock.json }
+      - run: npm ci
+      - run: npx next typegen
+        working-directory: augevision/apps/profesionales
+      - run: npx expo customize tsconfig.json
+        working-directory: augevision/apps/pacientes
+      - run: npm run typecheck
+      - run: npm run lint
+      - run: npm test
+      - name: La app compila para iOS y Android
+        working-directory: augevision/apps/pacientes
+        run: npx expo export -p ios -p android --output-dir dist
+      - name: Dependencias (críticas)
+        run: npm audit --audit-level=critical
+
+  seguridad:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    env:
+      EXPO_NO_TELEMETRY: 1
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm, cache-dependency-path: augevision/package-lock.json }
+      - run: npm ci
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq age ffmpeg
+      - run: echo "AVISOS_SECRETO=$(openssl rand -hex 32)" > supabase/functions/.env
+      - run: npm run db:start
+      - name: Aislamiento entre pacientes, roles, MFA, vídeos y privacidad
+        run: npm run test:seguridad
+      - run: npm run db:demo && npm run env:local && npm run test:restauracion
+      - name: Compilar las dos aplicaciones
+        run: |
+          npm run build -w @augevision/profesionales
+          cd apps/pacientes && npx expo export -p web --output-dir dist
+      - name: Recorridos completos
+        run: |
+          npm install -g playwright@1.63.0 && playwright install --with-deps chromium
+          export NODE_PATH="$(npm root -g)"
+          (npm run start -w @augevision/profesionales > /tmp/pro.log 2>&1 &) ; timeout 30 sh -c 'until curl -sf localhost:3000/acceso -o /dev/null; do sleep 1; done'
+          npm run test:e2e

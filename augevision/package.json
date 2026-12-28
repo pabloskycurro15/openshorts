@@ -1,0 +1,39 @@
+{
+  "name": "augevision",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Plataforma de terapia visual: PWA de profesionales y app de pacientes",
+  "workspaces": [
+    "apps/*",
+    "packages/*",
+    "supabase/tests"
+  ],
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "db:start": "supabase start -x studio,imgproxy,logflare,vector,supavisor,postgres-meta,realtime",
+    "db:reset": "supabase db reset",
+    "db:stop": "supabase stop",
+    "db:demo": "node scripts/datos-demo.mjs",
+    "env:local": "node scripts/env-local.mjs",
+    "dev:pro": "npm run dev -w @augevision/profesionales",
+    "dev:pacientes": "npm run start -w @augevision/pacientes",
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "lint": "npm run lint -w @augevision/profesionales",
+    "test": "npm run test -w @augevision/core",
+    "test:seguridad": "npm run test -w @augevision/pruebas-seguridad",
+    "test:e2e": "node scripts/e2e-profesionales.mjs && node scripts/e2e-pacientes.mjs",
+    "test:restauracion": "bash scripts/prueba-restauracion.sh"
+  },
+  "devDependencies": {
+    "supabase": "3.8.0",
+    "typescript": "~6.0.3",
+    "vitest": "5.1.2"
+  },
+  "overrides": {
+    "react-native-gesture-handler": "~3.3.0",
+    "react-native-reanimated": "4.7.1",
+    "react-native-worklets": "0.13.3"
+  }
+}

@@ -1,0 +1,34 @@
+{
+  "expo": {
+    "name": "Augevisión",
+    "slug": "augevision-pacientes",
+    "version": "0.1.0",
+    "orientation": "portrait",
+    "scheme": "augevision",
+    "userInterfaceStyle": "light",
+    "icon": "./assets/icono.png",
+    "ios": {
+      "bundleIdentifier": "com.augevision.pacientes",
+      "supportsTablet": true,
+      "config": { "usesNonExemptEncryption": false }
+    },
+    "android": {
+      "package": "com.augevision.pacientes",
+      "allowBackup": false,
+      "adaptiveIcon": { "foregroundImage": "./assets/icono-android.png", "backgroundColor": "#34657F" },
+      "blockedPermissions": ["android.permission.RECORD_AUDIO", "android.permission.SYSTEM_ALERT_WINDOW", "android.permission.READ_EXTERNAL_STORAGE", "android.permission.WRITE_EXTERNAL_STORAGE"]
+    },
+    "web": { "output": "single", "bundler": "metro" },
+    "plugins": [
+      "expo-router",
+      "expo-font",
+      "expo-status-bar",
+      ["expo-secure-store", { "configureAndroidBackup": true, "faceIDPermission": false }],
+      ["expo-splash-screen", { "backgroundColor": "#0F2733", "image": "./assets/arranque.png", "imageWidth": 180 }],
+      ["expo-video", { "supportsBackgroundPlayback": false, "supportsPictureInPicture": false }],
+      ["expo-notifications", { "icon": "./assets/aviso.png", "color": "#72246C", "defaultChannel": "plan" }],
+      ["expo-build-properties", { "android": { "usesCleartextTraffic": false } }]
+    ],
+    "experiments": { "typedRoutes": true, "reactCompiler": true }
+  }
+}

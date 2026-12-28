@@ -1,0 +1,52 @@
+{
+  "$schema": "https://supabase.com/schemas/config/v1.json",
+  "project_id": "augevision",
+  "api": { "enabled": true, "port": 54321, "schemas": ["public"], "extra_search_path": ["public"], "max_rows": 500 },
+  "db": { "port": 54322, "shadow_port": 54320, "major_version": 17, "seed": { "enabled": false } },
+  "realtime": { "enabled": false },
+  "studio": { "enabled": false },
+  "local_smtp": { "enabled": true, "port": 54324 },
+  "storage": { "enabled": true, "file_size_limit": "500MiB", "s3_protocol": { "enabled": false } },
+  "auth": {
+    "enabled": true,
+    "site_url": "http://127.0.0.1:3000",
+    "additional_redirect_urls": [],
+    // Tokens cortos; además, la base de datos comprueba en cada consulta que la sesión siga viva.
+    "jwt_expiry": 900,
+    "enable_refresh_token_rotation": true,
+    "refresh_token_reuse_interval": 10,
+    "enable_signup": true,
+    "enable_anonymous_sign_ins": false,
+    "enable_manual_linking": false,
+    "minimum_password_length": 12,
+    "password_requirements": "letters_digits",
+    // Valores de DESARROLLO, holgados para las pruebas. Los de producción están en docs/despliegue.md.
+    "rate_limit": { "email_sent": 1000, "token_refresh": 1000, "sign_in_sign_ups": 1000, "token_verifications": 1000 },
+    "email": {
+      "enabled": true,
+      "double_confirm_changes": true,
+      "enable_confirmations": true,
+      "secure_password_change": true,
+      "max_frequency": "1s",
+      "otp_length": 6,
+      "otp_expiry": 900,
+      // La app y la PWA piden un código: así no se abren enlaces del correo ni se interceptan enlaces profundos.
+      "template": {
+        "confirmation": { "subject": "Tu código de Augevisión", "content_path": "./supabase/templates/codigo.html" },
+        "recovery": { "subject": "Código para cambiar tu contraseña", "content_path": "./supabase/templates/recuperacion.html" }
+      }
+    },
+    // El teléfono no se usa, pero con esto en `false` Auth responde "ya registrado" y delata qué correos tienen cuenta.
+    "sms": { "enabled": false, "enable_confirmations": true },
+    "hook": {
+      "password_verification_attempt": { "enabled": true, "uri": "pg-functions://postgres/public/hook_intento_clave" },
+      "mfa_verification_attempt": { "enabled": true, "uri": "pg-functions://postgres/public/hook_intento_mfa" }
+    },
+    "mfa": { "max_enrolled_factors": 3, "totp": { "enroll_enabled": true, "verify_enabled": true } }
+  },
+  "functions": {
+    "validar-video": { "verify_jwt": true },
+    // Autenticada con un secreto propio: la llama una tarea programada, no un usuario.
+    "enviar-avisos": { "verify_jwt": false }
+  }
+}

@@ -1,0 +1,54 @@
+# Seguridad: qué hay, qué se ha probado y qué no
+
+Este documento no declara el sistema seguro. Recoge controles, la prueba de cada uno y los huecos.
+Las pruebas son del propio equipo de desarrollo y en local; **no sustituyen a la auditoría independiente**.
+
+## Cómo se protege un dato clínico
+
+1. La app y la PWA hablan con Supabase con la identidad de la persona. No hay clave de servicio en ninguna de las dos.
+2. PostgreSQL decide cada lectura y escritura con RLS. Ocultar un botón nunca es el control.
+3. Para el equipo, el permiso exige a la vez: cuenta activa, segundo factor superado y sesión viva de menos de 12 horas. Retirar un acceso lo corta en la siguiente petición, aunque el token no haya caducado.
+4. Las operaciones delicadas son funciones que vuelven a comprobar el rol. Las internas viven en un esquema que la API no expone.
+5. Todo acceso a una ficha, cambio o alta queda en una auditoría que nadie puede editar desde las aplicaciones.
+
+## Controles y evidencia (guía: OWASP ASVS 5.0)
+
+| Área | Control | Prueba automática |
+|---|---|---|
+| Control de acceso | RLS en todas las tablas; paciente aislado; profesional limitado a quien atiende | `aislamiento.test.mjs` |
+| Autenticación | Contraseña de 12+, correo verificado, TOTP obligatorio para el equipo | `cuentas.test.mjs`, `e2e-profesionales` |
+| Fuerza bruta | 5 fallos en 15 min bloquean contraseña o segundo factor | `cuentas.test.mjs` |
+| Enumeración | Registro, acceso y bloqueo devuelven la misma respuesta exista o no la cuenta (el tiempo de respuesta sí difiere: ver huecos) | `cuentas.test.mjs` |
+| Sesiones | Revocación inmediata, 12 h máximo, cierre por inactividad, cookies `HttpOnly` y `SameSite=Lax` | `cuentas.test.mjs`, `e2e-profesionales` |
+| Altas de equipo | Invitación de un solo uso, con caducidad, atada al correo | `cuentas.test.mjs` |
+| Inyección | Consultas parametrizadas, `search_path` fijo en funciones privilegiadas | `aislamiento.test.mjs` |
+| XSS y CSRF | CSP con nonce y sin `unsafe-inline`; Server Actions con comprobación de origen | `e2e-profesionales` (CSP). CSRF: sin prueba propia |
+| Archivos | Bucket privado, enlaces firmados, firma binaria comprobada en servidor, límite de tamaño | `plan-y-videos.test.mjs` |
+| Avisos push | Texto genérico, sin datos clínicos ni nombres de ejercicio | `plan-y-videos.test.mjs` |
+| Copias | Copia cifrada, restauración y comparación completa | `prueba-restauracion.sh` |
+
+## App móvil (guía: OWASP MASVS)
+
+| Grupo | Estado |
+|---|---|
+| Almacenamiento | Sesión en Keychain/Keystore, solo con el móvil desbloqueado y sin pasar a otro dispositivo. Copia de seguridad de Android desactivada. En iOS se descarta la sesión si la app se reinstaló. **Sin probar en dispositivo real** |
+| Red | Solo HTTPS en las versiones publicadas. Sin fijación de certificado |
+| Autenticación | Comprobada en servidor; cierre y revocación por sesión |
+| Código | Solo la clave publicable viaja en la app; todo lo demás está en el servidor |
+| Privacidad | Sin analítica, publicidad ni rastreadores |
+| Resistencia | Sin detección de root/jailbreak ni ofuscación específica: decisión pendiente según el análisis de riesgos |
+
+## Huecos conocidos
+
+- **Antivirus**: se comprueba que el archivo es un vídeo de verdad, pero no se analiza en busca de malware. Los sube solo el equipo.
+- **Bloqueo por intentos**: los hooks de Auth que lo aplican requieren plan Team o Enterprise en Supabase alojado. Con un plan inferior, el bloqueo por cuenta no existirá y solo quedarán CAPTCHA y límites de Auth.
+- **Averiguar qué correos tienen cuenta midiendo tiempos**: Supabase Auth tarda más en rechazar una contraseña si la cuenta existe (62 ms frente a 2 ms en local). El comportamiento es del proveedor. Ser paciente de la clínica ya es un dato sensible, así que conviene CAPTCHA y límites por IP antes de abrir, y que la auditoría lo valore.
+- **Bloqueo como molestia**: alguien que conozca un correo puede bloquear esa cuenta 15 minutos a propósito.
+- **Enlaces de vídeo**: quien tenga un enlace firmado puede verlo hasta que caduque (30 min en la app). Tampoco se impide grabar la pantalla.
+- **Límites de peticiones por IP** en la PWA: dependen del alojamiento (WAF); no están en el código.
+- **Auditoría**: un administrador de la base de datos podría alterarla. Conviene exportarla a un destino externo.
+- **Dependencias**: `npm audit` da 7 avisos (2 altos, 0 críticos; 28-12-2026). Proceden de `react-native-svg` (`css-select`, `domutils`) y de la herramienta de compilación de Expo (`minimatch`). Los altos son de denegación de servicio al procesar CSS o documentos ajenos, y la app solo dibuja trazos propios. No hay corrección sin bajar de versión: revisar cada semana.
+
+## Qué no se ha hecho
+
+Auditoría o pentest externo, pruebas en iOS y Android reales, envío push real, pruebas de carga, revisión de una configuración de producción (no existe todavía) y verificación completa requisito a requisito de ASVS y MASVS.

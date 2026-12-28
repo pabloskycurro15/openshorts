@@ -1,0 +1,37 @@
+# Privacidad: base técnica para la asesoría
+
+Borrador de trabajo. No es asesoramiento jurídico. **La clínica debe aprobar esta arquitectura con asesoramiento especializado antes de producción.**
+
+## Datos tratados
+
+| Dato | Para qué | Quién lo ve |
+|---|---|---|
+| Nombre, apellidos, correo, número | Identificar la cuenta | Paciente y equipo |
+| Tratamiento, ejercicios, indicaciones | Terapia (**dato de salud**) | Paciente, quien lo atiende y administración |
+| Observaciones internas | Trabajo clínico (**dato de salud**) | Quien lo atiende y administración |
+| Fecha y hora de cada ejercicio | Seguimiento (**dato de salud**) | Paciente, quien lo atiende y administración |
+| Identificador push del móvil | Avisar de cambios | Solo el sistema |
+| Auditoría | Responsabilidad proactiva | Administración |
+
+No se recogen teléfono, dirección, fecha de nacimiento, ubicación ni analítica de uso.
+
+## Resuelto en el código
+
+- Consentimiento explícito, sin casilla premarcada, con fecha y versión del texto.
+- Derechos desde la app: acceso, rectificación, supresión, limitación, portabilidad y oposición. La clínica los responde en la PWA.
+- Al cerrar una cuenta se borra lo que no hay que conservar y se bloquea lo que sí (art. 32 LOPDGDD).
+- Avisos sin información clínica.
+- Desarrollo y pruebas solo con personas ficticias.
+
+La respuesta a una solicitud de acceso o portabilidad se prepara a mano: **no hay exportación automática**.
+
+## Decisiones para la asesoría
+
+1. **Base jurídica.** ¿Consentimiento (art. 9.2.a RGPD) o asistencia sanitaria (art. 9.2.h)? Si es la segunda, hay que cambiar el texto y la casilla del registro.
+2. **Conservación.** La Ley 41/2002 fija al menos 5 años desde el alta de cada proceso, y algunas comunidades autónomas exigen más. ¿Es esta plataforma parte de la historia clínica? El borrado definitivo al acabar el plazo no está automatizado.
+3. **Menores.** Hoy la cuenta la crea un adulto que declara ser representante; nadie lo comprueba. Falta decidir cómo se verifica y qué ocurre al cumplir la edad para decidir por sí mismo.
+4. **EIPD** (art. 35): previsiblemente necesaria por tratar datos de salud de forma sistemática.
+5. **Delegado de protección de datos** y registro de actividades.
+6. **Encargados** (art. 28): contrato con Supabase, alojamiento de la PWA, correo, Expo, Apple y Google. Revisar región (UE) y transferencias internacionales.
+7. **Textos**: `apps/pacientes/src/app/aviso-privacidad.tsx` está en borrador y la app lo avisa. Al aprobarlo, cambiar `VERSION_PRIVACIDAD` en `packages/core/src/esquemas.ts`.
+8. **Quién ve qué**: ¿es correcto que administración vea lo clínico?

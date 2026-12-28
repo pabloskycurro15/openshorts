@@ -1,0 +1,69 @@
+export type Pausa = { desde: string; hasta: string | null };
+export type Plan = { id: string; estado: "borrador" | "activo" | "pausado" | "finalizado"; fecha_inicio: string; fecha_fin: string | null; pausas: Pausa[] };
+export type Pauta = { id: string; tratamiento_id: string; dias_semana: number[]; veces_dia: number; desde: string; retirado_en: string | null };
+export type Realizacion = { ejercicio_id: string; fecha: string };
+export type Dia = { fecha: string; previstas: number; hechas: number };
+
+const formato = new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Madrid", year: "numeric", month: "2-digit", day: "2-digit" });
+/** Fecha civil de la clínica (AAAA-MM-DD), sea cual sea la zona horaria del dispositivo. */
+export function fechaClinica(momento: Date | string = new Date()): string {
+  const [d, m, a] = formato.format(new Date(momento)).split("/");
+  return `${a}-${m}-${d}`;
+}
+export function sumarDias(fecha: string, dias: number): string {
+  const d = new Date(`${fecha}T12:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + dias);
+  return d.toISOString().slice(0, 10);
+}
+/** 1 = lunes … 7 = domingo. */
+export const diaSemana = (fecha: string) => ((new Date(`${fecha}T12:00:00Z`).getUTCDay() + 6) % 7) + 1;
+
+/** Sesiones previstas de un ejercicio en una fecha. */
+export function previstas(e: Pauta, plan: Plan | undefined, fecha: string): number {
+  if (!plan || plan.estado === "borrador" || fecha < plan.fecha_inicio || fecha < e.desde) return 0;
+  if (plan.fecha_fin && fecha > plan.fecha_fin) return 0;
+  if (e.retirado_en && fecha >= fechaClinica(e.retirado_en)) return 0;
+  // El día que se pausa ya no exige nada; el día que se reanuda, sí.
+  if (plan.pausas.some((p) => fecha >= p.desde && (p.hasta === null || fecha < p.hasta))) return 0;
+  return e.dias_semana.includes(diaSemana(fecha)) ? e.veces_dia : 0;
+}
+
+export function dias(pautas: Pauta[], planes: Plan[], hechas: Realizacion[], desde: string, hasta: string): Dia[] {
+  const plan = new Map(planes.map((p) => [p.id, p]));
+  const cuenta = new Map<string, number>();
+  for (const h of hechas) cuenta.set(h.fecha, (cuenta.get(h.fecha) ?? 0) + 1);
+  const salida: Dia[] = [];
+  for (let f = desde; f <= hasta; f = sumarDias(f, 1))
+    salida.push({ fecha: f, previstas: pautas.reduce((s, e) => s + previstas(e, plan.get(e.tratamiento_id), f), 0), hechas: cuenta.get(f) ?? 0 });
+  return salida;
+}
+
+/** Porcentaje cumplido, o null si no había nada previsto. Hacer de más un día no compensa otro. */
+export function cumplimiento(ds: Dia[]): number | null {
+  const total = ds.reduce((s, d) => s + d.previstas, 0);
+  return total ? Math.round((ds.reduce((s, d) => s + Math.min(d.hechas, d.previstas), 0) / total) * 100) : null;
+}
+
+export type Situacion = "hecho" | "pendiente" | "descanso";
+export function situacionHoy(e: Pauta, plan: Plan | undefined, hechas: Realizacion[], hoy: string) {
+  const total = plan?.estado === "activo" ? previstas(e, plan, hoy) : 0;
+  const hecho = hechas.filter((h) => h.ejercicio_id === e.id && h.fecha === hoy).length;
+  const situacion: Situacion = total === 0 ? "descanso" : hecho >= total ? "hecho" : "pendiente";
+  return { total, hecho, situacion };
+}
+
+const NOMBRES = ["lunes", "martes", "miércoles", "jueves", "viernes", "sábado", "domingo"];
+export const INICIALES = ["L", "M", "X", "J", "V", "S", "D"];
+export function describirFrecuencia(d: number[], veces: number): string {
+  const v = veces === 1 ? "Una vez al día" : `${veces} veces al día`;
+  if (d.length === 7) return v;
+  const orden = [...d].sort((a, b) => a - b);
+  if (orden.join() === "1,2,3,4,5") return `${v}, de lunes a viernes`;
+  const n = orden.map((x) => NOMBRES[x - 1]!);
+  return `${v}: ${n.length > 1 ? `${n.slice(0, -1).join(", ")} y ${n.at(-1)}` : n[0]}`;
+}
+export function fechaLegible(fecha: string, hoy = fechaClinica()): string {
+  if (fecha === hoy) return "Hoy";
+  if (fecha === sumarDias(hoy, -1)) return "Ayer";
+  return new Intl.DateTimeFormat("es-ES", { day: "numeric", month: "long", ...(fecha.slice(0, 4) !== hoy.slice(0, 4) && { year: "numeric" }), timeZone: "UTC" }).format(new Date(`${fecha}T12:00:00Z`));
+}

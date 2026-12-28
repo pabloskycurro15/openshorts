@@ -1,0 +1,49 @@
+import { AtkinsonHyperlegibleNext_400Regular } from "@expo-google-fonts/atkinson-hyperlegible-next/400Regular";
+import { AtkinsonHyperlegibleNext_600SemiBold } from "@expo-google-fonts/atkinson-hyperlegible-next/600SemiBold";
+import { AtkinsonHyperlegibleNext_700Bold } from "@expo-google-fonts/atkinson-hyperlegible-next/700Bold";
+import { useFonts } from "expo-font";
+import * as Notifications from "expo-notifications";
+import { Stack, useRouter } from "expo-router";
+import * as SplashScreen from "expo-splash-screen";
+import { StatusBar } from "expo-status-bar";
+import { useEffect } from "react";
+import { Platform } from "react-native";
+import { SafeAreaProvider } from "react-native-safe-area-context";
+import { color } from "@augevision/core";
+import { Sesion, useSesion } from "@/lib/sesion";
+import { F } from "@/ui/base";
+
+void SplashScreen.preventAutoHideAsync();
+
+function Rutas() {
+  const { sesion, recargar } = useSesion(), router = useRouter(), dentro = !!sesion;
+  useEffect(() => {
+    if (Platform.OS === "web" || !dentro) return;
+    const llega = Notifications.addNotificationReceivedListener(() => void recargar());
+    const abre = Notifications.addNotificationResponseReceivedListener(() => { void recargar(); router.navigate("/ejercicios"); });
+    return () => { llega.remove(); abre.remove(); };
+  }, [dentro, recargar, router]);
+  return (
+    <Stack screenOptions={{ headerTintColor: color.morado, headerTitleStyle: { fontFamily: F.s }, headerShadowVisible: false, headerStyle: { backgroundColor: color.azul50 }, headerBackTitle: "Volver", contentStyle: { backgroundColor: color.azul50 } }}>
+      <Stack.Protected guard={dentro} redirectTo="(cuenta)">
+        <Stack.Screen name="(tabs)" options={{ headerShown: false, title: "Inicio" }} />
+        <Stack.Screen name="ejercicio/[id]" options={{ title: "" }} />
+        <Stack.Screen name="cambiar-clave" options={{ title: "Cambiar contraseña" }} />
+        <Stack.Screen name="mis-datos" options={{ title: "Privacidad y datos" }} />
+      </Stack.Protected>
+      <Stack.Protected guard={!dentro} redirectTo="(tabs)">
+        <Stack.Screen name="(cuenta)" options={{ headerShown: false }} />
+      </Stack.Protected>
+      <Stack.Screen name="aviso-privacidad" options={{ title: "Privacidad", presentation: "modal" }} />
+    </Stack>
+  );
+}
+function Contenido() {
+  const [letras, error] = useFonts({ AtkinsonHyperlegibleNext_400Regular, AtkinsonHyperlegibleNext_600SemiBold, AtkinsonHyperlegibleNext_700Bold });
+  const { lista } = useSesion(), preparado = lista && (letras || !!error);
+  useEffect(() => { if (preparado) SplashScreen.hide(); }, [preparado]);
+  return preparado ? <Rutas /> : null;
+}
+export default function Raiz() {
+  return <SafeAreaProvider><Sesion><StatusBar style="auto" /><Contenido /></Sesion></SafeAreaProvider>;
+}

@@ -1,0 +1,43 @@
+# Antes de publicar
+
+Ningún paciente real hasta completar los apartados 1 a 4.
+
+## 1. Infraestructura (antes de crear producción)
+
+- [ ] Dominio: titular, registrador con segundo factor, bloqueo de transferencia.
+- [ ] DNS: revisar todos los registros y eliminar los que no se reconozcan.
+- [ ] Correo de la clínica: contraseñas nuevas, segundo factor, reglas de reenvío y accesos de terceros.
+- [ ] Proveedores: lista de cuentas, personas con acceso y bajas pendientes.
+- [ ] Equipos del personal: analizados antes de crear las cuentas nuevas.
+- [ ] Instalaciones anteriores: revisadas e independientes. No se reutiliza nada de ellas.
+- [ ] Secretos nuevos en un gestor de contraseñas.
+
+## 2. Privacidad
+
+- [ ] Decisiones de `privacidad.md` resueltas y textos aprobados.
+- [ ] EIPD, registro de actividades y contratos con encargados.
+
+## 3. Seguridad
+
+- [ ] Auditoría independiente de backend y PWA (ASVS 5.0) y de la app (MASVS), con hallazgos corregidos.
+- [ ] Integrar CAPTCHA en registro, acceso y recuperación (**falta en el código**) y decidir si se contrata el plan Team de Supabase para el bloqueo por cuenta.
+- [ ] Decidir análisis antivirus de los vídeos.
+- [ ] Restauración probada con la configuración de producción.
+- [ ] Alertas y contactos de incidente probados con un simulacro.
+
+## 4. Producto
+
+- [ ] Logotipo e iconos oficiales.
+- [ ] Vídeos reales y revisión clínica de los textos.
+- [ ] Pruebas en móviles reales: registro, vídeo, pantalla completa, avisos con la app cerrada, sin conexión, letra grande, VoiceOver y TalkBack.
+- [ ] Prueba con pocas personas voluntarias, con seguimiento cercano.
+
+## 5. Tiendas
+
+- [ ] Apple Developer y Google Play Console a nombre de la clínica (cuenta de organización: requiere número D-U-N-S).
+- [ ] URL pública de política de privacidad y de soporte.
+- [ ] Página web pública para pedir la eliminación de la cuenta (Google la exige además de la opción en la app). **Falta crearla.**
+- [ ] Declaraciones de privacidad: nombre, correo, identificador, salud; vinculados a la persona; sin rastreo.
+- [ ] Declaración de apps de salud en Google Play y cuenta de prueba para la revisión de Apple.
+- [ ] Asesorarse sobre si la app es producto sanitario (Reglamento UE 2017/745): depende de la finalidad que se declare.
+- [ ] Capturas con datos ficticios, descripción e icono.
