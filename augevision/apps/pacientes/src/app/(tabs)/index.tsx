@@ -9,7 +9,7 @@ import { puedePreguntar, registrarMovil } from "@/lib/avisos";
 import { esEjemplo } from "@/lib/ejemplo";
 import { useHoy, useMascota, useSesion, type Datos } from "@/lib/sesion";
 import { Aparecer, Entrar } from "@/ui/aparecer";
-import { Avance, Aviso, Boton, DEGRADADO, F, Foto, Icono, LeerMas, Lente, Marca, OjoEsquina, T, Titular } from "@/ui/base";
+import { Avance, Aviso, Boton, DEGRADADO, F, Foto, Icono, LeerMas, Lente, Marca, T, Titular } from "@/ui/base";
 import { ProximaCita } from "@/ui/cita";
 import { CIELO_CLARO, Fondo } from "@/ui/fondo";
 import { Mascota } from "@/ui/mascota";
@@ -75,7 +75,6 @@ export default function Inicio() {
   return (
     <View style={{ flex: 1, backgroundColor: CIELO_CLARO }}><StatusBar style="dark" /><Fondo />
       <ScrollView contentContainerStyle={{ paddingTop: m.top + 24, paddingBottom: 32, paddingHorizontal: 20, gap: 24, width: "100%", maxWidth: 640, alignSelf: "center" }} refreshControl={<RefreshControl tintColor={color.morado} refreshing={tirando} onRefresh={() => { setTirando(true); void recargar().finally(() => setTirando(false)); }} />}>
-        <OjoEsquina arriba={m.top + 8} />
         <View style={{ gap: 20 }}>
           <View style={{ gap: 20 }}><Aparecer escala style={{ alignSelf: "center" }}><Marco radio={24} borde={3} segundos={11} style={{ paddingVertical: 12, paddingHorizontal: 14 }}><Marca ancho={logo} /></Marco></Aparecer>
             <Personas />

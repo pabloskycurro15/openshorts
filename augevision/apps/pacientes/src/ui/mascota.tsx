@@ -25,8 +25,8 @@ const Mueve = ({ quieta, children, ...p }: React.ComponentProps<typeof Vaiven> &
 const Rueda = ({ quieta, children, ...p }: React.ComponentProps<typeof Girar> & { quieta?: boolean }) => quieta ? <View style={p.style}>{children}</View> : <Girar {...p}>{children}</Girar>;
 /** Lo que lleva puesto: los premios que ha elegido cada persona. */
 export type Viste = { accesorio?: IdPremio | null; tinte?: IdPremio | null };
-/** Seis etapas, de 0 a 5. Con `quieta` no se mueve: para enseñar varias a la vez. */
-export function Mascota({ nivel, lado, quieta, accesorio, tinte }: { nivel: number; lado: number; quieta?: boolean } & Viste) {
+/** Seis etapas, de 0 a 5. Con `quieta` no se mueve: para enseñar varias a la vez. Con `cerrado` cierra el ojo, para no mirar una contraseña. */
+export function Mascota({ nivel, lado, quieta, cerrado, accesorio, tinte }: { nivel: number; lado: number; quieta?: boolean; cerrado?: boolean } & Viste) {
   const k = COLORES[tinte ?? ""] ?? COLOR_NORMAL, tapaPecho = accesorio === "pajarita" || accesorio === "astronauta";
   const id = `m${useId().replace(/[^a-zA-Z0-9]/g, "")}`, n = Math.max(0, Math.min(5, Math.round(nivel))), [h, c, g, b, t] = CUERPO[n]!, u = lado / 240, fuerte = n >= 3, r = n ? 34 : 32, cuerpo = silueta(h, c);
   const capa = (hijos: ReactNode) => <Svg width={lado} height={lado} viewBox="0 -14 240 240" style={StyleSheet.absoluteFill} accessible={false}>{hijos}</Svg>;
@@ -47,6 +47,7 @@ export function Mascota({ nivel, lado, quieta, accesorio, tinte }: { nivel: numb
   };
   const rayos = Array.from({ length: 9 }, (_, i) => { const a = ((-160 + i * 17.5) * Math.PI) / 180, l = i % 2 ? 9 : 12; return `M${CX + Math.cos(a) * (r + 2)} ${OJO + Math.sin(a) * (r + 2)}L${CX + Math.cos(a) * (r + l)} ${OJO + Math.sin(a) * (r + l)}`; }).join("");
   const parpado = `M${CX - r - 1} ${OJO}A${r + 1} ${r + 1} 0 0 1 ${CX + r + 1} ${OJO}`;
+  const cierre = capa(<><Circle cx={CX} cy={OJO} r={r + 1} fill={k.cierra} /><Path d={`M${CX - r + 3} ${OJO + 6}Q${CX} ${OJO + 24} ${CX + r - 3} ${OJO + 6}`} stroke={tinte === "noche" ? k.boca : "#4A2F63"} strokeWidth={4} strokeLinecap="round" fill="none" /></>);
   return (
     <View pointerEvents="none" accessible accessibilityRole="image" accessibilityLabel={[`Auge, tu mascota: ${ETAPAS[n]!.nombre.toLowerCase()}`, ...[accesorio, tinte].flatMap((x) => (x ? PREMIOS[x].nombre.toLowerCase() : []))].join(", ")} style={{ width: lado, height: lado, flexShrink: 0, transform: [{ scale: t }], transformOrigin: "50% 97%" }}>
       {n === 5 && <Rueda quieta={quieta} segundos={60} style={dentro(CX, 104, 118)}><Svg width={236 * u} height={236 * u} viewBox="-118 -118 236 236">{Array.from({ length: 40 }, (_, i) => { const a = (i * Math.PI) / 20, d = i % 2 ? 100 : 94; return <Path key={i} d={`M${Math.cos(a) * d} ${Math.sin(a) * d}L${Math.cos(a) * 115} ${Math.sin(a) * 115}`} stroke={i < 20 ? "#D89AD0" : "#8FD0EA"} strokeWidth={4} strokeLinecap="round" />; })}</Svg></Rueda>}
@@ -71,7 +72,7 @@ export function Mascota({ nivel, lado, quieta, accesorio, tinte }: { nivel: numb
         <Rueda quieta={quieta} segundos={45} style={dentro(CX, OJO, 23)}><Svg width={46 * u} height={46 * u} viewBox="0 0 46 46"><Circle cx={23} cy={23} r={23} fill="#4A4A8C" />{iris({ lado: 46, fibras: 64, pupila: 0.42, semilla: 11, claro: "#BDE4F6", oscuro: "#F0B4E8" }).map((x, i) => <Path key={i} d={x.d} stroke={x.color} strokeWidth={1.3} strokeLinecap="round" fill="none" />)}</Svg></Rueda>
         <Mueve quieta={quieta} segundos={3} escala={1.1} style={dentro(CX, OJO, 11.5)}><View style={{ flex: 1, borderRadius: 99, backgroundColor: TINTA }} /></Mueve>
         {capa(<><Ellipse cx={CX - 8} cy={OJO - 9} rx={6} ry={4.800} fill="#fff" /><Circle cx={CX + 8} cy={OJO + 8} r={2.4} fill="#fff" opacity={0.85} />{n === 0 && <><Path d={`${parpado}Z`} fill={k.parpado} /><Path d={`M${CX - r} ${OJO}H${CX + r}`} stroke="#4A2F63" strokeWidth={3.500} strokeLinecap="round" /></>}</>)}
-        {!!n && !quieta && <Parpadeo segundos={4.4} style={StyleSheet.absoluteFill}>{capa(<><Circle cx={CX} cy={OJO} r={r + 1} fill={k.cierra} /><Path d={`M${CX - r + 3} ${OJO + 6}Q${CX} ${OJO + 24} ${CX + r - 3} ${OJO + 6}`} stroke={tinte === "noche" ? k.boca : "#4A2F63"} strokeWidth={4} strokeLinecap="round" fill="none" /></>)}</Parpadeo>}
+        {cerrado ? cierre : !!n && !quieta && <Parpadeo segundos={4.4} style={StyleSheet.absoluteFill}>{cierre}</Parpadeo>}
         {capa(<>{tonos}
           {n >= 2 && <><Path d={`M${CX - h * 0.86} 78Q${CX} 46 ${CX + h * 0.86} 78`} stroke="#fff" strokeWidth={5} strokeLinecap="round" fill="none" /><Path d={`M${CX + h * 0.86} 78q12 2 16 14M${CX + h * 0.86} 78q14-6 22 2`} stroke="#fff" strokeWidth={3} strokeLinecap="round" fill="none" />{bola(CX - 21, 64.500, 6.500, "#8FD0EA")}{bola(CX, 62, 7.500, "#C9B8F2")}{bola(CX + 21, 64.500, 6.500, "#C86FBE")}{bola(CX + h * 0.86 + 16, 94, 4.500, "#8FD0EA")}{bola(CX + h * 0.86 + 23, 81, 4.500, "#C86FBE")}</>}
           {fuerte && accesorio !== "gafas" && <><Circle cx={CX} cy={OJO} r={r + 3} fill="none" stroke="#17394A" strokeWidth={7} /><Circle cx={CX} cy={OJO} r={r + 3} fill="none" stroke="#A9DDF2" strokeWidth={2} strokeDasharray="1.500 7.700" /><Path d={`M${CX - r - 6} ${OJO}H${CX - h * 1.06}M${CX + r + 6} ${OJO}H${CX + h * 1.06}`} stroke="#17394A" strokeWidth={5} /><Path d={`M${CX + 26} ${OJO - 27}l9-9`} stroke="#17394A" strokeWidth={7} strokeLinecap="round" /></>}

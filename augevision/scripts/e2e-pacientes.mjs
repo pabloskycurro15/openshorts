@@ -30,11 +30,13 @@ try {
     await p.goto(`${URL}/perfil`); await ver(/Tu terapia visual,\s*en casa/);
   });
   await paso("el registro valida, exige consentimiento y verifica el correo", async () => {
-    await b("Crear mi cuenta").click(); await b("Crear cuenta").click();
-    await ver("Al menos 8 caracteres"); await foto("app-registro");
+    await b("Crear mi cuenta").click(); await foto("app-registro"); await b("Continuar").click(); await ver("Elige quién va a practicar"); await p.getByRole("radio", { name: /^Yo/ }).click(); await b("Continuar").click();
+    await ver("¿Cómo te llamas?"); await b("Continuar").click(); await ver("Escribe el nombre"); await campo("Nombre").fill("Irene"); await campo("Apellidos").fill("Ejemplo Prueba"); await b("Continuar").click();
+    await ver("¿Con qué vas a entrar?"); await b("Crear cuenta").click(); for (const x of ["Escribe un correo válido", "Usa al menos 8 caracteres", "Necesitamos tu consentimiento para crear la cuenta"]) await ver(x);
+    await foto("app-registro-datos"); await campo("Correo electrónico").fill(correo); await campo("Contraseña").fill(CLAVE); await b("Crear cuenta").click(); await ver("Necesitamos tu consentimiento para crear la cuenta");
     assert.equal((await sql("select 1 from auth.users where email = $1", [correo])).length, 0);
-    await campo("Nombre").fill("Irene"); await campo("Apellidos").fill("Ejemplo Prueba"); await campo("Correo electrónico").fill(correo); await campo("Contraseña").fill(CLAVE);
-    await p.getByRole("radio", { name: "Es para mí" }).click(); await p.getByRole("checkbox").click(); await b("Crear cuenta").click();
+    await b("Paso anterior").click(); assert.equal(await campo("Nombre").inputValue(), "Irene"); await b("Continuar").click(); assert.equal(await campo("Correo electrónico").inputValue(), correo);
+    await p.getByRole("checkbox").click(); await b("Crear cuenta").click();
     await campo("Código de 6 cifras").fill("000000"); await b("Verificar").click(); await ver("no es correcto");
     assert.equal((await sql("select 1 from pacientes where correo = $1", [correo])).length, 0);
     await campo("Código de 6 cifras").fill(await codigoCorreo(correo)); await b("Verificar").click();
