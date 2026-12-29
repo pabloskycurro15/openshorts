@@ -48,6 +48,15 @@ export const CampoCodigo = (p: { valor: string; cambiar: (v: string) => void; er
   <Campo etiqueta="Código de 6 cifras" value={p.valor} onChangeText={(v) => p.cambiar(v.replace(/\D/g, "").slice(0, 6))} keyboardType="number-pad" textContentType="oneTimeCode" autoComplete="one-time-code" error={p.error}
     style={{ fontSize: 24, letterSpacing: 8, fontFamily: F.s, minHeight: 54 }} />
 );
+/** Casilla con su texto. */
+export function Opcion({ marcada, onPress, children }: { marcada: boolean; onPress: () => void; children: string }) {
+  return (
+    <Pressable accessibilityRole="checkbox" accessibilityState={{ checked: marcada }} aria-checked={marcada} accessibilityLabel={children} onPress={onPress} style={{ flexDirection: "row", gap: 10, alignItems: "center", minHeight: 44 }}>
+      <View style={{ width: 24, height: 24, borderRadius: 7, borderWidth: marcada ? 0 : 1.5, borderColor: "#8AA3B0", backgroundColor: marcada ? color.morado : color.blanco, alignItems: "center", justifyContent: "center" }}>{marcada && <Icono n="hecho" c="#fff" t={17} />}</View>
+      <T style={{ flex: 1 }}>{children}</T>
+    </Pressable>
+  );
+}
 export const Aviso = ({ children, bien }: { children?: string | null; bien?: boolean }) => children ? (
   <View accessibilityRole="alert" accessibilityLiveRegion="polite" style={[e.aviso, bien && { backgroundColor: color.azul100 }]}><T c={bien ? color.azul900 : color.morado900}>{children}</T></View>) : null;
 

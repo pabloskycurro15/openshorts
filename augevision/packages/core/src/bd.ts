@@ -231,14 +231,14 @@ isOneToOne: true
                   ]
                 },"pacientes": {
                   Row: {
-                    "apellidos": string,"avatar": string,"bloqueado_en": string | null,"correo": string,"creado_en": string,"id": string,"nombre": string,"notificaciones": boolean,"numero": string,"usuario_id": string | null
+                    "apellidos": string,"auge_accesorio": string | null,"auge_color": string | null,"avatar": string,"bloqueado_en": string | null,"correo": string,"creado_en": string,"id": string,"nombre": string,"notificaciones": boolean,"numero": string,"recordatorio": string | null,"usuario_id": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "apellidos": string,"avatar"?: string,"bloqueado_en"?: string | null,"correo": string,"creado_en"?: string,"id"?: string,"nombre": string,"notificaciones"?: boolean,"numero": string,"usuario_id"?: string | null
+                    "apellidos": string,"auge_accesorio"?: string | null,"auge_color"?: string | null,"avatar"?: string,"bloqueado_en"?: string | null,"correo": string,"creado_en"?: string,"id"?: string,"nombre": string,"notificaciones"?: boolean,"numero": string,"recordatorio"?: string | null,"usuario_id"?: string | null
                   }
                   Update: {
-                    "apellidos"?: string,"avatar"?: string,"bloqueado_en"?: string | null,"correo"?: string,"creado_en"?: string,"id"?: string,"nombre"?: string,"notificaciones"?: boolean,"numero"?: string,"usuario_id"?: string | null
+                    "apellidos"?: string,"auge_accesorio"?: string | null,"auge_color"?: string | null,"avatar"?: string,"bloqueado_en"?: string | null,"correo"?: string,"creado_en"?: string,"id"?: string,"nombre"?: string,"notificaciones"?: boolean,"numero"?: string,"recordatorio"?: string | null,"usuario_id"?: string | null
                   }
                   Relationships: [
                     
@@ -523,6 +523,15 @@ isOneToOne: false
                            },
 "responder_cita":
 { Args: { "p_confirmar": boolean,"p_cuando"?: string,"p_id": string,"p_respuesta"?: string }; Returns: undefined
+                           },
+"anadir_persona":
+{ Args: { "p_apellidos": string,"p_nombre": string,"p_version": string }; Returns: string
+                           },
+"dias_completos":
+{ Args: { "p_paciente": string }; Returns: number
+                           },
+"elegir_premio":
+{ Args: { "p_paciente": string,"p_premio"?: string,"p_tipo": string }; Returns: undefined
                            },
 "cumplimiento_pacientes":
 { Args: { "p_desde": string,"p_ids": string[] }; Returns: {

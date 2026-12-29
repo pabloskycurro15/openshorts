@@ -15,7 +15,7 @@ p.setDefaultTimeout(10000);
 p.on("console", (m) => m.type() === "error" && problemas.push(m.text())); p.on("pageerror", (e) => problemas.push(e.message));
 const foto = async (n) => { await p.waitForTimeout(350); await p.screenshot({ path: `${S}/${n}.png` }); };
 const paso = async (n, f) => { await f(); console.log("✓", n); };
-const b = (n) => p.getByRole("button", { name: n }).filter({ visible: true }).last();
+const b = (n) => p.getByRole("button", { name: n }).and(p.locator(":not([inert] *)")).filter({ visible: true }).last();
 const campo = (n) => p.getByLabel(n, { exact: true }).filter({ visible: true }).last();
 const ver = (t) => p.getByText(t).filter({ visible: true }).first().waitFor();
 // Las demás pestañas siguen montadas, pero inertes: esto cuenta solo lo que hay en la que se ve.
@@ -121,14 +121,42 @@ try {
     await sql("insert into realizaciones (id, ejercicio_id, paciente_id, fecha) values (gen_random_uuid(), $1, $2, (now() at time zone 'Europe/Madrid')::date)", [doble.id, ficha.id]);
     await p.evaluate(() => document.dispatchEvent(new Event("visibilitychange"))); await ver("Has terminado por hoy"); assert.equal(await p.getByText("Tienes ejercicios pendientes").count(), 0); await foto("app-inicio-hecho");
   });
+  await paso("los premios ganados visten a Auge y los que faltan solo se prueban", async () => {
+    const lleva = async () => (await sql("select auge_accesorio a, auge_color c from pacientes where id = $1", [ficha.id]))[0];
+    await b(/cómo crece Auge/).click(); await ver("Tienes 6 de 12"); await b("Vestir a Auge").click(); await ver("15 días completos"); await ver("Con 1 día más ganas: auriculares"); await foto("app-premios");
+    await b(/^Corona. Te faltan 25 días. Probar/).click(); await ver("Así te quedaría"); await foto("app-premio-prueba"); assert.deepEqual(await lleva(), { a: null, c: null });
+    const premio = (n) => p.getByRole("radio", { name: n, exact: true }).filter({ visible: true }).last(), espera = async (x) => { for (let i = 0; i < 30 && JSON.stringify(await lleva()) !== JSON.stringify(x); i++) await p.waitForTimeout(100); assert.deepEqual(await lleva(), x); };
+    await premio("Gorra").click(); await espera({ a: "gorra", c: null }); await premio("Color mar").click(); await espera({ a: "gorra", c: "mar" }); await premio("Gorro de fiesta").click(); await espera({ a: "fiesta", c: "mar" }); await premio("Sin nada").click(); await espera({ a: null, c: "mar" }); await premio("Gorra").click(); await espera({ a: "gorra", c: "mar" });
+    await p.goBack(); await p.goBack(); await ver("Has terminado por hoy"); await p.getByRole("img", { name: /^Auge, tu mascota: .*gorra, color mar$/ }).filter({ visible: true }).first().waitFor(); await foto("app-inicio-vestida");
+  });
   await paso("progreso, perfil y avisos", async () => {
     await pestana("Progreso"); await ver("Historial"); await pestana("Perfil"); await ver(ficha.numero); await foto("app-perfil");
     await b("Editar mis datos").click(); await campo("Nombre").fill("Irene María"); await b("Guardar").click(); await ver("Irene María Ejemplo Prueba");
-    await p.getByRole("switch").click(); await p.waitForTimeout(400); assert.equal((await sql("select notificaciones n from pacientes where id = $1", [ficha.id]))[0].n, false);
+    await p.getByRole("switch", { name: "Avisos" }).click(); await p.waitForTimeout(400); assert.equal((await sql("select notificaciones n from pacientes where id = $1", [ficha.id]))[0].n, false);
+  });
+  await paso("elige la hora del recordatorio y en la web se avisa de que sonará en el móvil", async () => {
+    const hora = async () => (await sql("select recordatorio r from pacientes where id = $1", [ficha.id]))[0].r;
+    await b("Recordatorio diario").click(); await ver("Sonará en el móvil"); assert.equal(await b("Guardar").isDisabled(), true); await p.getByRole("switch", { name: "Recordatorio diario" }).click();
+    await b("Una hora más").click(); await b("Cinco minutos menos").click(); await b("Guardar").click(); await ver("Auge te avisará a las 19:55."); assert.equal(await hora(), "19:55:00"); await ver("Te estoy esperando"); await foto("app-recordatorio");
+    await p.goBack(); await ver("A las 19:55"); await b("Recordatorio diario").click(); await p.getByRole("switch", { name: "Recordatorio diario" }).click(); await b("Guardar").click(); await ver("Auge no te avisará."); assert.equal(await hora(), null); await p.goBack();
   });
   await paso("puede pedir la eliminación de sus datos desde la app", async () => {
     await b("Privacidad y eliminación de datos").click(); await p.getByRole("radio", { name: /Eliminar|Borrar|Supr/i }).click(); await foto("app-privacidad"); await b("Enviar solicitud").click(); await ver("Solicitud enviada");
     assert.equal((await sql("select tipo from solicitudes_privacidad where paciente_id = $1", [ficha.id]))[0].tipo, "supresion"); await p.goBack();
+  });
+  await paso("añade a otra persona: cada una con sus ejercicios, su progreso y su Auge", async () => {
+    await b("Añadir a otra persona").click(); await b(/^Añadir$/).click(); await ver("Solo puedes añadir a alguien que esté a tu cargo"); assert.equal((await sql("select count(*)::int n from pacientes where correo = $1", [correo]))[0].n, 1);
+    await campo("Nombre").fill("Leo"); await campo("Apellidos").fill("Ejemplo Prueba"); for (const x of [/^Soy su madre/, /^Consiento/]) await p.getByRole("checkbox", { name: x }).filter({ visible: true }).click(); await foto("app-persona-nueva"); await b(/^Añadir$/).click();
+    await ver("Hola, Leo"); await ver("Tu plan está en camino"); await p.getByRole("img", { name: "Auge, tu mascota: medio dormida" }).filter({ visible: true }).first().waitFor(); await foto("app-dos-personas");
+    const [leo] = await sql("select * from pacientes where correo = $1 and nombre = 'Leo'", [correo]), [{ id: video }] = await sql("select id from videos where titulo = 'Seguimiento circular'"); assert.notEqual(leo.numero, ficha.numero);
+    { const { error } = await pro.c.rpc("atender_paciente", { p_paciente: leo.id }); if (error) throw error; }
+    { const { error } = await pro.c.rpc("guardar_tratamiento", { p: tratamiento(leo.id, { titulo: "Plan de Leo", fecha_inicio: new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Madrid" }), ejercicios: [ejercicio({ titulo: "Giros lentos", video_id: video })] }) }); if (error) throw error; }
+    await p.evaluate(() => document.dispatchEvent(new Event("visibilitychange"))); await ver("Plan de Leo"); assert.equal(await aLaVista("Convergencia, fase 1"), 0);
+    await b(/^Tienes ejercicios pendientes/).click(); assert.equal(await aLaVista("Lectura en voz alta"), 0); await b(/^Giros lentos/).click(); await b("Marcar como completado").click(); await ver("Has terminado por hoy"); await ver(/Auge ha crecido y se despierta/); await b("Ir al inicio").click();
+    assert.deepEqual(await sql("select r.paciente_id p from realizaciones r join ejercicios e on e.id = r.ejercicio_id where e.titulo = 'Giros lentos' and e.paciente_id = $1", [leo.id]), [{ p: leo.id }]);
+    // De vuelta a Irene: su plan y su Auge siguen como estaban.
+    await p.getByRole("radio", { name: "Irene María" }).and(p.locator(":not([inert] *)")).filter({ visible: true }).click(); await ver("Hola, Irene María"); await enPantalla("Convergencia, fase 1").first().waitFor(); assert.equal(await aLaVista("Plan de Leo"), 0); await p.getByRole("img", { name: /^Auge, tu mascota: .*gorra, color mar$/ }).filter({ visible: true }).first().waitFor();
+    await pestana("Perfil"); await b("Privacidad y eliminación de datos").click(); await ver("los datos de Irene María"); await p.goBack();
   });
   await paso("cambia la contraseña, cierra sesión y la recupera con un código", async () => {
     await b("Cambiar contraseña").click(); await campo("Contraseña actual").fill("no-es-esta-123"); await campo("Contraseña nueva").fill("otra-clave-larga-77"); await b("Cambiar contraseña").click(); await ver("No es correcta");

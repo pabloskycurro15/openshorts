@@ -9,6 +9,7 @@ import { Avance, DEGRADADO, F, Hoja, Icono, LeerMas, Pantalla, T, Titular } from
 import { Lineas } from "@/ui/fondo";
 import { Mascota } from "@/ui/mascota";
 import { Avatar, Marco } from "@/ui/ojos";
+import { Personas } from "@/ui/personas";
 import { Vaiven } from "@/ui/vivo";
 
 const hora = (f: string) => new Intl.DateTimeFormat("es-ES", { hour: "2-digit", minute: "2-digit", timeZone: "Europe/Madrid" }).format(new Date(f)), PUNTO = "#9A2F92";
@@ -19,7 +20,7 @@ function Cabecera() {
     <View style={{ flexDirection: "row", alignItems: "flex-end", gap: 6 }}>
       <View style={{ flex: 1, gap: 8 }}><View><T t="saludo">Así vas</T><Titular grande style={estrecho ? { fontSize: 22, lineHeight: 28 } : undefined}>Mi progreso</Titular></View>
         {m && <><Avance parte={m.parte} alto={10} /><T t="nota" c={color.tinta}>{m.meta}</T><Pressable accessibilityRole="button" accessibilityLabel="Ver cómo crece Auge, tu mascota" onPress={() => router.push("/mascota")}><LeerMas>Ver a Auge</LeerMas></Pressable></>}</View>
-      {m && <Pressable accessible={false} tabIndex={-1} onPress={() => router.push("/mascota")} style={{ marginTop: m.etapa === 5 ? 0 : -14 }}><Aparecer escala><Mascota nivel={m.etapa} lado={lado} /></Aparecer></Pressable>}
+      {m && <Pressable accessible={false} tabIndex={-1} onPress={() => router.push("/mascota")} style={{ marginTop: m.etapa === 5 ? 0 : -14 }}><Aparecer escala><Mascota nivel={m.etapa} lado={lado} {...m.viste} /></Aparecer></Pressable>}
     </View>
   );
 }
@@ -33,12 +34,12 @@ export default function Progreso() {
     return { desde, ds, pct: cumplimiento(pasados), completos: ds.filter((d) => d.hechas > 0 && d.hechas >= d.previstas).length, previstos: ds.filter((d) => d.previstas > 0 || d.hechas > 0).length, racha: racha(calcular(sumarDias(datos.hoy, -60), datos.hoy)) };
   }, [datos, paso]);
   if (!datos || !v || !hoy) return null;
-  const titulo = new Map(datos.ejercicios.map((e) => [e.id, e.titulo])), plan = new Map(datos.planes.map((p) => [p.id, p])), avatar = datos.paciente?.avatar, dia = elegido && elegido.startsWith(v.desde.slice(0, 7)) ? elegido : paso === 0 ? datos.hoy : null;
+  const titulo = new Map(datos.ejercicios.map((e) => [e.id, e.titulo])), plan = new Map(datos.planes.map((p) => [p.id, p])), avatar = datos.paciente.avatar, dia = elegido && elegido.startsWith(v.desde.slice(0, 7)) ? elegido : paso === 0 ? datos.hoy : null;
   const tocan = dia ? datos.ejercicios.map((e) => ({ e, n: previstas(e, plan.get(e.tratamiento_id), dia), h: datos.hechas.filter((x) => x.ejercicio_id === e.id && x.fecha === dia) })).filter((x) => x.n || x.h.length) : [];
   const mover = (n: number) => { setPaso(paso + n); setElegido(null); };
   const Flecha = ({ n, nombre, puede }: { n: -1 | 1; nombre: string; puede: boolean }) => <Pressable accessibilityRole="button" accessibilityLabel={nombre} accessibilityState={{ disabled: !puede }} disabled={!puede} onPress={() => mover(n)} style={{ width: 44, height: 44, borderRadius: 22, alignItems: "center", justifyContent: "center", backgroundColor: "rgba(255,255,255,0.18)", opacity: puede ? 1 : 0.35 }}><Icono n={n < 0 ? "volver" : "ir"} c="#fff" t={20} /></Pressable>;
   return (
-    <Pantalla><Cabecera />
+    <Pantalla><Personas /><Cabecera />
       <View style={{ flexDirection: "row", gap: 8 }}>{([[String(v.racha), v.racha === 1 ? "día seguido" : "días seguidos"], [String(v.completos), v.completos === 1 ? "día completo" : "días completos"], [v.pct === null ? "–" : `${v.pct} %`, "de lo previsto"]] as const).map(([n, t], i) => (
         <Entrar key={i} orden={i} style={{ flex: 1 }}><LinearGradient colors={i === 1 ? ["#4B4B86", color.morado500] : i ? [color.morado500, color.morado] : [color.azul700, "#4B6FA0"]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ borderRadius: 18, paddingVertical: 12, paddingHorizontal: 8, alignItems: "center" }}><T c="#fff" maxFontSizeMultiplier={1.2} style={{ fontFamily: F.t, fontSize: 27, lineHeight: 32 }}>{n}</T><T t="nota" c="#F2E6F1" style={{ fontSize: 13, lineHeight: 16, textAlign: "center" }}>{t}</T></LinearGradient></Entrar>))}</View>
       <Entrar orden={3}><Marco style={{ padding: 0, gap: 0, overflow: "hidden" }}>

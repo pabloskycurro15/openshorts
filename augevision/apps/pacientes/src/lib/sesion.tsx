@@ -1,59 +1,72 @@
 import type { Session } from "@supabase/supabase-js";
 import { createContext, use, useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import { AppState } from "react-native";
-import { dias, fechaClinica, mascota, situacionHoy, sumarDias, type Plan, type Pauta } from "@augevision/core";
-import { descartarSesionHeredada } from "./almacen";
+import { dias, esPremio, fechaClinica, mascota, proximosAvisos, situacionHoy, sumarDias, type Plan, type Pauta } from "@augevision/core";
+import { almacen, descartarSesionHeredada } from "./almacen";
 import { conEjemplo, olvidarEjemplo } from "./ejemplo";
-import { olvidarMovil, registrarMovil } from "./avisos";
+import { olvidarMovil, programarRecordatorios, registrarMovil } from "./avisos";
 import { CLAVE_SESION, supabase } from "./supabase";
 
-async function cargar() {
+/** Todas las fichas de la cuenta, cada una con lo suyo. Quién puede ver qué lo decide la base de datos. */
+async function cargar(usuario: string) {
   const hoy = fechaClinica();
-  const [p, t, e, r, q, c] = await Promise.all([
-    supabase.from("pacientes").select("*").maybeSingle(),
-    supabase.from("tratamientos").select("id, titulo, indicaciones, estado, fecha_inicio, fecha_fin, pausas").order("fecha_inicio", { ascending: false }),
-    supabase.from("ejercicios").select("*, videos(ruta, duracion_s)").order("orden"),
-    supabase.from("realizaciones").select("id, ejercicio_id, fecha, completado_en").gte("fecha", sumarDias(hoy, -62)).order("completado_en", { ascending: false }).limit(500),
-    supabase.from("cuestionarios").select("id, contenido_id, titulo, marcados, total, origen, creado_en").order("creado_en", { ascending: false }).limit(50),
-    supabase.from("solicitudes_cita").select("*").eq("estado", "confirmada").order("cita_en", { ascending: false }).limit(10),
+  const [p, t, e, q, c] = await Promise.all([
+    supabase.from("pacientes").select("*").eq("usuario_id", usuario).order("creado_en").order("id"),
+    supabase.from("tratamientos").select("id, paciente_id, titulo, indicaciones, estado, fecha_inicio, fecha_fin, pausas").order("fecha_inicio", { ascending: false }),
+    // El historial cuelga de cada ejercicio: así el límite de filas del servidor es por ejercicio y no se reparte entre hermanos.
+    supabase.from("ejercicios").select("*, videos(ruta, duracion_s), realizaciones(id, ejercicio_id, fecha, completado_en)").gte("realizaciones.fecha", sumarDias(hoy, -62)).order("orden"),
+    supabase.from("cuestionarios").select("id, paciente_id, contenido_id, titulo, marcados, total, origen, creado_en").order("creado_en", { ascending: false }).limit(200),
+    supabase.from("solicitudes_cita").select("*").eq("estado", "confirmada").order("cita_en", { ascending: false }).limit(40),
   ]);
-  if (p.error || t.error || e.error || r.error || q.error || c.error) throw new Error("red");
-  return { hoy, paciente: p.data, planes: t.data as unknown as (Plan & { titulo: string; indicaciones: string })[], ejercicios: e.data as (Pauta & (typeof e.data)[number])[], hechas: r.data, cuestionarios: q.data, citas: c.data };
+  if (p.error || t.error || e.error || q.error || c.error) throw new Error("red");
+  const planes = t.data as unknown as (Plan & { paciente_id: string; titulo: string; indicaciones: string })[];
+  return p.data.map((paciente) => {
+    const de = <X extends { paciente_id: string }>(l: X[]) => l.filter((x) => x.paciente_id === paciente.id), suyos = de(e.data);
+    return { hoy, paciente, planes: de(planes), ejercicios: suyos as (Pauta & (typeof suyos)[number])[],
+      hechas: suyos.flatMap((x) => x.realizaciones).sort((x, y) => Date.parse(y.completado_en) - Date.parse(x.completado_en)), cuestionarios: de(q.data), citas: de(c.data) };
+  });
 }
-export type Datos = Awaited<ReturnType<typeof cargar>>;
-type Valor = { lista: boolean; sesion: Session | null; datos: Datos | null; fallo: boolean; recargar: () => Promise<void>; salir: () => Promise<void> };
-const Contexto = createContext<Valor | null>(null);
+export type Datos = Awaited<ReturnType<typeof cargar>>[number];
+type Valor = {
+  lista: boolean; sesion: Session | null; fallo: boolean; recargar: () => Promise<void>; salir: () => Promise<void>;
+  /** Lo de la persona elegida: es lo único que enseñan las pantallas. */
+  datos: Datos | null;
+  personas: Datos["paciente"][]; elegir: (paciente: string) => void;
+};
+const Contexto = createContext<Valor | null>(null), NADIE: Datos["paciente"][] = [], PERSONA = "persona";
 export const useSesion = () => use(Contexto)!;
 
 export function Sesion({ children }: { children: ReactNode }) {
   const [sesion, setSesion] = useState<Session | null>(null);
   const [lista, setLista] = useState(false);
-  const [datos, setDatos] = useState<Datos | null>(null);
+  const [de, setDe] = useState<{ usuario: string; todas: Datos[] } | null>(null);
+  const [elegida, setElegida] = useState<string | null>(null);
   const [fallo, setFallo] = useState(false);
-  const usuario = sesion?.user.id;
+  const usuario = sesion?.user.id, todas = de && de.usuario === usuario ? de.todas : null, datos = todas?.find((d) => d.paciente.id === elegida) ?? todas?.[0] ?? null;
 
   useEffect(() => {
     let baja: (() => void) | undefined, viva = true;
-    void descartarSesionHeredada(CLAVE_SESION).catch(() => {}).then(() => {
+    void descartarSesionHeredada(CLAVE_SESION).then(() => almacen.getItem(PERSONA)).then((x) => { if (viva && x) setElegida(x); }).catch(() => {}).then(() => {
       if (!viva) return;
-      const { data } = supabase.auth.onAuthStateChange((_, s) => { setSesion(s); setLista(true); if (!s) { olvidarEjemplo(); setDatos(null); } });
+      const { data } = supabase.auth.onAuthStateChange((_, s) => { setSesion(s); setLista(true); if (!s) { olvidarEjemplo(); setDe(null); } });
       baja = () => data.subscription.unsubscribe();
     });
     return () => { viva = false; baja?.(); };
   }, []);
 
   const recargar = useCallback(async () => {
+    if (!usuario) return;
     try {
-      const d = await cargar();
-      if (!d.paciente) {
+      const fichas = await cargar(usuario);
+      if (!fichas.length) {
         // Sin ficha visible: la sesión se ha revocado o es una cuenta del equipo.
         const { data } = await supabase.rpc("pertenezco_al_equipo");
         if (data !== null) await supabase.auth.signOut({ scope: "local" });
         return;
       }
-      setDatos(conEjemplo(d)); setFallo(false);
+      setDe({ usuario, todas: fichas.map(conEjemplo) }); setFallo(false);
     } catch { setFallo(true); }
-  }, []);
+  }, [usuario]);
 
   useEffect(() => {
     if (!usuario) return;
@@ -63,8 +76,16 @@ export function Sesion({ children }: { children: ReactNode }) {
     return () => s.remove();
   }, [usuario, recargar]);
 
+  // El móvil guarda los avisos del próximo mes. Se rehacen al cambiar la hora, el plan o lo que ya está hecho; sin sesión, se quitan.
+  useEffect(() => {
+    if (!lista || (usuario && !todas)) return;
+    void programarRecordatorios(proximosAvisos((todas ?? []).map((d) => ({ paciente: d.paciente.id, hora: d.paciente.recordatorio, dias: dias(d.ejercicios, d.planes, d.hechas, d.hoy, sumarDias(d.hoy, 29)) }))));
+  }, [lista, usuario, todas]);
+
+  const elegir = useCallback((paciente: string) => { setElegida(paciente); void Promise.resolve(almacen.setItem(PERSONA, paciente)).catch(() => {}); }, []);
   const salir = useCallback(async () => { await olvidarMovil().catch(() => {}); await supabase.auth.signOut({ scope: "local" }); }, []);
-  const valor = useMemo(() => ({ lista, sesion, datos, fallo, recargar, salir }), [lista, sesion, datos, fallo, recargar, salir]);
+  const personas = useMemo(() => todas?.map((d) => d.paciente) ?? NADIE, [todas]);
+  const valor = useMemo(() => ({ lista, sesion, datos, personas, elegir, fallo, recargar, salir }), [lista, sesion, datos, personas, elegir, fallo, recargar, salir]);
   return <Contexto value={valor}>{children}</Contexto>;
 }
 
@@ -76,7 +97,8 @@ export function useMascota() {
     const desde = sumarDias(datos.hoy, -62), ds = dias(datos.ejercicios, datos.planes, datos.hechas, desde, datos.hoy), m = mascota(ds), n = m.etapa ? "más" : "";
     // Si todo lo cargado está completo y el plan viene de antes, la racha es más larga de lo que se ve.
     const larga = m.racha > 0 && m.racha >= ds.filter((d) => d.previstas && (d.fecha < datos.hoy || d.hechas >= d.previstas)).length && datos.planes.some((p) => p.fecha_inicio < desde);
-    return { ...m, seguidos: m.racha ? `${larga ? "Más de " : ""}${m.racha} ${m.racha === 1 ? "día seguido" : "días seguidos"}` : "Empieza tu racha",
+    const { auge_accesorio: a, auge_color: t } = datos.paciente;
+    return { ...m, viste: { accesorio: esPremio(a, "accesorio") ? a : null, tinte: esPremio(t, "color") ? t : null }, seguidos: m.racha ? `${larga ? "Más de " : ""}${m.racha} ${m.racha === 1 ? "día seguido" : "días seguidos"}` : "Empieza tu racha",
       meta: m.faltan ? `Completa ${m.faltan} ${m.faltan === 1 ? "día" : "días"}${n && ` ${n}`} y Auge ${m.estrena}` : "Auge está en su mejor forma" };
   }, [datos]);
 }

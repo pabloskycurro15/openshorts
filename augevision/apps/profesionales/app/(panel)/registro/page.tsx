@@ -16,7 +16,9 @@ export default async function Registro({ searchParams }: PageProps<"/registro">)
   const { data } = await c;
   const [{ data: equipo }, { data: pac }] = await Promise.all([bd.from("personal").select("id, nombre, apellidos"),
     bd.from("pacientes").select("id, numero, usuario_id").in("id", [...new Set((data ?? []).map((x) => x.paciente_id).filter((x) => x !== null))])]);
-  const quien = new Map([...(equipo ?? []).map((p) => [p.id, `${p.nombre} ${p.apellidos}`] as const), ...(pac ?? []).map((p) => [p.usuario_id, `Paciente ${p.numero}`] as const)]);
+  const quien = new Map((equipo ?? []).map((p) => [p.id, `${p.nombre} ${p.apellidos}`]));
+  // Una cuenta puede llevar varias fichas: se nombran todas, porque el registro guarda qué cuenta actuó.
+  for (const p of pac ?? []) if (p.usuario_id) { const ya = quien.get(p.usuario_id); quien.set(p.usuario_id, ya ? `${ya}, ${p.numero}` : `Paciente ${p.numero}`); }
   const num = new Map(pac?.map((p) => [p.id, p.numero]));
   return (
     <>

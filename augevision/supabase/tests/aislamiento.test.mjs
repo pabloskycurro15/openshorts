@@ -2,6 +2,7 @@
 import { randomUUID } from "node:crypto";
 import { beforeAll, describe, expect, test } from "vitest";
 import { cumplimiento, dias, fechaClinica, sumarDias } from "../../packages/core/src/calendario.ts";
+import { diasCompletos } from "../../packages/core/src/premios.ts";
 import { bd, cliente, ejercicio, estado, nuevoPaciente, nuevoPersonal, sql, tratamiento } from "../../scripts/lib/local.mjs";
 
 const TABLAS = ["personal", "pacientes", "consentimientos", "equipo_paciente", "categorias", "videos", "tratamientos",
@@ -204,6 +205,11 @@ test("el cumplimiento que calcula la base coincide con el de las apps", async ()
   expect(r.error).toBeNull(); expect(r.data).toHaveLength(casos.length);
   expect(Object.fromEntries(r.data.map((x) => [x.paciente_id, x.cumplimiento]))).toEqual(esperado);
   expect(new Set(Object.values(esperado)).size).toBeGreaterThan(3);
+  // Los días que dan premios se cuentan en la base igual que en la app.
+  const largo = new Map((await pro.c.rpc("seguimiento", { p_desde: sumarDias(hoy, -30) })).data.map((f) => [f.paciente_id, diasCompletos(dias(f.pautas, f.planes, f.hechas, sumarDias(hoy, -30), hoy))]));
+  const enBase = await sql("select id, privado.dias_completos(id) n from unnest($1::uuid[]) id", [ids]);
+  expect(Object.fromEntries(enBase.map((x) => [x.id, x.n]))).toEqual(Object.fromEntries(ids.map((id) => [id, largo.get(id)])));
+  expect(new Set(enBase.map((x) => x.n)).size).toBeGreaterThan(2);
   // Quien no atiende, y el propio paciente, no obtienen nada ni pidiendo por identificador.
   for (const q of [otro, ana]) {
     expect((await q.c.rpc("cumplimiento_pacientes", { p_ids: ids, p_desde: desde })).data).toEqual([]);

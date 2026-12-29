@@ -9,12 +9,12 @@ import { Aviso, Boton, Foto, Hoja, Icono, Pantalla, T } from "@/ui/base";
 import { Cuerpo, Espera } from "@/ui/clinica";
 
 function Cuestionario({ x }: { x: Contenido }) {
-  const { datos, recargar } = useSesion(), router = useRouter(), { grupos, orientacion, total } = cuestionario(x.cuerpo);
+  const { datos, personas, recargar } = useSesion(), router = useRouter(), { grupos, orientacion, total } = cuestionario(x.cuerpo);
   const [marcados, setMarcados] = useState<string[]>([]), [espera, setEspera] = useState(false), [aviso, setAviso] = useState<string | null>(null), [enviado, setEnviado] = useState<number | null>(null);
   const previos = datos?.cuestionarios.filter((c) => c.contenido_id === x.id) ?? [];
   async function enviar() {
     setEspera(true); setAviso(null);
-    const { error } = await supabase.rpc("registrar_cuestionario", { p_contenido: x.id, p_marcados: marcados });
+    const { error } = await supabase.rpc("registrar_cuestionario", { p_contenido: x.id, p_marcados: marcados, p_paciente: datos?.paciente.id });
     // 22023 y P0002 son mensajes escritos para el paciente.
     if (error) setAviso(error.code === "22023" || error.code === "P0002" ? error.message : "No se ha podido enviar. Inténtalo de nuevo."); else { setEnviado(marcados.length); setMarcados([]); await recargar(); }
     setEspera(false);
@@ -25,7 +25,7 @@ function Cuestionario({ x }: { x: Contenido }) {
   );
   return (
     <>
-      <T>Marca lo que te ocurra a ti o a la persona que cuidas. Lo verá quien te atiende en la clínica.</T>
+      <T>{personas.length > 1 ? `Marca lo que le ocurra a ${datos?.paciente.nombre}. Lo verá quien le atiende en la clínica.` : "Marca lo que te ocurra a ti o a la persona que cuidas. Lo verá quien te atiende en la clínica."}</T>
       {grupos.map((g) => <View key={g.titulo} style={{ gap: 8 }}>{!!g.titulo && <T t="seccion">{g.titulo}</T>}{g.opciones.map((o) => { const si = marcados.includes(o); return (
         <Pressable key={o} accessibilityRole="checkbox" accessibilityState={{ checked: si }} aria-checked={si} accessibilityLabel={o} onPress={() => setMarcados((m) => (si ? m.filter((y) => y !== o) : [...m, o]))}
           style={{ flexDirection: "row", alignItems: "center", gap: 12, minHeight: 48, paddingVertical: 9, paddingHorizontal: 14, borderRadius: 14, borderWidth: 1.5, borderColor: si ? color.morado : color.linea, backgroundColor: si ? "#F2E6F1" : color.blanco }}>

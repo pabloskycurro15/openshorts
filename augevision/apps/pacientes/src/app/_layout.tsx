@@ -21,13 +21,17 @@ import { CIELO_CLARO } from "@/ui/fondo";
 void SplashScreen.preventAutoHideAsync();
 
 function Rutas() {
-  const { sesion, recargar } = useSesion(), router = useRouter(), dentro = !!sesion;
+  const { sesion, recargar, elegir } = useSesion(), router = useRouter(), dentro = !!sesion;
   useEffect(() => {
     if (Platform.OS === "web" || !dentro) return;
     const llega = Notifications.addNotificationReceivedListener(() => void recargar());
-    const abre = Notifications.addNotificationResponseReceivedListener(() => { void recargar(); router.navigate("/ejercicios"); });
+    const abre = Notifications.addNotificationResponseReceivedListener(({ notification }) => {
+      const { paciente } = notification.request.content.data ?? {};
+      if (typeof paciente === "string") elegir(paciente);
+      void recargar(); router.navigate("/ejercicios");
+    });
     return () => { llega.remove(); abre.remove(); };
-  }, [dentro, recargar, router]);
+  }, [dentro, recargar, elegir, router]);
   return (
     <Stack screenOptions={{ headerTintColor: color.morado, headerTitleStyle: { fontFamily: F.tm }, headerShadowVisible: false, headerStyle: { backgroundColor: CIELO_CLARO }, headerBackTitle: "Volver", contentStyle: { backgroundColor: CIELO_CLARO } }}>
       <Stack.Protected guard={dentro} redirectTo="(cuenta)">
@@ -38,6 +42,9 @@ function Rutas() {
         <Stack.Screen name="contenido/[seccion]/[slug]" options={{ title: "" }} />
         <Stack.Screen name="avatar" options={{ title: "" }} />
         <Stack.Screen name="mascota" options={{ title: "" }} />
+        <Stack.Screen name="premios" options={{ title: "" }} />
+        <Stack.Screen name="recordatorio" options={{ title: "" }} />
+        <Stack.Screen name="persona-nueva" options={{ title: "" }} />
         <Stack.Screen name="contacto" options={{ title: "Contacto" }} />
         <Stack.Screen name="cambiar-clave" options={{ title: "Cambiar contraseña" }} />
         <Stack.Screen name="mis-datos" options={{ title: "Privacidad y datos" }} />

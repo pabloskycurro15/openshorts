@@ -6,3 +6,5 @@ export * from "./clinica";
 export type { Database } from "./bd";
 export * from "./avatares";
 export * from "./mascota";
+export * from "./premios";
+export * from "./recordatorio";

@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { ETAPAS, etapa, fuerza, mascota, mesDe, nombreMes, racha, apartados, aSlug, bloques, coincide, contenido, cuestionario, datosClinica, enlaceTelefono, fragmento, momentoClinica, peticionCita, reloj, altaPaciente, cumplimiento, describirFrecuencia, dias, diaSemana, fechaClinica, iris, modoPractica, previstas, situacionHoy, sumarDias, tratamiento, errores, type Pauta, type Plan } from "./index";
+import { diasCompletos, esPremio, horaCorta, LISTA_PREMIOS, moverHora, proximosAvisos, siguientePremio, ETAPAS, etapa, fuerza, mascota, mesDe, nombreMes, racha, apartados, aSlug, bloques, coincide, contenido, cuestionario, datosClinica, enlaceTelefono, fragmento, momentoClinica, peticionCita, reloj, altaPaciente, cumplimiento, describirFrecuencia, dias, diaSemana, fechaClinica, iris, modoPractica, previstas, situacionHoy, sumarDias, tratamiento, errores, type Pauta, type Plan } from "./index";
 
 const plan = (x: Partial<Plan> = {}): Plan => ({ id: "t", estado: "activo", fecha_inicio: "2026-03-02", fecha_fin: null, pausas: [], ...x });
 const pauta = (x: Partial<Pauta> = {}): Pauta => ({ id: "e", tratamiento_id: "t", dias_semana: [1, 3, 5], veces_dia: 2, desde: "2026-03-02", retirado_en: null, ...x });
@@ -112,4 +112,32 @@ test("la mascota gana fuerza con cada día completo y baja una etapa, no a cero,
   expect(mascota(bien(11))).toMatchObject({ etapa: 4, faltan: 6, parte: 0, subeHoy: true });
   expect(mascota(bien(40))).toMatchObject({ etapa: 5, faltan: 0, parte: 1, subeHoy: false });
   expect(mascota([])).toMatchObject({ etapa: 0, racha: 0, faltan: 1, subeHoy: false });
+});
+test("los premios de Auge se ganan con días completos y no se pierden", () => {
+  const d = (previstas: number, hechas: number) => ({ fecha: "2026-03-02", previstas, hechas });
+  expect(diasCompletos([d(2, 2), d(2, 1), d(0, 0), d(0, 1), d(1, 2), d(2, 0)])).toBe(2);
+  expect(LISTA_PREMIOS.map((p) => p.dias)).toEqual([...LISTA_PREMIOS.map((p) => p.dias)].sort((a, b) => a - b));
+  expect(siguientePremio(0)!.id).toBe("gorra");
+  expect(siguientePremio(2)!.id).toBe("mar");
+  expect(siguientePremio(60)).toBeNull();
+  expect([esPremio("gorra", "accesorio"), esPremio("gorra", "color"), esPremio("toString", "color"), esPremio(null, "color")]).toEqual([true, false, false, false]);
+});
+test("el recordatorio avisa solo los días con ejercicios por hacer, a la hora del móvil", () => {
+  const dia = (n: number, previstas: number, hechas = 0) => ({ fecha: `2026-03-0${n}`, previstas, hechas }), ahora = new Date(2026, 2, 2, 17, 0);
+  const semana = [dia(2, 2), dia(3, 0), dia(4, 1), dia(5, 1)], cuando = (...a: Parameters<typeof proximosAvisos>) => proximosAvisos(...a).map((x) => `${x.paciente} ${x.cuando.getDate()} ${x.cuando.getHours()}:${x.cuando.getMinutes()}`);
+  expect(cuando([{ paciente: "a", hora: "18:30:00", dias: semana }], ahora)).toEqual(["a 2 18:30", "a 4 18:30", "a 5 18:30"]);
+  // La hora de hoy ya ha pasado, o ya está todo hecho.
+  expect(cuando([{ paciente: "a", hora: "09:00:00", dias: semana }], ahora)).toEqual(["a 4 9:0", "a 5 9:0"]);
+  expect(cuando([{ paciente: "a", hora: "18:30:00", dias: [dia(2, 2, 2), dia(4, 1)] }], ahora)).toEqual(["a 4 18:30"]);
+  expect(cuando([{ paciente: "a", hora: null, dias: semana }], ahora)).toEqual([]);
+  // Dos hermanos: en orden, sin repetir el aviso si coincide la hora y con un tope.
+  expect(cuando([{ paciente: "a", hora: "20:00:00", dias: semana }, { paciente: "b", hora: "19:00:00", dias: [dia(2, 1)] }], ahora)).toEqual(["b 2 19:0", "a 2 20:0", "a 4 20:0", "a 5 20:0"]);
+  expect(cuando([{ paciente: "a", hora: "20:00:00", dias: semana }, { paciente: "b", hora: "20:00:00", dias: semana }], ahora)).toHaveLength(3);
+  expect(cuando([{ paciente: "a", hora: "20:00:00", dias: semana }], ahora, 2)).toEqual(["a 2 20:0", "a 4 20:0"]);
+});
+test("la hora del recordatorio da la vuelta y no admite cosas raras", () => {
+  expect(horaCorta("18:30:00")).toBe("18:30");
+  expect([horaCorta(null), horaCorta("25:00"), horaCorta("ab")]).toEqual([null, null, null]);
+  expect(moverHora("23:45", 1, 0)).toBe("00:45");
+  expect(moverHora("00:00", -1, -15)).toBe("23:45");
 });

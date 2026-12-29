@@ -14,6 +14,7 @@ import { ProximaCita } from "@/ui/cita";
 import { CIELO_CLARO, Fondo } from "@/ui/fondo";
 import { Mascota } from "@/ui/mascota";
 import { Marco } from "@/ui/ojos";
+import { Personas } from "@/ui/personas";
 import { Vaiven } from "@/ui/vivo";
 
 const DESCUBRE = ["tratamientos", "preguntas", "blog", "equipo", "instalaciones"] as const;
@@ -25,7 +26,7 @@ function Saludo({ nombre, numero, total, hecho, sinPendientes }: { nombre: strin
   return (
     <Marco style={{ gap: 12 }}>
       <View style={{ flexDirection: "row", gap: 4, alignItems: "center" }}>
-        {m && <Pressable accessibilityRole="button" accessibilityLabel="Ver cómo crece Auge, tu mascota" onPress={() => router.push("/mascota")} style={({ pressed }) => ({ marginLeft: -10, marginVertical: -4, transform: [{ scale: pressed ? 0.94 : 1 }] })}><Mascota nivel={m.etapa} lado={estrecho ? 104 : 132} /></Pressable>}
+        {m && <Pressable accessibilityRole="button" accessibilityLabel="Ver cómo crece Auge, tu mascota" onPress={() => router.push("/mascota")} style={({ pressed }) => ({ marginLeft: -10, marginVertical: -4, transform: [{ scale: pressed ? 0.94 : 1 }] })}><Mascota nivel={m.etapa} lado={estrecho ? 104 : 132} {...m.viste} /></Pressable>}
         <View style={{ flex: 1, gap: 2 }}><T t="saludo" style={{ fontSize: 21, lineHeight: 26 }}>Hola, {nombre}</T>
           {faltan ? <Pressable accessibilityRole="button" accessibilityLabel="Tienes ejercicios pendientes. Ir a mis ejercicios" onPress={() => router.navigate("/ejercicios")} style={({ pressed }) => ({ opacity: pressed ? 0.7 : 1 })}>{texto}<LeerMas>Ver ejercicios</LeerMas></Pressable> : texto}
           <T t="nota" style={{ marginTop: 2 }}>Paciente {numero}</T></View></View>
@@ -77,14 +78,15 @@ export default function Inicio() {
         <OjoEsquina arriba={m.top + 8} />
         <View style={{ gap: 20 }}>
           <View style={{ gap: 20 }}><Aparecer escala style={{ alignSelf: "center" }}><Marco radio={24} borde={3} segundos={11} style={{ paddingVertical: 12, paddingHorizontal: 14 }}><Marca ancho={logo} /></Marco></Aparecer>
-            <Saludo nombre={datos.paciente!.nombre} numero={datos.paciente!.numero} total={total} hecho={hecho} sinPendientes={sinPendientes} /></View>
+            <Personas />
+            <Saludo nombre={datos.paciente.nombre} numero={datos.paciente.numero} total={total} hecho={hecho} sinPendientes={sinPendientes} /></View>
           <Semana dias={semana} hoy={datos.hoy} />
         </View>
         {planes.length ? planes.map((p) => <Tratamiento key={p.id} p={p} ejercicios={vigentes.filter((e) => e.tratamiento_id === p.id).length} />)
           : <Entrar orden={2}><Marco style={{ gap: 12 }}>
             <View style={{ flexDirection: "row", gap: 14, alignItems: "center" }}><Lente n="cordon-de-brock" lado={84} /><View style={{ flex: 1 }}><T t="saludo">Ya casi está</T><Titular>Todavía no tienes ejercicios</Titular></View></View>
             <T>La clínica ya puede ver tu cuenta. En cuanto te asigne tu plan, aparecerá aquí.</T>
-            <View style={{ backgroundColor: color.morado100, borderRadius: 16, padding: 12, alignItems: "center" }}><T t="saludo">Tu número de paciente</T><T selectable c={color.morado} style={{ fontFamily: F.t, fontSize: 25, lineHeight: 30 }}>{datos.paciente!.numero}</T></View></Marco></Entrar>}
+            <View style={{ backgroundColor: color.morado100, borderRadius: 16, padding: 12, alignItems: "center" }}><T t="saludo">Tu número de paciente</T><T selectable c={color.morado} style={{ fontFamily: F.t, fontSize: 25, lineHeight: 30 }}>{datos.paciente.numero}</T></View></Marco></Entrar>}
         {fallo && <Aviso>Sin conexión. Estás viendo la última información cargada.</Aviso>}
         <ProximaCita citas={datos.citas} />
         {preguntar && <Entrar orden={3}><Marco><T t="saludo">No te pierdas nada</T><Titular>Entérate cuando cambie tu plan</Titular><T>Te avisaremos solo si la clínica te asigna o modifica ejercicios.</T><Boton tipo="suave" onPress={() => void registrarMovil(true).finally(() => setPreguntar(false))}>Activar avisos</Boton></Marco></Entrar>}

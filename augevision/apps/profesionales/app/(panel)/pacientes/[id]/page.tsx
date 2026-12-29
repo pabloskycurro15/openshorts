@@ -18,6 +18,9 @@ export default async function Ficha({ params }: PageProps<"/pacientes/[id]">) {
   const acceso = p.lo_atiendo || admin;
   if (acceso) await bd.rpc("anotar_consulta_ficha", { p_paciente: id });
   const { data: citas } = await bd.from("solicitudes_cita").select("*").eq("paciente_id", id).order("creada_en", { ascending: false }).limit(5);
+  // Hermanos u otras personas de la misma cuenta: comparten correo y móvil, pero cada ficha es un paciente aparte.
+  const { data: cuenta } = await bd.from("pacientes").select("usuario_id").eq("id", id).maybeSingle();
+  const { data: familia } = cuenta?.usuario_id ? await bd.from("pacientes").select("id, numero, nombre, apellidos").eq("usuario_id", cuenta.usuario_id).neq("id", id).order("creado_en") : { data: null };
   const [seg, tratamientos, tests] = acceso ? await Promise.all([seguimiento(28, id),
     bd.from("tratamientos").select("*, ejercicios(id, titulo, dias_semana, veces_dia, duracion_min, retirado_en, orden)").eq("paciente_id", id).order("creado_en", { ascending: false }),
     bd.from("cuestionarios").select("*, personal(nombre, apellidos)").eq("paciente_id", id).order("creado_en", { ascending: false }).limit(30)]) : [null, null, null];
@@ -28,6 +31,7 @@ export default async function Ficha({ params }: PageProps<"/pacientes/[id]">) {
     <>
       <header className="ficha">
         <div><h1>{p.nombre} {p.apellidos}</h1><p className="datos"><span className="num">{p.numero}</span><span>{p.correo}</span><span>Alta: {fechaLegible(fechaClinica(p.creado_en!))}</span></p>
+          {!!familia?.length && <p className="datos"><span>En la misma cuenta:</span>{familia.map((x) => <Link key={x.id} href={`/pacientes/${x.id}`}>{x.nombre} {x.apellidos} ({x.numero})</Link>)}</p>}
           {!p.bloqueado_en && <div className="acciones">
             {acceso && <Link className="boton" href={`/tratamientos/nuevo?paciente=${id}`}>Nuevo tratamiento</Link>}
             {p.lo_atiendo && <BotonAccion accion={atender} datos={{ id, dejar: "1" }}>Dejar de atender</BotonAccion>}
@@ -63,7 +67,7 @@ export default async function Ficha({ params }: PageProps<"/pacientes/[id]">) {
         <section className="hoja" id="cuestionarios"><header className="cabecera"><h2>Cuestionarios de signos</h2>{p.lo_atiendo && !p.bloqueado_en && <Link className="boton suave" href={`/clinica/cuestionarios?paciente=${id}`}>Rellenar uno</Link>}</header>
           {tests?.data?.length ? <div className="respuestas">{tests.data.map((t) => <details key={t.id}><summary><span><b>{t.titulo}</b><small>{fechaLegible(fechaClinica(t.creado_en))}. {t.origen === "paciente" ? "Respondido en la app" : `Rellenado por ${t.personal?.nombre} ${t.personal?.apellidos}`}</small></span><b className="num">{t.marcados.length} de {t.total}</b></summary>
             {t.marcados.length ? <ul className="signos">{t.marcados.map((m) => <li key={m}>{m}</li>)}</ul> : <p className="vacio">No marcó ningún signo.</p>}</details>)}</div> : <p className="vacio">Todavía no ha respondido ninguno.</p>}</section>
-        {admin && !p.bloqueado_en && <section className="hoja llamada"><div><h2>Cerrar la cuenta</h2><p>Retira el acceso del paciente. Si tuvo tratamientos o cuestionarios, su ficha queda bloqueada y solo la ve administración; si no, se elimina.</p></div><BotonAccion accion={cerrarCuenta} datos={{ id }} clase="boton peligro" confirmar="Esta acción no se puede deshacer. ¿Cerrar la cuenta?">Cerrar cuenta</BotonAccion></section>}
+        {admin && !p.bloqueado_en && <section className="hoja llamada"><div><h2>{familia?.length ? "Cerrar esta ficha" : "Cerrar la cuenta"}</h2><p>{familia?.length ? `Retira solo la ficha de ${p.nombre}. Las demás personas de la cuenta siguen igual.` : "Retira el acceso del paciente."} Si tuvo tratamientos o cuestionarios, su ficha queda bloqueada y solo la ve administración; si no, se elimina.</p></div><BotonAccion accion={cerrarCuenta} datos={{ id }} clase="boton peligro" confirmar={`Esta acción no se puede deshacer. ¿Cerrar la ${familia?.length ? "ficha" : "cuenta"}?`}>{familia?.length ? "Cerrar ficha" : "Cerrar cuenta"}</BotonAccion></section>}
       </>}
     </>
   );

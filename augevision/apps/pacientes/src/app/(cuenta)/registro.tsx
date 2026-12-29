@@ -4,16 +4,8 @@ import { useState } from "react";
 import { Pressable, useWindowDimensions, View } from "react-native";
 import { altaPaciente, color, errores, VERSION_PRIVACIDAD } from "@augevision/core";
 import { SIN_CORREO, supabase } from "@/lib/supabase";
-import { Aviso, Boton, CabeceraOjo, Campo, CampoClave, CampoCodigo, Hoja, Icono, Pantalla, T, Titular } from "@/ui/base";
+import { Aviso, Boton, CabeceraOjo, Campo, CampoClave, CampoCodigo, Hoja, Icono, Opcion, Pantalla, T, Titular } from "@/ui/base";
 
-function Opcion({ marcada, onPress, children }: { marcada: boolean; onPress: () => void; children: string }) {
-  return (
-    <Pressable accessibilityRole="checkbox" accessibilityState={{ checked: marcada }} aria-checked={marcada} accessibilityLabel={children} onPress={onPress} style={{ flexDirection: "row", gap: 10, alignItems: "center", minHeight: 44 }}>
-      <View style={{ width: 24, height: 24, borderRadius: 7, borderWidth: marcada ? 0 : 1.5, borderColor: "#8AA3B0", backgroundColor: marcada ? color.morado : color.blanco, alignItems: "center", justifyContent: "center" }}>{marcada && <Icono n="hecho" c="#fff" t={17} />}</View>
-      <T style={{ flex: 1 }}>{children}</T>
-    </Pressable>
-  );
-}
 /** Tarjeta para elegir entre dos opciones. */
 const Quien = ({ marcada, onPress, icono, children }: { marcada: boolean; onPress: () => void; icono: string; children: string }) => (
   <Pressable accessibilityRole="radio" accessibilityState={{ checked: marcada }} aria-checked={marcada} accessibilityLabel={children} onPress={onPress} style={{ flex: 1, gap: 8, borderRadius: 16, borderWidth: 2, padding: 12, borderColor: marcada ? color.morado : color.linea, backgroundColor: marcada ? color.morado100 : color.blanco }}>

@@ -3,7 +3,7 @@ import { z } from "zod";
 // Sin compilación en caliente: usaría `new Function`, que la CSP de la PWA prohíbe.
 z.config({ jitless: true });
 
-export const VERSION_PRIVACIDAD = "borrador-2026-12-2";
+export const VERSION_PRIVACIDAD = "borrador-2026-12-3";
 const texto = (max: number, falta: string) => z.string().trim().min(1, falta).max(max, `Máximo ${max} caracteres`);
 const libre = (max: number) => z.string().trim().max(max, `Máximo ${max} caracteres`).default("");
 const fecha = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Elige una fecha");
@@ -20,6 +20,12 @@ export const altaPaciente = z.object({
   nombre, apellidos, correo, clave: claveNueva,
   titular: z.enum(["adulto", "representante"], "Indica quién crea la cuenta"),
   privacidad: z.literal(true, "Necesitamos tu consentimiento para crear la cuenta"),
+});
+/** Otra persona dentro de una cuenta que ya existe. */
+export const altaPersona = z.object({
+  nombre, apellidos,
+  representante: z.literal(true, "Solo puedes añadir a alguien que esté a tu cargo"),
+  privacidad: z.literal(true, "Necesitamos tu consentimiento para guardar sus datos"),
 });
 
 export const video = z.object({
