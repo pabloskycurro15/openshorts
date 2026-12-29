@@ -12,29 +12,31 @@ import { Aparecer, Entrar } from "@/ui/aparecer";
 import { Avance, Aviso, Boton, DEGRADADO, F, Foto, Icono, LeerMas, Lente, Marca, OjoEsquina, T, Titular } from "@/ui/base";
 import { ProximaCita } from "@/ui/cita";
 import { CIELO_CLARO, Fondo } from "@/ui/fondo";
-import { MascotaAsomada } from "@/ui/mascota";
-import { Avatar, Marco } from "@/ui/ojos";
+import { Mascota } from "@/ui/mascota";
+import { Marco } from "@/ui/ojos";
 import { Vaiven } from "@/ui/vivo";
 
 const DESCUBRE = ["tratamientos", "preguntas", "blog", "equipo", "instalaciones"] as const;
 const MORADO_PUNTO = "#9A2F92";
-/** Auge se asoma por encima del tratamiento y avisa. Solo sale si queda algo por hacer hoy. */
-function AugeAvisa() {
-  const m = useMascota(), router = useRouter(), ancho = Math.min(useWindowDimensions().width, 640) - 40, estrecho = ancho < 320;
-  if (!m) return null;
+/** Auge saluda desde el primer cuadro. Al pulsarla se ve cómo va creciendo; al pulsar el aviso, los ejercicios que faltan. */
+function Saludo({ nombre, numero, total, hecho, sinPendientes }: { nombre: string; numero: string; total: number; hecho: number; sinPendientes: string }) {
+  const m = useMascota(), router = useRouter(), estrecho = useWindowDimensions().width < 360, faltan = hecho < total;
+  const texto = <Titular grande style={{ fontSize: estrecho ? 20 : 23, lineHeight: estrecho ? 25 : 28 }}>{faltan ? "Tienes ejercicios pendientes" : sinPendientes}</Titular>;
   return (
-    <Pressable accessibilityRole="button" accessibilityLabel="Auge te avisa: tienes ejercicios pendientes. Ir a mis ejercicios" onPress={() => router.navigate("/ejercicios")} style={({ pressed }) => ({ flexDirection: "row", alignItems: "center", gap: 14, zIndex: 1, paddingRight: 14, opacity: pressed ? 0.85 : 1 })}>
-      <View style={{ flex: 1, flexDirection: "row", alignItems: "center", gap: 6, backgroundColor: color.blanco, borderRadius: 20, paddingVertical: 12, paddingLeft: 16, paddingRight: 8, boxShadow: "0 6px 16px rgba(74,47,99,0.16)" }}>
-        <View style={{ position: "absolute", right: -6, top: "50%", marginTop: -8, width: 16, height: 16, borderRadius: 4, backgroundColor: color.blanco, transform: [{ rotate: "45deg" }] }} />
-        <Titular style={{ flex: 1, fontSize: estrecho ? 16 : 19, lineHeight: estrecho ? 21 : 25 }}>Tienes ejercicios pendientes</Titular>{!estrecho && <Icono n="ir" c={color.morado} t={16} />}</View>
-      <MascotaAsomada nivel={m.etapa} lado={estrecho ? 136 : 164} />
-    </Pressable>
+    <Marco style={{ gap: 12 }}>
+      <View style={{ flexDirection: "row", gap: 4, alignItems: "center" }}>
+        {m && <Pressable accessibilityRole="button" accessibilityLabel="Ver cómo crece Auge, tu mascota" onPress={() => router.push("/mascota")} style={({ pressed }) => ({ marginLeft: -10, marginVertical: -4, transform: [{ scale: pressed ? 0.94 : 1 }] })}><Mascota nivel={m.etapa} lado={estrecho ? 104 : 132} /></Pressable>}
+        <View style={{ flex: 1, gap: 2 }}><T t="saludo" style={{ fontSize: 21, lineHeight: 26 }}>Hola, {nombre}</T>
+          {faltan ? <Pressable accessibilityRole="button" accessibilityLabel="Tienes ejercicios pendientes. Ir a mis ejercicios" onPress={() => router.navigate("/ejercicios")} style={({ pressed }) => ({ opacity: pressed ? 0.7 : 1 })}>{texto}<LeerMas>Ver ejercicios</LeerMas></Pressable> : texto}
+          <T t="nota" style={{ marginTop: 2 }}>Paciente {numero}</T></View></View>
+      {!!total && <View style={{ gap: 5 }}><Avance parte={hecho / total} /><T t="nota" style={{ textAlign: "center" }}>{hecho} de {total} hechos hoy</T></View>}
+    </Marco>
   );
 }
 /** El tratamiento que ha asignado la clínica. Los ejercicios están en su pestaña. */
-function Tratamiento({ p, ejercicios, avisa }: { p: Datos["planes"][number]; ejercicios: number; avisa: boolean }) {
+function Tratamiento({ p, ejercicios }: { p: Datos["planes"][number]; ejercicios: number }) {
   return (
-    <Entrar orden={2}>{avisa && <AugeAvisa />}<Marco style={{ gap: 4 }}>
+    <Entrar orden={2}><Marco style={{ gap: 4 }}>
       <T t="saludo">{p.estado === "pausado" ? "Tratamiento en pausa" : "Tu tratamiento"}</T><Titular grande style={{ fontSize: 24, lineHeight: 29 }}>{p.titulo}</Titular>
       {!!p.indicaciones && <T>{p.indicaciones}</T>}
       <T t="nota">{ejercicios} {ejercicios === 1 ? "ejercicio" : "ejercicios"}{esEjemplo(p.id) ? ". Tratamiento de prueba" : ""}</T></Marco></Entrar>
@@ -65,9 +67,9 @@ export default function Inicio() {
   useEffect(() => { void puedePreguntar().then(setPreguntar); }, []);
   if (!datos || !hoy) return <View style={{ flex: 1, justifyContent: "center", padding: 24, gap: 16 }}>{fallo ? <><Aviso>No hay conexión. Comprueba tu red y vuelve a intentarlo.</Aviso><Boton onPress={() => void recargar()}>Reintentar</Boton></> : <ActivityIndicator color={color.morado} size="large" />}</View>;
 
-  const { vigentes, total, hecho, activos, pausados } = hoy, planes = [...activos, ...pausados], conPendientes = planes.find((p) => vigentes.some((e) => e.tratamiento_id === p.id && e.situacion === "pendiente"))?.id;
+  const { vigentes, total, hecho, activos, pausados } = hoy, planes = [...activos, ...pausados];
   const lunes = sumarDias(datos.hoy, 1 - diaSemana(datos.hoy)), semana = dias(datos.ejercicios, datos.planes, datos.hechas, lunes, sumarDias(lunes, 6));
-  const mensaje = total ? (hecho >= total ? "Has terminado por hoy" : `${total - hecho === 1 ? "Te queda 1 sesión" : `Te quedan ${total - hecho} sesiones`}\u00a0hoy`) : activos.length ? "Hoy toca descansar" : pausados.length ? "Tu plan está en pausa" : "Tu plan está en camino";
+  const sinPendientes = total ? "Has terminado por hoy" : activos.length ? "Hoy toca descansar" : pausados.length ? "Tu plan está en pausa" : "Tu plan está en camino";
   const logo = Math.min(Math.round(width * 0.54), 250);
   return (
     <View style={{ flex: 1, backgroundColor: CIELO_CLARO }}><StatusBar style="dark" /><Fondo />
@@ -75,15 +77,10 @@ export default function Inicio() {
         <OjoEsquina arriba={m.top + 8} />
         <View style={{ gap: 20 }}>
           <View style={{ gap: 20 }}><Aparecer escala style={{ alignSelf: "center" }}><Marco radio={24} borde={3} segundos={11} style={{ paddingVertical: 12, paddingHorizontal: 14 }}><Marca ancho={logo} /></Marco></Aparecer>
-            <Marco style={{ gap: 12 }}>
-              <View style={{ flexDirection: "row", gap: 14, alignItems: "center" }}>
-                <Pressable accessibilityRole="button" accessibilityLabel="Elegir mi avatar" onPress={() => router.push("/avatar")} style={({ pressed }) => ({ alignItems: "center", gap: 3, transform: [{ scale: pressed ? 0.94 : 1 }] })}><Avatar id={datos.paciente!.avatar} lado={68} /><T t="nota" c={color.morado} style={{ fontSize: 13, lineHeight: 17, fontFamily: F.s }}>Mi avatar</T></Pressable>
-                <View style={{ flex: 1 }}><T t="saludo" style={{ fontSize: 21, lineHeight: 26 }}>Hola, {datos.paciente!.nombre}</T><Titular grande style={{ fontSize: 23, lineHeight: 27 }}>{mensaje}</Titular><T t="nota">Paciente {datos.paciente!.numero}</T></View></View>
-              {!!total && <View style={{ gap: 5 }}><Avance parte={hecho / total} /><T t="nota" style={{ textAlign: "center" }}>{hecho} de {total} hechos hoy</T></View>}
-            </Marco></View>
+            <Saludo nombre={datos.paciente!.nombre} numero={datos.paciente!.numero} total={total} hecho={hecho} sinPendientes={sinPendientes} /></View>
           <Semana dias={semana} hoy={datos.hoy} />
         </View>
-        {planes.length ? planes.map((p) => <Tratamiento key={p.id} p={p} ejercicios={vigentes.filter((e) => e.tratamiento_id === p.id).length} avisa={p.id === conPendientes} />)
+        {planes.length ? planes.map((p) => <Tratamiento key={p.id} p={p} ejercicios={vigentes.filter((e) => e.tratamiento_id === p.id).length} />)
           : <Entrar orden={2}><Marco style={{ gap: 12 }}>
             <View style={{ flexDirection: "row", gap: 14, alignItems: "center" }}><Lente n="cordon-de-brock" lado={84} /><View style={{ flex: 1 }}><T t="saludo">Ya casi está</T><Titular>Todavía no tienes ejercicios</Titular></View></View>
             <T>La clínica ya puede ver tu cuenta. En cuanto te asigne tu plan, aparecerá aquí.</T>

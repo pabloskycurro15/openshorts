@@ -19,7 +19,7 @@ const b = (n) => p.getByRole("button", { name: n }).filter({ visible: true }).la
 const campo = (n) => p.getByLabel(n, { exact: true }).filter({ visible: true }).last();
 const ver = (t) => p.getByText(t).filter({ visible: true }).first().waitFor();
 // Las demás pestañas siguen montadas, pero inertes: esto cuenta solo lo que hay en la que se ve.
-const aLaVista = (t) => p.getByText(t).and(p.locator(":not([inert] *)")).count();
+const enPantalla = (t) => p.getByText(t).and(p.locator(":not([inert] *)")), aLaVista = (t) => enPantalla(t).count();
 const pestana = (n) => p.getByRole("tab", { name: n }).click();
 const correo = correoNuevo("app"), pro = await nuevoPersonal("profesional");
 let ficha;
@@ -53,10 +53,9 @@ try {
     ficha.plan = await guardar({ titulo: "Convergencia, fase 1", indicaciones: "Con buena luz y sin prisa.", ejercicios: [
       ejercicio({ titulo: "Seguimiento circular", video_id: video, descripcion: "Acompaña el punto en círculos lentos.", instrucciones: "Siéntate con la espalda recta.\nMueve solo los ojos.\nSi te mareas, para y descansa.", indicaciones: "Empieza despacio." }),
       ejercicio({ titulo: "Lectura en voz alta", veces_dia: 2, repeticiones: 1 })] });
-    // En el inicio, Auge avisa de los pendientes y lleva a ellos: los ejercicios no salen ahí.
+    // En el inicio está Auge, no el avatar. El aviso lleva a los pendientes: los ejercicios no salen ahí.
     await p.evaluate(() => document.dispatchEvent(new Event("visibilitychange"))); await ver("Tu tratamiento"); await ver("Tienes ejercicios pendientes"); await foto("app-inicio");
-    assert.equal(await aLaVista("Lectura en voz alta"), 0); await b(/^Auge te avisa/).click(); await ver("Mis ejercicios"); assert.ok(await aLaVista("Lectura en voz alta"));
-    await ver("Lectura en voz alta"); await foto("app-ejercicios"); assert.equal(await p.getByText("Borrador interno").count(), 0);
+    assert.equal(await aLaVista("Lectura en voz alta"), 0); assert.equal(await p.getByText("Mi avatar").count(), 0); await b(/cómo crece Auge/).waitFor(); await b(/^Tienes ejercicios pendientes/).click(); await ver("Mis ejercicios"); await enPantalla("Lectura en voz alta").first().waitFor(); await foto("app-ejercicios"); assert.equal(await p.getByText("Borrador interno").count(), 0);
   });
   await paso("el vídeo se reproduce con enlace temporal, se pausa y se reanuda", async () => {
     await b(/^Seguimiento circular/).click(); await p.waitForFunction(() => document.querySelector("video")?.readyState >= 2); await foto("app-ejercicio");
@@ -117,7 +116,7 @@ try {
     for (const e of es) await sql("insert into realizaciones (id, ejercicio_id, paciente_id, fecha, completado_en) select gen_random_uuid(), $1, $2, (now() at time zone 'Europe/Madrid')::date - d, now() - make_interval(days => d) from generate_series(1, 15) d, generate_series(1, $3) where d <> 3", [e.id, ficha.id, e.veces_dia]);
     await p.evaluate(() => document.dispatchEvent(new Event("visibilitychange"))); await ver("días seguidos"); await ver("Completa 3 días más y Auge estrena la capa"); await foto("app-mascota-progreso");
     await b(/cómo crece Auge/).click(); await ver("2 días seguidos"); await ver("Así va creciendo"); await p.getByRole("img", { name: "Auge, tu mascota: en forma" }).filter({ visible: true }).first().waitFor(); await foto("app-mascota"); await p.goBack();
-    // Con lo de hoy terminado, Auge deja de asomarse en el inicio.
+    // Con lo de hoy terminado, desaparece el aviso del inicio.
     await pestana("Inicio"); await ver("Tienes ejercicios pendientes"); const doble = es.find((e) => e.veces_dia === 2);
     await sql("insert into realizaciones (id, ejercicio_id, paciente_id, fecha) values (gen_random_uuid(), $1, $2, (now() at time zone 'Europe/Madrid')::date)", [doble.id, ficha.id]);
     await p.evaluate(() => document.dispatchEvent(new Event("visibilitychange"))); await ver("Has terminado por hoy"); assert.equal(await p.getByText("Tienes ejercicios pendientes").count(), 0); await foto("app-inicio-hecho");
