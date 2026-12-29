@@ -48,7 +48,13 @@ El apartado «La clínica» recoge lo que Augevisión publica en su web: optomet
 Sale de la base de datos (`20260101000006_contenido_inicial.sql` es la carga inicial): administración lo crea, edita, publica o guarda en borrador desde la PWA, y los pacientes ven solo lo publicado.
 El texto admite `##`, `###`, listas con `-` y avisos con `>`. Se pinta siempre como texto, nunca como HTML.
 
-Los cuestionarios los responde el paciente en su app o el equipo desde la ficha. Las citas las pide el paciente y las responde el equipo.
+Los cuestionarios los responde el paciente en su app o el equipo desde la ficha. El equipo confirma las citas y el paciente las ve en su app; pedirlas desde la app está retirado por ahora.
+
+## Personas, premios y recordatorio
+
+Una cuenta puede llevar hasta seis personas, cada una con su número, su plan, su progreso y su mascota. Se cambia de una a otra sin cerrar sesión.
+Los premios de Auge están en `packages/core/src/premios.ts` y se ganan con días completos: el servidor los cuenta (`privado.dias_completos`) y una prueba comprueba que la app y él cuentan igual. Al añadir uno hay que ponerlo en los dos sitios.
+El recordatorio lo programa el propio móvil a la hora elegida, solo los días con algo por hacer. En la versión web la hora se guarda, pero no suena.
 
 ## Logotipo
 
@@ -59,7 +65,7 @@ Para usar el archivo vectorial cuando la clínica lo facilite, sustituye esas do
 
 - El segundo factor es obligatorio para todo el equipo, administradores incluidos.
 - Un profesional localiza a cualquier paciente, pero solo ve lo clínico de quien marca que atiende. Ese paso queda registrado.
-- No hay forma de crear pacientes a mano: la ficha nace cuando el paciente verifica su correo.
+- No hay forma de crear pacientes a mano: la ficha nace cuando el paciente verifica su correo o cuando añade a alguien a su cuenta.
 - La PWA no guarda ninguna clave secreta; trabaja con los permisos de quien ha entrado.
 - El registro y la recuperación usan códigos, no enlaces, para que ningún correo abra una sesión.
 

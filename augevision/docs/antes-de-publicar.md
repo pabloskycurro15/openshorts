@@ -33,7 +33,7 @@ Ningún paciente real hasta completar los apartados 1 a 4.
 - [ ] Revisión clínica de los contenidos y de los dos textos de ortoqueratología en borrador, que se contradicen en los límites de graduación.
 - [ ] Vídeos reales y revisión clínica de los textos. Retirar los seis de muestra, cuyo título termina en «(ejemplo)», y los planes que los usan (los genera `scripts/videos-ejemplo.mjs`). Quitar también `EXPO_PUBLIC_EJEMPLOS` y la carpeta `apps/pacientes/public/ejemplos`. Con esa variable, quien no tiene plan ve un tratamiento ficticio (`apps/pacientes/src/lib/ejemplo.ts`) que no llega a la clínica.
    Los números de paciente siguen el orden de registro: borrar las cuentas de prueba y poner `privado.contador_pacientes.ultimo` a 0 para que el primer paciente real sea el AV-0001.
-- [ ] Pruebas en móviles reales: registro, vídeo, pantalla completa, avisos con la app cerrada, sin conexión, letra grande, VoiceOver y TalkBack.
+- [ ] Pruebas en móviles reales: registro, vídeo, pantalla completa, avisos con la app cerrada, recordatorio diario (hora exacta, cambio de hora, ya hecho hoy, dos personas en la cuenta), sin conexión, letra grande, VoiceOver y TalkBack.
 - [ ] Prueba con pocas personas voluntarias, con seguimiento cercano.
 
 ## 5. Tiendas
