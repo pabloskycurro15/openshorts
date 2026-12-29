@@ -33,5 +33,5 @@ export function Onda({ style }: { style?: StyleProp<ViewStyle> }) {
   useEffect(() => { v.value = withTiming(1, { duration: 700, reduceMotion: ReduceMotion.System }); }, [v]);
   return <Animated.View pointerEvents="none" style={[style, a]} />;
 }
-export const Letras = ({ claras, style, ...p }: TextProps & { claras?: boolean }) => <Text {...p} style={[style, { color: claras ? "#F0D3EC" : color.morado }]} />;
+export const Letras = ({ claras, tonos, style, ...p }: TextProps & { claras?: boolean; tonos?: readonly string[] }) => <Text {...p} style={[style, { color: tonos ? tonos[0] : claras ? "#F0D3EC" : color.morado }]} />;
 export const Fluir = () => <LinearGradient colors={[color.azul, color.morado]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0.4 }} style={StyleSheet.absoluteFill} />;

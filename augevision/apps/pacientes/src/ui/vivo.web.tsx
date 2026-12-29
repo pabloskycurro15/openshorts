@@ -34,8 +34,8 @@ export const Onda = ({ style }: { style?: StyleProp<ViewStyle> }) => quieto ? nu
 /** Cierra los ojos un instante cada pocos segundos. */
 export const Parpadeo = ({ children, segundos = 4, style }: { children: ReactNode; segundos?: number; style?: StyleProp<ViewStyle> }) => quieto ? null :
   <View pointerEvents="none" style={[style, e.parpadeo, css({ animationDuration: `${segundos}s` })]}>{children}</View>;
-/** Letras recorridas por el azul y el morado de la clínica. */
-export const Letras = ({ claras, style, ...p }: TextProps & { claras?: boolean }) =>
-  <Text {...p} style={[style, css({ backgroundImage: claras ? "linear-gradient(90deg,#A9DDF2,#F0B4E6,#A9DDF2)" : `linear-gradient(90deg,${color.azul},#9A2F92,${color.azul})`, backgroundSize: "200% 100%", backgroundClip: "text", WebkitBackgroundClip: "text", color: "transparent" }), !quieto && e.fluye]} />;
+/** Letras recorridas por el azul y el morado de la clínica, o con un degradado propio y quieto. */
+export const Letras = ({ claras, tonos, style, ...p }: TextProps & { claras?: boolean; tonos?: readonly string[] }) =>
+  <Text {...p} style={[style, css({ backgroundImage: tonos ? `linear-gradient(90deg,${tonos.join(",")})` : claras ? "linear-gradient(90deg,#A9DDF2,#F0B4E6,#A9DDF2)" : `linear-gradient(90deg,${color.azul},#9A2F92,${color.azul})`, backgroundSize: tonos ? "100% 100%" : "200% 100%", backgroundClip: "text", WebkitBackgroundClip: "text", color: "transparent" }), !quieto && !tonos && e.fluye]} />;
 /** Fondo de los botones principales. */
 export const Fluir = () => <View style={[StyleSheet.absoluteFill, css({ backgroundImage: `linear-gradient(100deg,${color.azul},${color.morado},${color.azul})`, backgroundSize: "200% 100%" }), !quieto && e.fluye]} />;

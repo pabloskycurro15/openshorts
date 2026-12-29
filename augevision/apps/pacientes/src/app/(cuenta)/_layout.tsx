@@ -1,13 +1,6 @@
 import { Stack } from "expo-router";
-import { color } from "@augevision/core";
-import { LogoBarra } from "@/ui/acceso";
-import { CIELO_CLARO } from "@/ui/fondo";
 export const unstable_settings = { anchor: "bienvenida" };
-const CON_LOGO = { headerTitle: () => <LogoBarra /> };
+// Sin barra: cada pantalla lleva su flecha de volver sobre la cabecera con la foto.
 export default function Cuenta() {
-  return (
-    <Stack screenOptions={{ title: "", headerTitleAlign: "center", headerTintColor: color.morado, headerShadowVisible: false, headerStyle: { backgroundColor: CIELO_CLARO }, headerBackTitle: "Volver", headerBackButtonDisplayMode: "minimal", contentStyle: { backgroundColor: CIELO_CLARO } }}>
-      <Stack.Screen name="bienvenida" options={{ headerShown: false }} /><Stack.Screen name="registro" /><Stack.Screen name="entrar" options={CON_LOGO} /><Stack.Screen name="recuperar" options={CON_LOGO} />
-    </Stack>
-  );
+  return <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: "#DED5F8" } }}><Stack.Screen name="bienvenida" /><Stack.Screen name="registro" /><Stack.Screen name="entrar" /><Stack.Screen name="recuperar" /></Stack>;
 }

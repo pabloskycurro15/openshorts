@@ -1,5 +1,5 @@
 import { LinearGradient } from "expo-linear-gradient";
-import { useEffect, useId, useState, type ReactNode } from "react";
+import { useId, useState, type ReactNode } from "react";
 import { ActivityIndicator, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View, Image, type ImageSourcePropType, type ImageStyle, type StyleProp, type TextInputProps, type TextProps, type ViewStyle } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Svg, { Path, Circle } from "react-native-svg";
@@ -9,8 +9,10 @@ import { LOGO } from "@augevision/core/marca";
 import { CIELO_CLARO, Fondo } from "./fondo";
 import { Fluir, Letras } from "./vivo";
 
-export const F = { n: "AtkinsonHyperlegibleNext_400Regular", s: "AtkinsonHyperlegibleNext_600SemiBold", b: "AtkinsonHyperlegibleNext_700Bold", t: "BricolageGrotesque_800ExtraBold", tm: "BricolageGrotesque_700Bold", d: "Dosis_700Bold" };
+export const F = { n: "AtkinsonHyperlegibleNext_400Regular", s: "AtkinsonHyperlegibleNext_600SemiBold", b: "AtkinsonHyperlegibleNext_700Bold", t: "BricolageGrotesque_800ExtraBold", tm: "BricolageGrotesque_700Bold", d: "Dosis_700Bold", em: "Figtree_500Medium", eb: "Figtree_700Bold", et: "Figtree_800ExtraBold" };
 export const DEGRADADO = [color.azul, color.morado] as const;
+/** Violeta y tinta de las pantallas de entrada. */
+export const VIOLETA = "#5A3490", TINTA_ENTRADA = "#2E1650";
 export const FONDO_OSCURO = ["#1F5068", "#37507E", "#74306F"] as const;
 
 type Tono = "titulo" | "seccion" | "saludo" | "fuerte" | "normal" | "nota";
@@ -27,34 +29,33 @@ export function Boton({ children, onPress, tipo = "lleno", ocupado, desactivado,
     </Pressable>
   );
 }
-export function Campo({ etiqueta, error, ayuda, style, dentro, icono, ...p }: TextInputProps & { dentro?: ReactNode; icono?: string; etiqueta: string; error?: string; ayuda?: string }) {
+export function Campo({ etiqueta, error, ayuda, style, dentro, icono, entrada, ...p }: TextInputProps & { dentro?: ReactNode; icono?: string; /** Con el aspecto de las pantallas de entrada. */ entrada?: boolean; etiqueta: string; error?: string; ayuda?: string }) {
   const [foco, setFoco] = useState(false), id = useId();
   return (
     <View style={{ gap: 6 }}>
-      <T t="fuerte" nativeID={id}>{etiqueta}</T>
+      <T t="fuerte" nativeID={id} style={entrada && { fontFamily: F.eb, color: TINTA_ENTRADA }}>{etiqueta}</T>
       <View><TextInput accessibilityLabel={etiqueta} accessibilityHint={error ?? ayuda} placeholderTextColor={color.tinta2} maxFontSizeMultiplier={1.6} {...p}
-        onFocus={(x) => { setFoco(true); p.onFocus?.(x); }} onBlur={(x) => { setFoco(false); p.onBlur?.(x); }} style={[e.campo, foco && { borderColor: color.morado, borderWidth: 2, paddingHorizontal: 13 }, !!error && { borderColor: color.morado900 }, !!dentro && { paddingRight: 50 }, !!icono && { paddingLeft: foco ? 43.5 : 44 }, style]} />{!!icono && <View pointerEvents="none" style={{ position: "absolute", left: 13, top: 13 }}><Icono n={icono} c={foco ? color.morado : color.tinta2} t={22} /></View>}{dentro}</View>
+        onFocus={() => setFoco(true)} onBlur={() => setFoco(false)} style={[e.campo, entrada && { borderRadius: 14, borderColor: "#8F86C2", fontFamily: F.em }, foco && { borderColor: entrada ? VIOLETA : color.morado, borderWidth: 2, paddingHorizontal: 13 }, !!error && { borderColor: color.morado900 }, !!dentro && { paddingRight: 50 }, !!icono && { paddingLeft: foco ? 43.5 : 44 }, style]} />{!!icono && <View pointerEvents="none" style={{ position: "absolute", left: 13, top: 13 }}><Icono n={icono} c={foco ? (entrada ? VIOLETA : color.morado) : color.tinta2} t={22} /></View>}{dentro}</View>
       {(error ?? ayuda) ? <T t="nota" c={error ? color.morado900 : undefined} accessibilityLiveRegion="polite">{error ?? ayuda}</T> : null}
     </View>
   );
 }
-/** Contraseña que se puede mostrar mientras se escribe. `alTapar` avisa de si se está escribiendo sin que se vea. */
-export function CampoClave({ etiqueta = "Contraseña", alTapar, ...p }: Omit<React.ComponentProps<typeof Campo>, "etiqueta" | "dentro" | "secureTextEntry"> & { etiqueta?: string; alTapar?: (tapada: boolean) => void }) {
-  const [visible, setVisible] = useState(false), [foco, setFoco] = useState(false);
-  useEffect(() => { alTapar?.(foco && !visible); }, [alTapar, foco, visible]);
-  return <Campo etiqueta={etiqueta} secureTextEntry={!visible} autoCapitalize="none" autoCorrect={false} spellCheck={false} {...p} onFocus={() => setFoco(true)} onBlur={() => setFoco(false)} dentro={
+/** Contraseña que se puede mostrar mientras se escribe. */
+export function CampoClave({ etiqueta = "Contraseña", ...p }: Omit<React.ComponentProps<typeof Campo>, "etiqueta" | "dentro" | "secureTextEntry"> & { etiqueta?: string }) {
+  const [visible, setVisible] = useState(false);
+  return <Campo etiqueta={etiqueta} secureTextEntry={!visible} autoCapitalize="none" autoCorrect={false} spellCheck={false} {...p} dentro={
     <Pressable accessibilityRole="button" accessibilityLabel={visible ? "Ocultar contraseña" : "Mostrar contraseña"} onPress={() => setVisible(!visible)} style={{ position: "absolute", right: 2, top: 2, width: 44, height: 44, alignItems: "center", justifyContent: "center" }}><Icono n={visible ? "ocultar" : "ver"} c={color.tinta2} t={22} /></Pressable>} />;
 }
-export const CampoCodigo = (p: { valor: string; cambiar: (v: string) => void; error?: string }) => (
-  <Campo etiqueta="Código de 6 cifras" value={p.valor} onChangeText={(v) => p.cambiar(v.replace(/\D/g, "").slice(0, 6))} keyboardType="number-pad" textContentType="oneTimeCode" autoComplete="one-time-code" error={p.error}
+export const CampoCodigo = (p: { valor: string; cambiar: (v: string) => void; error?: string; entrada?: boolean }) => (
+  <Campo entrada={p.entrada} etiqueta="Código de 6 cifras" value={p.valor} onChangeText={(v) => p.cambiar(v.replace(/\D/g, "").slice(0, 6))} keyboardType="number-pad" textContentType="oneTimeCode" autoComplete="one-time-code" error={p.error}
     style={{ fontSize: 24, letterSpacing: 8, fontFamily: F.s, minHeight: 54 }} />
 );
 /** Casilla con su texto. */
-export function Opcion({ marcada, onPress, children }: { marcada: boolean; onPress: () => void; children: string }) {
+export function Opcion({ marcada, onPress, children, entrada }: { marcada: boolean; onPress: () => void; children: string; entrada?: boolean }) {
   return (
     <Pressable accessibilityRole="checkbox" accessibilityState={{ checked: marcada }} aria-checked={marcada} accessibilityLabel={children} onPress={onPress} style={{ flexDirection: "row", gap: 10, alignItems: "center", minHeight: 44 }}>
-      <View style={{ width: 24, height: 24, borderRadius: 7, borderWidth: marcada ? 0 : 1.5, borderColor: "#8AA3B0", backgroundColor: marcada ? color.morado : color.blanco, alignItems: "center", justifyContent: "center" }}>{marcada && <Icono n="hecho" c="#fff" t={17} />}</View>
-      <T style={{ flex: 1 }}>{children}</T>
+      <View style={{ width: 24, height: 24, borderRadius: 7, borderWidth: marcada ? 0 : 1.5, borderColor: "#8AA3B0", backgroundColor: marcada ? (entrada ? VIOLETA : color.morado) : color.blanco, alignItems: "center", justifyContent: "center" }}>{marcada && <Icono n="hecho" c="#fff" t={17} />}</View>
+      <T style={[{ flex: 1 }, entrada && { fontFamily: F.em, color: TINTA_ENTRADA }]}>{children}</T>
     </Pressable>
   );
 }
@@ -125,7 +126,7 @@ const TRAZOS: Record<string, string> = {
   telefono: "M7.800 3.800 9.800 8 7.700 9.800c1.200 2.800 3.700 5.300 6.500 6.500L16 14.200l4.200 2v3.300c0 .8-.7 1.400-1.500 1.300C10.900 20 4 13.100 3.200 5.300c-.1-.8.5-1.500 1.300-1.500Z", correo: "M6 5.500h12a3 3 0 0 1 3 3V16a3 3 0 0 1-3 3H6a3 3 0 0 1-3-3V8.500a3 3 0 0 1 3-3ZM4 8l8 5.500L20 8",
   mapa: "M12 21s7-6.200 7-11.500a7 7 0 0 0-14 0C5 14.800 12 21 12 21ZM12 7a2.500 2.500 0 1 0 0 5 2.500 2.500 0 0 0 0-5Z", enlace: "M10 5H5v14h14v-5M14 4h6v6M20 4l-9 9", abajo: "m5 9 7 7 7-7", arriba: "m5 15 7-7 7 7", buscar: "M10.500 4a6.500 6.500 0 1 0 0 13 6.500 6.500 0 0 0 0-13ZM15.500 15.500 20 20",
   clave: "M7 10.500h10a2.500 2.500 0 0 1 2.500 2.500v5a2.500 2.500 0 0 1-2.500 2.500H7A2.500 2.500 0 0 1 4.500 18v-5A2.500 2.500 0 0 1 7 10.500ZM8 10.500V8a4 4 0 0 1 8 0v2.500M12 14.500v2.200", reloj: "M12 3.500a8.500 8.500 0 1 0 0 17 8.500 8.500 0 0 0 0-17ZM12 7.500V12l3 2", familia: "M8.500 5a3 3 0 1 0 0 6 3 3 0 0 0 0-6ZM2.800 19.500c.4-3.600 2.500-5.500 5.700-5.500 1.900 0 3.400.7 4.400 2M17 10.500a2.300 2.300 0 1 0 0 4.600 2.300 2.300 0 0 0 0-4.600ZM12.800 20.500c.4-2.200 1.900-3.300 4.200-3.300s3.800 1.100 4.200 3.300",
-  fuerza: "M7 7.500v9M4 9.500v5M17 7.500v9M20 9.500v5M7 12h10", perfil: "M12 4a4 4 0 1 0 0 8 4 4 0 0 0 0-8ZM4.500 20.500c.7-4.200 3.400-6 7.500-6s6.800 1.800 7.500 6", hecho: "m5 12.500 4.500 4.500L19 7", ir: "m9 5 7 7-7 7", volver: "m15 5-7 7 7 7", atras: "M19.500 12H5M11 5.500 4.500 12l6.500 6.500", video: "M9 6.500v11l9-5.500Z",
+  fuerza: "M7 7.500v9M4 9.500v5M17 7.500v9M20 9.500v5M7 12h10", perfil: "M12 4a4 4 0 1 0 0 8 4 4 0 0 0 0-8ZM4.500 20.500c.7-4.200 3.400-6 7.500-6s6.800 1.800 7.500 6", hecho: "m5 12.500 4.500 4.500L19 7", ir: "m9 5 7 7-7 7", volver: "m15 5-7 7 7 7", atras: "M20 12H4M10.500 5.500 4 12l6.500 6.500", flecha: "M4 12h16M14 6l6 6-6 6", video: "M9 6.500v11l9-5.500Z",
 };
 export const Icono = ({ n, c = color.tinta, t = 24 }: { n: string; c?: string; t?: number }) => <Svg width={t} height={t} viewBox="0 0 24 24" accessible={false}><Path d={TRAZOS[n]!} stroke={c} strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" fill="none" /></Svg>;
 

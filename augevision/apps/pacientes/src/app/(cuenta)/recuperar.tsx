@@ -2,12 +2,11 @@ import { Redirect } from "expo-router";
 import { useRef, useState } from "react";
 import { claveNueva, correo as esquema } from "@augevision/core";
 import { clienteAislado, SIN_CORREO, supabase } from "@/lib/supabase";
-import { AugeDice } from "@/ui/acceso";
-import { Aviso, Boton, Campo, CampoClave, CampoCodigo, Pantalla, T } from "@/ui/base";
-import { Marco } from "@/ui/ojos";
+import { Azul, Entrada, Letra, Logo, Pildora, Tarjeta, useCabecera } from "@/ui/acceso";
+import { Aviso, Campo, CampoClave, CampoCodigo } from "@/ui/base";
 export default function Recuperar() {
   const [correo, setCorreo] = useState(""), [enviado, setEnviado] = useState(false), [codigo, setCodigo] = useState(""), [clave, setClave] = useState("");
-  const [err, setErr] = useState<string>(), [aviso, setAviso] = useState<string | null>(null), [espera, setEspera] = useState(false), [tapada, setTapada] = useState(false);
+  const [err, setErr] = useState<string>(), [aviso, setAviso] = useState<string | null>(null), [espera, setEspera] = useState(false), cabecera = useCabecera(190, 420);
   const aislado = useRef<ReturnType<typeof clienteAislado> | null>(null), verificado = useRef(false);
   async function pedir() {
     const c = esquema.safeParse(correo);
@@ -29,10 +28,10 @@ export default function Recuperar() {
   }
   if (SIN_CORREO) return <Redirect href="/entrar" />;
   return (
-    <Pantalla arriba={false} contenido={{ maxWidth: 520 }}><AugeDice nivel={1} cerrado={tapada} saludo="No pasa nada">Cambia tu contraseña</AugeDice><Marco style={{ gap: 14 }}>
-      {!enviado ? <><T>Te enviaremos un código a tu correo.</T><Campo icono="correo" etiqueta="Correo electrónico" value={correo} onChangeText={setCorreo} keyboardType="email-address" autoCapitalize="none" autoCorrect={false} autoComplete="email" error={err} /><Boton onPress={pedir} ocupado={espera}>Enviar código</Boton></>
-        : <><T>Si hay una cuenta con ese correo, ya tienes un código en {correo}.</T><CampoCodigo valor={codigo} cambiar={setCodigo} />
-          <CampoClave icono="clave" etiqueta="Contraseña nueva" value={clave} onChangeText={setClave} alTapar={setTapada} autoComplete="new-password" textContentType="newPassword" ayuda="Al menos 8 caracteres, con letras y números." error={err} />
-          <Aviso>{aviso}</Aviso><Boton onPress={cambiar} ocupado={espera} desactivado={codigo.length !== 6 || !clave}>Cambiar y entrar</Boton></>}</Marco></Pantalla>
+    <Entrada volver foto="ojo" {...cabecera}><Logo ancho={116} /><Letra t="titulo" style={{ textAlign: "center", fontSize: 32, lineHeight: 36 }}>Cambia <Azul>tu contraseña</Azul></Letra><Tarjeta>
+      {!enviado ? <><Letra>Te enviaremos un código a tu correo.</Letra><Campo entrada icono="correo" etiqueta="Correo electrónico" placeholder="nombre@correo.com" value={correo} onChangeText={setCorreo} keyboardType="email-address" autoCapitalize="none" autoCorrect={false} autoComplete="email" error={err} /></>
+        : <><Letra>Si hay una cuenta con ese correo, ya tienes un código en {correo}.</Letra><CampoCodigo entrada valor={codigo} cambiar={setCodigo} />
+          <CampoClave entrada icono="clave" etiqueta="Contraseña nueva" value={clave} onChangeText={setClave} autoComplete="new-password" textContentType="newPassword" ayuda="Al menos 8 caracteres, con letras y números." error={err} /></>}</Tarjeta>
+      {!enviado ? <Pildora onPress={pedir} ocupado={espera}>Enviar código</Pildora> : <><Aviso>{aviso}</Aviso><Pildora onPress={cambiar} ocupado={espera} desactivado={codigo.length !== 6 || !clave}>Cambiar y entrar</Pildora></>}</Entrada>
   );
 }

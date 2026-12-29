@@ -4,6 +4,9 @@ import { AtkinsonHyperlegibleNext_700Bold } from "@expo-google-fonts/atkinson-hy
 import { BricolageGrotesque_700Bold } from "@expo-google-fonts/bricolage-grotesque/700Bold";
 import { BricolageGrotesque_800ExtraBold } from "@expo-google-fonts/bricolage-grotesque/800ExtraBold";
 import { Dosis_700Bold } from "@expo-google-fonts/dosis/700Bold";
+import { Figtree_500Medium } from "@expo-google-fonts/figtree/500Medium";
+import { Figtree_700Bold } from "@expo-google-fonts/figtree/700Bold";
+import { Figtree_800ExtraBold } from "@expo-google-fonts/figtree/800ExtraBold";
 import { useFonts } from "expo-font";
 import * as Notifications from "expo-notifications";
 import { Stack, useRouter } from "expo-router";
@@ -57,7 +60,7 @@ function Rutas() {
   );
 }
 function Contenido() {
-  const [letras, error] = useFonts({ AtkinsonHyperlegibleNext_400Regular, AtkinsonHyperlegibleNext_600SemiBold, AtkinsonHyperlegibleNext_700Bold, BricolageGrotesque_700Bold, BricolageGrotesque_800ExtraBold, Dosis_700Bold });
+  const [letras, error] = useFonts({ AtkinsonHyperlegibleNext_400Regular, AtkinsonHyperlegibleNext_600SemiBold, AtkinsonHyperlegibleNext_700Bold, BricolageGrotesque_700Bold, BricolageGrotesque_800ExtraBold, Dosis_700Bold, Figtree_500Medium, Figtree_700Bold, Figtree_800ExtraBold });
   const { lista } = useSesion(), preparado = lista && (letras || !!error);
   useEffect(() => { if (preparado) SplashScreen.hide(); }, [preparado]);
   return preparado ? <Rutas /> : null;
