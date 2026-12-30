@@ -58,6 +58,7 @@ Medida en local el 30-12-2026, con 10.000 pacientes ficticios (1.000 cuentas con
 
 - 2.500 abren la app en 45 s con una sesión recién renovada: 95 % en 0,2 s, sin fallos.
 - Al abrir solo puede haber una petición. Con una sesión nueva, el servidor comprueba la firma en cada una: pidiendo además los textos de la clínica (cuatro peticiones más), la misma prueba tarda 29 s y da errores 504. Por eso se piden al entrar en su pestaña.
+- Entrar con la contraseña tiene su propio límite: Auth comprueba unas 18 por segundo con 2 CPU (bcrypt de coste 10). 1.080 en 60 s: 95 % en 1,3 s, sin fallos. 2.500 en 45 s: solo entran 385 y el resto recibe un 504. La web pide la contraseña cada vez que se abre; la app instalada guarda la sesión. No se rebaja el coste de bcrypt.
 - 2.500 entran en 5 s: 95 % en 1,5 s. Si PostgREST acaba de arrancar y no recuerda ninguna sesión, 16 s, sin fallos.
 - El límite era comprobar la firma ES256 de cada sesión: PostgREST recordaba 1.000 y con más gente las repetía. La migración 12 lo sube a 10.000. Una sesión caducada o cerrada se sigue rechazando aunque esté recordada (comprobado).
 - La migración 12 pasa a plpgsql las funciones de permisos, con las mismas condiciones, para que PostgreSQL no las planifique en cada llamada: la pantalla baja de 5 a 1,3 ms.
@@ -66,7 +67,7 @@ Medida en local el 30-12-2026, con 10.000 pacientes ficticios (1.000 cuentas con
 - Panel de administración: 0,8 s; listado de pacientes, 0,5 s; tratamientos, 1,5 s. Antes de la migración 8 fallaban con este volumen.
 - El historial ocupa unos 230 bytes por ejercicio registrado: unos 2,4 GB al año si 10.000 pacientes hacen 4 al día al 70 %.
 
-No incluye internet, vídeo, la pasarela de Supabase, inicios de sesión con contraseña simultáneos ni el servidor de producción: hay que repetirla allí.
+No incluye internet, vídeo, la pasarela de Supabase ni el servidor de producción: hay que repetirla allí.
 
 ## Huecos conocidos
 
