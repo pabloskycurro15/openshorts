@@ -32,6 +32,7 @@ Las pruebas son del propio equipo de desarrollo y en local; **no sustituyen a la
 | XSS y CSRF | CSP con nonce y sin `unsafe-inline`; Server Actions con comprobación de origen | `e2e-profesionales` (CSP). CSRF: sin prueba propia |
 | Archivos | Bucket privado, enlaces firmados, firma binaria comprobada en servidor, límite de tamaño | `plan-y-videos.test.mjs` |
 | Vídeos en Cloudflare (apagado) | Enlaces de un archivo y una operación, claves cifradas en Vault, sin segunda subida | `r2.test.mjs` |
+| Robots en registro, acceso y recuperación (apagado) | Cloudflare Turnstile, comprobado por Auth y no por la app | `captcha.test.mjs` |
 | Avisos push | Texto genérico, sin datos clínicos ni nombres de ejercicio | `plan-y-videos.test.mjs` |
 | Copias | Copia cifrada, restauración y comparación completa | `prueba-restauracion.sh` |
 
@@ -74,7 +75,7 @@ No incluye internet, vídeo, la pasarela de Supabase ni el servidor de producci�
 
 - **Antivirus**: se comprueba que el archivo es un vídeo de verdad, pero no se analiza en busca de malware. Los sube solo el equipo.
 - **Bloqueo por intentos**: los hooks de Auth que lo aplican requieren plan Team o Enterprise en Supabase alojado. Con un plan inferior, el bloqueo por cuenta no existirá y solo quedarán CAPTCHA y límites de Auth.
-- **Averiguar qué correos tienen cuenta midiendo tiempos**: Supabase Auth tarda más en rechazar una contraseña si la cuenta existe (62 ms frente a 2 ms en local). El comportamiento es del proveedor. Ser paciente de la clínica ya es un dato sensible, así que conviene CAPTCHA y límites por IP antes de abrir, y que la auditoría lo valore.
+- **Averiguar qué correos tienen cuenta midiendo tiempos**: Supabase Auth tarda más en rechazar una contraseña si la cuenta existe (62 ms frente a 2 ms en local). El comportamiento es del proveedor. Ser paciente de la clínica ya es un dato sensible, así que conviene encender el captcha (`captcha.md`) y poner límites por IP antes de abrir, y que la auditoría lo valore.
 - **Bloqueo como molestia**: alguien que conozca un correo puede bloquear esa cuenta 15 minutos a propósito.
 - **Enlaces de vídeo**: quien tenga un enlace firmado puede verlo hasta que caduque (30 min en la app). Tampoco se impide grabar la pantalla.
 - **Límites de peticiones por IP** en la PWA: dependen del alojamiento (WAF); no están en el código.

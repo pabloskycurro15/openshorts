@@ -24,6 +24,7 @@ textarea{resize:vertical;line-height:1.5}input:focus,select:focus,textarea:focus
 input.codigo{font-size:26px;letter-spacing:.32em;font-variant-numeric:tabular-nums;font-weight:600;max-width:240px}
 form{display:grid;gap:18px}.dos{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:18px}
 .en-linea{display:flex;flex-wrap:wrap;align-items:center;gap:10px}.en-linea>input{flex:1 1 180px}.acciones{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.robots:not([data-visible]):has(p:empty){position:absolute;width:1px;height:1px;overflow:hidden}.robots p{margin:0 0 8px}.robots p:empty{margin:0}
 .aviso{padding:12px 16px;border-radius:12px;background:#FBE9E7;color:#7F1A13;flex-basis:100%}.aviso.bien{background:var(--azul1);color:var(--azul9)}
 
 /* Bienvenida y acceso: un objetivo que enfoca y se desplaza al pasar de una a otra */

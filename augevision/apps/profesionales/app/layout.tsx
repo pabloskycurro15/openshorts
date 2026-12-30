@@ -1,7 +1,9 @@
 import type { Metadata, Viewport } from "next";
 import "@fontsource-variable/atkinson-hyperlegible-next";
 import "./globals.css";
+import { ClaveRobots } from "@/components/robots";
 import { Trabajador } from "@/components/trabajador";
+import { entorno } from "@/lib/entorno";
 
 export const metadata: Metadata = {
   title: { default: "Augevisión Profesionales", template: "%s · Augevisión" }, robots: { index: false, follow: false },
@@ -12,5 +14,5 @@ export const viewport: Viewport = { themeColor: "#FFFFFF", width: "device-width"
 export const dynamic = "force-dynamic";
 
 export default function Raiz({ children }: { children: React.ReactNode }) {
-  return <html lang="es"><body>{children}<Trabajador /></body></html>;
+  return <html lang="es"><body><ClaveRobots clave={entorno.captcha}>{children}</ClaveRobots><Trabajador /></body></html>;
 }

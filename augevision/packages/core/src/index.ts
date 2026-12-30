@@ -8,3 +8,4 @@ export * from "./avatares";
 export * from "./mascota";
 export * from "./premios";
 export * from "./recordatorio";
+export * from "./robots";

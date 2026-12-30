@@ -37,7 +37,7 @@ La respuesta a una solicitud de acceso o portabilidad se prepara a mano: **no ha
    Los premios de la mascota dependen de completar los días. Conviene valorar si ese incentivo es adecuado para menores.
 4. **EIPD** (art. 35): previsiblemente necesaria por tratar datos de salud de forma sistemática.
 5. **Delegado de protección de datos** y registro de actividades.
-6. **Encargados** (art. 28): contrato con Supabase, Cloudflare (vídeos), alojamiento de la PWA, correo, Expo, Apple y Google, y con quien desarrolla y mantiene la app. Revisar región (UE) y transferencias internacionales.
+6. **Encargados** (art. 28): contrato con Supabase, Cloudflare (vídeos y, si se enciende, protección contra robots: recibe la IP y datos técnicos del navegador al entrar o registrarse), alojamiento de la PWA, correo, Expo, Apple y Google, y con quien desarrolla y mantiene la app. Revisar región (UE) y transferencias internacionales.
 7. **Textos**: `apps/pacientes/src/app/aviso-privacidad.tsx` está en borrador y la app lo avisa. Al aprobarlo, cambiar `VERSION_PRIVACIDAD` en `packages/core/src/esquemas.ts`.
 8. **Quién ve qué**: ¿es correcto que administración vea lo clínico? ¿Y que todo el equipo vea el motivo y el comentario de cada petición de cita?
 9. **Imagen del equipo**: consentimiento para usar nombres, currículos y fotografías en la app, y qué hacer cuando alguien deje la clínica.

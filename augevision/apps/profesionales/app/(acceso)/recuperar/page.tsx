@@ -3,6 +3,7 @@ import Link from "next/link";
 import { useActionState, useState } from "react";
 import { Aviso, Campo, CampoClave, Enviar } from "@/components/formulario";
 import { Marca } from "@/components/marca";
+import { Robots } from "@/components/robots";
 import { cambiarClaveConCodigo, pedirCodigoClave } from "../acciones";
 export default function Recuperar() {
   const [correo, setCorreo] = useState("");
@@ -16,6 +17,7 @@ export default function Recuperar() {
         <form action={pedir} noValidate>
           <Campo etiqueta="Correo electrónico" icono="correo" name="correo" type="email" inputMode="email" autoCapitalize="none" autoComplete="username" value={correo} onChange={(e) => setCorreo(e.target.value)} error={a.errores?.correo} />
           <Aviso estado={a} />
+          <Robots />
           <Enviar esperando="Enviando…">Enviar código</Enviar>
         </form>
       ) : (

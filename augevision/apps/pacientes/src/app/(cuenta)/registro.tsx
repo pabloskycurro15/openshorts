@@ -1,10 +1,11 @@
 import { Link, useRouter } from "expo-router";
 import { useState } from "react";
 import { Pressable, View } from "react-native";
-import { altaPaciente, color, errores, VERSION_PRIVACIDAD } from "@augevision/core";
+import { altaPaciente, color, errores, falloRobots, ROBOTS, VERSION_PRIVACIDAD } from "@augevision/core";
 import { SIN_CORREO, supabase } from "@/lib/supabase";
 import { Azul, Entrada, Letra, Logo, Pildora, Pincelada, Tarjeta, useCabecera } from "@/ui/acceso";
 import { Aviso, Campo, CampoClave, CampoCodigo, Icono, Opcion, TINTA_ENTRADA, VIOLETA } from "@/ui/base";
+import { useRobots } from "@/ui/robots";
 
 /** Tarjeta para elegir entre dos opciones. */
 const Quien = ({ marcada, onPress, icono, children }: { marcada: boolean; onPress: () => void; icono: string; children: string }) => (
@@ -16,7 +17,7 @@ const Quien = ({ marcada, onPress, icono, children }: { marcada: boolean; onPres
 const Falta = ({ children }: { children?: string }) => children ? <Letra t="nota" accessibilityLiveRegion="polite" style={{ color: color.morado900 }}>{children}</Letra> : null;
 const CERRADO = "Ahora mismo no se pueden crear cuentas nuevas. Inténtalo más tarde.";
 export default function Registro() {
-  const router = useRouter(), cabecera = useCabecera(168, 480);
+  const router = useRouter(), cabecera = useCabecera(168, 480), { robots, ficha } = useRobots();
   const [v, setV] = useState({ nombre: "", apellidos: "", correo: "", clave: "", titular: undefined as "adulto" | "representante" | undefined, privacidad: false });
   const [err, setErr] = useState<Record<string, string>>({});
   const [aviso, setAviso] = useState<string | null>(null);
@@ -29,9 +30,9 @@ export default function Registro() {
     const d = altaPaciente.safeParse(v);
     if (!d.success) { setErr(errores(d.error)); return; }
     setEspera(true); setAviso(null);
-    const { data, error } = await supabase.auth.signUp({ email: d.data.correo, password: d.data.clave, options: { data: { nombre: d.data.nombre, apellidos: d.data.apellidos, titular: d.data.titular, version_privacidad: VERSION_PRIVACIDAD } } });
+    const { data, error } = await supabase.auth.signUp({ email: d.data.correo, password: d.data.clave, options: { ...await ficha(), data: { nombre: d.data.nombre, apellidos: d.data.apellidos, titular: d.data.titular, version_privacidad: VERSION_PRIVACIDAD } } });
     setEspera(false);
-    if (error) setAviso(error.status === 429 ? "Demasiados intentos. Espera unos minutos." : error.code === "user_already_exists" ? "Ya hay una cuenta con ese correo. Entra con tu contraseña." : SIN_CORREO && error.name !== "AuthRetryableFetchError" ? CERRADO : "No se ha podido crear la cuenta. Revisa la conexión y vuelve a intentarlo.");
+    if (error) setAviso(falloRobots(error) ? ROBOTS : error.status === 429 ? "Demasiados intentos. Espera unos minutos." : error.code === "user_already_exists" ? "Ya hay una cuenta con ese correo. Entra con tu contraseña." : SIN_CORREO && error.name !== "AuthRetryableFetchError" ? CERRADO : "No se ha podido crear la cuenta. Revisa la conexión y vuelve a intentarlo.");
     // Con sesión, el servidor no pide confirmar el correo y la app ya está abierta.
     else if (data.session) return;
     else if (SIN_CORREO) setAviso(CERRADO);
@@ -44,12 +45,12 @@ export default function Registro() {
     if (error) setAviso("El código no es correcto o ha caducado.");
   }
   async function reenviar() {
-    await supabase.auth.resend({ type: "signup", email: v.correo.trim().toLowerCase() });
-    setAviso("Si el correo es correcto, recibirás otro código.");
+    const { error } = await supabase.auth.resend({ type: "signup", email: v.correo.trim().toLowerCase(), options: await ficha() });
+    setAviso(falloRobots(error) ? ROBOTS : "Si el correo es correcto, recibirás otro código.");
   }
   if (paso === "codigo") return (
     <Entrada volver foto="ojo" {...cabecera}><Logo ancho={116} /><Letra t="titulo" style={{ textAlign: "center", fontSize: 32, lineHeight: 36 }}>Revisa <Azul>tu correo</Azul></Letra>
-      <Tarjeta><Letra>Hemos enviado un código a {v.correo.trim()}. Si ya tenías cuenta con ese correo, no llegará ninguno: entra con tu contraseña.</Letra><CampoCodigo entrada valor={codigo} cambiar={setCodigo} /></Tarjeta><Aviso>{aviso}</Aviso>
+      <Tarjeta><Letra>Hemos enviado un código a {v.correo.trim()}. Si ya tenías cuenta con ese correo, no llegará ninguno: entra con tu contraseña.</Letra><CampoCodigo entrada valor={codigo} cambiar={setCodigo} /></Tarjeta><Aviso>{aviso}</Aviso>{robots}
       <Pildora onPress={verificar} ocupado={espera} desactivado={codigo.length !== 6}>Verificar</Pildora><Pildora tipo="linea" onPress={() => void reenviar()}>Enviar otro código</Pildora></Entrada>
   );
   const cumple = [["Al menos 8 caracteres", v.clave.length >= 8], ["Una letra", /\p{L}/u.test(v.clave)], ["Un número", /\d/.test(v.clave)]] as const;
@@ -71,7 +72,7 @@ export default function Registro() {
       <Tarjeta><Letra t="seccion">Tus datos, protegidos</Letra><Opcion entrada marcada={v.privacidad} onPress={() => poner({ privacidad: !v.privacidad })}>Consiento que la clínica trate mis datos, incluidos los de salud, para mi terapia visual</Opcion>
         <Link href="/aviso-privacidad" style={{ paddingVertical: 8 }}><Letra style={{ color: VIOLETA, textDecorationLine: "underline" }}>Leer la información de privacidad</Letra></Link>
         <Falta>{err.privacidad}</Falta></Tarjeta>
-      <Aviso>{aviso}</Aviso>
+      <Aviso>{aviso}</Aviso>{robots}
       <Pildora onPress={crear} ocupado={espera}>Crear mi cuenta</Pildora>
       <Pildora tipo="linea" onPress={() => router.replace("/entrar")}>Ya tengo cuenta</Pildora>
     </Entrada>

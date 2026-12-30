@@ -11,6 +11,8 @@ export const entorno = {
   get clave() { return exigir("SUPABASE_PUBLISHABLE_KEY"); },
   /** Origen de los vídeos cuando están en Cloudflare R2; vacío si siguen en Supabase. */
   get videos() { return process.env.ORIGEN_VIDEOS?.replace(/\/$/, "") ?? ""; },
+  /** Clave pública de Cloudflare Turnstile; vacía si el captcha está apagado. */
+  get captcha() { return process.env.CLAVE_CAPTCHA ?? ""; },
 };
 const segura = process.env.NODE_ENV === "production" && !process.env.URL_PUBLICA?.startsWith("http://localhost");
 export const OPCIONES_COOKIE: CookieOptionsWithName = {

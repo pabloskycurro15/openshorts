@@ -2,7 +2,8 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
-import { archivoVideo, claveNueva, codigo, correo, errores, tratamiento, TIPOS_VIDEO, uuid, video, type Tratamiento } from "@augevision/core";
+import { archivoVideo, claveNueva, codigo, correo, errores, falloRobots, ROBOTS, tratamiento, TIPOS_VIDEO, uuid, video, type Tratamiento } from "@augevision/core";
+import { ficha } from "@/lib/robots";
 import { exigirAdmin, exigirPersonal } from "@/lib/sesion";
 import { fallo, type Estado } from "@/lib/resultado";
 
@@ -171,7 +172,8 @@ export async function cambiarClave(_: Estado, f: FormData): Promise<Estado> {
   const d = z.object({ actual: z.string().min(1, "Escribe tu contraseña actual"), codigo, nueva: claveNueva }).safeParse({ actual: campo(f, "actual"), codigo: campo(f, "codigo"), nueva: campo(f, "nueva") });
   if (!d.success) return { errores: errores(d.error) };
   // Se vuelve a pedir contraseña y segundo factor: una sesión abierta no basta.
-  const { error } = await bd.auth.signInWithPassword({ email: yo.correo, password: d.data.actual });
+  const { error } = await bd.auth.signInWithPassword({ email: yo.correo, password: d.data.actual, options: ficha(f) });
+  if (falloRobots(error)) return { mensaje: ROBOTS };
   if (error) return { errores: { actual: "No es correcta" } };
   const { data } = await bd.auth.mfa.listFactors();
   const v = data?.totp[0] && await bd.auth.mfa.challengeAndVerify({ factorId: data.totp[0].id, code: d.data.codigo });

@@ -36,6 +36,7 @@ Los correos locales se leen en http://127.0.0.1:54324.
 npm run typecheck && npm run lint && npm test
 npm run test:seguridad      # Auth, API, Storage y funciones reales, en local
 npm run test:r2             # Vídeos en Cloudflare R2, con el simulador oficial (docs/videos-en-cloudflare.md)
+npm run test:captcha        # Protección contra robots, con las claves de prueba de Cloudflare (docs/captcha.md)
 npm run test:restauracion   # copia cifrada, restauración y comparación
 npm run test:e2e            # con la PWA compilada en :3000 y la app exportada a web
 ```

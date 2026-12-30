@@ -1,7 +1,8 @@
 "use server";
 import { redirect } from "next/navigation";
-import { claveNueva, codigo, correo as esquemaCorreo, errores, nombre, apellidos } from "@augevision/core";
+import { claveNueva, codigo, correo as esquemaCorreo, errores, falloRobots, nombre, apellidos, ROBOTS } from "@augevision/core";
 import { z } from "zod";
+import { ficha } from "@/lib/robots";
 import { clienteServidor } from "@/lib/supabase";
 import type { Estado } from "@/lib/resultado";
 
@@ -13,7 +14,8 @@ export async function entrar(_: Estado, f: FormData): Promise<Estado> {
     .safeParse({ correo: campo(f, "correo"), clave: campo(f, "clave") });
   if (!d.success) return { errores: errores(d.error) };
   const bd = await clienteServidor();
-  const { error } = await bd.auth.signInWithPassword({ email: d.data.correo, password: d.data.clave });
+  const { error } = await bd.auth.signInWithPassword({ email: d.data.correo, password: d.data.clave, options: ficha(f) });
+  if (falloRobots(error)) return { mensaje: ROBOTS };
   // Mismo mensaje exista o no la cuenta.
   if (error) return { mensaje: error.status === 429 || error.code === "over_request_rate_limit" ? demasiados : "El correo o la contraseña no son correctos. Tras cinco fallos hay que esperar 15 minutos." };
   redirect("/segundo-factor");
@@ -41,7 +43,8 @@ export async function salir() {
 export async function pedirCodigoClave(_: Estado, f: FormData): Promise<Estado> {
   const c = esquemaCorreo.safeParse(campo(f, "correo"));
   if (!c.success) return { errores: { correo: "Escribe un correo válido" } };
-  await (await clienteServidor()).auth.resetPasswordForEmail(c.data);
+  const { error } = await (await clienteServidor()).auth.resetPasswordForEmail(c.data, ficha(f));
+  if (falloRobots(error)) return { mensaje: ROBOTS };
   return { ok: true, mensaje: "Si hay una cuenta con ese correo, te hemos enviado un código de 6 cifras." };
 }
 
@@ -70,12 +73,14 @@ export async function invitacionCuenta(_: Estado, f: FormData): Promise<Estado> 
     .safeParse(Object.fromEntries(["nombre", "apellidos", "correo", "clave"].map((k) => [k, campo(f, k)])));
   if (!d.success) return { errores: errores(d.error) };
   const { data, error } = await (await clienteServidor()).auth.signUp({ email: d.data.correo, password: d.data.clave,
-    options: { data: { nombre: d.data.nombre, apellidos: d.data.apellidos, origen: "equipo" } } });
+    options: { ...ficha(f), data: { nombre: d.data.nombre, apellidos: d.data.apellidos, origen: "equipo" } } });
+  if (falloRobots(error)) return { mensaje: ROBOTS };
   return error ? { mensaje: "No se ha podido crear la cuenta. Espera un momento y vuelve a intentarlo." } : { ok: true, dentro: !!data.session };
 }
 export async function invitacionEntrar(_: Estado, f: FormData): Promise<Estado> {
   const c = esquemaCorreo.safeParse(campo(f, "correo"));
-  const { error } = await (await clienteServidor()).auth.signInWithPassword({ email: c.data ?? "", password: campo(f, "clave") });
+  const { error } = await (await clienteServidor()).auth.signInWithPassword({ email: c.data ?? "", password: campo(f, "clave"), options: ficha(f) });
+  if (falloRobots(error)) return { mensaje: ROBOTS };
   return error ? { mensaje: "El correo o la contraseña no son correctos." } : { ok: true };
 }
 export async function invitacionCorreo(_: Estado, f: FormData): Promise<Estado> {

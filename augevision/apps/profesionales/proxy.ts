@@ -13,7 +13,7 @@ export async function proxy(req: NextRequest) {
     "default-src 'none'", `script-src 'self' 'nonce-${nonce}' 'strict-dynamic'${desarrollo ? " 'unsafe-eval'" : ""}`,
     `style-src 'self' ${desarrollo ? "'unsafe-inline'" : `'nonce-${nonce}'`}`, "img-src 'self' data:", "font-src 'self'",
     `media-src blob: ${entorno.url} ${entorno.videos}`, `connect-src 'self' ${entorno.url} ${entorno.videos}`, "manifest-src 'self'", "worker-src 'self'",
-    "base-uri 'none'", "form-action 'self'", "frame-ancestors 'none'",
+    ...(entorno.captcha ? ["frame-src https://challenges.cloudflare.com"] : []), "base-uri 'none'", "form-action 'self'", "frame-ancestors 'none'",
     ...(entorno.url.startsWith("https:") ? ["upgrade-insecure-requests"] : []),
   ].join("; ");
 

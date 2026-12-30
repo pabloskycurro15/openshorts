@@ -11,7 +11,14 @@ if (!/^http:\/\/(127\.0\.0\.1|localhost):/.test(estado.API_URL)) throw new Error
 export const CLAVE = "clave-larga-de-prueba-2026";
 export const bd = new pg.Pool({ connectionString: estado.DB_URL, max: 3 });
 export const sql = async (texto, valores) => (await bd.query(texto, valores)).rows;
-export const cliente = () => createClient(estado.API_URL, estado.PUBLISHABLE_KEY, { auth: { persistSession: false, autoRefreshToken: false } });
+// Con el captcha de prueba encendido (scripts/captcha-local.mjs), las ayudas mandan la ficha que acepta la clave de prueba de Cloudflare.
+export const FICHA_PRUEBA = "XXXX.DUMMY.TOKEN.XXXX";
+const conFicha = (url, o = {}) => {
+  if (typeof o.body !== "string" || !/\/auth\/v1\/(signup|token\?grant_type=password|recover|resend)/.test(String(url))) return fetch(url, o);
+  return fetch(url, { ...o, body: JSON.stringify({ ...JSON.parse(o.body), gotrue_meta_security: { captcha_token: FICHA_PRUEBA } }) });
+};
+export const clienteSinFicha = () => createClient(estado.API_URL, estado.PUBLISHABLE_KEY, { auth: { persistSession: false, autoRefreshToken: false } });
+export const cliente = () => createClient(estado.API_URL, estado.PUBLISHABLE_KEY, { auth: { persistSession: false, autoRefreshToken: false }, ...(process.env.CAPTCHA_LOCAL && { global: { fetch: conFicha } }) });
 export const correoNuevo = (p = "p") => `${p}-${randomUUID().slice(0, 8)}@ejemplo.test`;
 
 export function totp(secreto, ahora = Date.now()) {

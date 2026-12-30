@@ -29,7 +29,7 @@ No reutilices cuentas, claves, bases de datos ni servidores de instalaciones ant
 | Sesiones anónimas | No |
 | TOTP | Activado |
 | Hooks de contraseña y MFA | `hook_intento_clave` y `hook_intento_mfa` (plan Team o Enterprise) |
-| CAPTCHA | Muy recomendable (ver huecos en `seguridad.md`). **Requiere cambios**: las apps todavía no envían el token |
+| CAPTCHA | Turnstile, siguiendo el orden de `captcha.md`: primero las apps con la clave pública y después este ajuste |
 | Plantillas | Las de `supabase/templates`: muestran el código, no un enlace |
 
 4. SMTP propio con SPF, DKIM y DMARC. El correo de serie de Supabase no sirve para producción.

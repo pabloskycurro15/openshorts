@@ -3,6 +3,7 @@
 import { useActionState, useEffect, useState } from "react";
 import { Aviso, Campo, CampoClave, conservar, Enviar } from "@/components/formulario";
 import { Marca } from "@/components/marca";
+import { Robots } from "@/components/robots";
 import type { Estado } from "@/lib/resultado";
 import { invitacionAceptar, invitacionCorreo, invitacionCuenta, invitacionEntrar, nuevoFactor } from "../acciones";
 
@@ -41,13 +42,13 @@ export default function Invitacion() {
         <div className="dos"><Campo etiqueta="Nombre" name="nombre" autoComplete="given-name" error={e1.errores?.nombre} /><Campo etiqueta="Apellidos" name="apellidos" autoComplete="family-name" error={e1.errores?.apellidos} /></div>
         {campoCorreo}
         <CampoClave name="clave" autoComplete="new-password" ayuda="Al menos 8 caracteres, con letras y números." error={e1.errores?.clave} />
-        <Aviso estado={e1} /><Enviar>Continuar</Enviar>
+        <Aviso estado={e1} /><Robots /><Enviar>Continuar</Enviar>
       </form>
       <button className="enlace" onClick={() => setPaso("entrar")}>Ya tenía cuenta en el equipo</button></>
   );
   if (paso === "entrar") return (
     <><Marca /><h1>Recupera tu acceso</h1>
-      <form action={entrar} noValidate>{campoCorreo}<CampoClave name="clave" autoComplete="current-password" /><Aviso estado={e2} /><Enviar>Continuar</Enviar></form></>
+      <form action={entrar} noValidate>{campoCorreo}<CampoClave name="clave" autoComplete="current-password" /><Aviso estado={e2} /><Robots /><Enviar>Continuar</Enviar></form></>
   );
   if (paso === "correo") return (
     <><Marca /><h1>Verifica tu correo</h1><p>Hemos enviado un código a {correo}.</p>
