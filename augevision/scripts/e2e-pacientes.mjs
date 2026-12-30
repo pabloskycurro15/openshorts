@@ -13,6 +13,7 @@ const ctx = await nav.newContext({ viewport: { width: 390, height: 844 }, device
 const p = await ctx.newPage(), problemas = [];
 p.setDefaultTimeout(10000);
 p.on("console", (m) => m.type() === "error" && problemas.push(m.text())); p.on("pageerror", (e) => problemas.push(e.message));
+const deLaClinica = []; p.on("request", (r) => { const t = r.url().match(/\/rest\/v1\/(clinica|contenidos)\b/); if (t && r.method() === "GET") deLaClinica.push(t[1]); });
 const foto = async (n) => { await p.waitForTimeout(350); await p.screenshot({ path: `${S}/${n}.png` }); };
 const paso = async (n, f) => { await f(); console.log("✓", n); };
 const b = (n) => p.getByRole("button", { name: n }).and(p.locator(":not([inert] *)")).filter({ visible: true }).last();
@@ -94,7 +95,8 @@ try {
     const { data, error } = await pro.c.from("realizaciones").select("id").eq("paciente_id", ficha.id); assert.equal(error, null); assert.equal(data.length, 2);
   });
   await paso("la clínica: apartados, búsqueda, preguntas y contacto; los borradores no llegan", async () => {
-    await pestana("Clínica"); await ver("Tu clínica"); await p.getByText("Cuestionarios", { exact: true }).waitFor(); await foto("app-clinica");
+    // Hasta aquí no ha hecho falta: se pide una vez, al entrar en su pestaña.
+    assert.deepEqual(deLaClinica, []); await pestana("Clínica"); await ver("Tu clínica"); await p.getByText("Cuestionarios", { exact: true }).waitFor(); assert.deepEqual(deLaClinica.sort(), ["clinica", "contenidos"]); await foto("app-clinica");
     for (const [boton, titulo] of [["Optometría.", "Visión y vista"], ["Problemas y síntomas.", "Estrabismo"], ["Nuestros tratamientos.", "Fototerapia de luces"], ["Blog.", "Higiene visual"], ["Nuestro equipo.", "Sagrario Ortigosa"], ["Nuestras instalaciones.", "Sala acristalada"]]) {
       await p.getByRole("button", { name: boton }).filter({ visible: true }).click(); await ver(titulo); assert.equal(await p.evaluate(() => document.documentElement.scrollWidth > innerWidth), false, titulo);
       if (boton === "Nuestros tratamientos.") { await foto("app-tratamientos"); await b(/^Fototerapia de luces/).click(); await ver("Para qué se utiliza"); await foto("app-articulo"); await p.goBack(); }

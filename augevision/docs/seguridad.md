@@ -56,7 +56,8 @@ Medida en local el 30-12-2026, con 10.000 pacientes ficticios (1.000 cuentas con
 | 2.500, una pantalla cada 10 s | no termina | 95 % en 8 ms, sin fallos |
 | 5.000, una pantalla cada 10 s | sin medir | 95 % en 68 ms, sin fallos |
 
-- 2.500 abren la app en 45 s, renovando la sesión: 95 % en 92 ms, sin fallos.
+- 2.500 abren la app en 45 s con una sesión recién renovada: 95 % en 0,2 s, sin fallos.
+- Al abrir solo puede haber una petición. Con una sesión nueva, el servidor comprueba la firma en cada una: pidiendo además los textos de la clínica (cuatro peticiones más), la misma prueba tarda 29 s y da errores 504. Por eso se piden al entrar en su pestaña.
 - 2.500 entran en 5 s: 95 % en 1,5 s. Si PostgREST acaba de arrancar y no recuerda ninguna sesión, 16 s, sin fallos.
 - El límite era comprobar la firma ES256 de cada sesión: PostgREST recordaba 1.000 y con más gente las repetía. La migración 12 lo sube a 10.000. Una sesión caducada o cerrada se sigue rechazando aunque esté recordada (comprobado).
 - La migración 12 pasa a plpgsql las funciones de permisos, con las mismas condiciones, para que PostgreSQL no las planifique en cada llamada: la pantalla baja de 5 a 1,3 ms.
