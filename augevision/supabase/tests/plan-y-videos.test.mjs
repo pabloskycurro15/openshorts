@@ -131,6 +131,17 @@ test("solo accede al vídeo quien lo tiene en un plan activo", async () => {
   expect((await firmar(ana)).error).not.toBeNull();
 });
 
+test("sin Cloudflare configurado, los vídeos siguen en Supabase y nadie elige el almacén", async () => {
+  const v = await subir(mp4());
+  expect((await pro.c.from("videos").select("almacen").eq("id", v.id).single()).data).toEqual({ almacen: "supabase" });
+  expect(await pro.c.rpc("enlace_video", { p_ruta: v.ruta })).toMatchObject({ data: null, error: null });
+  expect(await pro.c.rpc("enlace_subir_video", { p_id: v.id })).toMatchObject({ data: null, error: null });
+  expect(await pro.c.rpc("enlace_borrar_video", { p_ruta: v.ruta })).toMatchObject({ data: null, error: null });
+  expect((await pro.c.from("videos").update({ almacen: "r2" }).eq("id", v.id)).error).not.toBeNull();
+  const id = randomUUID();
+  expect((await pro.c.from("videos").insert({ id, titulo: "x", ruta: `${id}.mp4`, tipo_mime: "video/mp4", tamano_bytes: 10, almacen: "r2" })).error).not.toBeNull();
+});
+
 test("no se aceptan otros tipos de archivo ni rutas ajenas", async () => {
   expect((await pro.c.from("videos").insert({ titulo: "x", ruta: "../otro.mp4", tipo_mime: "video/mp4", tamano_bytes: 10 })).error).not.toBeNull();
   expect((await pro.c.from("videos").insert({ titulo: "x", ruta: `${randomUUID()}.mp4`, tipo_mime: "text/html", tamano_bytes: 10 })).error).not.toBeNull();

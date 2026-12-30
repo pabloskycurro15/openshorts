@@ -63,7 +63,7 @@ try {
   await paso("el vídeo se reproduce con enlace temporal, se pausa y se reanuda", async () => {
     await b(/^Seguimiento circular/).click(); await p.waitForFunction(() => document.querySelector("video")?.readyState >= 2); await foto("app-ejercicio");
     const v = () => p.evaluate(() => { const x = document.querySelector("video"); return { t: x.currentTime, src: x.currentSrc, parado: x.paused }; });
-    assert.match((await v()).src, /\/sign\/.*token=/);
+    assert.match((await v()).src, process.env.R2_LOCAL ? /^http:\/\/127\.0\.0\.1:8787\/.*X-Amz-Signature=/ : /\/sign\/.*token=/);
     await p.evaluate(() => { const x = document.querySelector("video"); x.muted = true; return x.play(); }); await p.waitForFunction(() => document.querySelector("video").currentTime > 2.5);
     await p.evaluate(() => document.querySelector("video").pause()); assert.equal((await v()).parado, true);
     await p.goBack(); await b(/^Seguimiento circular/).click(); await p.waitForFunction(() => document.querySelector("video")?.currentTime > 1.5);

@@ -24,12 +24,22 @@ Deno.serve(async (req) => {
     const filas = perfil.ok ? await perfil.json() : [];
     if (!Array.isArray(filas) || filas.length !== 1) return responder(403, { error: "No autorizado" });
 
-    const consulta = await fetch(`${URL_BASE}/rest/v1/videos?id=eq.${id}&estado=eq.pendiente&select=ruta,tipo_mime,tamano_bytes`, { headers: servicio });
+    const consulta = await fetch(`${URL_BASE}/rest/v1/videos?id=eq.${id}&estado=eq.pendiente&select=ruta,tipo_mime,tamano_bytes,almacen`, { headers: servicio });
     const [video] = consulta.ok ? await consulta.json() : [];
     if (!video) return responder(404, { error: "Vídeo no encontrado" });
 
-    const objeto = `${URL_BASE}/storage/v1/object/authenticated/videos/${video.ruta}`;
-    const trozo = await fetch(objeto, { headers: { ...servicio, range: "bytes=0-4095" } });
+    // En R2, los enlaces los firma la base de datos con los permisos de quien llama.
+    const enR2 = video.almacen === "r2";
+    const enlace = async (funcion: string): Promise<string> => {
+      const r = await fetch(`${URL_BASE}/rest/v1/rpc/${funcion}`, {
+        method: "POST", headers: { apikey: ANON, authorization: autorizacion, "content-type": "application/json" }, body: JSON.stringify({ p_ruta: video.ruta }),
+      });
+      const url = r.ok ? await r.json() : null;
+      if (!url) throw new Error(`${funcion} ${r.status}`);
+      return url;
+    };
+    const objeto = enR2 ? await enlace("enlace_video") : `${URL_BASE}/storage/v1/object/authenticated/videos/${video.ruta}`;
+    const trozo = await fetch(objeto, { headers: { ...(enR2 ? {} : servicio), range: "bytes=0-4095" } });
     if (!trozo.ok) { await trozo.body?.cancel(); return responder(409, { error: "El archivo todavía no se ha subido" }); }
     const rango = trozo.headers.get("content-range");
     const total = Number(rango ? rango.split("/")[1] : trozo.headers.get("content-length"));
@@ -45,7 +55,8 @@ Deno.serve(async (req) => {
     });
     if (!cambio.ok) throw new Error(`estado ${cambio.status}`);
     if (!valido) {
-      await fetch(`${URL_BASE}/storage/v1/object/videos/${video.ruta}`, { method: "DELETE", headers: servicio });
+      if (enR2) await fetch(await enlace("enlace_borrar_video"), { method: "DELETE" });
+      else await fetch(`${URL_BASE}/storage/v1/object/videos/${video.ruta}`, { method: "DELETE", headers: servicio });
       return responder(422, { error: "El archivo no es un vídeo válido" });
     }
     return responder(200, { estado: "listo" });

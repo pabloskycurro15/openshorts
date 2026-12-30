@@ -14,9 +14,9 @@ const leerDuracion = (f: File) => new Promise<number | null>((listo) => {
   v.onloadedmetadata = () => fin(Number.isFinite(v.duration) ? Math.max(1, Math.round(v.duration)) : null);
   v.src = u;
 });
-const enviar = (url: string, f: File, avance: (n: number) => void) => new Promise<boolean>((listo) => {
+const enviar = (url: string, cabeceras: Record<string, string>, f: File, avance: (n: number) => void) => new Promise<boolean>((listo) => {
   const x = new XMLHttpRequest();
-  x.open("PUT", url); x.setRequestHeader("content-type", f.type); x.setRequestHeader("x-upsert", "false");
+  x.open("PUT", url); x.setRequestHeader("content-type", f.type); Object.entries(cabeceras).forEach(([k, v]) => x.setRequestHeader(k, v));
   x.upload.onprogress = (e) => avance(e.loaded / e.total);
   x.onload = () => listo(x.status < 300); x.onerror = () => listo(false);
   x.send(f);
@@ -37,7 +37,7 @@ export function Subir({ categorias }: { categorias: { id: string; nombre: string
     setAvance(0); setR({});
     const a = await reservarVideo({ titulo, descripcion: String(d.get("descripcion")), categoria_id: String(d.get("categoria_id")), tipo_mime: f.type as "video/mp4", tamano_bytes: f.size, duracion_s: await leerDuracion(f) });
     let fin: Estado = a;
-    if (a.ok && a.url && a.id) { await enviar(a.url, f, setAvance); fin = await validarVideo(a.id); }
+    if (a.ok && a.url && a.id) { await enviar(a.url, a.cabeceras ?? {}, f, setAvance); fin = await validarVideo(a.id); }
     setAvance(null);
     setR(fin.ok ? { ok: true, mensaje: "Vídeo añadido a la biblioteca." } : fin);
     if (fin.ok) { setF(null); router.refresh(); }

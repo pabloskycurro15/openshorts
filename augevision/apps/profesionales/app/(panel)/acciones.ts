@@ -39,16 +39,21 @@ export async function cambiarEstado(_: Estado, f: FormData): Promise<Estado> {
 }
 
 // Vídeos: se reserva la ruta, el navegador sube directo al almacén privado y el servidor valida.
-export async function reservarVideo(datos: z.input<typeof archivoVideo>): Promise<Estado & { id?: string; url?: string }> {
+export async function reservarVideo(datos: z.input<typeof archivoVideo>): Promise<Estado & { id?: string; url?: string; cabeceras?: Record<string, string> }> {
   const { bd } = await exigirPersonal();
   const d = archivoVideo.safeParse(datos);
   if (!d.success) return { errores: errores(d.error), mensaje: Object.values(errores(d.error))[0] };
   const id = crypto.randomUUID(), ruta = `${id}.${TIPOS_VIDEO[d.data.tipo_mime]}`;
-  const { error } = await bd.from("videos").insert({ id, ruta, ...d.data });
+  const { data: v, error } = await bd.from("videos").insert({ id, ruta, ...d.data }).select("almacen").single();
   if (error) return fallo(error);
+  if (v.almacen === "r2") {
+    const { data: url } = await bd.rpc("enlace_subir_video", { p_id: id });
+    if (!url) { await bd.from("videos").delete().eq("id", id); return fallo(null, "No se ha podido preparar la subida."); }
+    return { ok: true, id, url, cabeceras: { "if-none-match": "*" } };
+  }
   const { data, error: e } = await bd.storage.from("videos").createSignedUploadUrl(ruta);
   if (e) { await bd.from("videos").delete().eq("id", id); return fallo(null, "No se ha podido preparar la subida."); }
-  return { ok: true, id, url: data.signedUrl };
+  return { ok: true, id, url: data.signedUrl, cabeceras: { "x-upsert": "false" } };
 }
 export async function validarVideo(id: string): Promise<Estado> {
   const { bd } = await exigirPersonal();
@@ -76,16 +81,20 @@ export async function eliminarVideo(_: Estado, f: FormData): Promise<Estado> {
   const id = uuid.safeParse(campo(f, "id"));
   if (!id.success) return NO_VALIDO;
   // Primero la fila: si algún ejercicio lo usa, la base de datos lo impide y el archivo se conserva.
-  const { data, error } = await bd.from("videos").delete().eq("id", id.data).select("ruta");
+  const { data, error } = await bd.from("videos").delete().eq("id", id.data).select("ruta, almacen");
   if (error) return error.code === "23503" ? { mensaje: "Hay ejercicios que usan este vídeo. Cámbialo en ellos antes de eliminarlo." } : fallo(error);
-  if (data[0]) await bd.storage.from("videos").remove([data[0].ruta]);
+  if (data[0]?.almacen === "r2") {
+    const { data: url } = await bd.rpc("enlace_borrar_video", { p_ruta: data[0].ruta });
+    if (!url || !(await fetch(url, { method: "DELETE" }).catch(() => null))?.ok) console.error("eliminarVideo: el archivo sigue en R2", data[0].ruta);
+  } else if (data[0]) await bd.storage.from("videos").remove([data[0].ruta]);
   revalidatePath("/videos");
   redirect("/videos");
 }
 export async function enlaceVideo(id: string): Promise<string | null> {
   const { bd } = await exigirPersonal();
   if (!uuid.safeParse(id).success) return null;
-  const { data } = await bd.from("videos").select("ruta").eq("id", id).eq("estado", "listo").maybeSingle();
+  const { data } = await bd.from("videos").select("ruta, almacen").eq("id", id).eq("estado", "listo").maybeSingle();
+  if (data?.almacen === "r2") return (await bd.rpc("enlace_video", { p_ruta: data.ruta })).data;
   return data ? (await bd.storage.from("videos").createSignedUrl(data.ruta, 900)).data?.signedUrl ?? null : null;
 }
 export async function crearCategoria(_: Estado, f: FormData): Promise<Estado> {

@@ -23,6 +23,7 @@
     "lint": "npm run lint -w @augevision/profesionales",
     "test": "npm run test -w @augevision/core",
     "test:seguridad": "npm run test -w @augevision/pruebas-seguridad",
+    "test:r2": "node scripts/almacen-local.mjs npm run test -w @augevision/pruebas-seguridad -- r2",
     "test:e2e": "node scripts/e2e-profesionales.mjs && node scripts/e2e-pacientes.mjs",
     "test:restauracion": "bash scripts/prueba-restauracion.sh"
   },

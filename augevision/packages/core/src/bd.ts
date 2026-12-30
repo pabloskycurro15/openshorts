@@ -375,14 +375,14 @@ isOneToOne: false
                   ]
                 },"videos": {
                   Row: {
-                    "actualizado_en": string,"categoria_id": string | null,"creado_en": string,"descripcion": string,"duracion_s": number | null,"estado": Database["public"]['Enums']["estado_video"],"id": string,"ruta": string,"subido_por": string | null,"tamano_bytes": number,"tipo_mime": string,"titulo": string
+                    "actualizado_en": string,"almacen": string,"categoria_id": string | null,"creado_en": string,"descripcion": string,"duracion_s": number | null,"estado": Database["public"]['Enums']["estado_video"],"id": string,"ruta": string,"subido_por": string | null,"tamano_bytes": number,"tipo_mime": string,"titulo": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "actualizado_en"?: string,"categoria_id"?: string | null,"creado_en"?: string,"descripcion"?: string,"duracion_s"?: number | null,"estado"?: Database["public"]['Enums']["estado_video"],"id"?: string,"ruta": string,"subido_por"?: string | null,"tamano_bytes": number,"tipo_mime": string,"titulo": string
+                    "actualizado_en"?: string,"almacen"?: string,"categoria_id"?: string | null,"creado_en"?: string,"descripcion"?: string,"duracion_s"?: number | null,"estado"?: Database["public"]['Enums']["estado_video"],"id"?: string,"ruta": string,"subido_por"?: string | null,"tamano_bytes": number,"tipo_mime": string,"titulo": string
                   }
                   Update: {
-                    "actualizado_en"?: string,"categoria_id"?: string | null,"creado_en"?: string,"descripcion"?: string,"duracion_s"?: number | null,"estado"?: Database["public"]['Enums']["estado_video"],"id"?: string,"ruta"?: string,"subido_por"?: string | null,"tamano_bytes"?: number,"tipo_mime"?: string,"titulo"?: string
+                    "actualizado_en"?: string,"almacen"?: string,"categoria_id"?: string | null,"creado_en"?: string,"descripcion"?: string,"duracion_s"?: number | null,"estado"?: Database["public"]['Enums']["estado_video"],"id"?: string,"ruta"?: string,"subido_por"?: string | null,"tamano_bytes"?: number,"tipo_mime"?: string,"titulo"?: string
                   }
                   Relationships: [
                     {
@@ -481,6 +481,15 @@ isOneToOne: false
 { Args: Record<PropertyKey, never>; Returns: {
               "caduca_en": string,"correo": string,"creada_en": string,"id": string,"rol": Database["public"]['Enums']["rol_personal"]
             }[]
+                           },
+"enlace_borrar_video":
+{ Args: { "p_ruta": string }; Returns: string | null
+                           },
+"enlace_subir_video":
+{ Args: { "p_id": string }; Returns: string | null
+                           },
+"enlace_video":
+{ Args: { "p_ruta": string }; Returns: string | null
                            },
 "mi_inicio":
 { Args: { "p_desde": string }; Returns: Json

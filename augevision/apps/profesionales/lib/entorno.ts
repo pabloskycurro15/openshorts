@@ -9,6 +9,8 @@ function exigir(nombre: string): string {
 export const entorno = {
   get url() { return exigir("SUPABASE_URL").replace(/\/$/, ""); },
   get clave() { return exigir("SUPABASE_PUBLISHABLE_KEY"); },
+  /** Origen de los vídeos cuando están en Cloudflare R2; vacío si siguen en Supabase. */
+  get videos() { return process.env.ORIGEN_VIDEOS?.replace(/\/$/, "") ?? ""; },
 };
 const segura = process.env.NODE_ENV === "production" && !process.env.URL_PUBLICA?.startsWith("http://localhost");
 export const OPCIONES_COOKIE: CookieOptionsWithName = {

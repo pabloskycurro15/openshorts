@@ -21,9 +21,10 @@ function Video({ ruta, solo }: { ruta: string; solo: boolean }) {
     setFallo(false);
     if (CON_EJEMPLOS && ruta.startsWith("/ejemplos/")) { await jugador.replaceAsync({ uri: ruta }).catch(() => setFallo(true)); return; }
     // El enlace caduca a los 30 minutos y solo se firma si el ejercicio sigue en el plan.
-    const { data } = await supabase.storage.from("videos").createSignedUrl(ruta, 1800);
-    if (!data) { setFallo(true); return; }
-    try { await jugador.replaceAsync({ uri: data.signedUrl, useCaching: false }); } catch { setFallo(true); }
+    // El servidor responde con un enlace si el vídeo está en Cloudflare; si no, sigue en Supabase.
+    const uri = (await supabase.rpc("enlace_video", { p_ruta: ruta })).data ?? (await supabase.storage.from("videos").createSignedUrl(ruta, 1800)).data?.signedUrl;
+    if (!uri) { setFallo(true); return; }
+    try { await jugador.replaceAsync({ uri, useCaching: false }); } catch { setFallo(true); }
   }, [ruta, jugador]);
   // eslint-disable-next-line react-hooks/set-state-in-effect
   useEffect(() => { void cargar(); }, [cargar]);

@@ -31,6 +31,7 @@ Las pruebas son del propio equipo de desarrollo y en local; **no sustituyen a la
 | Inyección | Consultas parametrizadas, `search_path` fijo en funciones privilegiadas | `aislamiento.test.mjs` |
 | XSS y CSRF | CSP con nonce y sin `unsafe-inline`; Server Actions con comprobación de origen | `e2e-profesionales` (CSP). CSRF: sin prueba propia |
 | Archivos | Bucket privado, enlaces firmados, firma binaria comprobada en servidor, límite de tamaño | `plan-y-videos.test.mjs` |
+| Vídeos en Cloudflare (apagado) | Enlaces de un archivo y una operación, claves cifradas en Vault, sin segunda subida | `r2.test.mjs` |
 | Avisos push | Texto genérico, sin datos clínicos ni nombres de ejercicio | `plan-y-videos.test.mjs` |
 | Copias | Copia cifrada, restauración y comparación completa | `prueba-restauracion.sh` |
 
