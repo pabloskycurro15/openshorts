@@ -1,29 +1,30 @@
 import type { Session } from "@supabase/supabase-js";
-import { createContext, use, useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
+import { createContext, use, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { AppState } from "react-native";
-import { dias, esPremio, fechaClinica, mascota, proximosAvisos, situacionHoy, sumarDias, type Plan, type Pauta } from "@augevision/core";
+import { dias, esPremio, fechaClinica, mascota, proximosAvisos, situacionHoy, sumarDias, type Database, type Plan, type Pauta } from "@augevision/core";
 import { almacen, descartarSesionHeredada } from "./almacen";
+import { conCalma } from "./calma";
 import { conEjemplo, olvidarEjemplo } from "./ejemplo";
 import { olvidarMovil, programarRecordatorios, registrarMovil } from "./avisos";
 import { CLAVE_SESION, supabase } from "./supabase";
 
+type Tabla<T extends keyof Database["public"]["Tables"]> = Database["public"]["Tables"][T]["Row"];
+/** Lo que devuelve `mi_inicio`: una sola petición con todo lo que se ve al abrir. */
+type Inicio = {
+  pacientes: Tabla<"pacientes">[]; tratamientos: (Plan & { paciente_id: string; titulo: string; indicaciones: string })[]; ejercicios: Tabla<"ejercicios">[];
+  videos: { id: string; ruta: string; duracion_s: number }[]; realizaciones: Record<string, [fecha: string, completado_en: string][]>;
+  cuestionarios: Pick<Tabla<"cuestionarios">, "id" | "paciente_id" | "contenido_id" | "titulo" | "marcados" | "total" | "origen" | "creado_en">[]; citas: Tabla<"solicitudes_cita">[];
+};
 /** Todas las fichas de la cuenta, cada una con lo suyo. Quién puede ver qué lo decide la base de datos. */
-async function cargar(usuario: string) {
-  const hoy = fechaClinica();
-  const [p, t, e, q, c] = await Promise.all([
-    supabase.from("pacientes").select("*").eq("usuario_id", usuario).order("creado_en").order("id"),
-    supabase.from("tratamientos").select("id, paciente_id, titulo, indicaciones, estado, fecha_inicio, fecha_fin, pausas").order("fecha_inicio", { ascending: false }),
-    // El historial cuelga de cada ejercicio: así el límite de filas del servidor es por ejercicio y no se reparte entre hermanos.
-    supabase.from("ejercicios").select("*, videos(ruta, duracion_s), realizaciones(id, ejercicio_id, fecha, completado_en)").gte("realizaciones.fecha", sumarDias(hoy, -62)).order("orden"),
-    supabase.from("cuestionarios").select("id, paciente_id, contenido_id, titulo, marcados, total, origen, creado_en").order("creado_en", { ascending: false }).limit(200),
-    supabase.from("solicitudes_cita").select("*").eq("estado", "confirmada").order("cita_en", { ascending: false }).limit(40),
-  ]);
-  if (p.error || t.error || e.error || q.error || c.error) throw new Error("red");
-  const planes = t.data as unknown as (Plan & { paciente_id: string; titulo: string; indicaciones: string })[];
-  return p.data.map((paciente) => {
-    const de = <X extends { paciente_id: string }>(l: X[]) => l.filter((x) => x.paciente_id === paciente.id), suyos = de(e.data);
-    return { hoy, paciente, planes: de(planes), ejercicios: suyos as (Pauta & (typeof suyos)[number])[],
-      hechas: suyos.flatMap((x) => x.realizaciones).sort((x, y) => Date.parse(y.completado_en) - Date.parse(x.completado_en)), cuestionarios: de(q.data), citas: de(c.data) };
+async function cargar() {
+  const hoy = fechaClinica(), { data, error } = await conCalma(() => supabase.rpc("mi_inicio", { p_desde: sumarDias(hoy, -62) }, { get: true }).retry(false), 1);
+  if (error) throw new Error("red");
+  const x = data as unknown as Inicio, video = new Map(x.videos.map(({ id, ...v }) => [id, v]));
+  return x.pacientes.map((paciente) => {
+    const de = <X extends { paciente_id: string }>(l: X[]) => l.filter((y) => y.paciente_id === paciente.id);
+    const ejercicios = de(x.ejercicios).map((e) => ({ ...e, videos: video.get(e.video_id ?? "") ?? null })) as (Pauta & Tabla<"ejercicios"> & { videos: Omit<Inicio["videos"][number], "id"> | null })[];
+    const hechas = ejercicios.flatMap((e) => (x.realizaciones[e.id] ?? []).map(([fecha, completado_en], i) => ({ id: `${e.id}-${i}`, ejercicio_id: e.id, fecha, completado_en })));
+    return { hoy, paciente, planes: de(x.tratamientos), ejercicios, hechas: hechas.sort((y, z) => Date.parse(z.completado_en) - Date.parse(y.completado_en)), cuestionarios: de(x.cuestionarios), citas: de(x.citas) };
   });
 }
 export type Datos = Awaited<ReturnType<typeof cargar>>[number];
@@ -33,6 +34,8 @@ type Valor = {
   datos: Datos | null;
   personas: Datos["paciente"][]; elegir: (paciente: string) => void;
 };
+/** Al volver a la app no se pide otra vez lo que se acaba de cargar. */
+const RECIENTE = 60_000;
 const Contexto = createContext<Valor | null>(null), NADIE: Datos["paciente"][] = [], PERSONA = "persona";
 export const useSesion = () => use(Contexto)!;
 
@@ -41,7 +44,7 @@ export function Sesion({ children }: { children: ReactNode }) {
   const [lista, setLista] = useState(false);
   const [de, setDe] = useState<{ usuario: string; todas: Datos[] } | null>(null);
   const [elegida, setElegida] = useState<string | null>(null);
-  const [fallo, setFallo] = useState(false);
+  const [fallo, setFallo] = useState(false), cargado = useRef({ en: 0, hoy: "" });
   const usuario = sesion?.user.id, todas = de && de.usuario === usuario ? de.todas : null, datos = todas?.find((d) => d.paciente.id === elegida) ?? todas?.[0] ?? null;
 
   useEffect(() => {
@@ -57,14 +60,14 @@ export function Sesion({ children }: { children: ReactNode }) {
   const recargar = useCallback(async () => {
     if (!usuario) return;
     try {
-      const fichas = await cargar(usuario);
+      const fichas = await cargar();
       if (!fichas.length) {
         // Sin ficha visible: la sesión se ha revocado o es una cuenta del equipo.
         const { data } = await supabase.rpc("pertenezco_al_equipo");
         if (data !== null) await supabase.auth.signOut({ scope: "local" });
         return;
       }
-      setDe({ usuario, todas: fichas.map(conEjemplo) }); setFallo(false);
+      cargado.current = { en: Date.now(), hoy: fichas[0]!.hoy }; setDe({ usuario, todas: fichas.map(conEjemplo) }); setFallo(false);
     } catch { setFallo(true); }
   }, [usuario]);
 
@@ -72,7 +75,7 @@ export function Sesion({ children }: { children: ReactNode }) {
     if (!usuario) return;
     // eslint-disable-next-line react-hooks/set-state-in-effect
     void recargar(); void registrarMovil().catch(() => {});
-    const s = AppState.addEventListener("change", (e) => { if (e === "active") void recargar(); });
+    const s = AppState.addEventListener("change", (e) => { if (e === "active" && (Date.now() - cargado.current.en > RECIENTE || cargado.current.hoy !== fechaClinica())) void recargar(); });
     return () => s.remove();
   }, [usuario, recargar]);
 

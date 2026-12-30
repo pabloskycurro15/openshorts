@@ -3,7 +3,7 @@ import { randomUUID } from "node:crypto";
 import { beforeAll, expect, test } from "vitest";
 import { LISTA_PREMIOS } from "../../packages/core/src/premios.ts";
 import { fechaClinica, sumarDias } from "../../packages/core/src/calendario.ts";
-import { bd, cliente, nuevoPaciente, nuevoPersonal, sql, tratamiento } from "../../scripts/lib/local.mjs";
+import { bd, cliente, estado, nuevoPaciente, nuevoPersonal, sql, tratamiento } from "../../scripts/lib/local.mjs";
 
 const anadir = async (q, nombre, x = {}) => q.c.rpc("anadir_persona", { p_nombre: nombre, p_apellidos: "Ficticia", p_version: "demo-1", ...x });
 const hija = async (q, nombre) => { const r = await anadir(q, nombre); if (r.error) throw r.error; return r.data; };
@@ -120,4 +120,34 @@ test("la hora del recordatorio es de cada persona y solo admite horas", async ()
   for (const malo of ["25:00", "tarde", "18:30:15"]) expect((await poner(malo)).error, malo).not.toBeNull();
   expect((await ana.c.from("pacientes").select("recordatorio").order("creado_en")).data).toEqual([{ recordatorio: null }, { recordatorio: "18:30:00" }]);
   expect((await poner(null)).error).toBeNull();
+});
+
+const inicio = async (q, p_desde = sumarDias(fechaClinica(), -62)) => { const { data, error } = await q.c.rpc("mi_inicio", { p_desde }, { get: true }); if (error) throw error; return data; };
+const VACIO = { pacientes: [], tratamientos: [], ejercicios: [], videos: [], realizaciones: {}, cuestionarios: [], citas: [] };
+test("el inicio en una petición trae lo mismo que las consultas sueltas, sin borradores", async () => {
+  const x = await nuevoPaciente({ nombre: "Eva" }), hijo = await hija(x, "Nil"), e = await conPlan(x.ficha.id); await conPlan(hijo); await completar(x.ficha.id, e, 3);
+  expect((await pro.c.rpc("guardar_tratamiento", { p: { ...tratamiento(hijo), titulo: "Borrador", asignar: false } })).error).toBeNull();
+  const d = await inicio(x), suelto = async (tabla, campos, orden) => (await x.c.from(tabla).select(campos).order(orden)).data;
+  expect(d.pacientes).toEqual(await suelto("pacientes", "*", "creado_en"));
+  expect(d.pacientes.map((p) => p.nombre)).toEqual(["Eva", "Nil"]);
+  const por = (l) => [...l].sort((a, b) => a.id.localeCompare(b.id));
+  expect(por(d.ejercicios)).toEqual(por(await suelto("ejercicios", "*", "id")));
+  expect(por(d.tratamientos)).toEqual(por(await suelto("tratamientos", "id, paciente_id, titulo, indicaciones, estado, fecha_inicio, fecha_fin, pausas", "id")));
+  expect(d.tratamientos).toHaveLength(2); expect(d.tratamientos.some((t) => t.titulo === "Borrador")).toBe(false);
+  expect(d.realizaciones[e]).toHaveLength(3);
+  expect(d.realizaciones[e].map((r) => r.join()).sort()).toEqual((await suelto("realizaciones", "fecha, completado_en", "fecha")).map((r) => `${r.fecha},${r.completado_en}`).sort());
+  expect((await inicio(x, sumarDias(fechaClinica(), -1))).realizaciones[e]).toHaveLength(1);
+});
+test("el inicio es de cada cuenta: ni otra familia, ni el equipo, ni sin sesión, ni tras cerrarla", async () => {
+  const deBruno = await inicio(bruno), texto = JSON.stringify(deBruno);
+  expect(deBruno.pacientes[0].id).toBe(bruno.ficha.id); expect(deBruno.pacientes.every((p) => p.usuario_id === bruno.uid)).toBe(true);
+  for (const ajeno of [ana.ficha.id, leo, ejAna, ejLeo]) expect(texto).not.toContain(ajeno);
+  // El equipo ve pacientes en su app, pero aquí solo sale lo que cuelga de la propia cuenta.
+  expect(await inicio(pro)).toEqual(VACIO); expect(await inicio(admin)).toEqual(VACIO);
+  expect((await cliente().rpc("mi_inicio", { p_desde: "2026-01-01" }, { get: true })).error?.code).toBe("42501");
+  // La firma sigue siendo buena, pero la sesión ya no existe: PostgREST la recuerda y la base la rechaza.
+  const x = await nuevoPaciente(), { access_token } = (await x.c.auth.getSession()).data.session; expect((await inicio(x)).pacientes).toHaveLength(1);
+  await sql("delete from auth.sessions where user_id = $1", [x.uid]);
+  const r = await fetch(`${estado.API_URL}/rest/v1/rpc/mi_inicio?p_desde=2026-01-01`, { headers: { apikey: estado.PUBLISHABLE_KEY, authorization: `Bearer ${access_token}` } });
+  expect([r.status, await r.json()]).toEqual([200, VACIO]);
 });

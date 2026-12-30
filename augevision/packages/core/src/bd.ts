@@ -482,6 +482,9 @@ isOneToOne: false
               "caduca_en": string,"correo": string,"creada_en": string,"id": string,"rol": Database["public"]['Enums']["rol_personal"]
             }[]
                            },
+"mi_inicio":
+{ Args: { "p_desde": string }; Returns: Json
+                           },
 "mi_perfil_personal":
 { Args: Record<PropertyKey, never>; Returns: {
               "apellidos": string,"correo": string,"id": string,"nombre": string,"rol": Database["public"]['Enums']["rol_personal"]

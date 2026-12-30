@@ -3,8 +3,8 @@
 Este documento no declara el sistema seguro. Recoge controles, la prueba de cada uno y los huecos.
 Las pruebas son del propio equipo de desarrollo y en local; **no sustituyen a la auditoría independiente**.
 
-Última ejecución completa (29-12-2026, base de datos recreada desde cero): 82 pruebas de seguridad, 19 recorridos de la PWA,
-21 de la app en su versión web y la prueba de restauración, sin fallos. La app también compila para iOS y Android, pero no se ha ejecutado en ellos.
+Última ejecución completa (30-12-2026, base de datos recreada desde cero): 84 pruebas de seguridad, 19 recorridos de la PWA,
+22 de la app en su versión web y la prueba de restauración, sin fallos. La app también compila para iOS y Android, pero no se ha ejecutado en ellos.
 
 ## Cómo se protege un dato clínico
 
@@ -47,15 +47,25 @@ Las pruebas son del propio equipo de desarrollo y en local; **no sustituyen a la
 
 ## Carga
 
-Medida en local el 29-12-2026, con 10.000 pacientes ficticios (1.000 cuentas con dos personas), 1,68 millones de ejercicios registrados y la base limitada a 2 CPU y 1 GB:
+Medida en local el 30-12-2026, con 10.000 pacientes ficticios (1.000 cuentas con dos personas) y 1,68 millones de ejercicios registrados. La base y PostgREST comparten 2 CPU, como en el servidor de Supabase, y la base tiene 1 GB. Cada persona abre su inicio y una de cada cuatro marca un ejercicio.
 
-- 500 personas a la vez, abriendo su inicio (5 consultas) cada 10 s y marcando ejercicios: 267 peticiones por segundo, sin fallos, con el 95 % de las pantallas en 24 ms.
-- Con la base recién arrancada y todos entrando a la vez, el 95 % sube a 2,2 s durante el primer medio minuto.
-- 1.500 a la vez (medido el 28-12-2026, antes de admitir varias personas por cuenta): sin fallos, pero el 95 % sube a 2,4 s. Es el momento de ampliar la base.
+| Personas a la vez | Antes (5 consultas) | Ahora (`mi_inicio`) |
+|---|---|---|
+| 500, una pantalla cada 10 s | 95 % en 250 ms | 95 % en 16 ms |
+| 1.000, una pantalla cada 10 s | la mitad espera más de 13 s | sin medir |
+| 2.500, una pantalla cada 10 s | no termina | 95 % en 8 ms, sin fallos |
+| 5.000, una pantalla cada 10 s | sin medir | 95 % en 68 ms, sin fallos |
+
+- 2.500 abren la app en 45 s, renovando la sesión: 95 % en 92 ms, sin fallos.
+- 2.500 entran en 5 s: 95 % en 1,5 s. Si PostgREST acaba de arrancar y no recuerda ninguna sesión, 16 s, sin fallos.
+- El límite era comprobar la firma ES256 de cada sesión: PostgREST recordaba 1.000 y con más gente las repetía. La migración 12 lo sube a 10.000. Una sesión caducada o cerrada se sigue rechazando aunque esté recordada (comprobado).
+- La migración 12 pasa a plpgsql las funciones de permisos, con las mismas condiciones, para que PostgreSQL no las planifique en cada llamada: la pantalla baja de 5 a 1,3 ms.
+- La app no vuelve a pedir lo cargado hace menos de un minuto y, si el servidor está lleno, reintenta tres veces con esperas distintas en cada móvil.
+- Las 5.000 personas se reparten entre 2.500 cuentas distintas. La pasarela local no admite tantas conexiones: la prueba va directa a PostgREST.
 - Panel de administración: 0,8 s; listado de pacientes, 0,5 s; tratamientos, 1,5 s. Antes de la migración 8 fallaban con este volumen.
 - El historial ocupa unos 230 bytes por ejercicio registrado: unos 2,4 GB al año si 10.000 pacientes hacen 4 al día al 70 %.
 
-No incluye internet, vídeo, inicios de sesión simultáneos ni el servidor de producción: hay que repetirla allí.
+No incluye internet, vídeo, la pasarela de Supabase, inicios de sesión con contraseña simultáneos ni el servidor de producción: hay que repetirla allí.
 
 ## Huecos conocidos
 
