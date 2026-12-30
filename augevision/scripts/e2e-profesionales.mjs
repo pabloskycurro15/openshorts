@@ -63,12 +63,15 @@ try {
     await p.getByRole("button", { name: "Atender a Begoña" }).click(); await p.getByRole("link", { name: "Nuevo tratamiento" }).waitFor();
   });
   await paso("crea y asigna un tratamiento; los errores se señalan", async () => {
+    await sql("update videos set descripcion = E'Necesitas: una pelota.\\n1. Síguela con los ojos.\\n2. No muevas la cabeza.' where titulo = 'Seguimiento circular'");
     await p.getByRole("link", { name: "Nuevo tratamiento" }).click(); await p.waitForURL("**/tratamientos/nuevo**");
     await p.getByRole("button", { name: "Asignar tratamiento" }).click(); await p.getByText("Añade al menos un ejercicio").waitFor();
     await p.getByLabel("Título").first().fill("Convergencia, fase 1"); await p.getByLabel("Indicaciones para el paciente").fill("Con buena luz.");
     await p.getByRole("button", { name: "Añadir ejercicio" }).click();
     await p.getByLabel("Vídeo").selectOption({ label: "Acercamiento de lápiz" }); await p.getByLabel("Domingo").uncheck({ force: true });
     await p.getByRole("button", { name: "Añadir ejercicio" }).click(); await p.getByLabel("Vídeo").nth(1).selectOption({ label: "Seguimiento circular" });
+    assert.equal(await p.getByLabel("Descripción").nth(1).inputValue(), "Necesitas: una pelota."); assert.equal(await p.getByLabel("Instrucciones").nth(1).inputValue(), "Síguela con los ojos.\nNo muevas la cabeza.");
+    const antes = p.viewportSize(); for (const w of [1180, 1100, 390]) { await p.setViewportSize({ width: w, height: 820 }); await sinDesbordar(`editor ${w}`); } await p.setViewportSize(antes);
     await foto("pro-editor"); await p.getByRole("button", { name: "Asignar tratamiento" }).click();
     await p.waitForURL("**/pacientes/**"); await p.getByRole("link", { name: "Convergencia, fase 1" }).waitFor();
     assert.equal((await sql("select count(*)::int n from privado.avisos where enviado_en is null and tipo = 'tratamiento_nuevo'"))[0].n >= 1, true);

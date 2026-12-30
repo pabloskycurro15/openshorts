@@ -36,7 +36,9 @@ export function Editor({ paciente, videos, hoy, inicial, estado }: { paciente: {
   const mover = (i: number, d: number) => { setEjs((a) => { const b = [...a]; [b[i], b[i + d]] = [b[i + d]!, b[i]!]; return b; }); setR({}); setSucio(true); };
   const elegirVideo = (i: number, id: string) => {
     const v = videos.find((x) => x.id === id), e = ejs[i]!;
-    cambiar(i, { video_id: v?.id ?? null, ...(v && !e.titulo && { titulo: v.titulo }), ...(v && !e.descripcion && { descripcion: v.descripcion }), ...(v?.duracion_s && !e.titulo && { duracion_min: Math.max(1, Math.ceil(v.duracion_s / 60)) }) });
+    // La primera línea del vídeo es la descripción; las siguientes, los pasos.
+    const [descripcion = "", ...pasos] = (v?.descripcion ?? "").split("\n").map((x) => x.replace(/^\d+[.)]\s+/, "").trim()).filter(Boolean);
+    cambiar(i, { video_id: v?.id ?? null, ...(v && !e.titulo && { titulo: v.titulo }), ...(v && !e.descripcion && { descripcion }), ...(pasos.length && !e.instrucciones && { instrucciones: pasos.join("\n") }), ...(v?.duracion_s && !e.titulo && { duracion_min: Math.max(1, Math.ceil(v.duracion_s / 60)) }) });
   };
   const guardar = (asignar: boolean) => iniciar(async () => {
     const res = await guardarTratamiento({ ...t, asignar, ejercicios: ejs });
