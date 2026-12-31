@@ -3,8 +3,8 @@
 Este documento no declara el sistema seguro. Recoge controles, la prueba de cada uno y los huecos.
 Las pruebas son del propio equipo de desarrollo y en local; **no sustituyen a la auditoría independiente**.
 
-Última ejecución completa (30-12-2026, base de datos recreada desde cero): 84 pruebas de seguridad, 19 recorridos de la PWA,
-22 de la app en su versión web y la prueba de restauración, sin fallos. La app también compila para iOS y Android, pero no se ha ejecutado en ellos.
+Última ejecución completa (31-12-2026, en local): 110 pruebas de seguridad, 8 de R2, 4 del captcha, 19 recorridos de la PWA,
+23 de la app en su versión web y la prueba de restauración, sin fallos. La app también compila para iOS y Android, pero no se ha ejecutado en ellos.
 
 ## Cómo se protege un dato clínico
 
@@ -28,6 +28,11 @@ Las pruebas son del propio equipo de desarrollo y en local; **no sustituyen a la
 | Enumeración | Registro, acceso y bloqueo devuelven la misma respuesta exista o no la cuenta (el tiempo de respuesta sí difiere: ver huecos) | `cuentas.test.mjs` |
 | Sesiones | Revocación inmediata, 12 h máximo, cierre por inactividad, cookies `HttpOnly` y `SameSite=Lax` | `cuentas.test.mjs`, `e2e-profesionales` |
 | Altas de equipo | Invitación de un solo uso, con caducidad, atada al correo | `cuentas.test.mjs` |
+| Ataque general | Las listas de tablas y funciones se sacan de la base de datos y se prueban todas con identificadores ajenos: sin cuenta, paciente curioso, cuenta sin ficha, equipo sin segundo factor y profesional que no atiende. Después se comprueba que la víctima no ha cambiado | `ataques.test.mjs` |
+| Ascensos y sesión | Ni por la tabla, ni por la función, ni con un cómplice, ni con los datos de la cuenta; pase manipulado, sin firma o firmado con otra clave; cuenta suspendida o borrada con la sesión abierta | `ataques.test.mjs` |
+| Autoría | Quién firma un tratamiento o una observación, y las fechas de las que sale el cumplimiento, los pone el servidor | `ataques.test.mjs` |
+| Abusos | 120 escrituras por minuto y cuenta (429), 5 peticiones de cita y 5 de privacidad al día por persona, 10 móviles por cuenta; sin consentimiento no se crea la cuenta | `ataques.test.mjs` |
+| Web de pacientes | Solo puede hablar con su propio Supabase; aislada de otras ventanas; no entrega archivos internos | `web.test.mjs` |
 | Inyección | Consultas parametrizadas, `search_path` fijo en funciones privilegiadas | `aislamiento.test.mjs` |
 | XSS y CSRF | CSP con nonce y sin `unsafe-inline`; Server Actions con comprobación de origen | `e2e-profesionales` (CSP). CSRF: sin prueba propia |
 | Archivos | Bucket privado, enlaces firmados, firma binaria comprobada en servidor, límite de tamaño | `plan-y-videos.test.mjs` |
@@ -69,6 +74,8 @@ Medida en local el 30-12-2026, con 10.000 pacientes ficticios (1.000 cuentas con
 - Panel de administración: 0,8 s; listado de pacientes, 0,5 s; tratamientos, 1,5 s. Antes de la migración 8 fallaban con este volumen.
 - El historial ocupa unos 230 bytes por ejercicio registrado: unos 2,4 GB al año si 10.000 pacientes hacen 4 al día al 70 %.
 
+- El tope de escrituras (migración 14) no se nota: abrir la app con 50 peticiones a la vez da unas 1.000 por segundo con él y sin él (diferencias del 5 al 10 % en los dos sentidos entre tandas).
+
 No incluye internet, vídeo, la pasarela de Supabase ni el servidor de producción: hay que repetirla allí.
 
 ## Huecos conocidos
@@ -78,12 +85,15 @@ No incluye internet, vídeo, la pasarela de Supabase ni el servidor de producci�
 - **Averiguar qué correos tienen cuenta midiendo tiempos**: Supabase Auth tarda más en rechazar una contraseña si la cuenta existe (62 ms frente a 2 ms en local). El comportamiento es del proveedor. Ser paciente de la clínica ya es un dato sensible, así que conviene encender el captcha (`captcha.md`) y poner límites por IP antes de abrir, y que la auditoría lo valore.
 - **Bloqueo como molestia**: alguien que conozca un correo puede bloquear esa cuenta 15 minutos a propósito.
 - **Enlaces de vídeo**: quien tenga un enlace firmado puede verlo hasta que caduque (30 min en la app). Tampoco se impide grabar la pantalla.
+- **El tope de peticiones no cuenta las lecturas** ni las llamadas que acaban en error: en ellas la base de datos no puede apuntar nada. Un ataque desde muchas conexiones depende de la protección de Supabase y del alojamiento.
+- **Correo sin confirmar**: si se desactiva la confirmación en Supabase Auth, cualquiera puede abrir una cuenta con el correo y el nombre de otra persona. No ve datos de nadie, pero la clínica podría asignarle por error el tratamiento de esa persona: antes de asignar, comprobar el número de ficha (AV-…) con el paciente delante.
+- **Cualquier profesional puede ponerse a atender a cualquier paciente**: es lo buscado en un equipo pequeño y queda en la auditoría.
 - **Límites de peticiones por IP** en la PWA: dependen del alojamiento (WAF); no están en el código.
 - **Representación sin comprobar**: quien añade a otra persona declara que la representa y nada lo verifica. No da acceso a fichas que ya existan: siempre crea una nueva.
 - **Móvil compartido**: todas las personas de una cuenta se ven con la misma sesión. Es lo buscado para una familia, pero no hay un acceso aparte para el menor.
 - **Recordatorio diario**: lo programa el propio móvil para los 30 días siguientes, así que se agota si no se abre la app en un mes, y Android puede retrasarlo unos minutos. En la versión web no suena. **Sin probar en dispositivo real.**
 - **Auditoría**: un administrador de la base de datos podría alterarla. Conviene exportarla a un destino externo.
-- **Dependencias**: `npm audit` da 7 avisos (2 altos, 0 críticos; 28-12-2026). Proceden de `react-native-svg` (`css-select`, `domutils`) y de la herramienta de compilación de Expo (`minimatch`). Los altos son de denegación de servicio al procesar CSS o documentos ajenos, y la app solo dibuja trazos propios. No hay corrección sin bajar de versión: revisar cada semana.
+- **Dependencias**: `npm audit` da 7 avisos (2 altos, 0 críticos; 31-12-2026). Proceden de `react-native-svg` (`css-select`, `domutils`) y de la herramienta de compilación de Expo (`minimatch`). Los altos son de denegación de servicio al procesar CSS o documentos ajenos, y la app solo dibuja trazos propios. No hay corrección sin bajar de versión: revisar cada semana.
 
 ## Qué no se ha hecho
 

@@ -1,12 +1,16 @@
 // Sirve la versión web ya compilada (dist) con las mismas cabeceras y rutas que vercel.json.
-import { createReadStream, readFileSync, statSync } from "node:fs";
+import { createReadStream, readdirSync, readFileSync, statSync } from "node:fs";
 import { createServer } from "node:http";
 import { extname, join, normalize, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const raiz = fileURLToPath(new URL("dist", import.meta.url));
 const { headers } = JSON.parse(readFileSync(new URL("vercel.json", import.meta.url), "utf8"));
-const CABECERAS = Object.fromEntries(headers[0].headers.map((h) => [h.key, h.value]));
+// La app solo puede hablar con su propio Supabase: su dirección se saca de lo compilado y sustituye al comodín de vercel.json.
+const codigo = readdirSync(raiz, { recursive: true }).filter((f) => f.endsWith(".js")).map((f) => readFileSync(join(raiz, f), "utf8")).join("\n");
+const propio = [...new Set(codigo.match(/https:\/\/[a-z0-9]{20}\.supabase\.co\b/g))].join(" ");
+if (!propio) throw new Error("La versión compilada no lleva la dirección de Supabase: revisa las variables al compilar");
+const CABECERAS = Object.fromEntries(headers[0].headers.map((h) => [h.key, h.value.replaceAll("https://*.supabase.co", propio)]));
 const TIPOS = { ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8", ".json": "application/json",
   ".png": "image/png", ".jpg": "image/jpeg", ".webp": "image/webp", ".svg": "image/svg+xml", ".ico": "image/x-icon", ".ttf": "font/ttf", ".woff2": "font/woff2", ".mp4": "video/mp4" };
 const archivo = (ruta) => {

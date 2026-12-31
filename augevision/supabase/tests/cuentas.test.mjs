@@ -27,9 +27,10 @@ test("el número sigue el orden de registro, sin repetirse en altas simultáneas
 });
 
 test("se rechazan contraseñas débiles", async () => {
+  const options = { data: { titular: "adulto", version_privacidad: "demo-1" } };
   for (const password of ["corta12", "solamenteletras", "123456789012"])
-    expect((await cliente().auth.signUp({ email: correoNuevo(), password })).error, password).not.toBeNull();
-  expect((await cliente().auth.signUp({ email: correoNuevo(), password: "ocho1234" })).error).toBeNull();
+    expect((await cliente().auth.signUp({ email: correoNuevo(), password, options })).error?.code, password).toBe("weak_password");
+  expect((await cliente().auth.signUp({ email: correoNuevo(), password: "ocho1234", options })).error).toBeNull();
 });
 
 test("el registro no revela si un correo ya tiene cuenta", async () => {

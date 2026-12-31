@@ -11,7 +11,7 @@ export const servir = () => new Promise((ok) => {
   const s = createServer(async (q, r) => {
     const f = join(raiz, normalize(decodeURIComponent(new URL(q.url, "http://x").pathname)));
     const [b, t] = extname(f) ? [await readFile(f).catch(() => null), TIPO[extname(f)]] : [await readFile(join(raiz, "index.html")), TIPO[".html"]];
-    r.writeHead(b ? 200 : 404, { "content-type": t ?? "application/octet-stream", "content-security-policy": CSP }).end(b ?? "");
+    r.writeHead(b ? 200 : 404, { "content-type": t ?? "application/octet-stream", "content-security-policy": CSP, "cross-origin-opener-policy": "same-origin" }).end(b ?? "");
   }).listen(puerto, "127.0.0.1", () => ok(s));
 });
 if (process.argv[1] === new URL(import.meta.url).pathname) { await servir(); console.log(`http://localhost:${puerto}`); }
