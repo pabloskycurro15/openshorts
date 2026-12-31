@@ -4,7 +4,7 @@ Este documento no declara el sistema seguro. Recoge controles, la prueba de cada
 Las pruebas son del propio equipo de desarrollo y en local; **no sustituyen a la auditoría independiente**.
 
 Última ejecución completa (31-12-2026, en local): 110 pruebas de seguridad, 8 de R2, 4 del captcha, 19 recorridos de la PWA,
-23 de la app en su versión web y la prueba de restauración, sin fallos. La app también compila para iOS y Android, pero no se ha ejecutado en ellos.
+23 de la app en su versión web y la prueba de restauración, sin fallos. La migración 14 y la web se comprobaron además en el servidor publicado: tope real (120 de 150 escrituras), alta sin consentimiento rechazada y datos idénticos antes y después. La app también compila para iOS y Android, pero no se ha ejecutado en ellos.
 
 ## Cómo se protege un dato clínico
 
