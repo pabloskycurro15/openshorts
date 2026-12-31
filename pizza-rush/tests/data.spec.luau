@@ -94,9 +94,13 @@ T.test("autoguardado sin salir", function()
 end)
 
 T.test("datos dañados o antiguos se reparan", function()
-	local p = Profile.reconcile({ coins = -5, xp = 0 / 0, bikes = { inventada = {}, scooter_classic = { paint = "???" } }, selectedBike = "inventada", character = { gender = "chica", hair = "nada" }, stats = { deliveries = "x" }, settings = 4, owned = "roto" })
-	T.eq(p.coins, 0) T.eq(p.xp, 0) T.eq(p.selectedBike, "scooter_classic") T.eq(p.bikes.inventada, nil)
+	local p = Profile.reconcile({ coins = -5, bikes = { inventada = {}, scooter_classic = { paint = "???" } }, selectedBike = "inventada", character = { gender = "chica", hair = "nada" }, stats = { deliveries = "x" }, settings = 4, owned = "roto" })
+	T.eq(p.coins, 0) T.eq(p.selectedBike, "scooter_classic") T.eq(p.bikes.inventada, nil)
 	T.eq(p.character.gender, "chica") T.eq(p.stats.deliveries, 0) T.eq(type(p.owned), "table") T.eq(p.settings.quality, "auto")
+	-- Casas, chef y trastero imposibles
+	p = Profile.reconcile({ coins = 0 / 0, home = "castillo", chef = "nadie", furniture = { sofa2 = -3, nada = 5 }, homes = { estudio = { floors = 99, items = { { i = "nada", p = 1, x = 0, z = 0, r = 0, c = 1 }, 7 } }, castillo = {} } })
+	T.eq(p.coins, 0) T.eq(p.home, "estudio") T.eq(p.chef, "paco") T.eq(p.furniture.nada, nil) T.eq(p.homes.castillo, nil)
+	T.ok(p.homes.estudio.floors <= 1, "más plantas de las posibles") T.eq(#p.homes.estudio.items, 0)
 end)
 
 T.test("sin errores en ningún hilo", function() T.eq(#emu.errors, 0, emu.errors[1]) end)

@@ -44,12 +44,12 @@ function Bot.new(emu, client)
 	function bot.drive(goal, radius, limit, accept)
 		local to = RN.nearest(net, goal, 300, accept)
 		local start = emu.now
-		local at, route, lastPos, still = 1, nil, nil, 0
+		local at, route, lastPos, still, arrived = 1, nil, nil, 0, false
 		local function plan()
 			local p = Bikes.ride.chassis.Position
 			local blocks = { closed = Route.parseList(State.get("Closed")), jams = Route.parseList(State.get("Jams")) }
 			route = Route.find(net, RN.nearest(net, p, 400), to, blocks, Bikes.ride.chassis.CFrame.LookVector)
-			at = 1
+			at, arrived = 1, false
 		end
 		plan()
 		if not route then
@@ -72,6 +72,9 @@ function Bot.new(emu, client)
 			end
 			local target = route.points[at]
 			if at == #route.points and (target - p).Magnitude < 14 then
+				arrived = true
+			end
+			if arrived then -- desde el final de la calle, derecho a la meta sin volver atrás
 				target = goal
 			end
 			local d = target - p

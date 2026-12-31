@@ -184,12 +184,13 @@ function Poses.mechanic(t: number): Pose
 	return p
 end
 
--- Posado junto a la moto en el menú: apoyado, mira alrededor y se ajusta el casco
+-- Posado en el menú: recostado en la moto, piernas cruzadas, mira alrededor y se ajusta el casco
 function Poses.lean(t: number): Pose
 	local p = base(t)
-	p.Root = CFrame.new(0, -0.06, 0) * A(0, 0, 0.05)
-	p.LeftShoulder, p.LeftElbow = A(0.35, 0, -0.75), A(0.7, 0, 0)
-	p.RightHip, p.RightKnee = A(0.35, 0, 0.1), A(-0.55, 0, 0)
+	p.Root = CFrame.new(0, -0.3, 0) * A(0.24, 0, 0.03)
+	p.LeftShoulder, p.LeftElbow = A(-0.55, 0, -0.45), A(0.35, 0, 0)
+	p.LeftHip, p.LeftKnee = A(0.2, 0, 0.04), A(-0.08, 0, 0)
+	p.RightHip, p.RightKnee = A(0.34, 0, -0.3), A(-0.3, 0, 0)
 	p.RightShoulder, p.RightElbow = A(0.3, 0, 0.55), A(1.3, 0, -0.3)
 	p.Neck = A(sin(t * 0.9) * 0.05, sin(t * 0.55) * 0.55, 0)
 	local cycle = t % 9

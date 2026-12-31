@@ -24,6 +24,10 @@ Net.event("Order").OnClientEvent:Connect(function(order)
 	ClientState.order = order
 	ClientState.orderChanged:fire(order)
 end)
+Net.event("Shift").OnClientEvent:Connect(function(shift)
+	ClientState.shift = shift
+	ClientState.shiftChanged:fire(shift)
+end)
 Net.event("Toast").OnClientEvent:Connect(function(text: string, kind: string)
 	ClientState.toast:fire(text, kind)
 end)
@@ -38,7 +42,7 @@ end
 
 local S = script.Parent
 -- BikeVisuals va antes que RigAnimator: el piloto se coloca sobre la moto ya movida
-for _, name in { "SoundController", "QualityController", "InputController", "MeshController", "BikeController", "BikeVisuals", "RigAnimator", "CameraController", "SceneController", "NpcController", "TrafficController", "AmbienceController", "GPSController", "ActionController", "MobileControls" } do
+for _, name in { "SoundController", "QualityController", "InputController", "MeshController", "BikeController", "BikeVisuals", "RigAnimator", "CameraController", "SceneController", "NpcController", "TrafficController", "AmbienceController", "GPSController", "HomeController", "ActionController", "MobileControls" } do
 	Boot.step(name, function()
 		if name == "RigAnimator" then
 			RigAnimator.start()
@@ -51,14 +55,14 @@ Ui.sound = function(name)
 	require(S.SoundController).play(name)
 end
 
-for _, name in { "Minimap", "MainHUD", "ProgressUI", "PauseMenu", "GarageUI", "CharacterCreator", "MainMenu", "ResultsUI", "MapVotingUI" } do
+for _, name in { "Minimap", "MainHUD", "ProgressUI", "PauseMenu", "GarageUI", "StoreUI", "HomeUI", "CharacterCreator", "MainMenu", "ResultsUI", "MapVotingUI" } do
 	Boot.step(name, function()
 		(require :: any)(StarterGui:WaitForChild(name)).start()
 	end)
 end
 
 -- Qué pantalla toca según lo que diga el servidor
-local music = { menu = "music_menu", creator = "music_menu", garage = "music_garage", city = "music_city", loading = "" }
+local music = { menu = "music_menu", creator = "music_menu", garage = "music_garage", shop = "music_garage", home = "music_menu", city = "music_city", loading = "" }
 ClientState.screenChanged:connect(function(name)
 	if name ~= "loading" then
 		LoadingScreen.hide()
@@ -71,6 +75,8 @@ local function activity()
 	if a == "city" or a == "test" then
 		tested = a == "test"
 		ClientState.setScreen("city")
+	elseif a == "home" then
+		ClientState.setScreen("home")
 	elseif a == "menu" and ClientState.profile then
 		if not ClientState.profile.character then
 			ClientState.setScreen("creator")

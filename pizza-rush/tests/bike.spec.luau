@@ -213,6 +213,8 @@ T.test("todas las motos y todas las piezas se construyen, cuelgan del chasis y s
 				table.insert(out, `{d.Size}{d.Color}{d.CFrame}{tostring(d.Material)}{d:GetAttribute("Flame")}{d:GetAttribute("Rainbow")}`)
 			elseif d:IsA("TextLabel") then
 				table.insert(out, d.Text)
+			elseif d:IsA("Trail") then
+				table.insert(out, tostring(d.Color))
 			end
 		end
 		return table.concat(out)
@@ -276,5 +278,56 @@ T.test("a 10, 15 y 30 fotogramas por segundo no rebota ni se hunde (móviles len
 		end
 		T.ok(high - low < 0.5 and math.abs(pos.Y - Dyn.RIDE_HEIGHT) < 0.5, `{fps} fps: altura entre {low} y {high}`)
 		T.ok(vel.Magnitude > stats.topSpeed * 0.85 and vel.Magnitude < stats.topSpeed * 1.1, `{fps} fps: punta {vel.Magnitude}`)
+	end
+end)
+
+local IDLE = { throttle = 0.5, steer = 0, drift = false }
+T.test("el botón de salto despega, y en el aire da un giro completo y cae recta", function()
+	local s = sim(flat, V.new(0, 2.1, 0), 0).run(2, { throttle = 1, steer = 0, drift = false })
+	local peak = 0
+	local yaw = s.state.yaw
+	s.run(0.05, { throttle = 1, steer = 0, drift = false, jump = true })
+	s.run(0.35, IDLE, { watch = function(x) peak = math.max(peak, x.pos.Y) end })
+	T.ok(not s.state.grounded and peak > 9, `altura {peak}`)
+	s.run(0.05, { throttle = 0.5, steer = 0, drift = false, jump = true })
+	s.run(2.5, IDLE, { watch = function(x) peak = math.max(peak, x.pos.Y) end })
+	T.eq(#s.landings, 1, "aterrizajes")
+	T.ok(s.landings[1].spins >= 2, `medias vueltas {s.landings[1].spins}`)
+	T.ok(s.landings[1].airTime > 0.9 and s.landings[1].airTime < 2.6, `vuelo {s.landings[1].airTime}`)
+	T.near(math.cos(s.state.yaw - yaw), 1, 0.01, "rumbo tras el giro")
+	T.ok(s.rot.UpVector.Y > 0.98)
+end)
+T.test("mantener el salto pulsado no salta sin parar", function()
+	local s = sim(flat, V.new(0, 2.1, 0), 0)
+	s.run(6, { throttle = 1, steer = 0, drift = false, jump = true })
+	T.eq(#s.landings, 1)
+end)
+T.test("con freno y el botón, mortal hacia atrás completo y premiado", function()
+	local s = sim(flat, V.new(0, 60, 0), 0)
+	s.vel = V.new(0, 20, -60)
+	s.run(0.2, IDLE)
+	s.run(0.05, { throttle = -1, steer = 0, drift = false, jump = true })
+	s.run(3, { throttle = 0, steer = 0, drift = false })
+	T.ok(s.landings[1].flips >= 1, `mortales {s.landings[1].flips}`)
+	T.ok(s.rot.UpVector.Y > 0.98)
+end)
+T.test("caballito: sube, se mantiene, se cuenta al bajar y no se hace parado", function()
+	local s = sim(flat, V.new(0, 2.1, 0), 0)
+	s.run(0.5, { throttle = 0, steer = 0, drift = false, wheelie = true })
+	T.near(s.state.wheelie, 0, 0.01)
+	s.run(2, { throttle = 1, steer = 0, drift = false })
+	s.run(2, { throttle = 1, steer = 0, drift = false, wheelie = true })
+	T.ok(s.state.wheelie > 0.6 and s.state.wheelieTime > 1.8)
+	local out = Dyn.step(s.state, IDLE, s.vel, { dist = 2, normal = V.yAxis, grip = 1 }, { dist = 2, normal = V.yAxis, grip = 1 }, stats, 1, 1 / 60)
+	T.near(out.wheelieEnd, 2, 0.1)
+	s.run(1, { throttle = 1, steer = 0, drift = false })
+	T.near(s.state.wheelie, 0, 0.02)
+end)
+T.test("hay 12 motos, todas con su equipamiento de serie válido", function()
+	T.eq(#Catalog.BIKES, 12)
+	for _, b in Catalog.BIKES do
+		for slot, id in b.kit or {} do
+			T.ok(Catalog.partById[slot] and Catalog.partById[slot][id], `{b.id}: {slot}/{id}`)
+		end
 	end
 end)

@@ -1,5 +1,6 @@
 --!strict
--- Ciclo de partida: espera → cuenta atrás → salida → 8 minutos → resultados → votación → vuelta
+-- Ciclo de partida: espera → cuenta atrás → salida → turno → resultados → votación → vuelta.
+-- El turno acaba al agotarse el tiempo o, un minuto después, cuando ya han terminado todos.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerScriptService = game:GetService("ServerScriptService")
@@ -41,38 +42,84 @@ local function hold(seconds: number): boolean
 	return true
 end
 
--- Clasificación: pizzas, luego puntos, luego quien llegó antes a esa cifra (orden estable por id)
+local function value(player: Player, name: string): number
+	return (player:GetAttribute(name) or 0) :: number
+end
+
+-- Clasificación: quien termina antes el turno; luego pizzas, puntos y, al final, id (orden estable)
 function MatchManager.ranking(): { Player }
-	local list = PlayerManager.cityPlayers()
+	local list = PlayerManager.present()
 	table.sort(list, function(a: Player, b: Player): boolean
-		local pa, pb = (a:GetAttribute("Pizzas") or 0) :: number, (b:GetAttribute("Pizzas") or 0) :: number
-		if pa ~= pb then
-			return pa > pb
+		local fa, fb = (a:GetAttribute("FinishTime") or math.huge) :: number, (b:GetAttribute("FinishTime") or math.huge) :: number
+		if fa ~= fb then
+			return fa < fb
 		end
-		local qa, qb = (a:GetAttribute("Points") or 0) :: number, (b:GetAttribute("Points") or 0) :: number
-		if qa ~= qb then
-			return qa > qb
+		for _, name in { "Pizzas", "Points" } do
+			if value(a, name) ~= value(b, name) then
+				return value(a, name) > value(b, name)
+			end
 		end
 		return a.UserId < b.UserId
 	end)
 	return list
 end
 
+------------------------------------------------------------------ equipos
+local TEAMS = { "rojo", "verde" }
+function MatchManager.assignTeam(player: Player)
+	local mode = Modes.byId[State.get("Mode")] or Modes.LIST[1]
+	if not mode.teams then
+		player:SetAttribute("Team", nil)
+		return
+	end
+	local count = { rojo = 0, verde = 0 }
+	for _, p in PlayerManager.present() do
+		local t = p:GetAttribute("Team")
+		if p ~= player and t then
+			(count :: any)[t] += 1
+		end
+	end
+	player:SetAttribute("Team", if count.rojo <= count.verde then TEAMS[1] else TEAMS[2])
+end
+
+local function teamScores(): (number, number)
+	local red, green = 0, 0
+	for _, p in PlayerManager.present() do
+		if p:GetAttribute("Team") == "rojo" then
+			red += value(p, "Pizzas")
+		elseif p:GetAttribute("Team") == "verde" then
+			green += value(p, "Pizzas")
+		end
+	end
+	return red, green
+end
+
 function MatchManager.finish()
 	local matchId = State.get("MatchId")
+	local mode = Modes.byId[State.get("Mode")] or Modes.LIST[1]
 	local ranking = MatchManager.ranking()
-	local rows: { { userId: number, name: string, pizzas: any, points: any, level: any, position: number } } = {}
+	local red, green = teamScores()
+	local rows: { { [string]: any } } = {}
 	for i, player in ranking do
-		table.insert(rows, { userId = player.UserId, name = player.DisplayName, pizzas = player:GetAttribute("Pizzas") or 0, points = player:GetAttribute("Points") or 0, level = player:GetAttribute("Level") or 1, position = i })
+		table.insert(rows, ({
+			userId = player.UserId, name = player.DisplayName, pizzas = value(player, "Pizzas"), points = value(player, "Points"), time = player:GetAttribute("FinishTime"),
+			team = player:GetAttribute("Team"), position = i,
+		} :: { [string]: any }))
 	end
 	for i, player in ranking do
 		DeliveryManager.cancel(player)
-		local pizzas = (player:GetAttribute("Pizzas") or 0) :: number
-		local points = (player:GetAttribute("Points") or 0) :: number
-		local coins, xp = Economy.matchReward(i, pizzas, #ranking)
-		EconomyManager.pay(player, `match:{matchId}`, coins, xp)
+		local pizzas, points = value(player, "Pizzas"), value(player, "Points")
+		local finished = player:GetAttribute("FinishTime") ~= nil
+		local team: string? = nil
+		if mode.teams then
+			local mine, theirs = if player:GetAttribute("Team") == "rojo" then red else green, if player:GetAttribute("Team") == "rojo" then green else red
+			team = if mine > theirs then "win" elseif mine == theirs then "tie" else "lose"
+		end
+		local coins = Economy.matchReward(mode, i, #ranking, pizzas, finished, team)
+		EconomyManager.pay(player, `match:{matchId}`, coins)
 		EconomyManager.track(player, "matches", 1)
-		if i == 1 and #ranking > 1 and pizzas > 0 then
+		local won = if mode.teams then team == "win" else i == 1
+		if won and #ranking > 1 and pizzas > 0 then
 			EconomyManager.track(player, "wins", 1)
 		end
 		local record = false
@@ -91,8 +138,8 @@ function MatchManager.finish()
 			end)
 		end
 		Net.event("Results"):FireClient(player, {
-			rows = rows, position = i, coins = coins, xp = xp, earned = player:GetAttribute("MatchCoins") or 0, record = record, streak = player:GetAttribute("Streak") or 0,
-			winner = if rows[1] and rows[1].pizzas > 0 then rows[1].name else nil,
+			rows = rows, position = i, coins = coins, earned = value(player, "MatchCoins"), record = record, streak = value(player, "Streak"), mode = mode.id,
+			team = team, red = red, green = green, winner = if mode.teams then nil elseif rows[1] and rows[1].pizzas > 0 then rows[1].name else nil,
 		})
 	end
 end
@@ -115,6 +162,7 @@ end
 
 function MatchManager.runOnce()
 	local mode = Modes.byId[State.get("Mode")] or Modes.LIST[1]
+	State.set("Free", false)
 	WeatherManager.beginMatch(mode)
 	setPhase("countdown", Config.COUNTDOWN_SECONDS)
 	if not hold(Config.COUNTDOWN_SECONDS) then
@@ -122,17 +170,47 @@ function MatchManager.runOnce()
 	end
 	State.set("MatchId", `{math.floor(workspace:GetServerTimeNow())}-{rng:NextInteger(1, 1e6)}`)
 	setPhase("ready", Config.READY_SECONDS)
+	for _, player in Players:GetPlayers() do
+		player:SetAttribute("Team", nil)
+	end
 	for _, player in PlayerManager.cityPlayers() do
 		DeliveryManager.resetMatch(player)
+		MatchManager.assignTeam(player)
 		BikeManager.dismount(player)
 		PlayerManager.toPizzeria(player)
 	end
 	if not hold(Config.READY_SECONDS) then
 		return
 	end
-	setPhase("playing", Config.MATCH_SECONDS)
-	if not hold(Config.MATCH_SECONDS) then
-		return
+	setPhase("playing", mode.seconds)
+	DeliveryManager.beginMatch()
+	for _, player in PlayerManager.cityPlayers() do
+		DeliveryManager.startShift(player)
+	end
+	-- Hasta agotar el tiempo; cuando todos han acabado queda un minuto de paseo
+	local free = false
+	while workspace:GetServerTimeNow() < State.get("PhaseEnds") do
+		local present, busy = PlayerManager.present(), 0
+		for _, player in present do
+			if not player:GetAttribute("Finished") then
+				busy += 1
+			end
+		end
+		if #PlayerManager.cityPlayers() == 0 then
+			-- Se han ido o están descansando en casa: se cobra lo hecho y la ciudad espera
+			if #present > 0 then
+				MatchManager.finish()
+			end
+			return
+		end
+		if busy == 0 and not free then
+			free = true
+			if State.get("PhaseEnds") - workspace:GetServerTimeNow() > Config.FREE_SECONDS then
+				setPhase("playing", Config.FREE_SECONDS)
+			end
+			State.set("Free", true)
+		end
+		task.wait(0.2)
 	end
 	setPhase("results", Config.RESULTS_SECONDS)
 	MatchManager.finish()
@@ -142,7 +220,7 @@ function MatchManager.runOnce()
 	votes = {}
 	options = Modes.options(mode.id, 4, function()
 		return rng:NextNumber()
-	end)
+	end, #PlayerManager.cityPlayers())
 	State.set("VoteOptions", table.concat(options, ","))
 	publishVotes()
 	setPhase("voting", Config.VOTING_SECONDS)
@@ -154,8 +232,19 @@ function MatchManager.runOnce()
 	Net.event("Toast"):FireAllClients(`{Modes.byId[winner].icon} Próxima partida: {Modes.byId[winner].name}`, "event")
 end
 
+-- Entra en la partida en curso: si ya se está jugando recibe su turno al momento
+function MatchManager.join(player: Player)
+	MatchManager.assignTeam(player)
+	if State.get("Phase") == "playing" and not State.get("Free") then
+		DeliveryManager.startShift(player)
+	else
+		DeliveryManager.resetMatch(player)
+	end
+end
+
 function MatchManager.start()
 	State.set("Mode", "clasico")
+	State.set("Free", false)
 	State.set("Phase", "waiting")
 	State.set("PhaseEnds", 0)
 	State.set("PhaseLength", 0)
@@ -165,8 +254,8 @@ function MatchManager.start()
 			return
 		end
 		player:SetAttribute("Activity", "city")
-		DeliveryManager.resetMatch(player)
 		PlayerManager.toPizzeria(player)
+		MatchManager.join(player)
 	end)
 	-- Prueba de moto: un minuto por la ciudad, fuera de la partida y sin pedidos
 	local tests: { [Player]: number } = {}

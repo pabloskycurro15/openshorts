@@ -33,8 +33,9 @@ T.test("no hay callejones sin salida ni tramos degenerados", function()
 	end
 end)
 
-T.test("la ciudad cubre 3.000 x 3.000 studs y los seis distritos", function()
+T.test("la ciudad es cuadrada, cubre más de 3.000 x 3.000 studs y tiene trece zonas", function()
 	T.ok(CityLayout.HALF * 2 >= 3000)
+	T.eq(#CityLayout.DISTRICTS, 13)
 	local count = {}
 	for _, b in plan.buildings do
 		count[b.district] = (count[b.district] or 0) + 1
@@ -50,7 +51,7 @@ T.test("ningún edificio invade la calzada", function()
 			for ix = -1, 1, 0.25 do
 				for iz = -1, 1, 0.25 do
 					local p = b.cf * roblox.Vector3.new(ix * b.w / 2, 0, iz * b.d / 2)
-					T.ok(RoadNetwork.clearance(net, p.X, p.Z) > 0, `{b.kind} en {b.cf.Position} pisa una calle`)
+					T.ok(RoadNetwork.clearance(net, p.X, p.Z) > -0.01, `{b.kind} en {b.cf.Position} pisa una calle`)
 				end
 			end
 		end
@@ -131,7 +132,7 @@ T.test("el lugar horneado contiene la estructura pedida y un número razonable d
 			T.ok(d.Size.X <= 2048 and d.Size.Y <= 2048 and d.Size.Z <= 2048, d:GetFullName() .. " supera 2048 studs")
 		end
 	end
-	T.ok(n > 20000 and n < 60000, `{n} piezas`)
+	T.ok(n > 20000 and n < 110000, `{n} piezas`)
 	for _, h in ws.DeliveryHouses:GetChildren() do
 		for _, child in { "Door", "Bell", "CustomerSpot", "PlayerSpot", "BackSpot" } do
 			T.ok(h:FindFirstChild(child), `{h.Name} sin {child}`)

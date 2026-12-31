@@ -30,7 +30,7 @@ function SceneJson.collect(root, scene, keep)
 			local n = if d.ClassName == "PointLight" then nil else ({ Bottom = -cf.UpVector, Top = cf.UpVector, Right = cf.RightVector, Left = -cf.RightVector, Back = -cf.LookVector })[if d.Face then d.Face.Name else "Front"] or cf.LookVector
 			table.insert(scene.lights, { f(cf.X), f(cf.Y), f(cf.Z), d.Range or 8, d.Brightness or 1, hex(d.Color), if n then { f(n.X), f(n.Y), f(n.Z) } else false, if n then d.Angle or 90 else 0 })
 		end
-		if d:IsA("BasePart") and d.ClassName ~= "Terrain" and d.Transparency < 0.95 and (not keep or keep(d)) then
+		if d:IsA("BasePart") and d.ClassName ~= "Terrain" and math.max(d.Transparency, d.LocalTransparencyModifier or 0) < 0.95 and (not keep or keep(d)) then
 			local c, s = d.CFrame, d.Size
 			local r, u, b = c.RightVector, c.UpVector, -c.LookVector
 			local mesh = d.ClassName == "MeshPart" and meshOf(d)

@@ -13,7 +13,7 @@ local ws = emu.service("Workspace")
 local Kit = emu.require(M.Util.Kit)
 local V, CF = r.Vector3, emu.CFrame
 local floor = Kit.new(CF.new(), ws)
-floor:box(0, -1, 0, 400, 1, 400, r.Color3.fromRGB(104, 104, 106), r.Enum.Material.Asphalt)
+if what ~= "casa" then floor:box(0, -1, 0, 400, 1, 400, r.Color3.fromRGB(104, 104, 106), r.Enum.Material.Asphalt) end
 local clock = os.clock()
 local SHOW = {}
 function SHOW.coches()
@@ -21,6 +21,19 @@ function SHOW.coches()
 	for i in Cars.TYPES do
 		local seeds = { 3, 11, 5, 8, 21, 14, 9, 30, 2 }
 		Cars.build(i, seeds[i], ws, CF.new(((i - 1) % 5 - 2) * 14, 0, if i > 5 then 30 else 0) * CF.Angles(0, 0, 0), true)
+	end
+end
+-- Doce motos de serie; `equipo` enseña las piezas que cambian la silueta
+function SHOW.equipo()
+	local Factory, Catalog = emu.require(M.Bike.BikeFactory), emu.require(M.Bike.BikeCatalog)
+	for i, set in {
+		{ box = "oven", boxlight = "siren", guards = "bars_red" }, { box = "fridge", rack = "sissy", windshield = "iris" }, { box = "chest", rack = "high", flag = "pirate" }, { box = "tower", boxlight = "taxi", wing = "double" },
+		{ box = "crate", wing = "lip", rims = "star" }, { box = "neon", boxlight = "strip_pink", wheelglow = "pink" }, { boxcolor = "violet", boxlight = "strip_green", guards = "panniers_black" }, { box = "aero", wing = "fins", windshield = "amber", tires = "monster" },
+	} do
+		local b = Catalog.BIKES[(i - 1) % 4 + 1]
+		local loadout = Catalog.defaultLoadout(b.id)
+		for k, v in set do loadout[k] = v end
+		Factory.build(b.id, loadout, ws):PivotTo(CF.new(((i - 1) % 4) * 8, 1.35, (i - 1) // 4 * 14))
 	end
 end
 function SHOW.motos()
@@ -32,9 +45,9 @@ function SHOW.motos()
 	}
 	for i, b in Catalog.BIKES do
 		local loadout = Catalog.defaultLoadout(b.id)
-		for k, v in extra[i] do loadout[k] = v end
+		for k, v in if b.kit then {} else extra[i] or {} do loadout[k] = v end
 		local m = Factory.build(b.id, loadout, ws)
-		m:PivotTo(CF.new(((i - 1) % 4) * 8, 1.35, if i > 4 then 12 else 0) * CF.Angles(0, 0, 0))
+		m:PivotTo(CF.new(((i - 1) % 4) * 8, 1.35, (i - 1) // 4 * 14) * CF.Angles(0, 0, 0))
 	end
 end
 local function props()
@@ -60,6 +73,34 @@ function SHOW.calle()
 	Props.cone(floor:at(CF.new(7, 0, -5)))
 	Props.barrier(floor:at(CF.new(-18, 0, -4)), 10)
 	Props.container(floor:at(CF.new(-24, 0, 14)), 0, r.Color3.fromRGB(42, 98, 150), 40)
+end
+-- Una casa amueblada: lune run tools/show_models casa [id] [plantas]
+function SHOW.casa()
+	local Builder, Rules, Estate = emu.require(M.Home.HomeBuilder), emu.require(M.Home.HomeRules), emu.require(M.Game.Estate)
+	local id, floors = process.args[2] or "estudio", tonumber(process.args[3]) or 1
+	local home = Rules.new(id)
+	home.floors = floors
+	local cut = process.args[4] == "corte"
+	if id ~= "estudio" then
+		home.wall.p1, home.floor.p1, home.window.p1 = "verde", "nogal", "grande"
+		home.wall.p2, home.floor.p2 = "ladrillo", "moqueta"
+		home.items = {}
+		for i, v in {
+			{ "cama_doble", -10, 10, 0, 2, 1 }, { "sofa3", 4, 8, 0, 3, 1 }, { "mesa_comedor", 0, -4, 0, 1, 1 }, { "piscina", -8, 0, 1, 1, 0 }, { "limonero", 12, 6, 0, 1, 0 },
+		} do
+			if emu.require(M.Home.HomeCatalog).itemById[v[1]] then
+				table.insert(home.items, { n = i, i = v[1], x = v[2], z = v[3], r = v[4], c = v[5], p = v[6] })
+			end
+		end
+	end
+	local shell = Builder.shell(CF.new(), Estate.houseById[id], home, ws)
+	if cut then
+		for _, m in shell:GetChildren() do
+			local l, side = m:GetAttribute("Level"), m:GetAttribute("Side")
+			if l > floors or (l == floors and (side == "s" or side == "o")) then m:Destroy() end
+		end
+	end
+	for _, v in home.items do Builder.item(CF.new(), Estate.houseById[id], v, ws) end
 end
 -- Un edificio de cada tipo pedido, en fila: lune run tools/show_models edificios house villa ...
 function SHOW.edificios()

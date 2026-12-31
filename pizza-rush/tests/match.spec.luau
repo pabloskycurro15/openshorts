@@ -9,7 +9,7 @@ local clients = {}
 for i, name in { "Ana", "Beto", "Carla" } do
 	local c = emu.join(name, 100 + i)
 	emu.run(0.5)
-	c.invoke("Character", "create", i % 2 == 0 and "chico" or "chica", "")
+	c.invoke("Character", "create", "todo", {})
 	c.fire("Play")
 	table.insert(clients, c)
 end
@@ -23,11 +23,14 @@ local function pizza(c)
 	return Delivery.order(c.player)
 end
 
-T.test("la partida dura 8 minutos y admite 12 jugadores", function()
-	T.eq(Config.MATCH_SECONDS, 480)
+T.test("diez pizzas por turno, dos minutos por casa y 12 jugadores", function()
+	T.eq(Modes.byId.clasico.pizzas, 10)
+	T.eq(Modes.byId.clasico.orderSeconds, 120)
 	T.eq(Config.MAX_PLAYERS, 12)
-	Config.MATCH_SECONDS = 20 -- el resto de la prueba, en corto
+	for _, m in Modes.LIST do m.seconds = 30 end -- el resto de la prueba, en corto
 	T.ok(emu.waitFor(function() return State.get("Phase") == "playing" end, 40, 1 / 20))
+	T.eq(#Delivery.record(ana.player).list, 10)
+	emu.run(Config.FIRST_COOK + 1)
 end)
 
 T.test("cada jugador tiene su moto, su plaza y un pedido con destino distinto", function()
@@ -78,7 +81,7 @@ T.test("resultados con ganador y premio único por partida", function()
 	T.eq(Data.get(beto.player).coins - before, results.coins)
 	T.eq(Data.get(beto.player).stats.wins, 1)
 	T.eq(Delivery.order(ana.player), nil, "sigue con pedido")
-	emu.srv("EconomyManager").pay(beto.player, `match:{State.get("MatchId")}`, 500, 5)
+	emu.srv("EconomyManager").pay(beto.player, `match:{State.get("MatchId")}`, 500)
 	T.eq(Data.get(beto.player).coins - before, results.coins, "premio duplicado")
 end)
 
@@ -111,9 +114,11 @@ T.test("quien entra tarde se une a la partida en marcha y quien sale libera su p
 	T.ok(emu.waitFor(function() return State.get("Phase") == "playing" end, 40, 1 / 20))
 	local dani = emu.join("Dani", 200)
 	emu.run(0.5)
-	dani.invoke("Character", "create", "chico", "")
+	dani.invoke("Character", "create", "todo", {})
 	dani.fire("Play")
 	emu.run(0.5)
+	T.ok(#Delivery.record(dani.player).list > 0, "sin turno")
+	emu.run(Config.FIRST_COOK + 1)
 	T.ok(pizza(dani), "no recibe pedido")
 	emu.removePlayer(ana.player)
 	emu.run(1)

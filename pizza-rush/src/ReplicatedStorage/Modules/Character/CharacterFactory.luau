@@ -63,7 +63,7 @@ local function resolve(a: { [string]: any }): { [string]: any }
 	end
 	out.pants = if a.pantsColor then { color = a.pantsColor, skirt = a.skirt } else lookOf("pants", a.pants)
 	out.gloves = lookOf("gloves", a.gloves)
-	out.shoes = if a.shoeColor then { color = a.shoeColor, sole = rgb(30, 30, 32) } else lookOf("shoes", a.shoes)
+	out.shoes = if a.shoeColor or a.topColor then { color = a.shoeColor or rgb(40, 36, 36), sole = rgb(30, 30, 32) } else lookOf("shoes", a.shoes)
 	out.older = a.older == true
 	out.beard = a.beard == true
 	out.chef = a.chef == true

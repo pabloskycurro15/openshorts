@@ -35,6 +35,11 @@ type View = {
 	leds: { BasePart },
 	ledLight: PointLight?,
 	turboUntil: number,
+	trail: Trail?,
+	sirens: { BasePart },
+	wheelie: number,
+	rear: CFrame, -- eje trasero visto desde el chasis: el caballito gira en torno a él
+	info: any,
 }
 local views: { [Model]: View } = {}
 
@@ -57,7 +62,8 @@ local function add(model: Instance)
 		return
 	end
 	local joints: { [string]: Motor6D } = {}
-	local flames, leds = {}, {}
+	local flames, leds, sirens = {}, {}, {}
+	local trail: Trail? = nil
 	local head: SpotLight?, tail: BasePart?, ledLight: PointLight? = nil, nil, nil
 	local rearTire: BasePart? = nil
 	for _, d in model:GetDescendants() do
@@ -69,6 +75,10 @@ local function add(model: Instance)
 			head = d:FindFirstChildOfClass("SpotLight")
 		elseif d.Name == "LedLight" and d:IsA("PointLight") then
 			ledLight = d
+		elseif d.Name == "BikeTrail" and d:IsA("Trail") then
+			trail = d
+		elseif d.Name == "Siren" and d:IsA("BasePart") then
+			table.insert(sirens, d)
 		elseif d.Name == "LedStrip" and d:IsA("BasePart") and d:GetAttribute("Rainbow") then
 			table.insert(leds, d)
 		elseif d.Name == "ExhaustTip" and d:GetAttribute("Flame") then
@@ -99,6 +109,7 @@ local function add(model: Instance)
 			Color = ColorSequence.new(Color3.fromRGB(230, 230, 232)), LightInfluence = 1, RotSpeed = NumberRange.new(-60, 60),
 		}) else nil,
 		flames = flames, head = head, tail = tail, leds = leds, ledLight = ledLight, turboUntil = 0,
+		trail = trail, sirens = sirens, wheelie = 0, rear = CFrame.new(0, (BikeFactory.SHAPES :: any)[bike.body].r - BikeFactory.CHASSIS_Y, (BikeFactory.SHAPES :: any)[bike.body].rear), info = nil,
 	}
 	views[model] = view
 	RigAnimator.bikeInfo[model] = { lean = 0, speed = 0, steer = 0 }
@@ -131,7 +142,7 @@ function BikeVisuals.step(dt: number)
 			local compression, drifting, braking = 0, false, false
 			if own and own.model == model then
 				local s = own.state
-				v.lean, v.steer, v.speed = s.lean, s.steer, s.speed
+				v.lean, v.steer, v.speed, v.wheelie = s.lean, s.steer, s.speed, s.wheelie
 				compression = (s.compressionF + s.compressionR) / 2
 				drifting = s.drifting
 				local along = own.thrust.Force:Dot(cf.LookVector)
@@ -148,18 +159,19 @@ function BikeVisuals.step(dt: number)
 				v.lean += (math.clamp(math.atan2(speed * rate, 105), -0.86, 0.86) - v.lean) * a
 				v.steer += (math.clamp(-rate / 2, -1, 1) - v.steer) * a
 				drifting = math.abs(velocity:Dot(cf.RightVector)) > 14
+				v.wheelie += ((if model:GetAttribute("Wheelie") then 0.72 else 0) - v.wheelie) * a
 			end
 			if not mounted then
 				v.lean += (0.14 - v.lean) * math.min(dt * 6, 1) -- apoyada en la pata de cabra
 				v.steer += (0.5 - v.steer) * math.min(dt * 6, 1)
-				v.speed = 0
+				v.speed, v.wheelie = 0, 0
 			end
 			v.spin = (v.spin + v.speed * dt / v.radius) % (2 * math.pi)
 			local _, yaw = cf:ToOrientation()
 			v.yaw = yaw
 			local j = v.joints
 			if j.Lean then
-				j.Lean.Transform = CFrame.new(0, math.clamp(-compression * 0.35, -0.4, 0.3), 0) * CFrame.Angles(0, 0, v.lean)
+				j.Lean.Transform = CFrame.new(0, math.clamp(-compression * 0.35, -0.4, 0.3), 0) * v.rear * CFrame.Angles(v.wheelie, 0, 0) * v.rear:Inverse() * CFrame.Angles(0, 0, v.lean)
 			end
 			if j.Steer then
 				j.Steer.Transform = CFrame.Angles(0, -v.steer * 0.55 / (1 + math.abs(v.speed) / 34), 0)
@@ -190,10 +202,36 @@ function BikeVisuals.step(dt: number)
 				v.smoke.Enabled = skidding
 			end
 			for _, f in v.flames do
-				f.Enabled = mounted and (now < v.turboUntil or (speed > 30 and math.sin(now * 5) > 0.93))
+				f.Enabled = mounted and (now < v.turboUntil or (speed > 30 and math.sin(now * 5) > 0.93) or v.wheelie > 0.3)
+			end
+			if v.trail then
+				v.trail.Enabled = mounted and speed > 18
+			end
+			for _, p in v.sirens do
+				local on = mounted and math.floor(now * 5) % 2 + 1 == p:GetAttribute("Side")
+				p.Material = if on then Enum.Material.Neon else Enum.Material.Glass
+				local l = p:FindFirstChildOfClass("PointLight")
+				if l then
+					l.Enabled = on
+				end
 			end
 			if v.head then
-				v.head.Enabled = mounted and BikeVisuals.night
+				local on = mounted and BikeVisuals.night
+				v.head.Enabled = on
+				-- Halo alrededor de la moto propia: de noche siempre se ve por dónde se pisa
+				if own and own.model == model then
+					local halo = v.chassis:FindFirstChild("NightHalo") :: PointLight?
+					if not halo then
+						halo = Instance.new("PointLight")
+						assert(halo)
+						halo.Name = "NightHalo"
+						halo.Range = 34
+						halo.Brightness = 1.3
+						halo.Color = v.head.Color
+						halo.Parent = v.chassis
+					end
+					(halo :: PointLight).Enabled = on
+				end
 			end
 			if v.tail then
 				v.tail.Material = if braking and mounted then Enum.Material.Neon else Enum.Material.Glass

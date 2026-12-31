@@ -1,4 +1,5 @@
 --!strict
+--!native
 -- Relieve como función pura: altura del terreno en cualquier (x, z).
 -- El servidor lo vuelca a Terrain; las pruebas comprueban que ninguna carretera queda enterrada.
 local CityLayout = require(script.Parent.CityLayout)
@@ -48,18 +49,21 @@ function TerrainField.natural(x: number, z: number): number
 		end
 	end
 	-- Sierras exteriores al oeste y al norte: cierran el mapa
-	local out = math.max(-1400 - x, -1400 - z)
+	local out = math.max(CityLayout.W2 - x, CityLayout.N2 - z)
 	if out > 46 then
 		h += smooth((out - 46) / 260) * (120 + noise(x * 0.7, z * 0.7) * 60)
 	end
-	-- Caída hacia el mar al este y al sur
-	local shore = math.huge
-	if z > -120 then
-		shore = CityLayout.shoreX(z) - x
+	-- Lago del bosque
+	local lake = CityLayout.LAKE
+	local r = math.sqrt(((x - lake.x) / lake.rx) ^ 2 + ((z - lake.z) / lake.rz) ^ 2)
+	if r < 1.12 then
+		h -= smooth((1.12 - r) / 0.4) * 16
 	end
-	shore = math.min(shore, 1560 - z)
-	if z <= -120 then
-		shore = math.min(shore, 1560 - x)
+	-- Caída hacia el mar al este y al sur
+	local shore = math.min(CityLayout.shoreX(z) - x, 1560 - z)
+	local quay = x > 1500 and z > -1380 and z < 20
+	if quay then -- el muelle es un corte vertical, sin playa
+		return if x < CityLayout.QUAY then h else -30
 	end
 	if shore < 90 then
 		h = math.min(h, h - (1 - smooth(shore / 90)) * 9)

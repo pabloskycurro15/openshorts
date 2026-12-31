@@ -1,5 +1,5 @@
 -- Convierte la interfaz emulada en HTML con el mismo reparto (UDim2 = calc), para verla y detectar textos cortados.
-local V = require("@lune/roblox").Vector3
+local V, Color3 = require("@lune/roblox").Vector3, require("@lune/roblox").Color3
 local GuiHtml = {}
 local function n(v) return string.format("%.4g", v) end
 local function rgba(c, t) return `rgba({math.round(c.R * 255)},{math.round(c.G * 255)},{math.round(c.B * 255)},{n(1 - (t or 0))})` end
@@ -35,14 +35,26 @@ local function viewport(v)
 	local quads = {}
 	for _, p in v:GetDescendants() do
 		if p:IsA("BasePart") then
-			local h, pts, z = p.Size / 2, {}, 0
-			for _, s in { { -1, -1 }, { 1, -1 }, { 1, 1 }, { -1, 1 } } do
-				local w = p.CFrame * V.new(h.X * s[1], h.Y, h.Z * s[2])
-				local c = cam.CFrame:PointToObjectSpace(w)
-				z = c.Z
-				table.insert(pts, `{n(c.X / -c.Z * k)},{n(-c.Y / -c.Z * k)}`)
+			-- Las caras que miran a la cámara, de atrás adelante
+			local h = p.Size / 2
+			for _, axis in { V.new(1, 0, 0), V.new(0, 1, 0), V.new(0, 0, 1) } do
+				for _, side in { 1, -1 } do
+					local normal = p.CFrame:VectorToWorldSpace(axis * side)
+					local middle = p.CFrame * (axis * side * h)
+					if (cam.CFrame.Position - middle):Dot(normal) > 0 then
+						local a, b = V.new(axis.Y, axis.Z, axis.X), V.new(axis.Z, axis.X, axis.Y)
+						local pts, z = {}, 0
+						for _, s in { { -1, -1 }, { 1, -1 }, { 1, 1 }, { -1, 1 } } do
+							local c = cam.CFrame:PointToObjectSpace(p.CFrame * (h * (axis * side + a * s[1] + b * s[2])))
+							z += c.Z / 4
+							table.insert(pts, `{n(c.X / -c.Z * k)},{n(-c.Y / -c.Z * k)}`)
+						end
+						local light = 0.72 + 0.28 * math.max(0, normal.Y) + 0.1 * math.max(0, -normal.X)
+						local shade = Color3.new(math.min(1, p.Color.R * light), math.min(1, p.Color.G * light), math.min(1, p.Color.B * light))
+						table.insert(quads, { z, `<polygon points="{table.concat(pts, " ")}" fill="{rgba(shade, p.Transparency)}"/>` })
+					end
+				end
 			end
-			table.insert(quads, { z, `<polygon points="{table.concat(pts, " ")}" fill="{rgba(p.Color, p.Transparency)}"/>` })
 		end
 	end
 	table.sort(quads, function(a, b) return a[1] < b[1] end)
@@ -93,6 +105,7 @@ local function render(g, layout)
 		table.insert(ts, `color:{rgba(if grad then grad.Color.Keypoints[1].Value else g.TextColor3, g.TextTransparency)}`)
 		inner = `<div class="t" style='position:absolute;inset:0;display:flex;justify-content:{H[g.TextXAlignment.Name]};align-items:{H[g.TextYAlignment.Name]}'><span style='{table.concat(ts, ";")}'>{esc(g.Text)}</span></div>`
 	end
+	if g:IsA("TextBox") and g.Text == "" then inner = `<div style="position:absolute;inset:0;display:flex;align-items:center;font:700 {g.TextSize}px Mont,'Noto Color Emoji';color:{rgba(g.PlaceholderColor3)}">{esc(g.PlaceholderText)}</div>` end
 	if g:IsA("ViewportFrame") then inner ..= viewport(g) end
 	local body = {}
 	if list then

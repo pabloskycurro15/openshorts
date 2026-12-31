@@ -29,7 +29,7 @@ local function snap(name)
 	end
 	-- Coloca las piezas soldadas y articuladas, que el emulador no mueve
 	local moving = {}
-	for _, f in { "ClientScenes", "ClientTraffic", "PlayerBikes", "Characters", "Npcs" } do
+	for _, f in { "ClientScenes", "ClientHome", "ClientTraffic", "PlayerBikes", "Characters", "Npcs" } do
 		local folder = ws:FindFirstChild(f)
 		for _, m in if folder then folder:GetDescendants() else {} do
 			if m:IsA("Model") and m.PrimaryPart and (m.PrimaryPart.Position - cam.CFrame.Position).Magnitude < 420 then
@@ -40,9 +40,9 @@ local function snap(name)
 	end
 	local eye = cam.CFrame.Position
 	local scene = { parts = {}, signs = {} }
-	SceneJson.collect(ws, scene, function(p) return (p.Position - eye).Magnitude - p.Size.Magnitude / 2 < 700 end)
+	SceneJson.collect(ws, scene, function(p) return (p.Position - eye).Magnitude - p.Size.Magnitude / 2 < 420 end)
 	local look = eye + cam.CFrame.LookVector * 30
-	scene.view = { eye = { eye.X, eye.Y, eye.Z }, at = { look.X, look.Y, look.Z }, fov = cam.FieldOfView, night = ana.require("BikeVisuals").night, size = SIZE[device], indoor = ana.require("ClientState").screen == "garage" or ana.require("ClientState").screen == "creator" }
+	scene.view = { eye = { eye.X, eye.Y, eye.Z }, at = { look.X, look.Y, look.Z }, fov = cam.FieldOfView, night = ana.require("BikeVisuals").night, size = SIZE[device], indoor = ana.require("SceneController").indoor() }
 	fs.writeFile(out .. ".json", serde.encode("json", scene))
 	table.insert(names, name)
 	print("captura", name)
@@ -56,31 +56,55 @@ end
 local function shot(name) if next(want) == nil or want[name] then snap(name) end end
 local function click(t) assert(ana.click(t)) end
 
-shot("creador1")
-click("CHICA")
-shot("creador2")
-click("¡LISTO!")
-emu.run(1)
+shot("creador")
+click("¡A REPARTIR!")
+emu.run(4)
 shot("menu")
 local Data = emu.srv("DataManager")
 local p = Data.get(ana.player)
-p.coins, p.xp = 6400, 3000
+p.coins = 86400
 Data.touch(ana.player)
 emu.run(0.5)
 click("PROGRESO") shot("progreso") click("✕")
 click("AJUSTES") shot("ajustes") click("LISTO")
-click("GARAJE") emu.run(1) shot("garaje_motos")
-click("Street Racer") emu.run(0.5) shot("garaje_moto2")
-click("PIEZAS") click("Llantas") emu.run(1) shot("garaje_piezas")
-click("ROPA") emu.run(2) shot("garaje_ropa")
-click("SALIR")
+if next(want) == nil or want.garaje_garajes or want.garaje_motos or want.garaje_piezas then
+	click("GARAJE") emu.run(1) shot("garaje_motos")
+	click("GARAJES") emu.run(2) shot("garaje_garajes")
+	click("PIEZAS") click("Llantas") emu.run(2) shot("garaje_piezas")
+	click("SALIR")
+end
+if next(want) == nil or want.tienda_casas or want.tienda_chefs or want.tienda_ropa then
+	click("TIENDA") emu.run(1)
+	assert(ana.click("Adosado Jazmín") or true)
+	emu.run(1) shot("tienda_casas")
+	click("CHEFS") emu.run(1) shot("tienda_chefs")
+	click("ROPA") emu.run(1) shot("tienda_ropa")
+	click("SALIR")
+end
+if next(want) == nil or want.casa or want.casa_cat or want.casa_tipos or want.casa_muebles or want.casa_acabados or want.casa_plantas or want.casa_mano then
+	click("MI CASA") emu.run(1.5) shot("casa")
+	click("DECORAR") emu.run(1) shot("casa_cat")
+	local UI = ana.ui("HomeUI")
+	local HC = ana.require("HomeController")
+	emu.context = ana.context
+	UI.cat = "dormitorio" HC.changed:fire() shot("casa_tipos")
+	UI.kind = "*" HC.changed:fire() shot("casa_muebles")
+	HC.pick("cama_doble") emu.run(0.3) shot("casa_mano")
+	HC.cancel()
+	HC.select(3) UI.tab = "acabados" HC.changed:fire() shot("casa_acabados")
+	UI.tab = "plantas" HC.changed:fire() shot("casa_plantas")
+	UI.tab = "muebles"
+	HC.setEditing(false)
+	click("SALIR") emu.run(1)
+end
+if want.resultados or want.votacion then emu.mod("Game", "Modes").byId.clasico.seconds = 40 end
 click("EMPEZAR") emu.run(1.5) shot("cuenta")
 local State = emu.mod("Game", "State")
 emu.waitFor(function() return State.get("Phase") == "playing" end, 40, 1 / 20)
 local pickup = emu.service("CollectionService"):GetTagged("PickupPoint")[1].Position
 ana.player.Character.HumanoidRootPart.CFrame = emu.CFrame.new(pickup)
 emu.srv("SecurityManager").allowTeleport(ana.player, emu.CFrame.new(pickup))
-emu.run(1) shot("mostrador")
+emu.run(10) shot("mostrador")
 click("RECOGER PIZZA")
 local bot = require("./lib/Bot").new(emu, ana)
 bot.mount()
@@ -103,8 +127,27 @@ if next(want) == nil or want.puerta or want.recompensa then
 	click("ENTREGAR PIZZA") emu.run(0.5) shot("recompensa")
 end
 local function key(name)
+	emu.context = ana.context
 	ana.require("InputController").action:fire(name)
 	emu.run(0.4)
+end
+if next(want) == nil or want.pedidos then
+	key("orders") shot("pedidos") key("orders")
+end
+if next(want) == nil or want.aire then
+	local ride = ana.require("BikeController").ride
+	print("moto", ride ~= nil)
+	if ride then
+		local c = ride.chassis
+		c.CFrame = c.CFrame + V.new(0, 22, 0)
+		emu.run(0.35) shot("aire") emu.run(2)
+	end
+end
+if next(want) == nil or want.turno then
+	emu.context = emu.server
+	emu.mod("Game", "Net").event("ShiftDone"):FireClient(ana.player, { position = 1, rank = 1, bonus = 1000, seconds = 684, out = false, pizzas = 10 })
+	emu.run(3) shot("turno")
+	assert(ana.click("DAR VUELTAS"))
 end
 if next(want) == nil or want.mapa or want.pausa then
 	emu.context = ana.context
@@ -112,7 +155,7 @@ if next(want) == nil or want.mapa or want.pausa then
 	key("pause") shot("pausa") key("pause")
 end
 if next(want) == nil or want.resultados or want.votacion then
-	emu.waitFor(function() return State.get("Phase") == "results" end, 500, 1 / 5)
+	emu.waitFor(function() return State.get("Phase") == "results" end, 1000, 1 / 5)
 	emu.run(1) shot("resultados")
 	emu.waitFor(function() return State.get("Phase") == "voting" end, 40, 1 / 20)
 	emu.run(0.5) shot("votacion")

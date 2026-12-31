@@ -31,8 +31,11 @@ export type Ride = {
 }
 
 BikeController.ride = nil :: Ride?
-local launched = false
+local launched, wheeling = false, false
 BikeController.launched = Signal.new() -- lleva un cuarto de segundo en el aire
+BikeController.jumped = Signal.new() -- salto desde el suelo
+BikeController.tricked = Signal.new() -- ("spin" | "flip")
+BikeController.wheelied = Signal.new() -- (segundos)
 BikeController.splashed = Signal.new()
 BikeController.landed = Signal.new() -- ({airTime, impact, flips, spins})
 BikeController.turbo = Signal.new()
@@ -154,9 +157,9 @@ function BikeController.step(dt: number)
 
 	local cf = chassis.CFrame
 	refreshSpots(cf.Position, now)
-	local input = InputController.read()
+	local input = (InputController.read() :: any) :: BikeDynamics.Input
 	if State.get("Phase") == "ready" then
-		input = { throttle = 0, steer = 0, drift = false }
+		input = { throttle = 0, steer = 0, drift = false, jump = false, wheelie = false } :: BikeDynamics.Input
 	end
 	local front, rear = BikeController.contacts(cf, state.grounded)
 	local weather = State.get("Weather")
@@ -182,7 +185,24 @@ function BikeController.step(dt: number)
 	local out = BikeDynamics.step(state, input, velocity, front, rear, ride.stats, grip, dt)
 	if out.setVelocity then
 		chassis.AssemblyLinearVelocity = out.setVelocity
-		BikeController.turbo:fire(1)
+		if state.boostCooldown > 1.45 then
+			BikeController.turbo:fire(1)
+		end
+	end
+	if out.jumped then
+		BikeController.jumped:fire()
+	end
+	if out.tricked then
+		BikeController.tricked:fire(out.tricked)
+	end
+	if out.wheelieEnd then
+		Net.event("Stunt"):FireServer("wheelie", math.min(out.wheelieEnd, 30), 0, 0)
+		BikeController.wheelied:fire(out.wheelieEnd)
+	end
+	local up = state.wheelie > 0.3
+	if up ~= wheeling then
+		wheeling = up
+		Net.event("Wheelie"):FireServer(up)
 	end
 	ride.thrust.Force = out.accel * chassis.AssemblyMass
 	ride.gyro.CFrame = out.target
@@ -292,7 +312,7 @@ function BikeController.start()
 			if bike and not BikeController.ride then
 				BikeController.takeOver(bike)
 			end
-			-- Saltar no debe bajar de la moto: la barra espaciadora es el derrape
+			-- Saltar no debe bajar de la moto: la barra espaciadora hace saltar a la moto
 			local humanoid = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
 			if humanoid then
 				humanoid:SetStateEnabled(Enum.HumanoidStateType.Jumping, false)

@@ -3,8 +3,14 @@
 local BikeCatalog = require(script.Parent.Parent.Bike.BikeCatalog)
 local CharacterCatalog = require(script.Parent.Parent.Character.CharacterCatalog)
 
+local HomeCatalog = require(script.Parent.Parent.Home.HomeCatalog)
+local HomeRules = require(script.Parent.Parent.Home.HomeRules)
+local Chefs = require(script.Parent.Chefs)
+local Economy = require(script.Parent.Economy)
+local Estate = require(script.Parent.Estate)
+
 local Profile = {}
-Profile.VERSION = 1
+Profile.VERSION = 2
 
 Profile.SETTINGS = { music = 0.5, effects = 0.8, quality = "auto", sensitivity = 0.5, invertY = false, shake = true, units = "kmh" }
 
@@ -12,8 +18,12 @@ function Profile.new(): any
 	return {
 		version = Profile.VERSION,
 		coins = 0,
-		xp = 0,
 		character = nil,
+		chef = Chefs.DEFAULT,
+		home = Estate.DEFAULT_HOUSE,
+		homes = { [Estate.DEFAULT_HOUSE] = HomeRules.new(Estate.DEFAULT_HOUSE) },
+		furniture = {}, -- trastero: mueble → cuántos
+		rested = false,
 		owned = {},
 		selectedBike = "scooter_classic",
 		bikes = { scooter_classic = BikeCatalog.defaultLoadout("scooter_classic") },
@@ -44,7 +54,7 @@ function Profile.reconcile(raw: any): any
 		end
 	end
 	raw.coins = math.floor(number(raw.coins, 0))
-	raw.xp = math.floor(number(raw.xp, 0))
+	raw.xp = nil -- la versión 1 tenía niveles
 	raw.version = Profile.VERSION
 	for stat, v in raw.stats do
 		raw.stats[stat] = number(v, 0)
@@ -81,6 +91,29 @@ function Profile.reconcile(raw: any): any
 		raw.character = out
 	else
 		raw.character = nil
+	end
+	-- Casas, chef y trastero
+	for id, home in raw.homes do
+		raw.homes[id] = if Estate.houseById[id] then HomeRules.reconcile(id, home) else nil
+	end
+	raw.homes[Estate.DEFAULT_HOUSE] = raw.homes[Estate.DEFAULT_HOUSE] or HomeRules.new(Estate.DEFAULT_HOUSE)
+	for id, count in raw.furniture do
+		local n = math.floor(number(count, 0))
+		raw.furniture[id] = if HomeCatalog.itemById[id] and n > 0 then math.min(n, 999) else nil
+	end
+	if not Economy.owns(raw, "house", "", raw.home) then
+		raw.home = Estate.DEFAULT_HOUSE
+	end
+	if not Economy.owns(raw, "chef", "", raw.chef) then
+		raw.chef = Chefs.DEFAULT
+	end
+	-- Quien ya tenía más motos que plazas recibe los garajes que le hagan falta
+	for _, garage in Estate.GARAGES do
+		local used, total = Economy.parking(raw)
+		if used <= total then
+			break
+		end
+		raw.owned[`garage:{garage.id}`] = true
 	end
 	return raw
 end

@@ -7,7 +7,7 @@ local ClientState = require(script.Parent.ClientState)
 
 local InputController = {}
 
-InputController.touch = { throttle = 0, steer = 0, drift = false } -- lo rellena MobileControls
+InputController.touch = { throttle = 0, steer = 0, drift = false, jump = false, wheelie = false } -- lo rellena MobileControls
 InputController.action = Signal.new() -- (nombre)
 
 local KEYS: { [Enum.KeyCode]: string } = {
@@ -18,6 +18,7 @@ local KEYS: { [Enum.KeyCode]: string } = {
 	[Enum.KeyCode.C] = "camera",
 	[Enum.KeyCode.M] = "map",
 	[Enum.KeyCode.P] = "pause",
+	[Enum.KeyCode.Tab] = "orders",
 	[Enum.KeyCode.ButtonX] = "interact",
 	[Enum.KeyCode.ButtonY] = "mount",
 	[Enum.KeyCode.ButtonB] = "horn",
@@ -36,14 +37,15 @@ local function down(...: Enum.KeyCode): boolean
 	return false
 end
 
-function InputController.read(): { throttle: number, steer: number, drift: boolean }
+-- Espacio salta y, en el aire, da el giro; Mayús derrapa; Q levanta la rueda
+function InputController.read(): { throttle: number, steer: number, drift: boolean, jump: boolean, wheelie: boolean }
 	if ClientState.modal or UserInputService:GetFocusedTextBox() then
-		return { throttle = 0, steer = 0, drift = false }
+		return { throttle = 0, steer = 0, drift = false, jump = false, wheelie = false }
 	end
 	local K = Enum.KeyCode
 	local throttle = (if down(K.W, K.Up) then 1 else 0) - (if down(K.S, K.Down) then 1 else 0)
 	local steer = (if down(K.D, K.Right) then 1 else 0) - (if down(K.A, K.Left) then 1 else 0)
-	local drift = down(K.Space, K.LeftShift)
+	local drift, jump, wheelie = down(K.LeftShift, K.RightShift), down(K.Space), down(K.Q)
 	for _, pad in UserInputService:GetConnectedGamepads() do
 		for _, state in UserInputService:GetGamepadState(pad) do
 			if state.KeyCode == K.ButtonR2 then
@@ -54,13 +56,17 @@ function InputController.read(): { throttle: number, steer: number, drift: boole
 				steer += state.Position.X
 			end
 		end
-		drift = drift or UserInputService:IsGamepadButtonDown(pad, K.ButtonA)
+		drift = drift or UserInputService:IsGamepadButtonDown(pad, K.ButtonR1)
+		jump = jump or UserInputService:IsGamepadButtonDown(pad, K.ButtonA)
+		wheelie = wheelie or UserInputService:IsGamepadButtonDown(pad, K.ButtonL1)
 	end
 	local t = InputController.touch
 	return {
 		throttle = math.clamp(throttle + t.throttle, -1, 1),
 		steer = math.clamp(steer + t.steer, -1, 1),
 		drift = drift or t.drift,
+		jump = jump or t.jump,
+		wheelie = wheelie or t.wheelie,
 	}
 end
 

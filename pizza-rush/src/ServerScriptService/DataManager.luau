@@ -183,6 +183,9 @@ function DataManager.view(player: Player): any?
 	end
 	local out = table.clone(data)
 	out.txn = nil
+	-- Solo viaja la casa en la que está (o la principal): las demás se piden al entrar
+	local house = (player:GetAttribute("HomeId") or data.home) :: string
+	out.homes = { [house] = data.homes[house] }
 	out.temporary = DataManager.isTemporary(player)
 	return out
 end

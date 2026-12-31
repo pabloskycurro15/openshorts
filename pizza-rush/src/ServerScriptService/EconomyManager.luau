@@ -1,5 +1,5 @@
 --!strict
--- Único lugar del servidor que mueve monedas y experiencia. Todo ingreso lleva un identificador
+-- Único lugar del servidor que mueve pepperones. Todo ingreso lleva un identificador
 -- de transacción, así que ningún mensaje repetido puede cobrar dos veces.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerScriptService = game:GetService("ServerScriptService")
@@ -17,19 +17,10 @@ function EconomyManager.toast(player: Player, text: string, kind: string?)
 	Net.event("Toast"):FireClient(player, text, kind or "info")
 end
 
-function EconomyManager.pay(player: Player, txn: string, coins: number, xp: number): boolean
+function EconomyManager.pay(player: Player, txn: string, coins: number): boolean
 	local profile = DataManager.get(player)
-	if not profile then
+	if not profile or not Economy.grant(profile, txn, coins) then
 		return false
-	end
-	local before = Economy.level(profile.xp)
-	if not Economy.grant(profile, txn, coins, xp) then
-		return false
-	end
-	local after = Economy.level(profile.xp)
-	player:SetAttribute("Level", after)
-	if after > before then
-		EconomyManager.toast(player, `¡Subes al nivel {after}! Hay artículos nuevos en las tiendas`, "level")
 	end
 	DataManager.touch(player)
 	return true
@@ -60,24 +51,24 @@ function EconomyManager.claim(player: Player, what: string, id: string): (boolea
 			return false, "Vuelve mañana a por la siguiente"
 		end
 		profile.daily = { day = day, streak = streak }
-		EconomyManager.pay(player, `daily:{day}`, coins, 25)
-		return true, `+{coins} monedas (día {streak})`
+		EconomyManager.pay(player, `daily:{day}`, coins)
+		return true, `+{Economy.money(coins)} (día {streak})`
 	elseif what == "mission" then
 		Progress.refreshMissions(profile, day, player.UserId)
 		for _, m in profile.missions.list do
 			local goal = Progress.missionById[m.id]
 			if m.id == id and goal and not m.claimed and m.value >= goal.goal then
 				m.claimed = true
-				EconomyManager.pay(player, `mission:{day}:{id}`, goal.coins, goal.xp)
-				return true, `+{goal.coins} monedas`
+				EconomyManager.pay(player, `mission:{day}:{id}`, goal.coins)
+				return true, `+{Economy.money(goal.coins)}`
 			end
 		end
 	elseif what == "achievement" then
 		local goal = Progress.achievementById[id]
 		if goal and not profile.claimed[id] and Progress.achieved(profile, id) then
 			profile.claimed[id] = true
-			EconomyManager.pay(player, `logro:{id}`, goal.coins, goal.xp)
-			return true, `+{goal.coins} monedas`
+			EconomyManager.pay(player, `logro:{id}`, goal.coins)
+			return true, `+{Economy.money(goal.coins)}`
 		end
 	end
 	return false, "Ese premio no está disponible"

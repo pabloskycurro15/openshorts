@@ -1,5 +1,5 @@
 --!strict
--- Botón de acción contextual: recoger, tocar el timbre, entregar, subir y bajar de la moto.
+-- Botón de acción contextual: recoger, tocar el timbre, entregar, moto, puertas de tu casa y tus garajes.
 -- Solo propone; el servidor comprueba distancia, estado y turno antes de aceptar.
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
@@ -8,18 +8,41 @@ local RunService = game:GetService("RunService")
 local Modules = ReplicatedStorage:WaitForChild("Modules")
 local CityPlan = require(Modules.World.CityPlan)
 local Config = require(Modules.Game.Config)
+local Economy = require(Modules.Game.Economy)
 local Net = require(Modules.Game.Net)
 local State = require(Modules.Game.State)
 local BikeController = require(script.Parent.BikeController)
 local ClientState = require(script.Parent.ClientState)
+local HomeController = require(script.Parent.HomeController)
 local InputController = require(script.Parent.InputController)
 
 local ActionController = {}
 local player = Players.LocalPlayer
 
-export type Action = { id: string, label: string, hint: string? }
+export type Action = { id: string, label: string, hint: string?, target: string? }
+
+-- Acciones que resuelve una pantalla (abrir el garaje, dormir con fundido)
+ActionController.handlers = {} :: { [string]: (Action) -> () }
+
+-- Puerta de una casa o un garaje propios
+local function ownDoor(p: Vector3): Action?
+	local profile = ClientState.profile
+	for id, place in if profile then CityPlan.get().estates else {} do
+		if (place.door.Position - p).Magnitude < Config.HOUSE_DISTANCE - 2 and Economy.owns(profile, place.kind, "", id) then
+			if place.kind == "house" then
+				return { id = "enterhome", label = "ENTRAR EN CASA", hint = place.name, target = id }
+			end
+			return { id = "garagedoor", label = "ABRIR GARAJE", hint = place.name, target = id }
+		end
+	end
+	return nil
+end
 
 function ActionController.find(): Action?
+	if ClientState.screen == "home" and not ClientState.modal then
+		local at = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+		return if at and at:IsA("BasePart") then (HomeController.action(at.Position) :: any) else nil
+	end
 	if ClientState.screen ~= "city" or ClientState.modal then
 		return nil
 	end
@@ -57,6 +80,12 @@ function ActionController.find(): Action?
 	elseif playing and pickup and (pickup.Position - p).Magnitude < Config.PICKUP_DISTANCE - 1 then
 		return { id = "pickup", label = "RECOGER PIZZA" }
 	end
+	if not order and player:GetAttribute("Activity") == "city" then
+		local door = ownDoor(p)
+		if door then
+			return door
+		end
+	end
 	if BikeController.nearBike() then
 		return { id = "mount", label = "SUBIR A LA MOTO" }
 	end
@@ -69,7 +98,14 @@ function ActionController.run()
 		return
 	end
 	local order = ClientState.order
-	if action.id == "mount" or action.id == "dismount" then
+	local handler = ActionController.handlers[action.id]
+	if handler then
+		handler(action)
+	elseif action.id == "enterhome" then
+		HomeController.enter(action.target)
+	elseif action.id == "leavehome" then
+		HomeController.leave()
+	elseif action.id == "mount" or action.id == "dismount" then
 		BikeController.toggleMount()
 	elseif action.id == "pickup" then
 		Net.event("Pickup"):FireServer()

@@ -293,6 +293,13 @@ function BikeManager.start()
 			Net.event("HornFx"):FireAllClients(r.model)
 		end
 	end)
+	-- Solo para que los demás vean la rueda en el aire
+	SecurityManager.on("Wheelie", { "bool" }, 5, 8, function(player, on: boolean)
+		local r = bikes[player]
+		if r then
+			r.model:SetAttribute("Wheelie", if on and r.mounted then true else nil)
+		end
+	end)
 	Players.PlayerRemoving:Connect(function(player)
 		hornAt[player] = nil
 		BikeManager.despawn(player)

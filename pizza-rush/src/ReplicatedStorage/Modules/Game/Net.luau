@@ -7,12 +7,12 @@ local Net = {}
 
 Net.EVENTS = {
 	-- cliente -> servidor
-	"Play", "LeaveToMenu", "Mount", "Dismount", "Recover", "Horn", "Stunt", "Pickup", "RingBell", "HandOver", "Vote", "SaveSettings", "TestRide",
+	"Play", "LeaveToMenu", "Mount", "Dismount", "Recover", "Horn", "Stunt", "Pickup", "RingBell", "HandOver", "Vote", "SaveSettings", "TestRide", "UseGarage", "Wheelie",
 	-- servidor -> cliente
-	"Order", "Toast", "Reward", "Profile", "Results", "HornFx",
+	"Order", "Shift", "ShiftDone", "Toast", "Reward", "StuntPay", "Profile", "Results", "HornFx",
 }
 Net.UNRELIABLE = { "Traffic" }
-Net.FUNCTIONS = { "GetProfile", "Garage", "Character", "Claim" }
+Net.FUNCTIONS = { "GetProfile", "Garage", "Character", "Claim", "Shop", "Home" }
 
 local folder: Folder? = nil
 

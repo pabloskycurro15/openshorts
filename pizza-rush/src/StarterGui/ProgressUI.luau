@@ -52,7 +52,7 @@ local function row(name: string, value: number, goal: number, coins: number, cla
 	local _, set = Ui.bar({ Position = UDim2.new(0, 14, 1, -20), Size = UDim2.new(1, -340, 0, 9), Parent = f }, C.green)
 	set(value / goal)
 	Ui.text(`{math.floor(math.min(value, goal))}/{goal}`, 14, { Position = UDim2.new(1, -316, 1, -27), Size = UDim2.fromOffset(86, 22), TextColor3 = C.grey, Parent = f })
-	Ui.text(`🪙 {coins}`, 16, { AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -140, 0.5, 0), Size = UDim2.fromOffset(86, 24), FontFace = Ui.BOLD, TextXAlignment = Enum.TextXAlignment.Right, Parent = f })
+	Ui.text(`🪙 {Ui.coins(coins)}`, 16, { AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -140, 0.5, 0), Size = UDim2.fromOffset(100, 24), FontFace = Ui.BOLD, TextXAlignment = Enum.TextXAlignment.Right, Parent = f })
 	local done = value >= goal
 	local b = Ui.button(if claimed then "HECHO" else "RECOGER", { AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -12, 0.5, 0), Size = UDim2.fromOffset(116, 40), Parent = f }, { color = if claimed then C.panel else C.green, size = 15 }, onClaim)
 	Ui.setDisabled(b, claimed or not done)
@@ -98,7 +98,7 @@ function ProgressUI.refresh()
 	order += 1
 	local s = p.stats
 	Ui.text(
-		`Pizzas entregadas: {math.floor(s.deliveries or 0)}\nPartidas: {math.floor(s.matches or 0)} · Victorias: {math.floor(s.wins or 0)}\nRécord de pizzas en una partida: {math.floor(s.bestPizzas or 0)} · Récord de puntos: {math.floor(s.bestPoints or 0)}\nMejor racha: {math.floor(s.bestStreak or 0)} · Tiempo en el aire: {math.floor(s.airTime or 0)} s · Mortales: {math.floor(s.flips or 0)}\nMonedas ganadas en total: {Ui.coins(s.coinsEarned or 0)}`,
+		`Pizzas entregadas: {math.floor(s.deliveries or 0)} · Propinas: {math.floor(s.tips or 0)}\nTurnos completos: {math.floor(s.shifts or 0)} · Partidas: {math.floor(s.matches or 0)} · Victorias: {math.floor(s.wins or 0)}\nRécord de pizzas: {math.floor(s.bestPizzas or 0)} · Récord de puntos: {math.floor(s.bestPoints or 0)} · Mejor racha: {math.floor(s.bestStreak or 0)}\nEn el aire: {math.floor(s.airTime or 0)} s · Giros y mortales: {math.floor(s.flips or 0)} · Mejor caballito: {math.floor(s.wheelie or 0)} s\nPepperones ganados en total: {Ui.coins(s.coinsEarned or 0)}`,
 		16, { Size = UDim2.new(1, -14, 0, 124), LayoutOrder = order, TextYAlignment = Enum.TextYAlignment.Top, Parent = list })
 end
 

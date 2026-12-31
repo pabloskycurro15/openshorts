@@ -7,8 +7,9 @@ local BikeCatalog = require(script.Parent.BikeCatalog)
 local BikeDynamics = {}
 
 export type Contact = { dist: number, normal: Vector3, grip: number, boost: number? }
--- `drift` es el botón de derrape en el suelo y de truco en el aire
-export type Input = { throttle: number, steer: number, drift: boolean }
+-- `drift` derrapa en el suelo y da mortales en el aire; `jump` salta, y en el aire da un giro completo;
+-- `wheelie` levanta la rueda delantera mientras se mantenga
+export type Input = { throttle: number, steer: number, drift: boolean, jump: boolean?, wheelie: boolean? }
 export type State = {
 	yaw: number,
 	pitch: number,
@@ -29,6 +30,12 @@ export type State = {
 	speed: number,
 	landing: number,
 	boostCooldown: number,
+	jumpHeld: boolean,
+	jumpCooldown: number,
+	twist: number, -- lo que falta del giro en el aire
+	tumble: number, -- lo que falta del mortal pedido con el botón
+	wheelie: number, -- ángulo del caballito
+	wheelieTime: number,
 }
 export type Output = {
 	accel: Vector3, -- aceleración total a aplicar (sin contar la gravedad)
@@ -36,6 +43,9 @@ export type Output = {
 	setVelocity: Vector3?,
 	landed: { airTime: number, impact: number, flips: number, spins: number }?,
 	turboStart: number?,
+	wheelieEnd: number?, -- segundos que ha durado el caballito
+	jumped: boolean?,
+	tricked: string?, -- "spin" o "flip"
 }
 
 BikeDynamics.GRAVITY = 196.2
@@ -43,7 +53,11 @@ BikeDynamics.RIDE_HEIGHT = 2.1 -- del centro del chasis al suelo
 BikeDynamics.RAY_UP = 0.6
 BikeDynamics.RAY_LENGTH = 4.4
 BikeDynamics.AXLE = 2.15
-BikeDynamics.AIR_GRAVITY = 0.46 -- en el aire cae más despacio: saltos largos y controlables
+BikeDynamics.AIR_GRAVITY = 0.36 -- en el aire cae mucho más despacio: saltos altos, largos y controlables
+BikeDynamics.JUMP = 36 -- impulso del salto desde el suelo
+BikeDynamics.KICK = 0.22 -- empujón extra hacia arriba al salir de una rampa
+BikeDynamics.TWIST = 11 -- rad/s del giro en el aire: una vuelta en poco más de medio segundo
+BikeDynamics.WHEELIE = 0.72 -- ángulo del caballito
 BikeDynamics.REVERSE = 18
 
 local OMEGA = 2 * math.pi * 2.5 -- frecuencia propia de la suspensión
@@ -53,7 +67,8 @@ function BikeDynamics.newState(yaw: number): State
 	return {
 		yaw = yaw, pitch = 0, up = Vector3.yAxis, steer = 0, lean = 0, yawRate = 0, grounded = false, airTime = 0,
 		flip = 0, spin = 0, drifting = false, driftSide = 0, driftCharge = 0, turbo = 0, compressionF = 0,
-		compressionR = 0, speed = 0, landing = 0, boostCooldown = 0,
+		compressionR = 0, speed = 0, landing = 0, boostCooldown = 0, jumpHeld = false, jumpCooldown = 0, twist = 0,
+		tumble = 0, wheelie = 0, wheelieTime = 0,
 	}
 end
 
@@ -82,9 +97,20 @@ function BikeDynamics.step(
 	local grounded = contacts > 0
 	state.boostCooldown = math.max(0, state.boostCooldown - dt)
 	state.turbo = math.max(0, state.turbo - dt)
+	state.jumpCooldown = math.max(0, state.jumpCooldown - dt)
+	local press = input.jump == true and not state.jumpHeld
+	state.jumpHeld = input.jump == true
+	if state.jumpCooldown > 0.5 then
+		grounded = false -- recién saltado: las ruedas ya no empujan
+	end
 
 	-- Aterrizaje: se cuentan las acrobacias completas
 	if grounded and not state.grounded then
+		-- Un giro a medias se completa al tocar suelo: la moto siempre cae mirando hacia delante
+		state.yaw += state.twist
+		state.spin += state.twist
+		state.flip += state.tumble
+		state.twist, state.tumble = 0, 0
 		local impact = math.max(0, -velocity:Dot(state.up))
 		if state.airTime > 0.25 then
 			out.landed = {
@@ -97,6 +123,10 @@ function BikeDynamics.step(
 		state.landing = math.clamp(impact / 70, 0, 1)
 		state.airTime, state.flip, state.spin = 0, 0, 0
 		state.pitch = 0
+	end
+	-- Al salir de una rampa se gana altura
+	if state.grounded and not grounded and state.jumpCooldown <= 0 and velocity.Y > 9 then
+		out.setVelocity = velocity + Vector3.yAxis * math.min(velocity.Y * BikeDynamics.KICK, 14)
 	end
 	state.grounded = grounded
 	state.landing = approach(state.landing, 0, 6, dt)
@@ -123,10 +153,32 @@ function BikeDynamics.step(
 		state.up = state.up:Lerp(normal, 1 - math.exp(-16 * dt)).Unit
 	else
 		state.airTime += dt
+		-- Botón de giro: vuelta completa sobre sí misma; con el freno pulsado, mortal hacia atrás
+		if press and state.airTime > 0.12 and state.twist == 0 and state.tumble == 0 then
+			if input.throttle < -0.3 then
+				state.tumble = 2 * math.pi
+				out.tricked = "flip"
+			else
+				state.twist = 2 * math.pi * (if input.steer > 0.1 then -1 else 1)
+				out.tricked = "spin"
+			end
+		end
+		if state.twist ~= 0 then
+			local turn = math.clamp(state.twist, -BikeDynamics.TWIST * dt, BikeDynamics.TWIST * dt)
+			state.twist -= turn
+			state.yaw += turn
+			state.spin += turn
+		end
 		-- En el aire la moto se nivela sola; con el botón de derrape/truco pulsado, acelerar y
 		-- frenar hacen mortales. Así mantener el gas en una rampa nunca acaba en voltereta.
 		local pitchRate: number
-		if input.drift and math.abs(input.throttle) > 0.1 then
+		if state.tumble > 0 then
+			pitchRate = math.min(BikeDynamics.TWIST, state.tumble / dt)
+			state.tumble -= pitchRate * dt
+			if state.tumble < 1e-4 then
+				state.tumble = 0
+			end
+		elseif input.drift and math.abs(input.throttle) > 0.1 then
 			pitchRate = -input.throttle * 6.4
 		else
 			local rest = math.round(state.pitch / (2 * math.pi)) * 2 * math.pi
@@ -146,6 +198,25 @@ function BikeDynamics.step(
 	local vn = velocity:Dot(up)
 	local speed = math.abs(vf)
 	state.speed = vf
+
+	-- Salto desde el suelo
+	if grounded and press and state.jumpCooldown <= 0 then
+		state.jumpCooldown = 0.7
+		out.setVelocity = velocity + Vector3.yAxis * (BikeDynamics.JUMP - math.min(vn, 0)) * math.sqrt(stats.suspension)
+		out.jumped = true
+	end
+
+	-- Caballito: necesita algo de velocidad; se baja al soltar, al frenar o al despegar
+	local up1 = input.wheelie == true and grounded and vf > 12 and input.throttle > -0.1 and not state.drifting
+	if up1 then
+		state.wheelieTime += dt
+	elseif state.wheelieTime > 0 then
+		if state.wheelieTime > 0.9 then
+			out.wheelieEnd = state.wheelieTime
+		end
+		state.wheelieTime = 0
+	end
+	state.wheelie = approach(state.wheelie, if up1 then BikeDynamics.WHEELIE + math.sin(state.wheelieTime * 3.1) * 0.06 else 0, if up1 then 6 else 9, dt)
 
 	-- Derrape: hay que ir rápido y girando; se mantiene mientras se pulse
 	if input.drift and grounded and speed > 26 and (state.drifting or math.abs(state.steer) > 0.35) then
@@ -167,7 +238,7 @@ function BikeDynamics.step(
 	-- Giro
 	local grip = weatherGrip * (((front and front.grip or 1) + (rear and rear.grip or 1)) / 2)
 	local driftPull = stats.grip * grip * (0.5 + 0.28 * state.steer * state.driftSide)
-	local rate = BikeDynamics.maxYawRate(speed, stats.handling)
+	local rate = BikeDynamics.maxYawRate(speed, stats.handling) * (1 - state.wheelie * 0.55)
 	local wanted: number
 	if grounded then
 		if state.drifting then
@@ -256,7 +327,7 @@ function BikeDynamics.step(
 
 		-- Turbo de rampa
 		local boost = (front and front.boost) or (rear and rear.boost)
-		if boost and vf > 12 and state.boostCooldown <= 0 then
+		if boost and not out.jumped and vf > 12 and state.boostCooldown <= 0 then
 			state.boostCooldown = 1.5
 			out.setVelocity = forward * math.max(boost, vf) + up * math.max(vn, 0)
 		end

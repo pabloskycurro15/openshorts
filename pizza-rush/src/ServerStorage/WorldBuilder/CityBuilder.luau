@@ -12,6 +12,7 @@ local Kit = require(Modules.Util.Kit)
 local Rng = require(Modules.Util.Rng)
 local Buildings = require(script.Parent.Buildings)
 local Entrance = require(script.Parent.Entrance)
+local Landmarks = require(script.Parent.Landmarks)
 local OpenSpaces = require(script.Parent.OpenSpaces)
 local Pizzeria = require(script.Parent.Pizzeria)
 local Props = require(script.Parent.Props)
@@ -48,13 +49,16 @@ local function blocks(folder: Instance, plan: CityPlan.Plan, rng: Rng.Rng)
 		end
 		-- Mobiliario en la acera, solo en su franja exterior
 		local palm = b.district == "beach"
-		if w > 100 and d > 100 then
+		if w > 100 and d > 100 and b.district ~= "harbor" and b.district ~= "farmland" then
 			for x = -w / 2 + 26, w / 2 - 26, 42 do
 				for _, s in { -1, 1 } do
 					local at = k:at(CFrame.new(x + rng:range(-4, 4), curb, s * (d / 2 - 3)) * CFrame.Angles(0, if s < 0 then math.pi else 0, 0))
 					local roll = rng:next()
 					local wx, wz = at.cf.X, at.cf.Z
 					local clear = true
+					for _, v in plan.estates do
+						clear = clear and (v.door.Position - Vector3.new(wx, 0, wz)).Magnitude > 34
+					end
 					for _, a in plan.addresses do
 						clear = clear and (a.curb - Vector3.new(wx, a.curb.Y, wz)).Magnitude > 13
 					end
@@ -232,12 +236,45 @@ local function mountain(folder: Instance, plan: CityPlan.Plan, rng: Rng.Rng)
 	v:cyl(6, -4, 0.6, 0.4, 5.6, rgb(112, 74, 46), M.Wood)
 end
 
+-- Pinar: denso junto a los caminos, siempre fuera de ellos, del lago y de las cabañas
+local function forest(folder: Instance, plan: CityPlan.Plan, rng: Rng.Rng)
+	local net = RoadNetwork.get()
+	local lake = CityLayout.LAKE
+	local near: { CityPlan.Building } = {}
+	for _, b in plan.buildings do
+		if b.district == "forest" and b.kind ~= "lake" then
+			table.insert(near, b)
+		end
+	end
+	local k, _ = Kit.model("Forest", CFrame.new(), folder)
+	local planted = 0
+	while planted < 430 do
+		local x, z = rng:range(-2660, -1440), rng:range(-2660, -1440)
+		local free = RoadNetwork.clearance(net, x, z) > 9 and ((x - lake.x) / (lake.rx + 14)) ^ 2 + ((z - lake.z) / (lake.rz + 14)) ^ 2 > 1
+		for _, b in near do
+			local p = b.cf:PointToObjectSpace(Vector3.new(x, b.cf.Y, z))
+			free = free and not (math.abs(p.X) < b.w / 2 + 6 and p.Z < b.d / 2 + 6 and p.Z > -b.d / 2 - 26)
+		end
+		if free then
+			planted += 1
+			local roll = rng:next()
+			if roll < 0.08 then
+				k:boxAt(CFrame.new(x, -1, z) * CFrame.Angles(rng:range(0, 3), rng:range(0, 3), 0), Vector3.new(rng:range(3, 9), rng:range(3, 6), rng:range(3, 8)), rgb(118, 122, 112), M.Rock)
+			else
+				Props.tree(k:at(CFrame.new(x, -1.9, z)), rng, if roll < 0.85 then "pine" else "round")
+			end
+		end
+	end
+end
+
 -- Pórticos de bienvenida entre distritos
 local function gantries(folder: Instance)
 	local net = RoadNetwork.get()
 	local gates = {
 		{ -240, 0, "downtown" }, { 240, 0, "commercial" }, { -900, 0, "residential" }, { 940, 0, "beach" },
 		{ 480, -900, "industrial" }, { -480, -700, "mountain" }, { -480, 900, "residential" }, { 480, 900, "beach" },
+		{ -2000, -2050, "forest" }, { -1200, -2050, "university" }, { -400, -2050, "oldtown" }, { 700, -2050, "airport" },
+		{ -1600, 0, "farmland" }, { -1600, 700, "hills" }, { 1500, -700, "harbor" },
 	}
 	for _, g in gates do
 		local at = RoadNetwork.nearest(net, Vector3.new(g[1] :: number, 0, (g[2] :: number)), 200, function(e)
@@ -283,13 +320,14 @@ function CityBuilder.build(root: Instance)
 	blocks(folders.City, plan, rng)
 	riverAndCoast(folders.City, plan, rng)
 	mountain(folders.City, plan, rng)
+	forest(folders.City, plan, rng)
 	gantries(folders.City)
 	Roads.build(folders.Roads, folders.Obstacles, folders.Ramps, plan)
 	for i, b in plan.buildings do
 		if b.kind == "pizzeria" then
 			Pizzeria.build(root, b.cf)
 		else
-			local fn = (Buildings :: any)[b.kind] or (OpenSpaces :: any)[b.kind]
+			local fn = (Buildings :: any)[b.kind] or (OpenSpaces :: any)[b.kind] or (Landmarks :: any)[b.kind]
 			local tall = b.h > 40
 			local k, model = Kit.model(`{b.kind}_{i}`, b.cf, folders.Buildings, tall)
 			model:SetAttribute("District", b.district)
@@ -305,6 +343,6 @@ function CityBuilder.build(root: Instance)
 	root:SetAttribute("CityVersion", CityBuilder.VERSION)
 end
 
-CityBuilder.VERSION = 2
+CityBuilder.VERSION = 3
 
 return CityBuilder

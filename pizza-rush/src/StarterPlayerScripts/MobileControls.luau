@@ -55,8 +55,14 @@ function MobileControls.build(): Ui.Screen
 		down = on
 		pedals()
 	end)
-	hold(root, "DERRAPE\nTRUCO", -76, -232, 96, C.blue, function(on)
+	hold(root, "SALTO", -66, -222, 92, C.amber, function(on)
+		touch.jump = on
+	end)
+	hold(root, "DERRAPE", -166, -190, 88, C.blue, function(on)
 		touch.drift = on
+	end)
+	hold(root, "CABALLITO", -266, -172, 84, Color3.fromRGB(150, 70, 240), function(on)
+		touch.wheelie = on
 	end)
 	for i, b in { { "↺", "recover" }, { "🔊", "horn" }, { "👁", "camera" } } do
 		Ui.button(b[1], {
@@ -106,7 +112,7 @@ function MobileControls.start()
 		-- La palanca de caminar de Roblox solo hace falta a pie
 		GuiService.TouchControlsEnabled = not on and ClientState.screen == "city"
 		if not on then
-			touch.throttle, touch.steer, touch.drift = 0, 0, false
+			touch.throttle, touch.steer, touch.drift, touch.jump, touch.wheelie = 0, 0, false, false, false
 		end
 	end
 	BikeController.changed:connect(refresh)

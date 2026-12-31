@@ -229,8 +229,8 @@ function Props.streetLight(k: K, height: number, reach: number, double: boolean?
 		local l = Instance.new("SpotLight")
 		l.Face = Enum.NormalId.Bottom
 		l.Angle = 120
-		l.Range = height + 26
-		l.Brightness = 2.4
+		l.Range = height + 40
+		l.Brightness = 4.5
 		l.Color = rgb(255, 214, 158)
 		l.Shadows = false
 		l.Enabled = false

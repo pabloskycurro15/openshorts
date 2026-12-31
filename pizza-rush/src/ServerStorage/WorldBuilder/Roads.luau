@@ -16,13 +16,14 @@ local DECO = Kit.DECO
 type K = Kit.Kit
 type Edge = RoadNetwork.Edge
 
+-- Todo asfalto, oscuro y neutro: se distingue de la acera y del césped de un vistazo
 local SURFACE = {
-	highway = { rgb(62, 61, 59), M.Asphalt },
-	skyway = { rgb(86, 85, 82), M.Asphalt },
-	avenue = { rgb(70, 69, 66), M.Asphalt },
-	street = { rgb(82, 80, 76), M.Asphalt },
-	mountain = { rgb(76, 74, 71), M.Asphalt },
-	alley = { rgb(120, 112, 104), M.Cobblestone },
+	highway = { rgb(44, 45, 48), M.Asphalt },
+	skyway = { rgb(58, 59, 62), M.Asphalt },
+	avenue = { rgb(49, 50, 53), M.Asphalt },
+	street = { rgb(54, 55, 58), M.Asphalt },
+	mountain = { rgb(52, 53, 56), M.Asphalt },
+	alley = { rgb(60, 61, 64), M.Asphalt },
 }
 local WHITE, YELLOW = rgb(222, 220, 210), rgb(224, 176, 64)
 
@@ -104,12 +105,13 @@ function Roads.build(folder: Instance, obstacles: Instance, rampFolder: Instance
 				local free = rampNear(cf.Position, 96)
 				if e.class == "avenue" then
 					k:boxAt(cf * CFrame.new(0, 0.05, 0), Vector3.new(6.4, 0.7, step + 0.4), rgb(188, 184, 176), M.Concrete, { CastShadow = false })
-					k:boxAt(cf * CFrame.new(0, 0.42, 0), Vector3.new(5.2, 0.12, step - 1), rgb(92, 120, 62), M.Grass, DECO)
+					k:boxAt(cf * CFrame.new(0, 0.42, 0), Vector3.new(5.2, 0.12, step - 1), rgb(150, 144, 134), M.Pavement, DECO)
 					if not free then
 						local m = k:at(cf)
 						if math.floor(s / step) % 2 == 0 then
 							Props.streetLight(m:at(CFrame.Angles(0, math.pi / 2, 0)), 22, 9, true)
 						else
+							m:deco(0, 0.4, 0, 3.4, 0.7, 3.4, rgb(104, 78, 56), M.Ground)
 							local kind = if e.district == "beach" or e.name == "Paseo Marítimo" then "palm" elseif e.district == "industrial" then "cypress" else "round"
 							Props.tree(m, rng, kind)
 						end
@@ -148,7 +150,7 @@ function Roads.build(folder: Instance, obstacles: Instance, rampFolder: Instance
 		-- Farolas de acera en calles y de cuneta en la montaña
 		if e.class == "street" or e.class == "mountain" then
 			local i = 0
-			for s = s0 + 24, s1 - 14, if e.class == "street" then 74 else 96 do
+			for s = s0 + 24, s1 - 14, if e.district == "forest" or e.district == "farmland" then 120 elseif e.class == "street" then 74 else 96 do
 				i += 1
 				local side = if i % 2 == 0 then 1 else -1
 				local hidden = e.tunnel and s > e.tunnel[1] - 10 and s < e.tunnel[2] + 10
@@ -262,7 +264,7 @@ function Roads.build(folder: Instance, obstacles: Instance, rampFolder: Instance
 		local k, _ = Kit.model(`node_{node.id}`, CFrame.new(node.pos), folder)
 		if node.kind == "roundabout" then
 			local R, island = node.radius, RoadNetwork.ROUNDABOUT_ISLAND
-			local disc = k:cyl(0, -1.5, 0, R, 2, rgb(70, 69, 66), M.Asphalt, { CastShadow = false })
+			local disc = k:cyl(0, -1.5, 0, R, 2, rgb(49, 50, 53), M.Asphalt, { CastShadow = false })
 			disc.Name = "Road"
 			disc:AddTag("Road")
 			for i = 1, 24 do
@@ -293,7 +295,7 @@ function Roads.build(folder: Instance, obstacles: Instance, rampFolder: Instance
 				Props.tree(k:at(CFrame.new(math.cos(a) * (island - 6), 1.2, math.sin(a) * (island - 6))), rng, if node.pos.X > 480 and node.pos.Z > 0 then "palm" else "cypress")
 			end
 		elseif node.kind == "joint" then
-			local disc = k:cyl(0, -2.03, 0, node.radius + 3, 2, rgb(76, 74, 71), M.Asphalt, { CastShadow = false })
+			local disc = k:cyl(0, -2.03, 0, node.radius + 3, 2, rgb(52, 53, 56), M.Asphalt, { CastShadow = false })
 			disc.Name = "Road"
 			disc:AddTag("Road")
 		else

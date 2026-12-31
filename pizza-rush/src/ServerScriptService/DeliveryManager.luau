@@ -1,5 +1,6 @@
 --!strict
--- El corazón del juego: recoger → conducir → timbre → entregar → volver a la pizzería.
+-- El corazón del juego: un turno de pizzas. Con cada una: recoger → conducir → timbre → entregar →
+-- volver a la pizzería a por la siguiente.
 -- Cada pedido vive solo en el servidor; el cliente recibe una copia para pintarla.
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
@@ -9,7 +10,9 @@ local Modules = ReplicatedStorage:WaitForChild("Modules")
 local CityLayout = require(Modules.World.CityLayout)
 local CityPlan = require(Modules.World.CityPlan)
 local Config = require(Modules.Game.Config)
+local Chefs = require(Modules.Game.Chefs)
 local Economy = require(Modules.Game.Economy)
+local Pizzas = require(Modules.Game.Pizzas)
 local Modes = require(Modules.Game.Modes)
 local Net = require(Modules.Game.Net)
 local PizzaBox = require(Modules.Character.PizzaBox)
@@ -25,13 +28,19 @@ local SecurityManager = require(ServerScriptService.SecurityManager)
 local DeliveryManager = {}
 
 export type Order = {
-	id: string, stage: string, kind: string, urgent: boolean, golden: boolean, address: CityPlan.Address, distance: number,
-	pickedAt: number, deadline: number, total: number, scene: CustomerManager.Scene?, stunt: number,
+	id: string, stage: string, kind: string, urgent: boolean, golden: boolean, address: CityPlan.Address, distance: number, pizza: string,
+	pickedAt: number, deadline: number, total: number, scene: CustomerManager.Scene?, stunt: number, n: number,
 }
-type Record = { order: Order?, recent: { number }, count: number, streak: number, busy: boolean, stuntAt: number, last: Vector3? }
+-- Un renglón de «Tus pedidos». state: wait | done | late
+export type Ticket = { pizza: string, golden: boolean, urgent: boolean, address: CityPlan.Address, kind: string, distance: number, state: string, coins: number }
+type Record = {
+	order: Order?, list: { Ticket }, index: number, count: number, streak: number, busy: boolean, stuntAt: number, last: Vector3?,
+	cookFrom: number, readyAt: number, startedAt: number, lives: number, finished: boolean, position: number, stuntPaid: number,
+}
 
 local records: { [Player]: Record } = {}
 local serial = 0
+local finishers = 0
 local rng = Random.new()
 local pickupPoint: Vector3
 
@@ -40,7 +49,10 @@ local function record(player: Player): Record
 	if existing then
 		return existing
 	end
-	local r: Record = { order = nil, recent = {}, count = 0, streak = 0, busy = false, stuntAt = 0, last = nil }
+	local r: Record = {
+		order = nil, list = {}, index = 1, count = 0, streak = 0, busy = false, stuntAt = 0, last = nil,
+		cookFrom = 0, readyAt = 0, startedAt = 0, lives = 0, finished = false, position = 0, stuntPaid = 0,
+	}
 	records[player] = r
 	return r
 end
@@ -48,6 +60,19 @@ DeliveryManager.record = record
 
 function DeliveryManager.order(player: Player): Order?
 	return records[player] and records[player].order
+end
+
+local function currentMode(): Modes.Mode
+	return Modes.byId[State.get("Mode") or "clasico"] or Modes.LIST[1]
+end
+
+local function chefOf(player: Player): Chefs.Chef
+	local profile = DataManager.get(player)
+	return Chefs.byId[if profile then profile.chef else ""] or Chefs.LIST[1]
+end
+
+local function districtName(a: CityPlan.Address): string
+	return (CityLayout.districtById[a.district] or { name = "" }).name
 end
 
 local function rootOf(player: Player): BasePart?
@@ -64,77 +89,183 @@ local function send(player: Player)
 	end
 	local a = o.address
 	Net.event("Order"):FireClient(player, {
-		id = o.id, stage = o.stage, kind = o.kind, urgent = o.urgent, golden = o.golden, addressId = a.id, address = a.name,
-		district = (CityLayout.districtById[a.district] or { name = "" }).name, distance = math.floor(o.distance), coins = Config.ORDERS[o.kind].coins,
-		deadline = o.deadline, total = o.total,
+		id = o.id, stage = o.stage, kind = o.kind, urgent = o.urgent, golden = o.golden, addressId = a.id, address = a.name, pizza = o.pizza, n = o.n,
+		district = districtName(a), distance = math.floor(o.distance), deadline = o.deadline, total = o.total,
 	})
 end
 DeliveryManager.send = send
+
+-- «Tus pedidos»: lo entregado, lo que toca y lo que viene después
+local function sendShift(player: Player)
+	local r = record(player)
+	local mode = currentMode()
+	if #r.list == 0 then
+		Net.event("Shift"):FireClient(player, nil)
+		return
+	end
+	local rows = {}
+	local from = if mode.endless then math.max(1, r.index - 2) else 1
+	for i = from, math.min(#r.list, from + 11) do
+		local t = r.list[i]
+		table.insert(rows, { n = i, pizza = t.pizza, golden = t.golden, urgent = t.urgent, address = t.address.name, addressId = t.address.id, district = districtName(t.address), state = t.state, coins = t.coins })
+	end
+	Net.event("Shift"):FireClient(player, {
+		list = rows, index = r.index, total = #r.list, endless = mode.endless == true, chef = chefOf(player).id, cookFrom = r.cookFrom, readyAt = r.readyAt,
+		lives = if mode.lives then r.lives else nil, finished = r.finished, position = r.position,
+	})
+end
+DeliveryManager.sendShift = sendShift
 
 function DeliveryManager.blocks(): Route.Blocks
 	return { closed = Route.parseList(State.get("Closed")), jams = Route.parseList(State.get("Jams")) }
 end
 
--- Elige destino: tipo de pedido por peso y dirección libre, no repetida y accesible
-function DeliveryManager.choose(player: Player, random: Random?): (CityPlan.Address?, string, number)
-	local r = record(player)
-	local gen = random or rng
-	local mode = Modes.byId[State.get("Mode") or "clasico"] or Modes.LIST[1]
+type Stop = { address: CityPlan.Address, kind: string, distance: number }
+
+-- Elige destinos: tipo de pedido por peso y direcciones accesibles, sin repetir las de `avoid`
+-- mientras queden otras.
+function DeliveryManager.plan(count: number, gen: Random, avoid: { [number]: boolean }): { Stop }
+	local mode = currentMode()
 	local net, plan = RoadNetwork.get(), CityPlan.get()
 	local home = RoadNetwork.nearest(net, plan.pizzeria * Vector3.new(0, 0, -60), 200) :: RoadNetwork.Location
 	local dist = Route.distances(net, home, DeliveryManager.blocks())
-	local taken: { [number]: boolean } = {}
-	for _, other in records do
-		if other.order then
-			taken[other.order.address.id] = true
-		end
-	end
-	for _, id in r.recent do
-		taken[id] = true
-	end
-	local function candidates(kind: string, anyDistance: boolean): { { any } }
-		local info = Config.ORDERS[kind]
-		local districts = mode.districts
-		local out = {}
-		for _, a in plan.addresses do
-			if not taken[a.id] and (not districts or table.find(districts, a.district) ~= nil) then
-				local d = Route.distanceTo(net, dist, a.edge, a.s)
-				if d < math.huge and (anyDistance or (d >= info.min and d < info.max)) then
-					table.insert(out, { a, d })
+	local pools: { [string]: { Stop } } = { near = {}, normal = {}, far = {}, special = {} }
+	for _, a in plan.addresses do
+		if not mode.districts or table.find(mode.districts, a.district) ~= nil then
+			local d = Route.distanceTo(net, dist, a.edge, a.s)
+			for kind, info in Config.ORDERS do
+				if d >= info.min and d < info.max then
+					table.insert(pools[kind], { address = a, kind = kind, distance = d })
 				end
 			end
 		end
-		return out
 	end
 	local weights: { [string]: number } = mode.weights or {}
-	local total = 0
-	for kind, info in Config.ORDERS do
-		total += weights[kind] or info.weight
-	end
-	local at = gen:NextNumber(0, total)
-	local kind = "normal"
-	for _, k in { "near", "normal", "far", "special" } do
-		at -= weights[k] or Config.ORDERS[k].weight
-		if at <= 0 then
-			kind = k
-			break
+	local used: { [number]: boolean } = {}
+	local out: { Stop } = {}
+	local function take(kind: string, strict: boolean): boolean
+		local list = {}
+		for _, c in pools[kind] do
+			if not used[c.address.id] and not (strict and avoid[c.address.id]) then
+				table.insert(list, c)
+			end
 		end
+		if #list == 0 then
+			return false
+		end
+		local pick = list[gen:NextInteger(1, #list)]
+		used[pick.address.id] = true
+		table.insert(out, pick)
+		return true
 	end
-	local list = candidates(kind, false)
-	if #list == 0 then
-		for _, k in { "normal", "near", "far" } do
-			list = candidates(k, false)
-			if #list > 0 then
+	local ORDER = { "near", "normal", "far", "special" }
+	for _ = 1, count do
+		local total = 0
+		for _, k in ORDER do
+			total += if #pools[k] > 0 then weights[k] or Config.ORDERS[k].weight else 0
+		end
+		local at = gen:NextNumber(0, math.max(total, 0.001))
+		local kind = "normal"
+		for _, k in ORDER do
+			local w = if #pools[k] > 0 then weights[k] or Config.ORDERS[k].weight else 0
+			at -= w
+			if w > 0 and at <= 0 then
 				kind = k
 				break
 			end
 		end
+		local done = take(kind, true)
+		for _, strict in { true, false } do
+			for _, k in { "normal", "near", "far" } do
+				done = done or take(k, strict)
+			end
+		end
+		if not done then
+			used = {} -- zona pequeña y turno largo: se vuelve a las primeras casas
+			if #out > 0 then
+				used[out[#out].address.id] = true
+			end
+			if not (take("normal", false) or take("near", false) or take("far", false)) then
+				break
+			end
+		end
 	end
-	if #list == 0 then
-		return nil, kind, 0
+	return out
+end
+
+-- Turno nuevo: la lista completa de pizzas se decide aquí, en el servidor
+function DeliveryManager.startShift(player: Player)
+	DeliveryManager.resetMatch(player)
+	local r = record(player)
+	local mode = currentMode()
+	local gen = rng
+	local avoid: { [number]: boolean } = {}
+	if mode.same then
+		-- La misma semilla da las mismas casas y las mismas pizzas a todos
+		local seed = 0
+		for _, byte in { string.byte(State.get("MatchId") or "0", 1, -1) } do
+			seed = (seed * 31 + byte) % 2147483647
+		end
+		gen = Random.new(seed)
+	else
+		for other, o in records do
+			if other ~= player then
+				for i = o.index, #o.list do
+					avoid[o.list[i].address.id] = true
+				end
+			end
+		end
 	end
-	local pick = list[gen:NextInteger(1, #list)]
-	return pick[1], kind, pick[2]
+	for _, stop in DeliveryManager.plan(mode.pizzas, gen, avoid) do
+		table.insert(r.list, {
+			pizza = Pizzas.pick(gen:NextNumber()).id, golden = gen:NextNumber() < mode.golden, urgent = stop.kind ~= "special" and gen:NextNumber() < mode.urgent,
+			address = stop.address, kind = stop.kind, distance = stop.distance, state = "wait", coins = 0,
+		})
+	end
+	local now = workspace:GetServerTimeNow()
+	r.startedAt = now
+	r.lives = mode.lives or 0
+	r.cookFrom = now
+	r.readyAt = now + math.min(chefOf(player).seconds, Config.FIRST_COOK)
+	player:SetAttribute("ShiftTotal", #r.list)
+	player:SetAttribute("ShiftMatch", State.get("MatchId"))
+	player:SetAttribute("Lives", if mode.lives then mode.lives else nil)
+	sendShift(player)
+end
+
+function DeliveryManager.beginMatch()
+	finishers = 0
+end
+
+-- Fin del turno: todo entregado (o sin vidas). El premio depende del puesto.
+local function finishShift(player: Player, out: boolean)
+	local r = record(player)
+	r.finished = true
+	local seconds = workspace:GetServerTimeNow() - r.startedAt
+	local bonus, rank = 0, 0
+	if not out then
+		finishers += 1
+		local playing = 0
+		for other in records do
+			if other:GetAttribute("Activity") == "city" then
+				playing += 1
+			end
+		end
+		bonus, rank = Economy.finishReward(finishers, playing, seconds / math.max(#r.list, 1))
+		r.position = finishers
+		player:SetAttribute("FinishTime", seconds)
+		if EconomyManager.pay(player, `turno:{State.get("MatchId") or 0}`, bonus) then
+			player:SetAttribute("MatchCoins", ((player:GetAttribute("MatchCoins") or 0) :: number) + bonus)
+		end
+		EconomyManager.track(player, "shifts", 1)
+	end
+	player:SetAttribute("Finished", true)
+	local profile = DataManager.get(player)
+	if profile then
+		profile.rested = false
+	end
+	sendShift(player)
+	Net.event("ShiftDone"):FireClient(player, { position = r.position, rank = rank, bonus = bonus, seconds = seconds, out = out, pizzas = r.count })
 end
 
 local function fail(player: Player, text: string)
@@ -153,27 +284,24 @@ function DeliveryManager.pickup(player: Player): boolean
 	if BikeManager.isMounted(player) or (root.Position - pickupPoint).Magnitude > Config.PICKUP_DISTANCE then
 		return false
 	end
-	local address, kind, distance = DeliveryManager.choose(player)
-	if not address then
-		fail(player, "Ahora mismo no hay pedidos. Prueba en unos segundos.")
+	local ticket = r.list[r.index]
+	if not ticket or r.finished then
 		return false
 	end
-	local mode = Modes.byId[State.get("Mode") or "clasico"] or Modes.LIST[1]
-	serial += 1
-	local urgent = kind ~= "special" and (rng:NextNumber() < mode.urgent or (State.get("UrgentUntil") or 0) > workspace:GetServerTimeNow())
-	local golden = rng:NextNumber() < mode.golden
 	local now = workspace:GetServerTimeNow()
-	local total = if urgent or kind == "special" then math.floor(distance / Config.TIMED_SPEED + Config.TIMED_EXTRA) else 0
-	r.order = {
-		id = `{State.get("MatchId") or 0}-{player.UserId}-{serial}`, stage = "carrying", kind = kind, urgent = urgent, golden = golden, address = address,
-		distance = distance, pickedAt = now, deadline = if total > 0 then now + total else 0, total = total, scene = nil, stunt = 0,
-	}
-	table.insert(r.recent, address.id)
-	while #r.recent > 8 do
-		table.remove(r.recent, 1)
+	if now < r.readyAt then
+		fail(player, `{chefOf(player).name} la hornea: {math.ceil(r.readyAt - now)} s`)
+		return false
 	end
+	local mode = currentMode()
+	serial += 1
+	ticket.urgent = ticket.urgent or (ticket.kind ~= "special" and (State.get("UrgentUntil") or 0) > now)
+	r.order = {
+		id = `{State.get("MatchId") or 0}-{player.UserId}-{serial}`, stage = "carrying", kind = ticket.kind, urgent = ticket.urgent, golden = ticket.golden, address = ticket.address,
+		distance = ticket.distance, pizza = ticket.pizza, pickedAt = now, deadline = now + mode.orderSeconds, total = mode.orderSeconds, scene = nil, stunt = 0, n = r.index,
+	}
 	local character = player.Character :: Model
-	PizzaBox.give(character, golden)
+	PizzaBox.give(character, ticket.golden)
 	character:SetAttribute("Anim", "pickup")
 	task.delay(0.85, function()
 		if character:GetAttribute("Anim") == "pickup" then
@@ -182,6 +310,7 @@ function DeliveryManager.pickup(player: Player): boolean
 	end)
 	CustomerManager.counterServe()
 	send(player)
+	sendShift(player)
 	return true
 end
 
@@ -258,21 +387,38 @@ function DeliveryManager.handOver(player: Player, id: string): boolean
 	r.order = nil
 	o.stage = "done"
 	local now = workspace:GetServerTimeNow()
-	local onTime = o.deadline == 0 or now <= o.deadline
+	local onTime = now <= o.deadline
+	local mode = currentMode()
+	local profile = DataManager.get(player)
+	local chef = chefOf(player).id
 	r.count += 1
-	r.streak = if onTime then r.streak + 1 else 1
+	r.streak = if onTime then r.streak + 1 else 0
+	local quick = (now - o.pickedAt) < math.min(o.distance / 52 + 14, o.total * 0.6)
+	local mood = if o.golden then "golden" elseif not onTime then "late" elseif quick then "fast" else "normal"
+	local tip = Economy.tip(mood, o.pizza, chef, profile ~= nil and profile.rested, rng:NextNumber(), rng:NextNumber())
 	local reward = Economy.deliveryReward({
-		kind = o.kind, urgent = o.urgent, golden = o.golden, onTime = onTime, timeLeft = math.max(0, o.deadline - now), timeTotal = o.total,
-		streak = r.streak, double = (State.get("DoubleUntil") or 0) > now, stunt = o.stunt,
+		kind = o.kind, pizza = o.pizza, chef = chef, mode = mode.id, urgent = o.urgent, golden = o.golden, onTime = onTime, timeLeft = math.max(0, o.deadline - now), timeTotal = o.total,
+		streak = math.max(r.streak, 1), double = (State.get("DoubleUntil") or 0) > now, stunt = o.stunt, tip = tip,
 	})
-	EconomyManager.pay(player, o.id, reward.coins, reward.xp)
+	EconomyManager.pay(player, o.id, reward.coins)
 	player:SetAttribute("Pizzas", r.count)
 	player:SetAttribute("Points", ((player:GetAttribute("Points") or 0) :: number) + reward.points)
 	player:SetAttribute("Streak", r.streak)
 	player:SetAttribute("MatchCoins", ((player:GetAttribute("MatchCoins") or 0) :: number) + reward.coins)
+	local ticket = r.list[r.index]
+	ticket.state = if onTime then "done" else "late"
+	ticket.coins = reward.coins
+	r.index += 1
+	-- El chef empieza la siguiente en cuanto se entrega esta
+	r.cookFrom, r.readyAt = now, now + chefOf(player).seconds
+	if tip > 0 then
+		EconomyManager.track(player, "tips", 1)
+	end
 
 	EconomyManager.track(player, "deliveries", 1)
-	EconomyManager.track(player, "bestStreak", r.streak)
+	if r.streak > 0 then
+		EconomyManager.track(player, "bestStreak", r.streak)
+	end
 	if o.kind == "far" then
 		EconomyManager.track(player, "far", 1)
 	elseif o.kind == "special" and onTime then
@@ -284,7 +430,6 @@ function DeliveryManager.handOver(player: Player, id: string): boolean
 	if o.golden then
 		EconomyManager.track(player, "golden", 1)
 	end
-	local profile = DataManager.get(player)
 	if profile then
 		profile.visited[o.address.district] = true
 		local n = 0
@@ -304,10 +449,20 @@ function DeliveryManager.handOver(player: Player, id: string): boolean
 			character:SetAttribute("Anim", "")
 		end
 	end)
-	local quick = (now - o.pickedAt) < o.distance / 52 + 14
-	CustomerManager.receive(o.scene, if o.golden then "golden" elseif not onTime then "late" elseif quick then "fast" else "normal")
-	Net.event("Reward"):FireClient(player, { coins = reward.coins, points = reward.points, xp = reward.xp, lines = reward.lines, onTime = onTime, streak = r.streak, golden = o.golden })
+	CustomerManager.receive(o.scene, mood, tip)
+	Net.event("Reward"):FireClient(player, { coins = reward.coins, points = reward.points, lines = reward.lines, onTime = onTime, streak = r.streak, golden = o.golden, tip = tip, pizza = o.pizza })
 	send(player)
+	if mode.lives and not onTime then
+		r.lives -= 1
+		player:SetAttribute("Lives", r.lives)
+	end
+	if mode.lives and r.lives <= 0 then
+		finishShift(player, true)
+	elseif r.index > #r.list then
+		finishShift(player, false)
+	else
+		sendShift(player)
+	end
 	return true
 end
 
@@ -332,7 +487,12 @@ end
 function DeliveryManager.resetMatch(player: Player)
 	DeliveryManager.cancel(player)
 	local r = record(player)
-	r.count, r.streak, r.recent, r.last = 0, 0, {}, nil
+	r.count, r.streak, r.last, r.list, r.index = 0, 0, nil, {}, 1
+	r.finished, r.position, r.lives, r.stuntPaid = false, 0, 0, 0
+	sendShift(player)
+	player:SetAttribute("Finished", false)
+	player:SetAttribute("FinishTime", nil)
+	player:SetAttribute("Lives", nil)
 	player:SetAttribute("Pizzas", 0)
 	player:SetAttribute("Points", 0)
 	player:SetAttribute("Streak", 0)
@@ -346,17 +506,19 @@ function DeliveryManager.stunt(player: Player, kind: string, amount: number, fli
 	if not BikeManager.isMounted(player) or now < r.stuntAt then
 		return
 	end
-	local mode = Modes.byId[State.get("Mode") or "clasico"] or Modes.LIST[1]
+	local mode = currentMode()
 	local points = 0
 	if kind == "air" then
-		if amount < 0.5 or amount > 6 or flips < 0 or spins < 0 or flips > amount * 1.6 + 0.5 or spins > amount * 2.4 + 0.5 then
+		-- Giros: medias vueltas; el botón del aire da como mucho dos vueltas y cuarto por segundo
+		if amount < 0.5 or amount > 9 or flips < 0 or spins < 0 or flips > amount * 1.9 + 0.5 or spins > amount * 4.6 + 0.6 then
 			return
 		end
 		r.stuntAt = now + amount * 0.6
 		points = amount * 6 + flips * 15 + spins * 5
 		EconomyManager.track(player, "airTime", amount)
-		if flips > 0 then
-			EconomyManager.track(player, "flips", flips)
+		local tricks = flips + math.floor(spins / 2)
+		if tricks > 0 then
+			EconomyManager.track(player, "flips", tricks)
 		end
 	elseif kind == "drift" then
 		if amount < 0.6 or amount > 2.1 then
@@ -365,9 +527,26 @@ function DeliveryManager.stunt(player: Player, kind: string, amount: number, fli
 		r.stuntAt = now + 0.6
 		points = amount * 4
 		EconomyManager.track(player, "drifts", 1)
+	elseif kind == "wheelie" then
+		if amount < 1 or amount > 30 then
+			return
+		end
+		r.stuntAt = now + amount * 0.8
+		points = math.min(amount, 10) * 4
+		EconomyManager.track(player, "wheelie", amount)
 	end
-	if r.order and points > 0 and State.get("Phase") == "playing" then
-		r.order.stunt += points * mode.stunt
+	if points > 0 and State.get("Phase") == "playing" and #r.list > 0 and not r.finished then
+		if r.order then
+			r.order.stunt += points * mode.stunt
+		end
+		local coins = math.min(math.floor(points * (mode.stuntCoins or 0)), Config.STUNT_COINS_CAP - r.stuntPaid)
+		if coins > 0 then
+			r.stuntPaid += coins
+			serial += 1
+			EconomyManager.pay(player, `truco:{State.get("MatchId") or 0}:{serial}`, coins)
+			player:SetAttribute("MatchCoins", ((player:GetAttribute("MatchCoins") or 0) :: number) + coins)
+			Net.event("StuntPay"):FireClient(player, coins)
+		end
 	end
 end
 

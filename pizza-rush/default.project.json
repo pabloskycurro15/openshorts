@@ -12,6 +12,10 @@
         "ModelStreamingBehavior": "Improved",
         "FallenPartsDestroyHeight": -400,
         "Gravity": 196.2
+      },
+      "Terrain": {
+        "$className": "Terrain",
+        "$properties": { "Decoration": false }
       }
     },
     "Lighting": {

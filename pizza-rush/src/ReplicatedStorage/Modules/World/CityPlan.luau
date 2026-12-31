@@ -5,6 +5,7 @@ local CityLayout = require(script.Parent.CityLayout)
 local RoadNetwork = require(script.Parent.RoadNetwork)
 local TerrainField = require(script.Parent.TerrainField)
 local Rng = require(script.Parent.Parent.Util.Rng)
+local Estate = require(script.Parent.Parent.Game.Estate)
 
 local CityPlan = {}
 
@@ -17,6 +18,7 @@ export type Building = {
 	seed: number,
 	district: string,
 	address: number?,
+	estate: string?,
 }
 
 export type Address = {
@@ -55,7 +57,10 @@ export type Plan = {
 	pads: { TerrainField.Pad },
 	pizzeria: CFrame,
 	bikeSlots: { CFrame },
+	estates: { [string]: EstateSpot },
 }
+-- Casa o garaje a la venta: `door` a ras de suelo mirando a la calle, `park` donde queda la moto
+export type EstateSpot = { id: string, kind: string, name: string, door: CFrame, park: CFrame }
 
 local N, S, E, W = Vector3.new(0, 0, -1), Vector3.new(0, 0, 1), Vector3.new(1, 0, 0), Vector3.new(-1, 0, 0)
 
@@ -92,6 +97,7 @@ function CityPlan.build(): Plan
 		pads = {},
 		pizzeria = place(CityLayout.PIZZERIA.x, CityLayout.PIZZERIA.z, N),
 		bikeSlots = {},
+		estates = {},
 	}
 
 	-- ¿Cabe este rectángulo sin invadir ninguna calzada?
@@ -416,6 +422,267 @@ function CityPlan.build(): Plan
 		end
 	end
 
+	------------------------------------------------------------------ CASCO ANTIGUO
+	local oz = { -2700, -2375, -2050, -1725, -1400 }
+	local on = 0
+	for i = 1, 4 do
+		for k = 1, 4 do
+			local b = block(dx[i], dx[i + 1], oz[k], oz[k + 1], "oldtown", "paved")
+			local cx, cz = (b.x0 + b.x1) / 2, (b.z0 + b.z1) / 2
+			local w, d = b.x1 - b.x0 - 24, b.z1 - b.z0 - 24
+			if i == 2 and k == 3 then
+				addOpenSpace("square", place(cx, cz, S), w, d, 21, "oldtown")
+			elseif i == 3 and k == 3 then
+				add("cathedral", place(cx, cz + 10, N), 74, 140, 62, "oldtown", true)
+			else
+				local alley = (i == 2 and k == 1) or (i == 3 and k == 2) or (i == 4 and k == 3) or (i == 1 and k == 4)
+				rows(b, 3, if alley then 40 else 30, nil, function(lx, lz, facing, lw, ld)
+					on += 1
+					local depth = math.min(ld - VESTIBULE - 4, 46)
+					add("townhouse", place(lx, lz, facing) * CFrame.new(0, 0, VESTIBULE - (ld - depth) / 2 + 2), lw - 1, depth, rng:range(30, 48), "oldtown", on % 2 == 0)
+				end)
+			end
+		end
+	end
+
+	------------------------------------------------------------------ UNIVERSIDAD
+	do
+		local ux = { -1400, -945, -480 }
+		local uses = { { "stadium", "dorms", "college", "campus" }, { "college", "campus", "dorms", "library" } }
+		for i = 1, 2 do
+			for k = 1, 4 do
+				local b = block(ux[i], ux[i + 1], oz[k], oz[k + 1], "university", "grass")
+				local cx, cz = (b.x0 + b.x1) / 2, (b.z0 + b.z1) / 2
+				local w, d = b.x1 - b.x0 - 24, b.z1 - b.z0 - 24
+				local use = uses[i][k]
+				if use == "stadium" then
+					addOpenSpace("stadium", place(cx, cz, S), w, d, 31, "university")
+				elseif use == "dorms" then
+					rows(b, 3, 26, nil, function(lx, lz, facing, lw, ld)
+						add("apartments", place(lx, lz, facing) * CFrame.new(0, 0, VESTIBULE / 2), lw - 34, math.min(ld - 30, 56), rng:range(40, 66), "university", true)
+					end)
+				elseif use == "campus" then
+					addOpenSpace("park", place(cx, cz + d / 4, S), w * 0.94, d / 2 - 14, 40 + i, "university")
+					add("college", place(cx - w / 4, b.z0 + 62, N), w * 0.4, 58, 34, "university", true)
+					add("college", place(cx + w / 4, b.z0 + 62, N), w * 0.4, 58, 34, "university", true)
+				elseif use == "library" then
+					add("library", place(cx, cz, S), 150, 86, 44, "university", true)
+				else
+					add("college", place(cx, b.z0 + 66, N), w * 0.7, 62, 40, "university", true)
+					add("college", place(cx, b.z1 - 66, S), w * 0.7, 62, 34, "university", true)
+				end
+			end
+		end
+	end
+
+	------------------------------------------------------------------ AEROPUERTO
+	do
+		local f = block(480, 1400, -2700, -2050, "airport", "grass")
+		addOpenSpace("airfield", place((f.x0 + f.x1) / 2, (f.z0 + f.z1) / 2, S), f.x1 - f.x0 - 24, f.z1 - f.z0 - 24, 51, "airport")
+		local t = block(480, 940, -2050, -1400, "airport", "concrete")
+		add("terminal", place((t.x0 + t.x1) / 2, -1900, S), 330, 96, 40, "airport", true)
+		table.insert(plan.buildings, { kind = "parking", cf = place((t.x0 + t.x1) / 2, -1690, N), w = 330, d = 130, h = 0, seed = 52, district = "airport" })
+		add("hotel", place(620, -1492, S), 110, 56, 96, "airport", true)
+		add("office", place(810, -1492, S), 110, 60, 70, "airport", true)
+		local h = block(940, 1400, -2050, -1725, "airport", "concrete")
+		for i = 0, 1 do
+			add("hangar", place(h.x0 + 112 + i * 200, -1890, S), 150, 110, 40, "airport", true)
+		end
+		local g = block(940, 1400, -1725, -1400, "airport", "concrete")
+		add("controlTower", place(g.x0 + 60, -1570, W), 30, 30, 120, "airport", true)
+		add("warehouse", place(g.x0 + 270, -1650, N), 190, 66, 30, "airport", true)
+		add("warehouse", place(g.x0 + 270, -1500, S), 190, 60, 30, "airport", true)
+	end
+
+	------------------------------------------------------------------ CAMPO
+	do
+		local fx, fz = { -2700, -2050, -1400 }, { -1400, -700, 0 }
+		for i = 1, 2 do
+			for k = 1, 2 do
+				local b = block(fx[i], fx[i + 1], fz[k], fz[k + 1], "farmland", "grass")
+				local crops = { "wheat", "corn", "sunflower", "lettuce" }
+				local cw, cd = (b.x1 - b.x0 - 40) / 3, (b.z1 - b.z0 - 40) / 3
+				for cx = 1, 3 do
+					for cz = 1, 3 do
+						local at = Vector3.new(b.x0 + 20 + (cx - 0.5) * cw, 0, b.z0 + 20 + (cz - 0.5) * cd)
+						if cz == 2 or cx == 2 then
+							-- Los bancales del centro no tocan la carretera
+							table.insert(plan.buildings, {
+								kind = if cx == 2 and cz == 2 then "orchard" else "field",
+								cf = place(at.X, at.Z, S), w = cw - 24, d = cd - 24, h = 0, seed = 1 + (cx * 3 + cz + i + k * 2) % #crops, district = "farmland",
+							})
+						else
+							local facing = if cz == 1 then N else S
+							local front = CFrame.lookAt(at, at + facing) * CFrame.new(0, CityLayout.CURB, -cd / 2)
+							if (cx + cz + i) % 4 == 0 then
+								add("windmill", front * CFrame.new(0, 0, 60), 30, 30, 60, "farmland", true)
+							else
+								add("house", front * CFrame.new(-44, 0, 52), 40, 30, 20, "farmland", true)
+								add("barn", front * CFrame.new(40, 0, 70), 48, 66, 24, "farmland", true)
+							end
+						end
+					end
+				end
+			end
+		end
+	end
+
+	------------------------------------------------------------------ COLINAS
+	do
+		local hx, hz = { -2700, -2270, -1840, -1400 }, { 0, 350, 700, 1050, 1400 }
+		local hn = 0
+		for i = 1, 3 do
+			for k = 1, 4 do
+				local b = block(hx[i], hx[i + 1], hz[k], hz[k + 1], "hills", "grass")
+				if i == 2 and k == 3 then
+					addOpenSpace("golf", place((b.x0 + b.x1) / 2, (b.z0 + b.z1) / 2, S), b.x1 - b.x0 - 24, b.z1 - b.z0 - 24, 61, "hills")
+				else
+					rows(b, 4, 20, nil, function(cx, cz, facing, w, d)
+						hn += 1
+						if i == 1 and k == 1 and facing == S and math.abs(cx - (b.x0 + b.x1) / 2) < w then
+							return -- la mansión en venta
+						end
+						add(if hn % 3 == 0 then "house" else "villa", place(cx, cz, facing) * CFrame.new(0, 0, 4), if hn % 3 == 0 then 38 else w - 16, 34, rng:range(12, 22), "hills", hn % 3 ~= 1)
+					end)
+				end
+			end
+		end
+	end
+
+	------------------------------------------------------------------ PUERTO
+	do
+		local pz = { -1400, -1050, -700, -350, 0 }
+		for k = 1, 4 do
+			local b = block(1400, CityLayout.PORT, pz[k], pz[k + 1], "harbor", "concrete")
+			local cx, cz = (b.x0 + b.x1) / 2, (b.z0 + b.z1) / 2
+			local w, d = b.x1 - b.x0 - 24, b.z1 - b.z0 - 24
+			if k == 3 then
+				addOpenSpace("stuntyard", place(cx, cz, N), w, d, 71, "harbor")
+			else
+				add("warehouse", place(cx, b.z0 + 58, N), w * 0.84, 62, 32, "harbor", true)
+				add(if k == 4 then "restaurant" else "warehouse", place(cx, b.z1 - 54, S), w * 0.7, 52, if k == 4 then 16 else 28, "harbor", true)
+				table.insert(plan.buildings, { kind = "containers", cf = place(cx, cz + 4, S), w = w * 0.85, d = 60, h = 0, seed = 72 + k, district = "harbor" })
+			end
+			-- Muelle, al otro lado de la avenida
+			local q: Block = { x0 = CityLayout.PORT + 30, x1 = CityLayout.QUAY, z0 = pz[k] + (if k == 1 then 36 else 0), z1 = pz[k + 1], district = "harbor", ground = "concrete" }
+			table.insert(plan.blocks, q)
+			table.insert(plan.buildings, { kind = "quay", cf = place((q.x0 + q.x1) / 2, (q.z0 + q.z1) / 2, E, 0), w = q.z1 - q.z0, d = q.x1 - q.x0, h = 0, seed = 80 + k, district = "harbor" })
+		end
+	end
+
+	------------------------------------------------------------------ BOSQUE
+	do
+		-- El suelo es terreno natural; las cabañas se asoman a los caminos
+		for _, e in net.edges do
+			if e.district == "forest" and e.class ~= "highway" and e.class ~= "avenue" then
+				local s = 90
+				local i = 0
+				while s < e.length - 90 do
+					local p, dir = RoadNetwork.sample(e, s)
+					i += 1
+					local right = RoadNetwork.right(dir) * (if i % 2 == 0 then 1 else -1)
+					local c = p + right * 58
+					local lake = CityLayout.LAKE
+					local dry = ((c.X - lake.x) / (lake.rx + 46)) ^ 2 + ((c.Z - lake.z) / (lake.rz + 46)) ^ 2 > 1
+					local level = Vector3.new(c.X, 0.2, c.Z)
+					if dry and fits(CFrame.lookAt(level, level - right), 44, 40, 12) then
+						local alone = true
+						for _, b in plan.buildings do
+							alone = alone and (b.cf.Position - level).Magnitude > 80
+						end
+						if alone then
+							add("chalet", CFrame.lookAt(level, level - right), 36, 28, 18, "forest", true)
+						end
+					end
+					s += 105
+				end
+			end
+		end
+		table.insert(plan.buildings, { kind = "campsite", cf = place(-2230, -1880, S, 0.1), w = 120, d = 110, h = 0, seed = 91, district = "forest" })
+		table.insert(plan.buildings, { kind = "lake", cf = place(CityLayout.LAKE.x, CityLayout.LAKE.z, N, 0), w = CityLayout.LAKE.rx * 2, d = CityLayout.LAKE.rz * 2, h = 0, seed = 92, district = "forest" })
+	end
+
+	------------------------------------------------------------------ CASAS Y GARAJES EN VENTA
+	-- Cada una busca, dentro de su zona, el primer frente de calle libre donde cabe entera
+	local ZONES: { [string]: { number } } = { -- x, z aproximados
+		estudio = { 60, 330 }, adosado = { -830, 350 }, loft = { 640, -860 }, playa = { 830, 700 }, chalet = { -1780, -1560 }, atico = { 120, -560 }, mansion = { -2485, 300 },
+		rush = { 30, 60 }, puerto = { 1240, -350 }, marea = { 600, 280 }, torre = { -360, -280 },
+	}
+	-- Aparta lo que estorbe (nunca una dirección de reparto con más de una alternativa cerca)
+	local function estate(id: string, kind: string, name: string, w: number, d: number)
+		local zone = ZONES[id]
+		local best: CFrame?, cost = nil, math.huge
+		for _, e in net.edges do
+			if e.class == "street" or e.class == "avenue" or (id == "chalet" and e.class == "mountain") then
+				local s = e.trimA + w / 2 + 12
+				while s < e.length - e.trimB - w / 2 - 12 do
+					local p, dir = RoadNetwork.sample(e, s)
+					if p.Y < 1 and e.district == CityLayout.districtAt(zone[1], zone[2]).id and math.abs(p.X - zone[1]) < 260 and math.abs(p.Z - zone[2]) < 260 then
+						for _, side in { 1, -1 } do
+							local right = RoadNetwork.right(dir) * side
+							local at = p + right * (e.width / 2 + CityLayout.SIDEWALK + 12 + d / 2)
+							local cf = place(at.X, at.Z, -right)
+							if CityLayout.districtAt(at.X, at.Z) == CityLayout.districtAt(zone[1], zone[2]) and fits(cf, w + 4, d + 4, 7) then
+								local c = (at - Vector3.new(zone[1], 0, zone[2])).Magnitude * 0.05
+								for _, b in plan.buildings do
+									local gap = cf:PointToObjectSpace(b.cf.Position)
+									local r = math.abs(b.cf.LookVector:Dot(cf.LookVector)) > 0.5
+									local bw, bd = if r then b.w else b.d, if r then b.d else b.w
+									if math.abs(gap.X) < (w + bw) / 2 + 3 and math.abs(gap.Z) < (d + bd) / 2 + 16 then
+										c += if b.kind == "pizzeria" or b.kind == "mall" or b.w > 130 or b.estate then 1e5 elseif b.h > 100 then 300 else 100
+									end
+								end
+								if c < cost then
+									best, cost = cf, c
+								end
+							end
+						end
+					end
+					s += 12
+				end
+			end
+		end
+		assert(best and cost < 1e4, `no hay sitio para {id}`)
+		local cf = best :: CFrame
+		-- Se derriba lo que ocupaba el solar
+		for i = #plan.buildings, 1, -1 do
+			local b = plan.buildings[i]
+			local gap = cf:PointToObjectSpace(b.cf.Position)
+			local r = math.abs(b.cf.LookVector:Dot(cf.LookVector)) > 0.5
+			local bw, bd = if r then b.w else b.d, if r then b.d else b.w
+			if math.abs(gap.X) < (w + bw) / 2 + 3 and math.abs(gap.Z) < (d + bd) / 2 + 16 then
+				if b.address then
+					for k, a in plan.addresses do
+						if a.id == b.address then
+							table.remove(plan.addresses, k)
+							break
+						end
+					end
+				end
+				table.remove(plan.buildings, i)
+			end
+		end
+		table.insert(plan.buildings, { kind = if kind == "house" then "estateHouse" else "estateGarage", cf = cf, w = w, d = d, h = 0, seed = #plan.buildings, district = CityLayout.districtAt(cf.X, cf.Z).id, estate = id })
+		plan.estates[id] = { id = id, kind = kind, name = name, door = cf * CFrame.new(0, 0, -d / 2 - 5), park = cf * CFrame.new(w / 2 - 6, 0, -d / 2 - 9) }
+	end
+	for _, g in Estate.GARAGES do
+		estate(g.id, "garage", g.name, 46, 30)
+	end
+	for _, h in Estate.HOUSES do
+		estate(h.id, "house", h.name, h.w * 0.9, h.d * 0.8)
+	end
+	-- Numeración definitiva de las direcciones
+	local renumber: { [number]: number } = {}
+	for i, a in plan.addresses do
+		renumber[a.id] = i
+		a.id = i
+	end
+	for _, b in plan.buildings do
+		if b.address then
+			b.address = renumber[b.address]
+		end
+	end
+
 	------------------------------------------------------------------ RAMPAS Y FIRME
 	for _, e in net.edges do
 		local usable = e.length - e.trimA - e.trimB
@@ -462,6 +729,9 @@ function CityPlan.build(): Plan
 						local free = true
 						for _, a in plan.addresses do
 							free = free and (a.curb - spot).Magnitude > 26
+						end
+						for _, v in plan.estates do
+							free = free and (v.door.Position - spot).Magnitude > 44
 						end
 						if free then
 							table.insert(plan.parked, { cf = CFrame.lookAt(spot, spot + dir * side), seed = rng:int(1, 1e8) })

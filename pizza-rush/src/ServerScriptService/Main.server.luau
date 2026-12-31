@@ -20,7 +20,7 @@ if workspace:GetAttribute("CityVersion") ~= CityBuilder.VERSION then
 end
 
 -- Un gestor que falle no debe impedir que arranquen los demás
-for _, name in { "DataManager", "EconomyManager", "BikeManager", "CustomerManager", "GarageManager", "DeliveryManager", "WeatherManager", "PlayerManager", "MatchManager", "TrafficManager" } do
+for _, name in { "DataManager", "EconomyManager", "BikeManager", "CustomerManager", "GarageManager", "DeliveryManager", "WeatherManager", "PlayerManager", "MatchManager", "HomeManager", "TrafficManager" } do
 	Boot.step(name, function()
 		(require :: any)(ServerScriptService:WaitForChild(name)).start()
 	end)

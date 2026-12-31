@@ -7,7 +7,6 @@ local Modules = ReplicatedStorage:WaitForChild("Modules")
 local CharacterFactory = require(Modules.Character.CharacterFactory)
 local CharacterCatalog = require(Modules.Character.CharacterCatalog)
 local CityPlan = require(Modules.World.CityPlan)
-local Economy = require(Modules.Game.Economy)
 local BikeManager = require(ServerScriptService.BikeManager)
 local DataManager = require(ServerScriptService.DataManager)
 local SecurityManager = require(ServerScriptService.SecurityManager)
@@ -26,6 +25,17 @@ function PlayerManager.cityPlayers(): { Player }
 	local out = {}
 	for _, p in Players:GetPlayers() do
 		if PlayerManager.inCity(p) then
+			table.insert(out, p)
+		end
+	end
+	return out
+end
+
+-- Siguen en la partida aunque hayan subido un rato a casa
+function PlayerManager.present(): { Player }
+	local out = {}
+	for _, p in Players:GetPlayers() do
+		if PlayerManager.inCity(p) or (p:GetAttribute("Activity") == "home" and p:GetAttribute("FromCity")) then
 			table.insert(out, p)
 		end
 	end
@@ -86,7 +96,7 @@ function PlayerManager.spawnCharacter(player: Player, cf: CFrame)
 		return
 	end
 	local old = player.Character
-	local character = CharacterFactory.build(profile.character or CharacterCatalog.starter("chico"), { humanoid = true, name = player.Name })
+	local character = CharacterFactory.build(profile.character or CharacterCatalog.starter(), { humanoid = true, name = player.Name })
 	for _, p in character:GetDescendants() do
 		if p:IsA("BasePart") then
 			p.CollisionGroup = "Riders"
@@ -105,7 +115,7 @@ function PlayerManager.spawnCharacter(player: Player, cf: CFrame)
 	local humanoid = character:FindFirstChildOfClass("Humanoid") :: Humanoid
 	humanoid.Died:Connect(function()
 		task.wait(2)
-		if player.Parent and player.Character == character and player:GetAttribute("Activity") ~= "menu" then
+		if player.Parent and player.Character == character and (player:GetAttribute("Activity") == "city" or player:GetAttribute("Activity") == "test") then
 			BikeManager.dismount(player)
 			PlayerManager.toPizzeria(player)
 		end
@@ -121,6 +131,8 @@ end
 
 function PlayerManager.toMenu(player: Player)
 	player:SetAttribute("Activity", "menu")
+	player:SetAttribute("HomeId", nil)
+	player:SetAttribute("FromCity", nil)
 	BikeManager.despawn(player)
 	slots[player] = nil
 	local character = player.Character
@@ -128,13 +140,6 @@ function PlayerManager.toMenu(player: Player)
 	player.Character = nil
 	if character then
 		character:Destroy()
-	end
-end
-
-function PlayerManager.refreshAttributes(player: Player)
-	local profile = DataManager.get(player)
-	if profile then
-		player:SetAttribute("Level", (Economy.level(profile.xp)))
 	end
 end
 
@@ -154,7 +159,6 @@ function PlayerManager.start()
 		player.ReplicationFocus = focus
 		player:SetAttribute("Activity", "loading")
 		if DataManager.open(player) then
-			PlayerManager.refreshAttributes(player)
 			player:SetAttribute("Activity", "menu")
 		end
 	end

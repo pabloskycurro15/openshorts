@@ -1,4 +1,5 @@
 --!strict
+--!native
 -- Vuelca el relieve a Terrain. Se ejecuta al arrancar el servidor (Terrain no se puede hornear
 -- fuera de Studio). Escribe por bloques y cede entre ellos para no bloquear el arranque.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -14,7 +15,7 @@ local RES = 4
 local FLOOR = -48
 
 local function surface(x: number, z: number, h: number, slope: number, shore: number): Enum.Material
-	if shore < 74 or h < -4 then
+	if shore < 74 or h < -4.5 then
 		return M.Sand
 	elseif slope > 1.1 then
 		return M.Rock
@@ -29,8 +30,12 @@ local function surface(x: number, z: number, h: number, slope: number, shore: nu
 end
 
 -- Región alineada a la rejilla: columnas de altura -> vóxeles
+-- Bajo cualquier calzada el terreno es asfalto y queda hundido: aunque una losa tarde en cargar,
+-- nunca asoma hierba en la carretera
 local function region(terrain: Terrain, field: TerrainField.Field, x0: number, x1: number, z0: number, z1: number, tunnels: boolean)
 	local size = 128
+	local net = RoadNetwork.get()
+	local lake = CityLayout.LAKE
 	for bx = x0, x1 - RES, size do
 		for bz = z0, z1 - RES, size do
 			local nx = math.min(size, x1 - bx) // RES
@@ -40,7 +45,11 @@ local function region(terrain: Terrain, field: TerrainField.Field, x0: number, x
 			for i = 0, nx + 1 do
 				heights[i] = {}
 				for j = 0, nz + 1 do
-					local h = field.height(bx + (i - 0.5) * RES, bz + (j - 0.5) * RES)
+					local x, z = bx + (i - 0.5) * RES, bz + (j - 0.5) * RES
+					local h = field.height(x, z)
+					if h < 0 and h > -3 and RoadNetwork.clearance(net, x, z, 0) < 2 then
+						h = -3.4
+					end
 					heights[i][j] = h
 					top = math.max(top, h)
 				end
@@ -60,8 +69,12 @@ local function region(terrain: Terrain, field: TerrainField.Field, x0: number, x
 					local h = heights[i][j]
 					local x, z = bx + (i - 0.5) * RES, bz + (j - 0.5) * RES
 					local slope = math.max(math.abs(heights[i + 1][j] - heights[i - 1][j]), math.abs(heights[i][j + 1] - heights[i][j - 1])) / (RES * 2)
-					local shore = math.min(if z > -120 then CityLayout.shoreX(z) - x else 1560 - x, 1560 - z)
+					local shore = math.min(CityLayout.shoreX(z) - x, 1560 - z)
 					local mat = surface(x, z, h, slope, shore)
+					if mat ~= M.Sand and RoadNetwork.clearance(net, x, z, h) < 2 then
+						mat = M.Asphalt
+					end
+					local inLake = ((x - lake.x) / lake.rx) ^ 2 + ((z - lake.z) / lake.rz) ^ 2 < 1.3
 					for y = 1, ny do
 						local cy = FLOOR + (y - 0.5) * RES
 						local occ = math.clamp((h - cy) / RES + 0.5, 0, 1)
@@ -71,7 +84,7 @@ local function region(terrain: Terrain, field: TerrainField.Field, x0: number, x
 						if occ > 0 then
 							mx[y][j] = if h - cy > 14 and mat ~= M.Sand then M.Rock else mat
 							ox[y][j] = occ
-						elseif cy < -6 and shore < 40 then
+						elseif (cy < -6 and shore < 40) or (inLake and cy < lake.waterY) then
 							mx[y][j] = M.Water
 							ox[y][j] = 1
 						end
@@ -105,10 +118,10 @@ end
 function TerrainBuilder.build()
 	local terrain = workspace.Terrain
 	terrain:Clear()
-	-- La hierba decorativa solo la puede activar Studio (Propiedades de Terrain); a un script del
-	-- juego Roblox se lo niega, y sin este pcall se quedaría la ciudad sin suelo
+	-- Sin briznas de hierba: atravesarían las losas de la carretera. El lugar ya se guarda así;
+	-- a un script del juego Roblox le niega la propiedad, de ahí el pcall
 	pcall(function()
-		terrain.Decoration = true
+		terrain.Decoration = false
 	end)
 	terrain.WaterColor = Color3.fromRGB(28, 122, 150)
 	terrain.WaterReflectance = 0.7
@@ -117,27 +130,46 @@ function TerrainBuilder.build()
 	terrain.WaterWaveSpeed = 9
 	terrain:SetMaterialColor(M.Grass, Color3.fromRGB(88, 114, 60))
 	terrain:SetMaterialColor(M.Sand, Color3.fromRGB(216, 196, 154))
+	terrain:SetMaterialColor(M.Asphalt, Color3.fromRGB(50, 51, 54))
 	terrain:SetMaterialColor(M.Rock, Color3.fromRGB(112, 108, 102))
 
 	local field = TerrainField.new(RoadNetwork.get(), CityPlan.get().pads)
 	local river = CityLayout.RIVER
-	-- Base llana de la ciudad (los distritos planos no necesitan vóxeles detallados)
-	fill(terrain, -480, 1440, -24, -1.6, -1444, 0, M.Ground)
-	fill(terrain, -1444, river.x0, -24, -1.6, 0, 1440, M.Grass)
-	fill(terrain, river.x1, 1100, -24, -1.6, 0, 1440, M.Ground)
-	fill(terrain, river.x0, river.x1, -24, -1.6, 0, river.z0, M.Rock)
+	-- Base llana (los distritos planos no necesitan vóxeles detallados): queda por debajo de las losas
+	local BASE, TOP = -24, -3
+	fill(terrain, -480, 1860, BASE, TOP, -1380, 20, M.Ground) -- centro, industrial y puerto
+	fill(terrain, -1444, 1440, BASE, TOP, -2740, -1444, M.Grass) -- universidad, casco antiguo y aeropuerto
+	fill(terrain, -480, 1440, BASE, TOP, -1444, -1380, M.Grass)
+	fill(terrain, -2740, -1444, BASE, TOP, -1444, 1440, M.Grass) -- campo y colinas
+	fill(terrain, -1444, river.x0, BASE, TOP, 0, 1440, M.Grass)
+	fill(terrain, river.x1, 1100, BASE, TOP, 0, 1440, M.Ground)
+	fill(terrain, river.x0, river.x1, BASE, TOP, 0, river.z0, M.Rock)
+	-- Franja de asfalto bajo cada calle recta
+	for _, e in RoadNetwork.get().edges do
+		if e.straight then
+			local a, b = e.points[1], e.points[2]
+			local half = e.width / 2 + 2
+			local onRiver = a.Z == b.Z and a.Z > river.z0 and math.min(a.X, b.X) < river.x1 and math.max(a.X, b.X) > river.x0
+			if not onRiver then
+				local alongX = a.Z == b.Z
+				fill(terrain, math.min(a.X, b.X) - (if alongX then 0 else half), math.max(a.X, b.X) + (if alongX then 0 else half), -8, TOP, math.min(a.Z, b.Z) - (if alongX then half else 0), math.max(a.Z, b.Z) + (if alongX then half else 0), M.Asphalt)
+			end
+		end
+	end
 	fill(terrain, river.x0, river.x1, -28, river.bedY, river.z0, 1500, M.Mud)
 	fill(terrain, river.x0, river.x1, river.bedY, river.waterY, river.z0, 1500, M.Water)
 	-- Relieve detallado
 	region(terrain, field, -1444, -476, -1444, 4, true) -- sierra
-	region(terrain, field, 1100, 1804, -120, 1704, false) -- playa
-	region(terrain, field, -1904, -1444, -1904, 1704, false) -- cierre oeste
-	region(terrain, field, -1444, 1804, -1904, -1444, false) -- cierre norte
-	region(terrain, field, 1440, 1804, -1444, -120, false) -- cierre este
-	region(terrain, field, -1444, 1100, 1440, 1704, false) -- costa sur
+	region(terrain, field, -2740, -1444, -2740, -1444, false) -- bosque y lago
+	region(terrain, field, 1100, 1904, 20, 1704, false) -- playa
+	region(terrain, field, -3104, -2740, -3104, 1704, false) -- cierre oeste
+	region(terrain, field, -2740, 1904, -3104, -2740, false) -- cierre norte
+	region(terrain, field, 1440, 1904, -2740, -1380, false) -- costa del aeropuerto
+	region(terrain, field, -2740, 1100, 1440, 1704, false) -- costa sur
 	-- Mar abierto
-	fill(terrain, 1804, 3400, -30, -6, -2400, 3300, M.Water)
-	fill(terrain, -1904, 1804, -30, -6, 1704, 3300, M.Water)
+	fill(terrain, 1860, 1904, -30, -6, -1380, 20, M.Water)
+	fill(terrain, 1904, 4000, -30, -6, -3300, 3300, M.Water)
+	fill(terrain, -3104, 1904, -30, -6, 1704, 3300, M.Water)
 	-- Desembocadura del río
 	fill(terrain, river.x0, river.x1, -28, -1, 1490, 1600, M.Air)
 	fill(terrain, river.x0, river.x1, -28, river.waterY + 1, 1490, 1600, M.Water)

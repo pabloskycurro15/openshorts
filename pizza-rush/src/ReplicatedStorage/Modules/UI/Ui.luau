@@ -262,6 +262,16 @@ function Ui.coins(n: number): string
 	return (string.gsub(out, "^%.", ""))
 end
 
+-- string.upper no toca las letras con acento
+function Ui.upper(s: string): string
+	s = string.upper(s)
+	local accents: { [string]: string } = { ["á"] = "Á", ["é"] = "É", ["í"] = "Í", ["ó"] = "Ó", ["ú"] = "Ú", ["ñ"] = "Ñ", ["ü"] = "Ü" }
+	for low, high in accents do
+		s = string.gsub(s, low, high)
+	end
+	return s
+end
+
 function Ui.clock(seconds: number): string
 	seconds = math.max(0, math.ceil(seconds))
 	return string.format("%d:%02d", seconds // 60, seconds % 60)

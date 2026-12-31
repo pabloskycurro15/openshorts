@@ -11,7 +11,7 @@ for i = 1, 12 do
 	local c = emu.join("Jugador" .. i, 500 + i, { light = true })
 	emu.run(0.3)
 	c.invoke("GetProfile")
-	c.invoke("Character", "create", i % 2 == 0 and "chico" or "chica", "")
+	c.invoke("Character", "create", "todo", { gender = i % 2 == 0 and "chico" or "chica" })
 	c.fire("Play")
 	table.insert(clients, c)
 end
@@ -36,6 +36,7 @@ T.test("tres vueltas completas de los 12 a la vez", function()
 	local start = emu.now
 	for _ = 1, 3 do
 		local used = {}
+		emu.run(43, 1 / 5) -- el chef más lento
 		for _, c in clients do go(c, pickup) c.fire("Pickup") end
 		emu.run(0.3)
 		for i, c in clients do
@@ -72,6 +73,7 @@ T.test("un cliente que satura los remotos no afecta a los demás", function()
 	local bad = clients[12]
 	for _ = 1, 400 do bad.fire("Pickup") bad.fire("RingBell", "x") end
 	emu.run(1)
+	emu.run(43, 1 / 5)
 	go(clients[1], pickup) clients[1].fire("Pickup")
 	emu.run(0.3)
 	T.ok(Delivery.order(clients[1].player))

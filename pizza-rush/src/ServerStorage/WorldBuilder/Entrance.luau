@@ -18,6 +18,13 @@ local STYLES = {
 	downtown = { walls = { rgb(60, 64, 74), rgb(196, 186, 170), rgb(128, 70, 58) }, mat = M.Marble, trim = rgb(214, 178, 104) },
 	commercial = { walls = { rgb(226, 222, 214), rgb(70, 78, 96), rgb(176, 104, 82) }, mat = M.Concrete, trim = rgb(255, 255, 255) },
 	beach = { walls = { rgb(250, 246, 238), rgb(236, 208, 164), rgb(172, 206, 210) }, mat = M.Plaster, trim = rgb(248, 246, 240) },
+	oldtown = { walls = { rgb(226, 178, 120), rgb(206, 126, 92), rgb(232, 208, 158) }, mat = M.Plaster, trim = rgb(236, 226, 204) },
+	university = { walls = { rgb(150, 78, 60), rgb(226, 218, 200) }, mat = M.Brick, trim = rgb(230, 220, 198) },
+	airport = { walls = { rgb(214, 218, 222), rgb(120, 140, 160) }, mat = M.Metal, trim = rgb(40, 70, 112) },
+	harbor = { walls = { rgb(118, 124, 132), rgb(60, 96, 130) }, mat = M.Metal, trim = rgb(222, 170, 60) },
+	forest = { walls = { rgb(120, 78, 48), rgb(98, 66, 44) }, mat = M.WoodPlanks, trim = rgb(236, 226, 206) },
+	farmland = { walls = { rgb(158, 60, 48), rgb(232, 224, 204) }, mat = M.WoodPlanks, trim = rgb(255, 255, 255) },
+	hills = { walls = { rgb(250, 246, 238), rgb(236, 196, 170), rgb(226, 214, 196) }, mat = M.Plaster, trim = rgb(248, 246, 240) },
 	residential = { walls = { rgb(240, 226, 204), rgb(214, 226, 232), rgb(236, 200, 178), rgb(206, 220, 192) }, mat = M.Plaster, trim = rgb(255, 255, 255) },
 }
 local DOORS = { rgb(150, 44, 38), rgb(44, 82, 112), rgb(48, 92, 74), rgb(206, 158, 70), rgb(112, 70, 44), rgb(78, 58, 92), rgb(38, 41, 46), rgb(178, 102, 62) }

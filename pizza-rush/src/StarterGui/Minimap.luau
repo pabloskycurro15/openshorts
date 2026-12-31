@@ -1,17 +1,19 @@
 --!strict
--- Mapa de la ciudad: minimapa giratorio durante el reparto y mapa grande con la tecla M.
+-- Mapa de la ciudad: minimapa cuadrado que gira durante el reparto y mapa grande con la tecla M.
 -- Las calles son las mismas que usa el GPS, dibujadas en un ViewportFrame.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local StarterPlayer = Players.LocalPlayer:WaitForChild("PlayerScripts")
 local Modules = ReplicatedStorage:WaitForChild("Modules")
+local Economy = require(Modules.Game.Economy)
 local CityLayout = require(Modules.World.CityLayout)
 local CityPlan = require(Modules.World.CityPlan)
 local RoadNetwork = require(Modules.World.RoadNetwork)
 local State = require(Modules.Game.State)
 local Route = require(Modules.World.Route)
 local Ui = require(Modules.UI.Ui)
+local BikeController = require(StarterPlayer:WaitForChild("BikeController"))
 local ClientState = require(StarterPlayer:WaitForChild("ClientState"))
 local GPSController = require(StarterPlayer:WaitForChild("GPSController"))
 local InputController = require(StarterPlayer:WaitForChild("InputController"))
@@ -51,9 +53,22 @@ function Minimap.map(size: Vector2, round: boolean): Map
 		local r = d.rect
 		flat(world, Vector3.new((r.x0 + r.x1) / 2, 0, r.z0), Vector3.new((r.x0 + r.x1) / 2, 0, r.z1), math.abs(r.x1 - r.x0), d.color:Lerp(rgb(44, 50, 66), 0.72), -40).Size = Vector3.new(r.x1 - r.x0, 1, r.z1 - r.z0)
 	end
-	local river = CityLayout.RIVER
-	flat(world, Vector3.new((river.x0 + river.x1) / 2, 0, river.z0), Vector3.new((river.x0 + river.x1) / 2, 0, 1500), river.x1 - river.x0, rgb(50, 120, 190), -30)
-	flat(world, Vector3.new(1900, 0, -100), Vector3.new(1900, 0, 1800), 760, rgb(50, 120, 190), -36)
+	local river, lake = CityLayout.RIVER, CityLayout.LAKE
+	local WATER = rgb(50, 120, 190)
+	flat(world, Vector3.new((river.x0 + river.x1) / 2, 0, river.z0), Vector3.new((river.x0 + river.x1) / 2, 0, river.z1), river.x1 - river.x0, WATER, -30)
+	-- El mar sigue la forma real de la costa
+	local x1, z0, z1 = CityLayout.CENTER.x + CityLayout.HALF, CityLayout.CENTER.z - CityLayout.HALF, CityLayout.CENTER.z + CityLayout.HALF
+	for z = z0, z1 - 80, 80 do
+		local shore = CityLayout.shoreX(z + 40)
+		if shore < x1 then
+			flat(world, Vector3.new((shore + x1) / 2, 0, z), Vector3.new((shore + x1) / 2, 0, z + 80), x1 - shore, WATER, -28).Size = Vector3.new(x1 - shore, 1, 81)
+		end
+	end
+	for i = -4, 4 do -- el lago, en rodajas
+		local half = lake.rx * math.sqrt(1 - (i / 4.6) ^ 2)
+		local z = lake.z + i * lake.rz / 4.5
+		flat(world, Vector3.new(lake.x, 0, z - 14), Vector3.new(lake.x, 0, z + 14), half * 2, WATER, -26).Size = Vector3.new(half * 2, 1, lake.rz / 4.5 + 1)
+	end
 	for _, e in RoadNetwork.get().edges do
 		local y = if e.class == "skyway" then 6 elseif e.class == "highway" then 2 elseif e.class == "alley" then -2 else 0
 		if e.straight then
@@ -145,6 +160,11 @@ local function markers(map: Map, big: boolean): () -> ()
 	local plan = CityPlan.get()
 	local s = if big then 26 else 20
 	local home, goal = icon(map.frame, "🍕", s), icon(map.frame, "🔔", s)
+	local bike = icon(map.frame, "🏍️", s)
+	local places: { [string]: TextLabel } = {}
+	for id, place in plan.estates do
+		places[id] = icon(map.frame, if place.kind == "house" then "🏠" else "🅿️", s)
+	end
 	local me = icon(map.frame, "▲", s, rgb(255, 80, 60))
 	me.Visible = true
 	local others: { [Player]: TextLabel } = {}
@@ -156,6 +176,24 @@ local function markers(map: Map, big: boolean): () -> ()
 			i.Visible = true
 		end
 		put(home, plan.pizzeria.Position)
+		-- Tus casas y garajes; en el minimapa, solo cuando están cerca
+		local profile = ClientState.profile
+		for id, label in places do
+			local place = plan.estates[id]
+			local own = profile ~= nil and Economy.owns(profile, place.kind, "", id)
+			label.Visible = false
+			if own then
+				local v, inside = map.project(place.door.Position)
+				label.Position = UDim2.fromScale(v.X, v.Y)
+				label.Visible = big or inside
+			end
+		end
+		-- Donde has dejado la moto
+		local parked = BikeController.myBike()
+		bike.Visible = false
+		if parked and parked.PrimaryPart and not BikeController.ride then
+			put(bike, parked.PrimaryPart.Position)
+		end
 		local target = GPSController.target
 		goal.Visible = false
 		if target and target.kind == "customer" then
@@ -195,8 +233,8 @@ function Minimap.start()
 	local screen = Ui.screen("Minimap", 3)
 	local touch = Ui.isTouch()
 	local d = if touch then 150 else 210
-	local holder = Ui.frame({ AnchorPoint = if touch then Vector2.new(0, 0) else Vector2.new(0, 1), Position = if touch then UDim2.new(0, 18, 0, 62) else UDim2.new(0, 24, 1, -24), Size = UDim2.fromOffset(d, d), BackgroundColor3 = C.ink, Corner = "full", Stroke = { C.cream, 4 }, Parent = screen.root })
-	local small = Minimap.map(Vector2.new(d, d), true)
+	local holder = Ui.frame({ AnchorPoint = if touch then Vector2.new(0, 0) else Vector2.new(0, 1), Position = if touch then UDim2.new(0, 18, 0, 62) else UDim2.new(0, 24, 1, -24), Size = UDim2.fromOffset(d, d), BackgroundColor3 = C.ink, Corner = 20, Stroke = { C.cream, 4 }, Parent = screen.root })
+	local small = Minimap.map(Vector2.new(d, d), false)
 	small.frame.Parent = holder
 	local smallMarkers = markers(small, false)
 	local north = icon(holder, "N", 16, C.amber)
@@ -213,15 +251,15 @@ function Minimap.start()
 	local bigHolder = Ui.box({ Position = UDim2.fromOffset(10, 10), Size = UDim2.fromOffset(H, H), Parent = panel })
 	local big: Map? = nil
 	local bigMarkers: (() -> ())? = nil
-	local side = Ui.box({ Position = UDim2.fromOffset(H + 26, 16), Size = UDim2.new(0, 260, 1, -32), List = { "y", 8 }, Parent = panel })
+	local side = Ui.box({ Position = UDim2.fromOffset(H + 26, 16), Size = UDim2.new(0, 260, 1, -32), List = { "y", 5 }, Parent = panel })
 	Ui.text("MAPA DE LA CIUDAD", 26, { Size = UDim2.new(1, 0, 0, 34), FontFace = Ui.TITLE, TextColor3 = C.amber, LayoutOrder = 1, Parent = side })
 	for i, dist in CityLayout.DISTRICTS do
-		local row = Ui.box({ Size = UDim2.new(1, 0, 0, 26), LayoutOrder = 1 + i, List = { "x", 10 }, Parent = side })
-		Ui.frame({ Size = UDim2.fromOffset(18, 18), BackgroundColor3 = dist.color, Corner = 5, Parent = row })
-		Ui.text(dist.name, 16, { Size = UDim2.new(1, -30, 1, 0), FontFace = Ui.BOLD, Parent = row })
+		local row = Ui.box({ Size = UDim2.new(1, 0, 0, 17), LayoutOrder = 1 + i, List = { "x", 10 }, Parent = side })
+		Ui.frame({ Size = UDim2.fromOffset(13, 13), BackgroundColor3 = dist.color, Corner = 5, Parent = row })
+		Ui.text(dist.name, 13, { Size = UDim2.new(1, -30, 1, 0), FontFace = Ui.BOLD, Parent = row })
 	end
-	Ui.text("🍕 Pizzería   🔔 Cliente\n▲ Tú   ● Otros repartidores\nRojo: calle cortada · Naranja: atasco", 15, { Size = UDim2.new(1, 0, 0, 74), LayoutOrder = 20, TextColor3 = C.grey, Parent = side })
-	local info = Ui.text("", 17, { Size = UDim2.new(1, 0, 0, 70), LayoutOrder = 21, FontFace = Ui.BOLD, Parent = side })
+	Ui.text("🍕 Pizzería   🔔 Cliente   ▲ Tú\n🏠 Tus casas   🅿️ Tus garajes\n🏍️ Tu moto   ● Otros repartidores\nRojo: cortada · Naranja: atasco", 14, { Size = UDim2.new(1, 0, 0, 74), LayoutOrder = 20, TextColor3 = C.grey, Parent = side })
+	local info = Ui.text("", 15, { Size = UDim2.new(1, 0, 0, 40), LayoutOrder = 21, FontFace = Ui.BOLD, Parent = side })
 	local function close()
 		if full.visible() then
 			full.show(false)
@@ -237,11 +275,11 @@ function Minimap.start()
 				if not big then
 					local m = Minimap.map(Vector2.new(H, H), false)
 					m.frame.Parent = bigHolder
-					m.update(Vector3.new(0, 0, 0), 0, 3050)
+					m.update(Vector3.new(CityLayout.CENTER.x, 0, CityLayout.CENTER.z), 0, CityLayout.HALF * 2)
 					for _, dist in CityLayout.DISTRICTS do
 						local r = dist.rect
 						local v = m.project(Vector3.new((r.x0 + r.x1) / 2, 0, (r.z0 + r.z1) / 2))
-						Ui.text(dist.name, 14, { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(v.X, v.Y), Size = UDim2.fromOffset(200, 20), TextXAlignment = Enum.TextXAlignment.Center, FontFace = Ui.BLACK, TextStrokeTransparency = 0.2, ZIndex = 4, Parent = m.frame })
+						Ui.text(dist.name, 10, { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(v.X, v.Y), Size = if #dist.name > 13 then UDim2.fromOffset(80, 28) else UDim2.fromOffset(#dist.name * 7 + 10, 16), BackgroundColor3 = C.ink, BackgroundTransparency = 0.35, Corner = 6, TextXAlignment = Enum.TextXAlignment.Center, FontFace = Ui.BLACK, TextStrokeTransparency = 0.2, ZIndex = 4, Parent = m.frame })
 					end
 					big, bigMarkers = m, markers(m, true)
 					GPSController.recalculated:fire() -- pinta la ruta actual en el mapa recién creado
@@ -265,12 +303,14 @@ function Minimap.start()
 		local p, look = GPSController.position()
 		if p then
 			local yaw = math.atan2(-look.X, -look.Z)
-			local ride = require(StarterPlayer:WaitForChild("BikeController")).ride
+			local ride = BikeController.ride
 			local want = 380 + (if ride then math.abs(ride.state.speed) * 3 else 0)
 			span += (want - span) * math.min(dt * 2, 1)
 			small.update(p, yaw, span)
 			smallMarkers()
-			north.Position = UDim2.fromScale(0.5 + math.sin(yaw) * 0.46, 0.5 - math.cos(yaw) * 0.46)
+			local nx, ny = math.sin(yaw), -math.cos(yaw)
+			local edge = 0.46 / math.max(math.abs(nx), math.abs(ny))
+			north.Position = UDim2.fromScale(0.5 + nx * edge, 0.5 + ny * edge)
 		end
 		if full.visible() and bigMarkers then
 			bigMarkers()

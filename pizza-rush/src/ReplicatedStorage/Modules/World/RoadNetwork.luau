@@ -1,4 +1,5 @@
 --!strict
+--!native
 -- Grafo de carreteras. Es la única fuente de verdad: de aquí salen el asfalto que se ve,
 -- los carriles del tráfico, las rutas del GPS y las direcciones de reparto.
 local CityLayout = require(script.Parent.CityLayout)
@@ -37,8 +38,11 @@ export type Edge = {
 export type Network = {
 	nodes: { Node },
 	edges: { Edge },
-	grid: { [number]: { { edge: number, seg: number } } },
+	grid: { [number]: { Ref } },
 }
+
+-- Tramo indexado: inicio (ax, ay, az), vector (dx, dy, dz) y media anchura, ya en números sueltos
+export type Ref = { edge: number, seg: number, ax: number, ay: number, az: number, dx: number, dy: number, dz: number, half: number }
 
 export type Location = { edge: number, s: number, pos: Vector3, dir: Vector3, dist: number }
 
@@ -310,13 +314,15 @@ function RoadNetwork.build(): Network
 			local p, q = e.points[i], e.points[i + 1]
 			local n = math.max(1, math.ceil(flat(q - p).Magnitude / (CELL / 2)))
 			local seen: { [number]: boolean } = {}
+			local d = q - p
+			local ref: Ref = { edge = e.id, seg = i, ax = p.X, ay = p.Y, az = p.Z, dx = d.X, dy = d.Y, dz = d.Z, half = e.width / 2 }
 			for k = 0, n do
 				local m = p:Lerp(q, k / n)
 				local key = cellKey(math.floor(m.X / CELL), math.floor(m.Z / CELL))
 				if not seen[key] then
 					seen[key] = true
 					net.grid[key] = net.grid[key] or {}
-					table.insert(net.grid[key], { edge = e.id, seg = i })
+					table.insert(net.grid[key], ref)
 				end
 			end
 		end
@@ -358,6 +364,7 @@ function RoadNetwork.nearest(
 	local bestScore = limit
 	local cx, cz = math.floor(pos.X / CELL), math.floor(pos.Z / CELL)
 	local maxRing = math.ceil(limit / CELL)
+	local px, py, pz = pos.X, pos.Y, pos.Z
 	for ring = 0, maxRing do
 		if best and (ring - 1) * CELL > bestScore then
 			break
@@ -368,21 +375,20 @@ function RoadNetwork.nearest(
 					local cell = net.grid[cellKey(cx + dx, cz + dz)]
 					if cell then
 						for _, ref in cell do
-							local e = net.edges[ref.edge]
-							if not accept or accept(e) then
-								local p, q = e.points[ref.seg], e.points[ref.seg + 1]
-								local d = q - p
-								local f = flat(d)
-								local t = math.clamp((pos - p):Dot(f) / f:Dot(f), 0, 1)
-								local c = p + d * t
-								local horizontal = flat(pos - c).Magnitude
-								local score = horizontal + math.abs(pos.Y - c.Y) * 1.5
+							if not accept or accept(net.edges[ref.edge]) then
+								local dx, dz = ref.dx, ref.dz
+								local t = math.clamp(((px - ref.ax) * dx + (pz - ref.az) * dz) / (dx * dx + dz * dz), 0, 1)
+								local ox, oz = px - ref.ax - dx * t, pz - ref.az - dz * t
+								local horizontal = math.sqrt(ox * ox + oz * oz)
+								local score = horizontal + math.abs(py - ref.ay - ref.dy * t) * 1.5
 								if score < bestScore then
 									bestScore = score
+									local e = net.edges[ref.edge]
+									local d = Vector3.new(dx, ref.dy, dz)
 									best = {
 										edge = e.id,
 										s = e.cum[ref.seg] + d.Magnitude * t,
-										pos = c,
+										pos = Vector3.new(ref.ax + dx * t, ref.ay + ref.dy * t, ref.az + dz * t),
 										dir = d.Unit,
 										dist = horizontal,
 									}
@@ -401,23 +407,23 @@ end
 function RoadNetwork.clearance(net: Network, x: number, z: number, y: number?): number
 	local best = math.huge
 	local cx, cz = math.floor(x / CELL), math.floor(z / CELL)
-	local pos = Vector3.new(x, 0, z)
-	for dx = -1, 1 do
-		for dz = -1, 1 do
-			for _, ref in net.grid[cellKey(cx + dx, cz + dz)] or {} do
-				local e = net.edges[ref.edge]
-				local p, q = e.points[ref.seg], e.points[ref.seg + 1]
-				local f = flat(q - p)
-				local t = math.clamp((pos - flat(p)):Dot(f) / f:Dot(f), 0, 1)
-				local c = p + (q - p) * t
-				if y == nil or math.abs(c.Y - y) < 14 then
-					best = math.min(best, flat(pos - c).Magnitude - e.width / 2)
+	for i = -1, 1 do
+		for k = -1, 1 do
+			local cell = net.grid[cellKey(cx + i, cz + k)]
+			if cell then
+				for _, r in cell do
+					local dx, dz = r.dx, r.dz
+					local t = math.clamp(((x - r.ax) * dx + (z - r.az) * dz) / (dx * dx + dz * dz), 0, 1)
+					if y == nil or math.abs(r.ay + r.dy * t - y) < 14 then
+						local ox, oz = x - r.ax - dx * t, z - r.az - dz * t
+						best = math.min(best, math.sqrt(ox * ox + oz * oz) - r.half)
+					end
 				end
 			end
 		end
 	end
 	for _, r in CityLayout.ROUNDABOUTS do
-		best = math.min(best, (pos - Vector3.new(r.x, 0, r.z)).Magnitude - RoadNetwork.ROUNDABOUT_RADIUS)
+		best = math.min(best, math.sqrt((x - r.x) ^ 2 + (z - r.z) ^ 2) - RoadNetwork.ROUNDABOUT_RADIUS)
 	end
 	return best
 end

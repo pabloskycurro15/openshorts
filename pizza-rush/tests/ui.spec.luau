@@ -17,28 +17,28 @@ local function key(name)
 	emu.run(0.15, 1 / 60)
 end
 
-T.test("primera vez: pregunta chico o chica y luego el aspecto", function()
+T.test("primera vez: aspecto, sin preguntar «chico o chica»", function()
 	T.eq(CS.screen, "creator")
-	T.ok(ana.texts():find("¿Eres chico o chica?", 1, true))
-	click("CHICO")
-	T.eq(Data.get(me).character.gender, "chico")
+	T.ok(not ana.texts():lower():find("eres chic", 1, true), "sigue preguntándolo")
 	click("Rizado")
+	T.eq(Data.get(me).character, nil, "se guarda antes de confirmar")
+	click("¡A REPARTIR!")
 	T.eq(Data.get(me).character.hair, "curly")
-	click("¡LISTO!")
 	T.eq(CS.screen, "menu")
 end)
 
 T.test("portada con título, frase y piloto junto a su moto", function()
 	local t = ana.texts("MainMenu")
-	for _, s in { "PIZZA RUSH", "La ciudad no espera. ¡Entrega más rápido que nadie!", "EMPEZAR", "GARAJE" } do T.ok(t:find(s, 1, true), "falta " .. s) end
+	for _, s in { "La ciudad no espera. ¡Entrega más rápido que nadie!", "EMPEZAR", "GARAJE", "TIENDA", "MI CASA", "PEPPERONES" } do T.ok(t:find(s, 1, true), "falta " .. s) end
+	for i, ch in string.split("P I Z Z A R U S H", " ") do T.ok(ana.player.PlayerGui.MainMenu:FindFirstChild("PizzaRush", true):GetChildren()[i]:FindFirstChildOfClass("TextLabel").Text == ch, "título") end
 	local scenes = emu.service("Workspace").ClientScenes
 	T.ok(scenes:FindFirstChild("Display"), "sin personaje")
 	T.eq(#scenes:GetChildren() >= 2, true, "sin moto")
 end)
 
 T.test("progreso: recoger la recompensa diaria", function()
-	click("PROGRESO") click("+50")
-	T.eq(Data.get(me).coins, 50)
+	click("PROGRESO") click("+150")
+	T.eq(Data.get(me).coins, 150)
 	T.ok(ana.button("MAÑANA"))
 	click("✕")
 end)
@@ -50,8 +50,8 @@ T.test("ajustes: se aplican y se guardan", function()
 	click("LISTO")
 end)
 
-T.test("garaje: ver, comprar, poner piezas y ropa, guardar configuración", function()
-	Data.get(me).coins, Data.get(me).xp = 9000, 3000
+T.test("garaje: solo garajes, motos y piezas", function()
+	Data.get(me).coins = 9000
 	Data.touch(me)
 	emu.run(0.3)
 	click("GARAJE") click("Street Racer")
@@ -67,11 +67,37 @@ T.test("garaje: ver, comprar, poner piezas y ropa, guardar configuración", func
 	T.ok(Data.get(me).bikes.street_racer.rims ~= "steel" and Data.get(me).coins < 6500, "no monta las llantas")
 	click("💾")
 	T.ok(Data.get(me).presets.street_racer.p1)
-	click("ROPA") click("Cascos") click("Jet clásico") click("PONER")
+	T.ok(not ana.button("ROPA"), "ropa en el garaje")
+	click("GARAJES")
+	T.ok(ana.texts("GarageUI"):find("2/5 motos", 1, true))
+	Data.get(me).coins = 5400
+	Data.touch(me)
+	emu.run(0.3)
+	click("Garaje del Puerto Seco") click("COMPRAR")
+	T.eq(Data.get(me).coins, 400)
+	T.ok(ana.texts("GarageUI"):find("2/10", 1, true), "las plazas no suben")
+	click("SALIR") click("TIENDA") click("ROPA") click("Cascos") click("Jet clásico") click("PONER")
 	T.eq(Data.get(me).character.helmet, "open")
 	local coins = Data.get(me).coins
-	ana.click("EN USO")
+	ana.click("PUESTO")
 	T.eq(Data.get(me).coins, coins, "vuelve a cobrar lo equipado")
+end)
+
+T.test("tienda: chefs con para qué valen y casas", function()
+	Data.get(me).coins = 7000
+	Data.touch(me)
+	emu.run(0.3)
+	click("CHEFS") click("Lola Harina")
+	local t = ana.texts("StoreUI")
+	T.ok(t:find("Vale para: Clásicas", 1, true) and t:find("No vale para: Picantes", 1, true), "sin descripción")
+	click("COMPRAR")
+	T.eq(Data.get(me).chef, "lola") T.eq(Data.get(me).coins, 6100)
+	click("CASAS") click("Adosado Jazmín")
+	T.ok(emu.service("Workspace").ClientScenes:FindFirstChild("Shell", true) or #emu.service("Workspace").ClientScenes:GetChildren() > 1, "no se ve la casa")
+	click("COMPRAR")
+	T.eq(Data.get(me).home, "adosado") T.eq(Data.get(me).coins, 100)
+	T.ok(ana.button("ENTRAR Y DECORAR"))
+	click("SALIR") click("GARAJE")
 end)
 
 T.test("probar moto: un minuto por la ciudad sin pedidos y vuelta al garaje", function()

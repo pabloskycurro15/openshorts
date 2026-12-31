@@ -17,15 +17,14 @@ local function key(name)
 	emu.run(0.3)
 end
 
-click("CHICA")
-click("¡LISTO!")
+click("¡A REPARTIR!")
 
 T.test("EMPEZAR entra en la partida; mapa y pausa funcionan", function()
 	click("EMPEZAR")
 	T.eq(CS.screen, "city")
 	T.ok(emu.waitFor(function() return State.get("Phase") == "playing" end, 40, 1 / 20))
 	key("map")
-	T.ok(ana.texts("FullMap"):find("MOUNTAIN ROAD", 1, true))
+	T.ok(ana.texts("FullMap"):find("PINE FOREST", 1, true))
 	click("CERRAR")
 	key("pause") click("CONTINUAR")
 	T.eq(CS.modal, nil)
@@ -40,6 +39,13 @@ T.test("botón de acción: recoger → timbre → entregar, con GPS y recompensa
 		emu.run(0.5)
 	end
 	go(pickup)
+	T.ok(ana.texts("MainHUD"):find("la hornea", 1, true), "no se sabe quién cocina")
+	T.ok(ana.texts("MainHUD"):find("0/10", 1, true), "sin «tus pedidos»")
+	key("orders")
+	local list = ana.texts("MainHUD")
+	for _, t in CS.shift.list do T.ok(list:find(emu.mod("Game", "Pizzas").byId[t.pizza].name, 1, true), "falta en la lista " .. t.pizza) end
+	key("orders")
+	emu.run(10, 1 / 20)
 	click("RECOGER PIZZA")
 	T.ok(CS.order, "sin pedido")
 	T.ok(me.Character:FindFirstChild("PizzaBox"), "sin caja en las manos")
@@ -47,6 +53,7 @@ T.test("botón de acción: recoger → timbre → entregar, con GPS y recompensa
 	T.eq(GPS.target.kind, "customer")
 	T.ok(GPS.route and GPS.remaining > 100, "sin ruta")
 	T.ok(ana.texts("MainHUD"):find(CS.order.address, 1, true), "la ficha no muestra la dirección")
+	T.ok((ana.texts("MainHUD"):find("2:00", 1, true) or ana.texts("MainHUD"):find("%f[%d]1:5%d")), "sin cronómetro de dos minutos")
 	emu.run(40, 1 / 20)
 	local house = emu.srv("CustomerManager").address(CS.order.addressId)
 	local closed = house.Door.Hinge.CFrame

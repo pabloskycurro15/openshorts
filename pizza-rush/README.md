@@ -1,12 +1,12 @@
 # PIZZA RUSH
 
-Videojuego multijugador de reparto de pizzas en moto para Roblox. Hasta 12 jugadores, partidas de 8 minutos, ciudad abierta de unos 3000 × 3000 studs.
+Videojuego multijugador de reparto de pizzas en moto para Roblox. Hasta 12 jugadores, 15 tipos de partida y un mapa cuadrado con 13 zonas. En cada turno repartes 10 pizzas, con 2 minutos por casa; con lo que ganas (los **pepperones** 🪙) contratas chefs, compras motos, piezas y garajes, y montas tu casa.
 
 ## Abrirlo en el Mac
 
 1. Instala **Roblox Studio** desde <https://create.roblox.com> y entra con tu cuenta.
 2. Abre `dist/PizzaRush.rbxl` (doble clic). La ciudad entera ya está dentro; no hace falta nada más.
-3. Pulsa **Play** (F5). La primera vez pregunta «¿Eres chico o chica?»; después aparece la portada.
+3. Pulsa **Play** (F5). La primera vez eliges el aspecto de tu personaje; después aparece la portada.
 
 Para probar con varios jugadores: pestaña **Test** → *Clients and Servers* → elige 2 o más jugadores → **Start**.
 Para probar en móvil: **Test** → *Device Emulator*.
@@ -31,7 +31,10 @@ Para probarlo de verdad: publica el lugar y activa *Game Settings → Security �
 |---|---|---|
 | Acelerar / frenar | W / S o flechas | GAS / FRENO |
 | Girar | A / D | control izquierdo |
-| Derrape; truco en el aire | Espacio | DERRAPE · TRUCO |
+| Saltar; en el aire, girar | Espacio | SALTO; en el aire, 🌀 GIRO |
+| Derrape | Mayús | DERRAPE |
+| Caballito | Q | CABALLITO |
+| Tus pedidos | Tab | tocar la franja de arriba |
 | Recoger, timbre, entregar | E | botón central |
 | Subir y bajar de la moto | F (o E) | botón central |
 | Volver a la carretera | R | ↺ |

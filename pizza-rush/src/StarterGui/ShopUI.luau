@@ -1,5 +1,5 @@
 --!strict
--- Rejilla de artículos y ficha de compra. La usan las pestañas del garaje: motos, piezas y ropa.
+-- Rejilla de artículos y ficha de compra. La usan el garaje (motos y piezas) y la tienda (ropa).
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Modules = ReplicatedStorage:WaitForChild("Modules")
 local Economy = require(Modules.Game.Economy)
@@ -17,8 +17,6 @@ function ShopUI.status(profile: any, kind: string, slot: string, entry: any, equ
 		return "TUYO", C.blue
 	elseif entry.achievement then
 		return "🏆 LOGRO", C.panel
-	elseif Economy.level(profile.xp) < entry.level then
-		return `🔒 NIVEL {entry.level}`, C.panel
 	end
 	return `🪙 {Ui.coins(entry.price)}`, if profile.coins >= entry.price then C.amber else C.redDark
 end

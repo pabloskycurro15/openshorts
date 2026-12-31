@@ -17,8 +17,8 @@ local function key(name)
 	emu.run(0.3)
 end
 
-click("CHICA")
-click("¡LISTO!")
+click("¡A REPARTIR!")
+emu.mod("Game", "Modes").byId.clasico.seconds = 60
 click("EMPEZAR")
 T.ok(emu.waitFor(function() return State.get("Phase") == "playing" end, 40, 1 / 20))
 

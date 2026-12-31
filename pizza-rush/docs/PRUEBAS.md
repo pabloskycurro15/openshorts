@@ -11,6 +11,8 @@
 | `game` | repartos conduciendo de verdad desde la pizzería hasta la puerta |
 | `match` | fases, resultados, votación, trampas en los remotos |
 | `economy` | premios, compras, misiones, logros, premio diario, ajustes |
+| `home` | casa: entrar, comprar, colocar, girar, vender, plantas, acabados, dormir, trampas y guardado |
+| `shift` | el turno de 10 pizzas entero: horneado, cronómetro, bonificación por puesto, «ve a tu casa y descansa», y los 15 modos |
 | `data` | DataStore caído, bloqueo de sesión, datos dañados, autoguardado |
 | `events` | 300 eventos: siempre hay ruta a todos los clientes; el GPS esquiva los cortes |
 | `twelve` | 12 jugadores a la vez |
@@ -46,9 +48,9 @@ node tools/preview/shoot.mjs vistas.json 1100x620 ./out/models.json 1
 
 ## Lista de comprobación en Studio
 
-1. Play: creador, portada, garaje, compra, prueba de moto.
+1. Play: creador, portada, garaje, tienda, compra, prueba de moto; entra en casa y coloca un mueble.
 2. Un reparto completo; mira que la puerta gire, el cliente salude y el GPS siga la calle.
-3. Rampas, túnel, puente, agua y botón de recuperar.
+3. Salto, giro en el aire, caballito y derrape; rampas, túnel, puente, agua y botón de recuperar.
 4. 2 clientes a la vez: se ven las motos, la clasificación y la votación.
 5. *Device Emulator* con un teléfono; comprueba los fotogramas por segundo con calidad Baja y Media, y que los modelos detallados aparecen sin tirones.
 6. Lugar publicado: gana monedas, sal, vuelve a entrar.

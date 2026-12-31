@@ -176,7 +176,7 @@ function WeatherManager.randomEvent(roll: number?): string
 		return "none"
 	elseif r < 0.75 then
 		State.set("UrgentUntil", now + 50)
-		announce("¡Hora punta! Los pedidos del próximo minuto son urgentes (+50 %)", "⏱️")
+		announce("¡Hora punta! Los pedidos del próximo minuto van con prisa y pagan más", "⏱️")
 		return "urgent"
 	end
 	State.set("DoubleUntil", now + 45)

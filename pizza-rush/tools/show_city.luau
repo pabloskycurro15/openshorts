@@ -16,9 +16,9 @@ emu.require(emu.service("ServerStorage").WorldBuilder.CityBuilder).build(ws)
 local M = emu.modules
 local plan = emu.require(M.World.CityPlan).get()
 local field = emu.require(M.World.TerrainField).new(emu.require(M.World.RoadNetwork).get(), plan.pads)
-local STEP, grid = 10, {}
-for z = -1900, 1900, STEP do
-	for x = -1900, 1900, STEP do
+local STEP, MIN, N, grid = 14, -3150, 381, {}
+for z = MIN, MIN + STEP * (N - 1), STEP do
+	for x = MIN, MIN + STEP * (N - 1), STEP do
 		local h = field.height(x, z)
 		if x > -628 and x < -532 and z > 36 then
 			h = -20
@@ -26,7 +26,7 @@ for z = -1900, 1900, STEP do
 		table.insert(grid, math.round(h * 10) / 10)
 	end
 end
-local terrain = { min = -1900, step = STEP, n = 381, h = grid }
+local terrain = { min = MIN, step = STEP, n = N, h = grid }
 local Mesh = emu.require(emu.service("StarterPlayer").StarterPlayerScripts.MeshController)
 local Library = emu.require(M.Mesh.MeshLibrary)
 local tagged = emu.service("CollectionService"):GetTagged("MeshModel")

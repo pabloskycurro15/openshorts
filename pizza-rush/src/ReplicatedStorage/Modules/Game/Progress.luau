@@ -4,38 +4,48 @@ local Rng = require(script.Parent.Parent.Util.Rng)
 
 local Progress = {}
 
-export type Goal = { id: string, name: string, stat: string, goal: number, coins: number, xp: number, best: boolean? }
+export type Goal = { id: string, name: string, stat: string, goal: number, coins: number, best: boolean? }
 
--- `best` = cuenta el mejor valor en una sola partida, no la suma
+-- Estadísticas que guardan el mejor valor en vez de sumar
+local BEST = { bestStreak = true, districts = true, wheelie = true }
+
 Progress.MISSIONS = {
-	{ id = "deliver5", name = "Entrega 5 pizzas", stat = "deliveries", goal = 5, coins = 150, xp = 80 },
-	{ id = "deliver12", name = "Entrega 12 pizzas", stat = "deliveries", goal = 12, coins = 350, xp = 180 },
-	{ id = "far2", name = "Completa 2 pedidos lejanos", stat = "far", goal = 2, coins = 250, xp = 120 },
-	{ id = "special1", name = "Completa un pedido especial a tiempo", stat = "special", goal = 1, coins = 250, xp = 120 },
-	{ id = "urgent2", name = "Llega a tiempo a 2 urgentes", stat = "urgent", goal = 2, coins = 250, xp = 120 },
-	{ id = "jump15", name = "Suma 15 segundos en el aire", stat = "airTime", goal = 15, coins = 200, xp = 90 },
-	{ id = "flip2", name = "Haz 2 mortales con la moto", stat = "flips", goal = 2, coins = 250, xp = 120 },
-	{ id = "drift5", name = "Consigue 5 turbos derrapando", stat = "drifts", goal = 5, coins = 180, xp = 80 },
-	{ id = "km10", name = "Recorre 20.000 studs repartiendo", stat = "distance", goal = 20000, coins = 200, xp = 90 },
-	{ id = "streak4", name = "Racha de 4 entregas", stat = "bestStreak", goal = 4, coins = 300, xp = 150, best = true },
-	{ id = "match2", name = "Termina 2 partidas", stat = "matches", goal = 2, coins = 200, xp = 100 },
+	{ id = "deliver3", name = "Entrega 3 pizzas", stat = "deliveries", goal = 3, coins = 200 },
+	{ id = "deliver8", name = "Entrega 8 pizzas", stat = "deliveries", goal = 8, coins = 450 },
+	{ id = "far1", name = "Completa 1 pedido lejano", stat = "far", goal = 1, coins = 250 },
+	{ id = "special1", name = "Completa un pedido especial a tiempo", stat = "special", goal = 1, coins = 300 },
+	{ id = "urgent1", name = "Llega a tiempo a 1 pedido con prisa", stat = "urgent", goal = 1, coins = 250 },
+	{ id = "tip3", name = "Consigue 3 propinas", stat = "tips", goal = 3, coins = 300 },
+	{ id = "jump8", name = "Suma 8 segundos en el aire", stat = "airTime", goal = 8, coins = 250 },
+	{ id = "spin2", name = "Haz 2 giros o mortales en el aire", stat = "flips", goal = 2, coins = 300 },
+	{ id = "drift3", name = "Consigue 3 turbos derrapando", stat = "drifts", goal = 3, coins = 200 },
+	{ id = "wheelie3", name = "Aguanta un caballito 3 segundos", stat = "wheelie", goal = 3, coins = 250, best = true },
+	{ id = "km8", name = "Recorre 8.000 studs repartiendo", stat = "distance", goal = 8000, coins = 200 },
+	{ id = "streak3", name = "Racha de 3 entregas a tiempo", stat = "bestStreak", goal = 3, coins = 350, best = true },
+	{ id = "match1", name = "Termina 1 partida", stat = "matches", goal = 1, coins = 250 },
+	{ id = "deco3", name = "Coloca 3 muebles en tu casa", stat = "furniture", goal = 3, coins = 250 },
 } :: { Goal }
 
 Progress.ACHIEVEMENTS = {
-	{ id = "primera", name = "Primera pizza", stat = "deliveries", goal = 1, coins = 100, xp = 50 },
-	{ id = "repartidor", name = "Repartidor de barrio (25 entregas)", stat = "deliveries", goal = 25, coins = 400, xp = 200 },
-	{ id = "veterano", name = "Veterano (100 entregas)", stat = "deliveries", goal = 100, coins = 1200, xp = 600 },
-	{ id = "leyenda", name = "Leyenda (500 entregas) · desbloquea Golden Rush", stat = "deliveries", goal = 500, coins = 5000, xp = 2000 },
-	{ id = "campeon", name = "Gana una partida con rivales", stat = "wins", goal = 1, coins = 500, xp = 250 },
-	{ id = "dinastia", name = "Gana 10 partidas con rivales", stat = "wins", goal = 10, coins = 2500, xp = 1000 },
-	{ id = "acrobata", name = "10 mortales", stat = "flips", goal = 10, coins = 600, xp = 300 },
-	{ id = "volador", name = "2 minutos en el aire", stat = "airTime", goal = 120, coins = 800, xp = 400 },
-	{ id = "dorada", name = "Entrega una pizza dorada", stat = "golden", goal = 1, coins = 500, xp = 250 },
-	{ id = "imparable", name = "Racha de 8 entregas", stat = "bestStreak", goal = 8, coins = 1000, xp = 500, best = true },
-	{ id = "viajero", name = "Reparte en los 6 distritos", stat = "districts", goal = 6, coins = 600, xp = 300, best = true },
+	{ id = "primera", name = "Primera pizza", stat = "deliveries", goal = 1, coins = 200 },
+	{ id = "turno", name = "Primer turno completo", stat = "shifts", goal = 1, coins = 500 },
+	{ id = "repartidor", name = "Repartidor de barrio (15 entregas)", stat = "deliveries", goal = 15, coins = 800 },
+	{ id = "veterano", name = "Veterano (60 entregas)", stat = "deliveries", goal = 60, coins = 2500 },
+	{ id = "leyenda", name = "Leyenda (150 entregas) · desbloquea Golden Rush", stat = "deliveries", goal = 150, coins = 8000 },
+	{ id = "campeon", name = "Gana una partida con rivales", stat = "wins", goal = 1, coins = 800 },
+	{ id = "dinastia", name = "Gana 5 partidas con rivales", stat = "wins", goal = 5, coins = 3000 },
+	{ id = "acrobata", name = "10 giros o mortales", stat = "flips", goal = 10, coins = 800 },
+	{ id = "volador", name = "Un minuto en el aire", stat = "airTime", goal = 60, coins = 1000 },
+	{ id = "caballito", name = "Caballito de 6 segundos", stat = "wheelie", goal = 6, coins = 900, best = true },
+	{ id = "dorada", name = "Entrega una pizza dorada", stat = "golden", goal = 1, coins = 600 },
+	{ id = "simpatico", name = "25 propinas", stat = "tips", goal = 25, coins = 1200 },
+	{ id = "imparable", name = "Racha de 6 entregas a tiempo", stat = "bestStreak", goal = 6, coins = 1200, best = true },
+	{ id = "viajero", name = "Reparte en 6 zonas distintas", stat = "districts", goal = 6, coins = 1000, best = true },
+	{ id = "explorador", name = "Reparte en 10 zonas distintas", stat = "districts", goal = 10, coins = 3000, best = true },
+	{ id = "decorador", name = "Coloca 25 muebles", stat = "furniture", goal = 25, coins = 1500 },
 } :: { Goal }
 
-Progress.DAILY = { 50, 75, 100, 150, 200, 300, 500 }
+Progress.DAILY = { 150, 250, 400, 600, 900, 1300, 2000 }
 
 local missionById: { [string]: Goal } = {}
 for _, m in Progress.MISSIONS do
@@ -70,7 +80,7 @@ end
 function Progress.bump(profile: any, stat: string, amount: number): { Goal }
 	local done: { Goal } = {}
 	local before = profile.stats[stat] or 0
-	local best = stat == "bestStreak" or stat == "districts"
+	local best = (BEST :: any)[stat] == true
 	local after = if best then math.max(before, amount) else before + amount
 	profile.stats[stat] = after
 	for _, a in Progress.ACHIEVEMENTS do
@@ -82,7 +92,7 @@ function Progress.bump(profile: any, stat: string, amount: number): { Goal }
 		local goal = missionById[m.id]
 		if goal and goal.stat == stat then
 			local old = m.value
-			m.value = if best then math.max(old, amount) else math.min(old + amount, goal.goal)
+			m.value = math.min(if best then math.max(old, amount) else old + amount, goal.goal)
 			if old < goal.goal and m.value >= goal.goal then
 				table.insert(done, goal)
 			end

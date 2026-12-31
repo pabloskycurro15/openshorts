@@ -15,6 +15,7 @@ type K = Kit.Kit
 -- Geometría de cada carrocería: radios, batalla, asiento y altura de manillar
 local SHAPES = require(script.Parent.Parent.Mesh.Bikes).SHAPES
 BikeFactory.SHAPES = SHAPES
+BikeFactory.CHASSIS_Y = 2.1 -- altura del centro del chasis sobre el suelo
 -- Pegatina: altura, posición a lo largo y separación del centro
 local STICKER = { scooter = { 1.5, 1.45, 0.72 }, sport = { 1.16, -0.35, 0.7 }, electric = { 1.95, -0.2, 0.62 }, trail = { 2.62, 1.45, 0.5 }, cruiser = { 2.6, -0.5, 0.63 } }
 
@@ -41,6 +42,85 @@ local function joint(name: string, a: BasePart, b: BasePart, at: CFrame): Motor6
 	return j
 end
 
+-- Accesorios: piezas que se ven igual con mallas y sin ellas
+local function keep<T>(p: T): T
+	(p :: any):SetAttribute("MeshKeep", true)
+	return p
+end
+
+-- Baúles especiales. Origen: centro del soporte; el morro de la moto está hacia -Z
+local BOXES: { [string]: (k: K, color: Color3, trim: Color3) -> () } = {}
+function BOXES.crate(k, c, t)
+	for i = 0, 3 do
+		for _, sx in { -1, 1 } do
+			keep(k:deco(sx * 0.95, 0.05 + i * 0.4, 0, 0.1, 0.32, 1.9, if i % 2 == 0 then c else c:Lerp(t, 0.35), M.WoodPlanks))
+		end
+		for _, sz in { -0.95, 0.95 } do
+			keep(k:deco(0, 0.05 + i * 0.4, sz, 1.9, 0.32, 0.1, if i % 2 == 0 then c else c:Lerp(t, 0.35), M.WoodPlanks))
+		end
+	end
+	for _, sx in { -0.93, 0.93 } do
+		for _, sz in { -0.93, 0.93 } do
+			keep(k:deco(sx, 0, sz, 0.18, 1.7, 0.18, t, M.Wood))
+		end
+	end
+	keep(k:deco(0, 0, 0, 1.8, 0.1, 1.8, t, M.Wood))
+	for i = 0, 2 do -- las pizzas asoman
+		keep(k:deco(0.04 * i, 0.9 + i * 0.26, 0, 1.6, 0.24, 1.6, if i % 2 == 0 then rgb(238, 226, 200) else rgb(206, 40, 34), M.SmoothPlastic))
+	end
+end
+function BOXES.aero(k, c, t)
+	keep(k:deco(0, 0.05, 0.25, 1.9, 1.3, 1.5, c, M.SmoothPlastic))
+	keep(k:wedge(0, 0.05, -0.85, 1.9, 1.3, 0.7, 0, c, M.SmoothPlastic, Kit.DECO))
+	keep(k:wedge(0, 1.35, 0.2, 1.7, 0.4, 1.6, 0, c, M.SmoothPlastic, Kit.DECO))
+	for _, sx in { -1, 1 } do
+		keep(k:boxAt(CFrame.new(sx * 0.97, 0.75, 0.1) * CFrame.Angles(-0.4, 0, 0), Vector3.new(0.05, 0.2, 1.5), t, M.Neon, Kit.DECO))
+	end
+	keep(k:deco(0, 0.5, 1.02, 1.5, 0.16, 0.05, rgb(255, 40, 30), M.Neon))
+end
+function BOXES.tower(k, c, t)
+	for i = 0, 6 do
+		keep(k:boxAt(CFrame.new(math.sin(i * 2.1) * 0.06, 0.2 + i * 0.33, 0) * CFrame.Angles(0, math.sin(i * 1.7) * 0.12, 0), Vector3.new(1.85, 0.29, 1.85), if i % 3 == 2 then t else c, M.SmoothPlastic, Kit.DECO))
+	end
+	for _, sx in { -0.5, 0.5 } do
+		keep(k:deco(sx, 0, 0, 0.1, 2.4, 1.92, rgb(40, 42, 48), M.Fabric))
+	end
+end
+function BOXES.neon(k, c, t)
+	keep(k:deco(0, 0.08, 0, 1.8, 1.6, 1.8, c, M.SmoothPlastic)).Reflectance = 0.2
+	for _, a in { -0.92, 0.92 } do
+		for _, b in { -0.92, 0.92 } do
+			keep(k:deco(a, 0.05, b, 0.09, 1.7, 0.09, t, M.Neon))
+			keep(k:deco(0, 0.88 + a * 0.88, b, 1.9, 0.09, 0.09, t, M.Neon))
+			keep(k:deco(b, 0.88 + a * 0.88, 0, 0.09, 0.09, 1.9, t, M.Neon))
+		end
+	end
+end
+function BOXES.oven(k, c, t)
+	keep(k:deco(0, 0.02, 0, 1.9, 0.9, 1.9, c, M.Brick))
+	keep(k:ball(0, 0.95, 0, 0.92, c:Lerp(rgb(230, 210, 190), 0.35), M.Brick, Kit.DECO))
+	keep(k:rod(CFrame.new(0, 0.75, 0.93) * CFrame.Angles(0, math.pi / 2, 0), 0.42, 0.16, rgb(30, 22, 20), M.Slate, Kit.DECO))
+	keep(k:rod(CFrame.new(0, 0.68, 1) * CFrame.Angles(0, math.pi / 2, 0), 0.27, 0.12, t, M.Neon, Kit.DECO))
+	keep(k:cyl(0.35, 1.5, -0.35, 0.17, 0.9, rgb(70, 72, 78), M.Metal, Kit.DECO))
+	keep(k:cyl(0.35, 2.4, -0.35, 0.25, 0.1, rgb(70, 72, 78), M.Metal, Kit.DECO))
+end
+function BOXES.fridge(k, c, t)
+	keep(k:deco(0, 0.05, 0, 1.7, 2.1, 1.6, c, M.SmoothPlastic)).Reflectance = 0.1
+	keep(k:deco(0, 1.45, 0.02, 1.74, 0.07, 1.62, t, M.Metal))
+	keep(k:deco(0.6, 0.6, 0.86, 0.1, 0.7, 0.1, t, M.Metal))
+	keep(k:deco(0.6, 1.6, 0.86, 0.1, 0.35, 0.1, t, M.Metal))
+	keep(k:deco(-0.3, 1.7, 0.82, 0.6, 0.22, 0.05, rgb(206, 40, 34), M.SmoothPlastic))
+end
+function BOXES.chest(k, c, t)
+	keep(k:deco(0, 0.02, 0, 1.9, 1, 1.5, c, M.WoodPlanks))
+	keep(k:rod(CFrame.new(0, 1.02, 0), 0.75, 1.9, c:Lerp(rgb(0, 0, 0), 0.12), M.WoodPlanks, Kit.DECO))
+	for _, x in { -0.7, 0, 0.7 } do
+		keep(k:deco(x, 0, 0, 0.16, 1.02, 1.56, t, M.Metal))
+		keep(k:rod(CFrame.new(x, 1.02, 0), 0.79, 0.16, t, M.Metal, Kit.DECO))
+	end
+	keep(k:deco(0, 0.75, 0.8, 0.4, 0.45, 0.12, t, M.Metal))
+end
+
 local function wheel(model: Model, name: string, cf: CFrame, r: number, width: number, rims: any, brake: Color3): BasePart
 	local holder = Instance.new("Model")
 	holder.Name = name
@@ -64,7 +144,10 @@ local function wheel(model: Model, name: string, cf: CFrame, r: number, width: n
 		disc = { brake:Lerp(rgb(170, 174, 180), 0.55), M.Metal, { Reflectance = 0.1, MeshShadow = false } },
 	})
 	if rims.neon then
-		dress(k, set, { neon = { rims.neon, M.Neon, { MeshShadow = false } } })
+		local glow = k:mesh(set .. "/neon", CFrame.new(), rims.neon, M.Neon, { MeshShadow = false })
+		glow.Name = "LedStrip"
+		glow:SetAttribute("MeshLive", true)
+		glow:SetAttribute("Rainbow", rims.rainbow == true)
 	end
 	holder.PrimaryPart = tire
 	holder.Parent = model
@@ -81,7 +164,7 @@ function BikeFactory.build(bikeId: string, loadout: BikeCatalog.Loadout, parent:
 	local shape = (SHAPES :: any)[bike.body]
 	local paintLook = look("paint")
 	local paint: Color3 = paintLook.color
-	local paintProps = { CanCollide = false, CanQuery = false, Reflectance = if paintLook.chrome then 0.35 else 0.1 }
+	local paintProps: { [string]: any } = { CanCollide = false, CanQuery = false, Reflectance = if paintLook.chrome then 0.35 else 0.1 }
 	local paintMat = if paintLook.chrome then M.Metal else M.SmoothPlastic
 	local dark, steel = rgb(34, 35, 40), rgb(170, 175, 184)
 	local lift: number = look("suspension").lift
@@ -252,11 +335,27 @@ function BikeFactory.build(bikeId: string, loadout: BikeCatalog.Loadout, parent:
 		l.Parent = core
 	end
 	-- Baúl de pizzas sobre la parrilla trasera
-	local box = look("box")
-	local by = shape.seatY + 0.05
+	local box = table.clone(look("box"))
+	box.color = look("boxcolor").color or box.color
+	local rackLook = look("rack")
+	local by = shape.seatY + 0.05 + rackLook.rise
 	local bz = shape.rear + 0.55
 	trim(CFrame.new(0, by - 0.1, bz), Vector3.new(1.5, 0.12, 1.7), steel, M.DiamondPlate)
-	if box.slice then
+	if rackLook.rise > 0.1 then
+		for _, sx in { -0.6, 0.6 } do
+			keep(trim(CFrame.new(sx, by - 0.1 - rackLook.rise / 2, bz), Vector3.new(0.12, rackLook.rise, 1.2), steel))
+		end
+	end
+	if rackLook.back then
+		for _, sx in { -0.75, 0.75 } do
+			keep(b:cyl(sx, by, bz + 1.12, 0.07, 2.3, rgb(214, 218, 224), M.Metal, Kit.DECO))
+		end
+		keep(b:rod(CFrame.new(0, by + 2.3, bz + 1.12), 0.07, 1.6, rgb(214, 218, 224), M.Metal, Kit.DECO))
+		keep(trim(CFrame.new(0, by + 1.95, bz + 1.12), Vector3.new(1.3, 0.4, 0.14), seatColor, M.Leather))
+	end
+	if box.kind then
+		BOXES[box.kind](b:at(CFrame.new(0, by, bz)), box.color, box.trim)
+	elseif box.slice then
 		b:wedge(0, by, bz, 2, 1.7, 2, 180, box.color, M.SmoothPlastic, { CanCollide = false, CanQuery = false })
 		b:boxAt(CFrame.new(0, by + 0.85, bz - 1.05), Vector3.new(2.1, 1.8, 0.3), rgb(214, 150, 78), M.Sandstone, Kit.DECO)
 		for i, o in { { -0.45, 0.5 }, { 0.4, 0.2 }, { 0, -0.4 } } do
@@ -269,6 +368,104 @@ function BikeFactory.build(bikeId: string, loadout: BikeCatalog.Loadout, parent:
 			b:sign(sx * 1, by + 0.42, bz, 1.4, 0.8, "PIZZA\nRUSH", { color = box.trim, back = box.color, yaw = sx * -90, depth = 0.03, font = Enum.Font.LuckiestGuy }):SetAttribute("MeshKeep", true)
 		end
 		b:sign(0, by + 0.42, bz + 0.95, 1.5, 0.8, "PIZZA RUSH", { color = box.trim, back = box.color, yaw = 180, depth = 0.03, font = Enum.Font.LuckiestGuy }):SetAttribute("MeshKeep", true)
+	end
+
+	-- Luces del baúl
+	local boxTop = by + (if box.kind == "tower" then 2.4 elseif box.kind == "oven" or box.kind == "fridge" then 2.2 elseif box.kind == "crate" then 1.72 else 1.8)
+	local boxLight = look("boxlight")
+	if boxLight.kind == "taxi" then
+		keep(b:sign(0, boxTop, bz, 1.5, 0.5, "PIZZA", { color = rgb(196, 30, 26), back = boxLight.color, glow = true, depth = 0.5, font = Enum.Font.LuckiestGuy }))
+		b:light(keep(trim(CFrame.new(0, boxTop - 0.04, bz), Vector3.new(1.3, 0.08, 0.5), boxLight.color, M.Neon)), 12, 1.4, boxLight.color)
+	elseif boxLight.kind == "siren" then
+		for i, sx in { -0.32, 0.32 } do
+			local lamp = keep(b:cyl(sx, boxTop - 0.05, bz, 0.22, 0.42, if i == 1 then rgb(255, 40, 30) else rgb(40, 90, 255), M.Neon, Kit.DECO))
+			lamp.Name = "Siren"
+			lamp:SetAttribute("Side", i)
+			b:light(lamp, 14, 2, lamp.Color)
+		end
+	elseif boxLight.kind == "strip" then
+		for _, sx in { -1.03, 1.03 } do
+			for _, y in { 0.1, 1.5 } do
+				local strip = keep(trim(CFrame.new(sx, by + y, bz), Vector3.new(0.07, 0.08, 1.9), boxLight.color, M.Neon))
+				strip.Name = "LedStrip"
+				strip:SetAttribute("Rainbow", boxLight.rainbow == true)
+			end
+		end
+	end
+	-- Alerón
+	local wing = look("wing").kind
+	if wing then
+		local z = bz + 1.35
+		if wing == "lip" then
+			keep(b:wedge(0, by - 0.35, z - 0.15, 1.4, 0.4, 0.8, 0, paint, paintMat, paintProps))
+		elseif wing == "fins" then
+			for _, sx in { -1, 1 } do
+				keep(b:wedge(sx * 1.12, by + 0.2, bz + 0.45, 0.1, 1.5, 1.7, 0, paint, paintMat, paintProps))
+				keep(b:wedge(sx * 0.62, shape.seatY - 1.1, shape.front * 0.45, 0.08, 0.7, 1.1, 0, paint, paintMat, paintProps))
+			end
+		else
+			for i = 0, if wing == "double" then 1 else 0 do
+				local y = by + 2.15 + i * 0.5
+				keep(b:boxAt(CFrame.new(0, y, z) * CFrame.Angles(0.2, 0, 0), Vector3.new(2.7 - i * 0.3, 0.09, 0.75), paint, paintMat, paintProps))
+			end
+			for _, sx in { -1, 1 } do
+				keep(trim(CFrame.new(sx * 0.7, by + 0.95, z), Vector3.new(0.09, 2.4, 0.3), rgb(36, 38, 44), M.Metal))
+				keep(trim(CFrame.new(sx * 1.36, by + 2.25, z), Vector3.new(0.07, 0.7, 1), rgb(36, 38, 44), M.SmoothPlastic))
+			end
+		end
+	end
+	-- Defensas y maletas
+	local guards = look("guards")
+	for _, sx in if guards.kind then { -1, 1 } else {} do
+		if guards.kind == "bars" then
+			for _, z in { -1.05, -0.35 } do
+				keep(b:cyl(sx * 1.02, 1.05, z, 0.07, 1.1, guards.color, M.Metal, Kit.DECO))
+			end
+			for _, y in { 1.05, 2.15 } do
+				keep(b:rod(CFrame.new(sx * 1.02, y, -0.7) * CFrame.Angles(0, math.pi / 2, 0), 0.07, 0.75, guards.color, M.Metal, Kit.DECO))
+				keep(b:rod(CFrame.new(sx * 0.72, y, -0.7), 0.06, 0.6, guards.color, M.Metal, Kit.DECO))
+			end
+		elseif guards.kind == "panniers" then
+			local g = b:at(CFrame.new(sx * 1.12, 1.55, shape.rear - 0.05))
+			keep(g:deco(0, 0, 0, 0.62, 1.15, 1.7, guards.color, M.DiamondPlate))
+			keep(g:deco(0, 1.15, 0, 0.68, 0.12, 1.78, guards.color:Lerp(rgb(20, 20, 24), 0.4), M.Metal))
+			for _, z in { -0.5, 0.5 } do
+				keep(g:deco(sx * 0.32, 0.85, z, 0.06, 0.4, 0.16, rgb(24, 24, 28), M.Metal))
+			end
+		else
+			local g = b:at(CFrame.new(sx * 1.05, 1.5, shape.rear - 0.05))
+			keep(g:deco(0, 0, 0, 0.5, 1, 1.5, guards.color, M.Leather))
+			keep(g:deco(sx * 0.05, 0.5, 0, 0.52, 0.58, 1.56, guards.color:Lerp(rgb(0, 0, 0), 0.2), M.Leather))
+			for _, z in { -0.4, 0.4 } do
+				keep(g:deco(sx * 0.3, 0.2, z, 0.06, 0.6, 0.12, rgb(206, 178, 110), M.Metal))
+			end
+		end
+	end
+	-- Banderín al viento
+	local flag = look("flag")
+	if flag.text then
+		keep(b:cyl(-0.95, by - 0.2, bz + 0.85, 0.04, 4.4, rgb(214, 218, 224), M.Metal, Kit.DECO))
+		keep(b:sign(-0.95, by + 3.3, bz + 1.45, 1.1, 0.75, flag.text, { color = if flag.color == rgb(236, 236, 236) then rgb(20, 20, 20) else rgb(255, 255, 255), back = flag.color, yaw = 90, depth = 0.05 }))
+		keep(b:sign(-0.99, by + 3.3, bz + 1.45, 1.1, 0.75, flag.text, { color = if flag.color == rgb(236, 236, 236) then rgb(20, 20, 20) else rgb(255, 255, 255), back = flag.color, yaw = -90, depth = 0.05 }))
+	end
+	-- Estela
+	local wake = look("trail")
+	if wake.color then
+		local a, z = Instance.new("Attachment"), Instance.new("Attachment")
+		a.Position, z.Position = Vector3.new(-0.45, 0.1, shape.rear + 0.9), Vector3.new(0.45, 0.1, shape.rear + 0.9)
+		a.Parent, z.Parent = core, core
+		local t = Instance.new("Trail")
+		t.Name = "BikeTrail"
+		t.Attachment0, t.Attachment1 = a, z
+		t.Color = if wake.rainbow
+			then ColorSequence.new({ ColorSequenceKeypoint.new(0, rgb(255, 60, 60)), ColorSequenceKeypoint.new(0.3, rgb(255, 220, 60)), ColorSequenceKeypoint.new(0.6, rgb(60, 230, 120)), ColorSequenceKeypoint.new(1, rgb(80, 100, 255)) })
+			else ColorSequence.new(wake.color, wake.color2 or wake.color)
+		t.Transparency = NumberSequence.new(0.15, 1)
+		t.LightEmission = 0.8
+		t.Lifetime = 0.9
+		t.WidthScale = NumberSequence.new(1, 0.2)
+		t.Enabled = false
+		t.Parent = core
 	end
 
 	-- Dirección: horquilla, manillar, faro, espejos y rueda delantera
@@ -297,19 +494,33 @@ function BikeFactory.build(bikeId: string, loadout: BikeCatalog.Loadout, parent:
 	f:boxAt(CFrame.new(0, shape.r * 2 + 0.16, shape.front + 0.1), Vector3.new(shape.tire + 0.3, 0.12, 1.5), paint, paintMat, paintProps) -- guardabarros
 	-- En las carenadas el faro va en el morro y no gira con el manillar
 	local faired = kind == "sport" or kind == "electric"
-	local lamp = (if faired then b else f):rod(CFrame.new(0, shape.barY - (if faired then 0.85 else 0.35), barZ - (if faired then 1 else 0.5)) * CFrame.Angles(0, math.pi / 2, 0), 0.34, 0.3, rgb(255, 250, 230), M.Glass, Kit.DECO)
+	-- Cúpula: tres paños de cristal delante del manillar
+	local shield = look("windshield")
+	if shield.h then
+		local on = (if faired then b else f):at(CFrame.new(0, shape.barY - (if faired then 0.15 else 0), barZ - (if faired then 0.75 else 0.45)) * CFrame.Angles(0.45, 0, 0))
+		local glassy = { CanCollide = false, CanQuery = false, CastShadow = false, Transparency = 0.42, Reflectance = 0.15 }
+		keep(on:boxAt(CFrame.new(0, shield.h / 2, 0), Vector3.new(0.9, shield.h, 0.05), shield.color, M.Glass, glassy))
+		for _, sx in { -1, 1 } do
+			keep(on:boxAt(CFrame.new(sx * 0.62, shield.h * 0.44, 0.16) * CFrame.Angles(0, sx * -0.75, 0), Vector3.new(0.5, shield.h * 0.86, 0.05), shield.color, M.Glass, glassy))
+		end
+	end
+	local lamp = (if faired then b else f):rod(CFrame.new(0, shape.barY - (if faired then 0.85 else 0.35), barZ - (if faired then 1 else 0.5)) * CFrame.Angles(0, math.pi / 2, 0), 0.34, 0.3, rgb(255, 250, 230):Lerp(look("headlight").color, 0.6), M.Glass, Kit.DECO)
 	lamp.Name = "HeadLight"
 	local spot = Instance.new("SpotLight")
 	spot.Face = Enum.NormalId.Right -- el eje X del cilindro girado 90° mira a -Z
-	spot.Angle = 70
-	spot.Range = 60
-	spot.Brightness = 3
-	spot.Color = rgb(255, 244, 220)
+	spot.Angle = 86
+	spot.Range = 60 -- el máximo de Roblox
+	spot.Brightness = 7
+	spot.Color = look("headlight").color
 	spot.Shadows = false
 	spot.Enabled = false
 	spot.Parent = lamp
 
 	local rims, tires, brakes = look("rims"), look("tires"), look("brakes")
+	local glow = look("wheelglow")
+	if glow.color then
+		rims = { spokes = rims.spokes, color = rims.color, neon = glow.color, rainbow = glow.rainbow }
+	end
 	-- Mallas detalladas
 	local coat = { paint, paintMat, { Reflectance = if paintLook.chrome then 0.4 else 0.16 } }
 	local metal = { engineColor, M.Metal, { Reflectance = 0.08 } }
@@ -348,7 +559,9 @@ function BikeFactory.build(bikeId: string, loadout: BikeCatalog.Loadout, parent:
 		end
 	end
 	local boxAt = CFrame.new(0, by, bz)
-	if box.slice then
+	if box.kind then
+		-- Los especiales ya están completos
+	elseif box.slice then
 		dress(b, "case_slice", { case = { box.color, M.SmoothPlastic }, crust = { rgb(206, 140, 72), M.Sandstone }, trim = { box.trim, M.SmoothPlastic } }, boxAt)
 	else
 		dress(b, "case_case", { case = { box.color, M.SmoothPlastic, { Reflectance = 0.06 } }, trim = { box.trim, M.SmoothPlastic }, black = BLACK, steel = STEEL }, boxAt)

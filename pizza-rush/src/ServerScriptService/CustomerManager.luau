@@ -6,6 +6,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Modules = ReplicatedStorage:WaitForChild("Modules")
 local CharacterCatalog = require(Modules.Character.CharacterCatalog)
 local CharacterFactory = require(Modules.Character.CharacterFactory)
+local Config = require(Modules.Game.Config)
 local PizzaBox = require(Modules.Character.PizzaBox)
 
 local CustomerManager = {}
@@ -16,14 +17,16 @@ local GREETINGS = {
 	"¡Justo a tiempo para el partido!", "¡Buenas noches… o días!", "¿Ya? ¡Si acabo de colgar!", "¡Bienvenido a casa, pizza!",
 }
 local THANKS = {
-	fast = { "¡Increíble, aún quema! ¡Gracias!", "¡Eres un rayo!", "¡Quédate el cambio!", "¡El mejor repartidor de la ciudad!" },
+	fast = { "¡Increíble, aún quema! ¡Gracias!", "¡Eres un rayo!", "¡El mejor repartidor de la ciudad!" },
 	normal = { "¡Muchas gracias!", "¡Gracias, que tengas buen día!", "¡Perfecta! Hasta la próxima.", "¡Mmm, gracias!" },
 	late = { "Uf, ya era hora… ¡gracias!", "Está tibia, pero gracias.", "¿Había mucho tráfico, eh?" },
 	golden = { "¡¿Una pizza DORADA?! ¡Alucino!", "¡Es demasiado bonita para comérsela!" },
 }
 local REACTIONS = { fast = { "cheer", "clap", "cheer" }, normal = { "wave", "bow", "thumbs" }, late = { "wait", "bow" }, golden = { "cheer" } }
 
-export type Scene = { address: Model, npc: Model?, open: boolean, seed: number }
+-- `place`: puesto en el umbral; en las carreras varios repartidores llaman a la misma casa
+export type Scene = { address: Model, npc: Model?, open: boolean, seed: number, place: number }
+local atDoor: { [Model]: { [number]: boolean? } } = {}
 
 local addresses: { [number]: Model } = {}
 
@@ -63,18 +66,27 @@ function CustomerManager.answer(addressId: number, seed: number, stillWanted: ()
 	local npc = CharacterFactory.build(look, { name = "Customer" })
 	npc:AddTag("Npc")
 	npc:SetAttribute("Voice", if look.gender == "chica" then 1.25 else 0.9)
-	local back, front = standing(part(model, "BackSpot").CFrame, look.height), standing(part(model, "CustomerSpot").CFrame, look.height)
+	local busy: { [number]: boolean? } = atDoor[model] or {}
+	atDoor[model] = busy
+	local place = 1
+	while busy[place] do
+		place += 1
+	end
+	busy[place] = true
+	local side = CFrame.new(math.floor(place / 2) * (if place % 2 == 0 then 1.7 else -1.7), 0, 0)
+	local back, front = standing(part(model, "BackSpot").CFrame, look.height), standing(part(model, "CustomerSpot").CFrame * side, look.height)
 	-- Mira hacia la calle: el frente de la dirección es -Z
 	walk(npc, back, front, 0.9)
 	npc.Parent = folder
 	model:SetAttribute("Open", true)
 	task.wait(0.95)
 	if not npc.Parent then
+		busy[place] = nil
 		return nil
 	end
 	npc:SetAttribute("Anim", rng:NextInteger(1, 3) == 1 and "wait" or "wave")
 	npc:SetAttribute("Speech", GREETINGS[rng:NextInteger(1, #GREETINGS)])
-	return { address = model, npc = npc, open = true, seed = seed }
+	return { address = model, npc = npc, open = true, seed = seed, place = place }
 end
 
 function CustomerManager.close(scene: Scene)
@@ -82,6 +94,8 @@ function CustomerManager.close(scene: Scene)
 		return
 	end
 	scene.open = false
+	local busy: { [number]: boolean? } = atDoor[scene.address] or {}
+	busy[scene.place] = nil
 	local npc = scene.npc
 	if npc and npc.Parent then
 		npc:SetAttribute("Anim", "")
@@ -90,7 +104,9 @@ function CustomerManager.close(scene: Scene)
 		walk(npc, npc:GetPivot(), CFrame.lookAlong(Vector3.new(back.X, npc:GetPivot().Y, back.Z), -back.LookVector), 0.9)
 	end
 	task.delay(0.6, function()
-		scene.address:SetAttribute("Open", false)
+		if next(busy) == nil then
+			scene.address:SetAttribute("Open", false)
+		end
 	end)
 	task.delay(1.3, function()
 		if npc then
@@ -99,8 +115,11 @@ function CustomerManager.close(scene: Scene)
 	end)
 end
 
--- Recoge la pizza, reacciona según el servicio y cierra
-function CustomerManager.receive(scene: Scene, mood: string)
+local TIPS = { "¡Toma, {x} de propina!", "Quédate {x}, te lo has ganado.", "¡Y {x} para ti!" }
+local NO_TIP = { "No llevo suelto, ¡lo siento!", "Hoy no hay propina, perdona." }
+
+-- Recoge la pizza, reacciona según el servicio, da propina o no y cierra
+function CustomerManager.receive(scene: Scene, mood: string, tip: number)
 	local npc = scene.npc
 	if not npc then
 		return
@@ -119,7 +138,13 @@ function CustomerManager.receive(scene: Scene, mood: string)
 			npc:SetAttribute("Speech", texts[rng:NextInteger(1, #texts)])
 		end
 	end)
-	task.delay(4, function()
+	task.delay(2.7, function()
+		if npc.Parent and (tip > 0 or rng:NextNumber() < 0.4) then
+			local set = if tip > 0 then TIPS else NO_TIP
+			npc:SetAttribute("Speech", (string.gsub(set[rng:NextInteger(1, #set)], "{x}", `{tip} {Config.COIN.many}`)))
+		end
+	end)
+	task.delay(4.6, function()
 		CustomerManager.close(scene)
 	end)
 end
