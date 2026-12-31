@@ -72,3 +72,13 @@ Para usar el archivo vectorial cuando la clínica lo facilite, sustituye esas do
 - El registro y la recuperación usan códigos, no enlaces, para que ningún correo abra una sesión.
 
 Más detalle: [seguridad](docs/seguridad.md), [privacidad](docs/privacidad.md), [despliegue](docs/despliegue.md), [incidentes y copias](docs/incidentes-y-copias.md).
+
+## El juego: Misión Visión
+
+Está en `apps/pacientes/src/juego` y se abre desde Inicio (`/juego`). Recrea el local en 3D, con sus dos plantas, y se juega con las cuatro profesionales: recibir, graduar, mirar el ojo, dirigir ejercicios.
+
+- **Pacientes inventados** (`datos.ts`). No lee la ficha de nadie, no usa la red y no guarda nada: al salir desaparece. Los «¿Sabías que…?» resumen textos ya publicados en la app.
+- No es terapia ni evalúa la vista. No cuenta para el progreso ni para los premios de Auge.
+- Las cuatro profesionales salen como personajes dibujados, con su nombre y su cargo, y en la foto de equipo. **Deben dar su visto bueno antes de publicarlo.**
+- Está hecho con three.js, sin modelos ni sonidos descargados. Se carga aparte, solo al entrar; en iPhone y Android va en una vista web dentro de la app (`pantalla.tsx`, «use dom»).
+- Si el dispositivo va justo, baja la nitidez y quita las sombras. Falta probarlo en teléfonos reales.

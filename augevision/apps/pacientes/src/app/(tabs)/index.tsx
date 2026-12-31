@@ -61,6 +61,19 @@ function Semana({ dias: ds, hoy }: { dias: Dia[]; hoy: string }) {
     </Marco>
   );
 }
+/** Puerta del juego: la foto real del equipo y el título. */
+function EntradaJuego() {
+  const router = useRouter();
+  return (
+    <Pressable accessibilityRole="button" accessibilityLabel="Jugar a Misión Visión, un día en Augevisión" onPress={() => router.push("/juego")} style={({ pressed }) => ({ borderRadius: 26, overflow: "hidden", transform: [{ scale: pressed ? 0.98 : 1 }] })}>
+      <Foto n="equipo" style={{ width: "100%", height: 240 }} />
+      <LinearGradient colors={["rgba(63,16,59,0)", "rgba(63,16,59,0.94)"]} locations={[0.3, 0.82]} style={StyleSheet.absoluteFill} />
+      <View style={{ position: "absolute", left: 18, right: 18, bottom: 16, flexDirection: "row", alignItems: "flex-end", gap: 12 }}>
+        <View style={{ flex: 1 }}><T t="saludo" c="#fff">El juego de tu clínica</T><T c="#fff" style={{ fontFamily: F.t, fontSize: 30, lineHeight: 35 }}>Misión Visión</T></View>
+        <View style={{ backgroundColor: "#fff", borderRadius: 22, paddingHorizontal: 20, paddingVertical: 10 }}><T c={color.morado} style={{ fontFamily: F.b }}>Jugar</T></View></View>
+    </Pressable>
+  );
+}
 export default function Inicio() {
   const { width } = useWindowDimensions();
   const { datos, fallo, recargar } = useSesion(), hoy = useHoy(), router = useRouter(), m = useSafeAreaInsets();
@@ -81,6 +94,7 @@ export default function Inicio() {
             <Saludo nombre={datos.paciente.nombre} numero={datos.paciente.numero} total={total} hecho={hecho} sinPendientes={sinPendientes} /></View>
           <Semana dias={semana} hoy={datos.hoy} />
         </View>
+        <Entrar orden={2}><EntradaJuego /></Entrar>
         {planes.length ? planes.map((p) => <Tratamiento key={p.id} p={p} ejercicios={vigentes.filter((e) => e.tratamiento_id === p.id).length} />)
           : <Entrar orden={2}><Marco style={{ gap: 12 }}>
             <View style={{ flexDirection: "row", gap: 14, alignItems: "center" }}><Lente n="cordon-de-brock" lado={84} /><View style={{ flex: 1 }}><T t="saludo">Ya casi está</T><Titular>Todavía no tienes ejercicios</Titular></View></View>

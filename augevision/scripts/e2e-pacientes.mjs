@@ -8,7 +8,7 @@ import { servir } from "./servir-pacientes.mjs";
 const { chromium } = createRequire(import.meta.url)("playwright");
 const URL = "http://localhost:8090", S = ".salida/capturas", demo = JSON.parse(readFileSync(".salida/demo.json", "utf8"));
 mkdirSync(S, { recursive: true });
-const servidor = await servir(), nav = await chromium.launch();
+const servidor = await servir(), nav = await chromium.launch({ args: ["--use-angle=swiftshader", "--enable-unsafe-swiftshader"] }); // WebGL sin tarjeta gráfica, para el juego
 const ctx = await nav.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true, locale: "es-ES", timezoneId: "Europe/Madrid", reducedMotion: "reduce" });
 const p = await ctx.newPage(), problemas = [];
 p.setDefaultTimeout(10000);
@@ -59,6 +59,14 @@ try {
     // En el inicio está Auge, no el avatar. El aviso lleva a los pendientes: los ejercicios no salen ahí.
     await volver(); await ver("Tu tratamiento"); await ver("Tienes ejercicios pendientes"); await foto("app-inicio");
     assert.equal(await aLaVista("Lectura en voz alta"), 0); assert.equal(await p.getByText("Mi avatar").count(), 0); await b(/cómo crece Auge/).waitFor(); await b(/^Tienes ejercicios pendientes/).click(); await ver("Mis ejercicios"); await enPantalla("Lectura en voz alta").first().waitFor(); await foto("app-ejercicios"); assert.equal(await p.getByText("Borrador interno").count(), 0);
+  });
+  await paso("el juego de la clínica se abre desde el inicio, se juega y no pide nada a internet", async () => {
+    await pestana("Inicio"); const pedido = [], mira = (r) => { if (!/^(data|blob):/.test(r.url()) && !r.url().startsWith(URL)) pedido.push(r.url()); };
+    await b(/^Jugar a Misión Visión/).click(); await p.getByRole("heading", { name: /MISIÓN\s*VISIÓN/ }).waitFor(); p.on("request", mira); await foto("app-juego-portada");
+    await b("Jugar").last().click(); await b("Empezar el día").click(); await ver("Leo, 8 años"); await b("Vamos").click(); await b("Atender").click();
+    const [, n] = (await p.locator(".mv-tarjeta h2").innerText()).match(/n\.º (\d+)/); await p.locator(".mv-carta", { hasText: `N.º ${n}` }).click(); await ver("¿Qué reloj marca su cita?");
+    const hora = (await p.locator(".mv-tarjeta h2").innerText()).replace("Las ", ""); await p.getByRole("button", { name: `Reloj que marca las ${hora}` }).click(); await ver("¡Perfecto!"); await ver("¿Sabías que…?"); await b("Seguir").click(); await ver("Sonia"); await foto("app-juego");
+    p.off("request", mira); assert.deepEqual(pedido, []); await b("Vamos").click(); await b("Salir").click(); await p.getByRole("heading", { name: /MISIÓN/ }).waitFor(); await b("Salir").click(); await ver("Tu tratamiento"); assert.equal(await p.locator("canvas.mv-3d").count(), 0); await pestana("Ejercicios");
   });
   await paso("el vídeo se reproduce con enlace temporal, se pausa y se reanuda", async () => {
     await b(/^Seguimiento circular/).click(); await p.waitForFunction(() => document.querySelector("video")?.readyState >= 2); await foto("app-ejercicio");

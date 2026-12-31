@@ -26,6 +26,7 @@ El teléfono solo se recoge al pedir una cita. No se recogen dirección, fecha d
 - Una cuenta puede llevar hasta seis personas a cargo de quien la crea. Cada una tiene su ficha, su número, su propio consentimiento con fecha y su declaración de representación, y se puede cerrar por separado.
 - Avisos sin información clínica. El recordatorio diario solo dice «Te estoy esperando»: ni nombre, ni ejercicio, ni a quién le toca.
 - Desarrollo y pruebas solo con personas ficticias.
+- El juego «Misión Visión» usa pacientes inventados, no lee datos de la cuenta, no se conecta a internet y no guarda nada. Muestra a las cuatro profesionales como personajes dibujados y con su nombre: hace falta su consentimiento de imagen.
 
 La respuesta a una solicitud de acceso o portabilidad se prepara a mano: **no hay exportación automática**.
 

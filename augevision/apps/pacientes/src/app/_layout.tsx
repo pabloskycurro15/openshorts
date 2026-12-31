@@ -45,6 +45,7 @@ function Rutas() {
         <Stack.Screen name="contenido/[seccion]/[slug]" options={{ title: "" }} />
         <Stack.Screen name="avatar" options={{ title: "" }} />
         <Stack.Screen name="mascota" options={{ title: "" }} />
+        <Stack.Screen name="juego" options={{ headerShown: false, title: "Misión Visión", gestureEnabled: false }} />
         <Stack.Screen name="premios" options={{ title: "" }} />
         <Stack.Screen name="recordatorio" options={{ title: "" }} />
         <Stack.Screen name="persona-nueva" options={{ title: "" }} />
