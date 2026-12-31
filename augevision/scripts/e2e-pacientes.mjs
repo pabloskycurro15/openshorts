@@ -60,14 +60,6 @@ try {
     await volver(); await ver("Tu tratamiento"); await ver("Tienes ejercicios pendientes"); await foto("app-inicio");
     assert.equal(await aLaVista("Lectura en voz alta"), 0); assert.equal(await p.getByText("Mi avatar").count(), 0); await b(/cómo crece Auge/).waitFor(); await b(/^Tienes ejercicios pendientes/).click(); await ver("Mis ejercicios"); await enPantalla("Lectura en voz alta").first().waitFor(); await foto("app-ejercicios"); assert.equal(await p.getByText("Borrador interno").count(), 0);
   });
-  await paso("el juego de la clínica se abre desde el inicio, se juega y no pide nada a internet", async () => {
-    await pestana("Inicio"); const pedido = [], mira = (r) => { if (!/^(data|blob):/.test(r.url()) && !r.url().startsWith(URL)) pedido.push(r.url()); };
-    await b(/^Jugar a Misión Visión/).click(); await p.getByRole("heading", { name: /MISIÓN\s*VISIÓN/ }).waitFor(); p.on("request", mira); await foto("app-juego-portada");
-    await b("Jugar").last().click(); await b("Empezar el día").click(); await ver("Leo, 8 años"); await b("Vamos").click(); await b("Atender").click();
-    const [, n] = (await p.locator(".mv-tarjeta h2").innerText()).match(/n\.º (\d+)/); await p.locator(".mv-carta", { hasText: `N.º ${n}` }).click(); await ver("¿Qué reloj marca su cita?");
-    const hora = (await p.locator(".mv-tarjeta h2").innerText()).replace("Las ", ""); await p.getByRole("button", { name: `Reloj que marca las ${hora}` }).click(); await ver("¡Perfecto!"); await ver("¿Sabías que…?"); await b("Seguir").click(); await ver("Sonia"); await foto("app-juego");
-    p.off("request", mira); assert.deepEqual(pedido, []); await b("Vamos").click(); await b("Salir").click(); await p.getByRole("heading", { name: /MISIÓN/ }).waitFor(); await b("Salir").click(); await ver("Tu tratamiento"); assert.equal(await p.locator("canvas.mv-3d").count(), 0); await pestana("Ejercicios");
-  });
   await paso("el vídeo se reproduce con enlace temporal, se pausa y se reanuda", async () => {
     await b(/^Seguimiento circular/).click(); await p.waitForFunction(() => document.querySelector("video")?.readyState >= 2); await foto("app-ejercicio");
     const v = () => p.evaluate(() => { const x = document.querySelector("video"); return { t: x.currentTime, src: x.currentSrc, parado: x.paused }; });
@@ -115,6 +107,14 @@ try {
     await b(/^Preguntas frecuentes/).click(); await b("¿Qué es la miopía?").click(); await foto("app-preguntas"); await p.goBack();
     await campo("Buscar").fill("ambliopia vago"); await ver(/resultados?$/); await b(/^Ambliopía/).waitFor(); await campo("Buscar").fill("");
     await b(/^Dónde estamos/).click(); await ver("citas@augevision.es"); await foto("app-contacto"); await p.goBack();
+  });
+  await paso("el juego se abre desde «La clínica» y no desde el inicio, se juega y no pide nada a internet", async () => {
+    await pestana("Inicio"); await ver("Tu tratamiento"); await p.waitForTimeout(400); assert.equal(await aLaVista("Misión Visión"), 0); await pestana("Clínica"); await foto("app-clinica-juego"); const pedido = [], mira = (r) => { if (!/^(data|blob):/.test(r.url()) && !r.url().startsWith(URL)) pedido.push(r.url()); };
+    await b(/^Jugar a Misión Visión/).click(); await p.getByRole("heading", { name: /MISIÓN\s*VISIÓN/ }).waitFor(); p.on("request", mira); await foto("app-juego-portada");
+    await b("Jugar").last().click(); await b("Empezar el día").click(); await ver("Leo, 8 años"); await b("Vamos").click(); await b("Atender").click();
+    const [, n] = (await p.locator(".mv-tarjeta h2").innerText()).match(/n\.º (\d+)/); await p.locator(".mv-carta", { hasText: `N.º ${n}` }).click(); await ver("¿Qué reloj marca su cita?");
+    const hora = (await p.locator(".mv-tarjeta h2").innerText()).replace("Las ", ""); await p.getByRole("button", { name: `Reloj que marca las ${hora}` }).click(); await ver("¡Perfecto!"); await ver("¿Sabías que…?"); await b("Seguir").click(); await ver("Sonia"); await foto("app-juego");
+    p.off("request", mira); assert.deepEqual(pedido, []); await b("Vamos").click(); await b("Salir").click(); await p.getByRole("heading", { name: /MISIÓN/ }).waitFor(); await b("Salir").click(); await ver("Tu clínica"); assert.equal(await p.locator("canvas.mv-3d").count(), 0); 
   });
   await paso("responde un cuestionario y la clínica lo recibe", async () => {
     await b(/^Cuestionarios de signos/).click(); await b(/^Después de un traumatismo/).click(); await p.getByRole("checkbox", { name: "Mareos" }).click(); await p.getByRole("checkbox", { name: "Visión doble" }).click(); await foto("app-cuestionario");

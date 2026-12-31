@@ -75,7 +75,7 @@ Más detalle: [seguridad](docs/seguridad.md), [privacidad](docs/privacidad.md), 
 
 ## El juego: Misión Visión
 
-Está en `apps/pacientes/src/juego` y se abre desde Inicio (`/juego`). Recrea el local en 3D, con sus dos plantas, y se juega con las cuatro profesionales: recibir, graduar, mirar el ojo, dirigir ejercicios.
+Está en `apps/pacientes/src/juego` y se abre desde la pestaña «La clínica» (`/juego`). Recrea el local en 3D, con sus dos plantas, y se juega con las cuatro profesionales: recibir, graduar, mirar el ojo, dirigir ejercicios.
 
 - **Pacientes inventados** (`datos.ts`). No lee la ficha de nadie, no usa la red y no guarda nada: al salir desaparece. Los «¿Sabías que…?» resumen textos ya publicados en la app.
 - No es terapia ni evalúa la vista. No cuenta para el progreso ni para los premios de Auge.
