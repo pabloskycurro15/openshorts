@@ -3,10 +3,16 @@
 import { comprobarArchivo } from "./firma.ts";
 
 const URL_BASE = Deno.env.get("SUPABASE_URL")!;
-const SERVICIO = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
-const ANON = Deno.env.get("SUPABASE_ANON_KEY")!;
+// Claves nuevas de Supabase; las antiguas solo sirven de respaldo hasta que se retiren.
+const clave = (nueva: string, antigua: string): string => {
+  const juego = Deno.env.get(nueva);
+  return (juego ? JSON.parse(juego).default : undefined) ?? Deno.env.get(antigua)!;
+};
+const SERVICIO = clave("SUPABASE_SECRET_KEYS", "SUPABASE_SERVICE_ROLE_KEY");
+const ANON = clave("SUPABASE_PUBLISHABLE_KEYS", "SUPABASE_ANON_KEY");
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
-const servicio = { apikey: SERVICIO, authorization: `Bearer ${SERVICIO}` };
+// Las nuevas no son un pase (JWT): van solo en `apikey`.
+const servicio: Record<string, string> = { apikey: SERVICIO, ...(SERVICIO.startsWith("sb_") ? {} : { authorization: `Bearer ${SERVICIO}` }) };
 const responder = (estado: number, cuerpo: unknown) =>
   new Response(JSON.stringify(cuerpo), { status: estado, headers: { "content-type": "application/json", "cache-control": "no-store" } });
 
