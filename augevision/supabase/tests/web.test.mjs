@@ -12,7 +12,7 @@ let proceso;
 const pedir = (path) => new Promise((ok, mal) => request({ port: PUERTO, path }, (r) => { let t = ""; r.on("data", (d) => (t += d)).on("end", () => ok({ estado: r.statusCode, cab: r.headers, t })); }).on("error", mal).end());
 beforeAll(async () => {
   for (const f of ["servidor.mjs", "vercel.json"]) cpSync(join(app, f), join(dir, f));
-  mkdirSync(join(dir, "dist/_expo"), { recursive: true }); writeFileSync(join(dir, "dist/index.html"), "<p>inicio</p>"); writeFileSync(join(dir, ".env"), "SECRETO=1");
+  cpSync(join(app, "public"), join(dir, "dist"), { recursive: true, filter: (f) => !f.endsWith("ejemplos") }); mkdirSync(join(dir, "dist/_expo"), { recursive: true }); writeFileSync(join(dir, "dist/index.html"), "<p>inicio</p>"); writeFileSync(join(dir, ".env"), "SECRETO=1");
   writeFileSync(join(dir, "dist/_expo/a.js"), 'const u="https://abcdefghijklmnopqrst.supabase.co";');
   proceso = spawn(process.execPath, [join(dir, "servidor.mjs")], { env: { PATH: process.env.PATH, PORT: String(PUERTO) } });
   for (let i = 0; i < 50; i++) { if (await pedir("/").catch(() => null)) return; await new Promise((s) => setTimeout(s, 100)); }
@@ -35,4 +35,12 @@ test("no entrega archivos internos, ni con rutas torcidas", async () => {
 test("las dos listas de cabeceras dicen lo mismo", () => {
   const toml = readFileSync(join(app, "netlify.toml"), "utf8");
   for (const { key, value } of JSON.parse(readFileSync(join(app, "vercel.json"), "utf8")).headers[0].headers) expect(toml).toContain(`${key} = "${value}"`);
+});
+test("el logotipo sale al guardar la app en la pantalla de inicio del móvil", async () => {
+  const html = readFileSync(join(app, "public/index.html"), "utf8"), m = await pedir("/manifest.webmanifest"), datos = JSON.parse(m.t);
+  expect(m.cab["content-type"]).toBe("application/manifest+json"); expect(html).toContain('rel="manifest" href="/manifest.webmanifest"');
+  const iconos = [...html.matchAll(/href="(\/iconos\/[^"]+)"/g)].map((x) => x[1]).concat(datos.icons.map((i) => i.src));
+  expect(html).toContain('rel="apple-touch-icon"'); expect(datos.icons.some((i) => i.purpose === "maskable")).toBe(true);
+  for (const i of iconos) { const r = await pedir(i); expect([i, r.estado, r.cab["content-type"]]).toEqual([i, 200, "image/png"]); }
+  expect((await pedir("/iconos/no-esta.png")).estado).toBe(404);
 });
